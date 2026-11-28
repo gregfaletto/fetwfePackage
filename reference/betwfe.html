@@ -586,9 +586,11 @@ S and S-PLUS</em>. Springer.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># `bacondecomp` (which supplies the `castle` data) is a Suggests-only</span></span></span>
-<span class="r-in"><span><span class="co"># dependency, so guard the example on its availability.</span></span></span>
-<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"bacondecomp"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># `bacondecomp` (which supplies the `castle` data) and `lme4` (which the</span></span></span>
+<span class="r-in"><span><span class="co"># default fit uses to estimate the variance components) are Suggests-only</span></span></span>
+<span class="r-in"><span><span class="co"># dependencies, so guard the example on both.</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"bacondecomp"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;&amp;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"lme4"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
 <span class="r-in"><span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">bacondecomp</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">castle</span><span class="op">)</span></span></span>
@@ -600,7 +602,7 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-in"><span>  <span class="va">castle</span><span class="op">$</span><span class="va">treated</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">castle</span><span class="op">$</span><span class="va">cdl</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="co"># On this panel betwfe's bridge penalty selects every cohort out, so the</span></span></span>
-<span class="r-in"><span>  <span class="co"># estimated ATT and cohort effects below are all zero.</span></span></span>
+<span class="r-in"><span>  <span class="co"># estimates and intervals below are all zero.</span></span></span>
 <span class="r-in"><span>  <span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">betwfe</span><span class="op">(</span></span></span>
 <span class="r-in"><span>      pdata <span class="op">=</span> <span class="va">castle</span>,</span></span>
 <span class="r-in"><span>      time_var <span class="op">=</span> <span class="st">"year"</span>,</span></span>
@@ -611,14 +613,14 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="co"># Average treatment effect on the treated units (in percentage point</span></span></span>
 <span class="r-in"><span>  <span class="co"># units)</span></span></span>
-<span class="r-in"><span>  <span class="fl">100</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_hat</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_hat</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="co"># 95% confidence interval for ATT (in percentage point units)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="va">low_att</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">qnorm</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_se</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">high_att</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">qnorm</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_se</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">low_att</span>, <span class="va">high_att</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">low_att</span>, <span class="va">high_att</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="co"># Cohort average treatment effects and confidence intervals (in percentage</span></span></span>
 <span class="r-in"><span>  <span class="co"># point units)</span></span></span>
@@ -634,13 +636,15 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No covariates provided; skipping covariate processing.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Getting omega sqrt inverse estimate...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time to estimate noise variances:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.177162408828735</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0470869541168213</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Time to get sqrt inverse matrix:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.00020599365234375</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000195980072021484</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Estimating bridge regression with 10-fold CV...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time for estimation:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0642096996307373</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0640566349029541</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No treatment features selected; all treatment effects estimated to be 0.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   cohort estimate se ci_low ci_high p_value selected</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1   2005        0  0      0       0      NA    FALSE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2   2006        0  0      0       0      NA    FALSE</span>
