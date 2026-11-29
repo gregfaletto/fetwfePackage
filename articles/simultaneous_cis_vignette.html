@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-11-28</h4>
+            <h4 data-toc-skip class="date">2026-11-29</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/simultaneous_cis_vignette.Rmd" class="external-link"><code>vignettes/simultaneous_cis_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>simultaneous_cis_vignette.Rmd</code></div>
@@ -178,13 +178,14 @@ per treated cohort), <code>"all_post_treatment"</code> (one effect per
 <code>mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())</code>
 (mvtnorm’s default quasi-Monte Carlo integrator), sub-second on a
 typical fit for any realistic FETWFE family (no <code>K</code> cap of
-practical concern). The function is deterministic in its inputs: the
-same fit plus the same family plus the same <code>alpha</code> plus the
-same <code>contrasts</code> produces the same critical value across
-calls. This is achieved by save/restoring the caller’s
-<code>.Random.seed</code> and using a fixed internal seed immediately
-before the <code>qmvnorm()</code> call; the function does not mutate the
-caller’s RNG state.</p>
+practical concern), and then kept within its exact bounds (see
+“Numerical integration” in <code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code>). The function
+is deterministic in its inputs: the same fit plus the same family plus
+the same <code>alpha</code> plus the same <code>contrasts</code>
+produces the same critical value across calls. This is achieved by
+save/restoring the caller’s <code>.Random.seed</code> and using a fixed
+internal seed immediately before the <code>qmvnorm()</code> call; the
+function does not mutate the caller’s RNG state.</p>
 <p>As of version 1.16.0 the <code>mvtnorm</code> package is an
 <code>Imports</code> dependency (it ships with the package), because
 simultaneous bands are now computed by default at fit time — see the
@@ -219,8 +220,7 @@ over
 replicates, and takes the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(1-\alpha)</annotation></semantics></math>
 quantile. The analytic and bootstrap critical values agree up to
-Monte-Carlo error, and both sit between the pointwise and Bonferroni
-values:</p>
+Monte-Carlo error:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sci_boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simultaneousCIs.html">simultaneousCIs</a></span><span class="op">(</span><span class="va">res_default</span>, family <span class="op">=</span> <span class="st">"all_post_treatment"</span>,</span>
 <span>                            method <span class="op">=</span> <span class="st">"bootstrap"</span>, B <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -569,10 +569,10 @@ per-cohort truth for comparison.</p>
 <span></span>
 <span><span class="co"># The implicit test: the `selected` and `p_value` columns of catt_df.</span></span>
 <span><span class="va">res</span><span class="op">$</span><span class="va">catt_df</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cohort"</span>, <span class="st">"estimate"</span>, <span class="st">"se"</span>, <span class="st">"p_value"</span>, <span class="st">"selected"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   cohort  estimate         se p_value selected</span></span>
-<span><span class="co">#&gt; 1      2 -1.425100 0.12554417       0     TRUE</span></span>
-<span><span class="co">#&gt; 2      3  0.000000 0.00000000      NA    FALSE</span></span>
-<span><span class="co">#&gt; 3      4  1.426826 0.09635078       0     TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt;   cohort  estimate         se      p_value selected</span></span>
+<span><span class="co">#&gt; 1      2 -1.425100 0.12554417 7.299814e-30     TRUE</span></span>
+<span><span class="co">#&gt; 2      3  0.000000 0.00000000           NA    FALSE</span></span>
+<span><span class="co">#&gt; 3      4  1.426826 0.09635078 1.287847e-49     TRUE</span></span></code></pre></div>
 <p>The true effects are
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mn>1.6</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1.333</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(-1.6, 0, 1.333)</annotation></semantics></math>:
 cohort 3’s effect is exactly zero. FETWFE selects out precisely that

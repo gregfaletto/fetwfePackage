@@ -116,8 +116,10 @@ user-supplied `K x num_treats` contrast matrix following the
 The critical value is computed via
 `mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())` (mvtnorm’s
 default quasi-Monte Carlo integrator), sub-second on a typical fit for
-any realistic FETWFE family (no `K` cap of practical concern). The
-function is deterministic in its inputs: the same fit plus the same
+any realistic FETWFE family (no `K` cap of practical concern), and then
+kept within its exact bounds (see “Numerical integration” in
+[`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)).
+The function is deterministic in its inputs: the same fit plus the same
 family plus the same `alpha` plus the same `contrasts` produces the same
 critical value across calls. This is achieved by save/restoring the
 caller’s `.Random.seed` and using a fixed internal seed immediately
@@ -150,8 +152,7 @@ $`\hat f_i^{(k)}`$ with random multipliers $`\xi_i`$
 (`multiplier = "rademacher"` or `"mammen"`), forms
 $`T^{(b)} = \max_k |\frac{1}{N}\sum_i \xi_i \hat f_i^{(k)}| / \widehat{\mathrm{sd}}_k`$
 over $`B`$ replicates, and takes the $`(1-\alpha)`$ quantile. The
-analytic and bootstrap critical values agree up to Monte-Carlo error,
-and both sit between the pointwise and Bonferroni values:
+analytic and bootstrap critical values agree up to Monte-Carlo error:
 
 ``` r
 
@@ -462,10 +463,10 @@ res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 
 # The implicit test: the `selected` and `p_value` columns of catt_df.
 res$catt_df[, c("cohort", "estimate", "se", "p_value", "selected")]
-#>   cohort  estimate         se p_value selected
-#> 1      2 -1.425100 0.12554417       0     TRUE
-#> 2      3  0.000000 0.00000000      NA    FALSE
-#> 3      4  1.426826 0.09635078       0     TRUE
+#>   cohort  estimate         se      p_value selected
+#> 1      2 -1.425100 0.12554417 7.299814e-30     TRUE
+#> 2      3  0.000000 0.00000000           NA    FALSE
+#> 3      4  1.426826 0.09635078 1.287847e-49     TRUE
 ```
 
 The true effects are $`(-1.6, 0, 1.333)`$: cohort 3’s effect is exactly

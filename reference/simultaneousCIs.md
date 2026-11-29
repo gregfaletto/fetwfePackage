@@ -342,9 +342,16 @@ support returns the degenerate band.
 
 **Numerical integration.** The critical value is computed via
 `mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())` (mvtnorm's
-default quasi-Monte Carlo integrator). `mvtnorm` is an `Imports`
-dependency (as of version 1.16.0, when simultaneous bands became the
-default reported confidence interval; see the `ci_type` argument of
+default quasi-Monte Carlo integrator). That critical value, and the
+adjusted p-values
+[`mvtnorm::pmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html)
+computes alongside it, are then kept within their exact bounds:
+`[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]` for the critical value,
+and `[p, min(1, m * p)]` for each effect's adjusted p-value, where `p`
+is the effect's pointwise p-value and `m` the number of non-degenerate
+effects. `mvtnorm` is an `Imports` dependency (as of version 1.16.0,
+when simultaneous bands became the default reported confidence interval;
+see the `ci_type` argument of
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
 The function uses it only when `K > 1` and the conservative fallback
 does not apply (the `K = 1` and fallback paths bypass the dependency),
