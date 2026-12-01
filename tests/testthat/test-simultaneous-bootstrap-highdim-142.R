@@ -59,7 +59,6 @@ test_that("the bootstrap runs in the high-dim regime and returns nodewise diagno
 		expect_true(all(
 			c("feasibility", "converged", "lambda_node") %in% names(bo)
 		))
-		# valid studentized sup-t: critical value in [pointwise, Bonferroni]
 		expect_gte(bo$critical_value, bo$pointwise_critical_value - 1e-8)
 		expect_lte(bo$critical_value, bo$bonferroni_critical_value + 1e-8)
 	}
