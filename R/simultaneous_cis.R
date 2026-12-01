@@ -46,10 +46,10 @@ utils::globalVariables(c(
 #' The pointwise critical value `qnorm(1 - alpha/2)` (per-effect coverage) and
 #' the Bonferroni-conservative critical value `qnorm(1 - alpha/(2K))` (family-
 #' wise coverage with no correlation assumption) are returned for side-by-side
-#' comparison. Under `method = "analytic"`, the Gaussian simultaneous critical
-#' value always lies between them (and is strictly smaller than Bonferroni when
-#' `K > 1` and effects are correlated, as is typical in difference-in-
-#' differences, where effects share the regression-coefficient variance piece).
+#' comparison. Under `method = "analytic"`, the simultaneous critical value
+#' always lies between them (typically smaller than Bonferroni when `K > 1` and
+#' effects are correlated, as in difference-in-differences, where effects share
+#' the regression-coefficient variance piece).
 #' Under `method = "bootstrap"`, `$critical_value` is floored at the pointwise
 #' value but is not capped above at the Gaussian Bonferroni value because
 #' finite-sample multiplier distributions are non-Gaussian and subject to
