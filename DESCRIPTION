@@ -24,6 +24,8 @@ Suggests:
     rmarkdown,
     dplyr,
     did,
+    etwfe,
+    fixest,
     expm,
     ggplot2,
     broom,
