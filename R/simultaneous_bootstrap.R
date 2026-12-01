@@ -534,12 +534,8 @@
 #' `(1 - alpha)` quantile as the simultaneous critical value, along with the
 #' per-effect standard errors. The two channels use INDEPENDENT multiplier
 #' streams (`xi` for regression, `eta` for propensity), reproducing the paper's
-#' zero-cross-term `Var(f_i) = V_1 + V_2` (Thm C.1 Step 5). The reported SE
-#' applies the finite-sample factor `cadjust = N/(N-1)` to the regression channel
-#' ONLY (the cluster sandwich bakes `cadjust` into `Sigma_1`; the multinomial
-#' `Sigma_2` carries none): `se_k = sqrt((cadjust*css_reg_k + css_pi_k) / n^2)`
-#' (`cadjust` cancels in the studentized `crit`). Effects `.band_nondegenerate()`
-#' classes degenerate are excluded from the max.
+#' zero-cross-term `Var(f_i) = V_1 + V_2` (Thm C.1 Step 5). Effects
+#' `.band_nondegenerate()` classes degenerate are excluded from the max.
 #'
 #' When `F_pi_mat` is `NULL` (all non-event_study families, both regimes) the
 #' `eta` stream is NOT drawn and the draw is byte-identical to the single-channel
@@ -585,17 +581,17 @@
 	# cadjust = N/(N-1). The propensity channel's multinomial Sigma_2 carries NO
 	# cadjust (the anchor colSums(F_pi^2)/n^2 == diag(Sigma_2) is exact), so
 	# cadjust is applied to the regression channel ONLY -- the unique scaling that
-	# makes the event_study bootstrap SE equal the analytic event_study SE to
-	# machine precision. cadjust is deliberately NOT applied to the studentization
-	# (`col_ss` above): the sup-t `crit` below calibrates on the empirical per-unit
-	# IF correlation cov2cor(Sigma_1 + Sigma_2). For the Sigma_2 = 0 families that
-	# equals the analytic correlation (a uniform scale cancels in cov2cor); for
-	# event_study (Sigma_2 != 0) it differs from the analytic qmvnorm's
-	# cov2cor(cadjust*Sigma_1 + Sigma_2) by an O(1/N) reweighting -- within MC
-	# error, marginally conservative (see #302 for the optional exact-match draw
-	# scaling). The high-dimensional channel reuses the same cadjust for
-	# uniformity -- making its bands marginally (N/(N-1)) wider than debiasedATT's
-	# regression SE, which omits it; harmless, and -> 1 as N grows.
+	# makes the event_study bootstrap SE equal the analytic cluster event_study SE
+	# to machine precision. cadjust is deliberately NOT applied to the
+	# studentization (`col_ss` above): the sup-t `crit` below calibrates on the
+	# empirical per-unit IF correlation cov2cor(Sigma_1 + Sigma_2). For the
+	# Sigma_2 = 0 families that equals the analytic cluster correlation (a uniform
+	# scale cancels in cov2cor); for event_study (Sigma_2 != 0) it differs from
+	# the analytic qmvnorm's cov2cor(cadjust*Sigma_1 + Sigma_2) by an O(1/N)
+	# weighting shift (see #302 for the optional exact-match draw scaling). The
+	# high-dimensional channel reuses the same cadjust for uniformity -- making
+	# its bands marginally (N/(N-1)) wider than debiasedATT's regression SE, which
+	# omits it; harmless, and -> 1 as N grows.
 	cadjust <- N / (N - 1)
 	ses <- sqrt((cadjust * css_reg + css_pi) / n_obs_sq)
 

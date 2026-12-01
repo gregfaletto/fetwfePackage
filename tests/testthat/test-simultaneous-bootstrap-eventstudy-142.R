@@ -147,9 +147,7 @@ test_that(".build_propensity_if reproduces diag(Sigma_2) (the propensity anchor)
 
 # ------------------------------------------------------------------------------
 # End-to-end SE match: combines the regression anchor (Phase 1) + the propensity
-# anchor. The SEs do not depend on the random multipliers. The
-# asymmetric cadjust (N/(N-1) on the regression channel only, none on the
-# multinomial Sigma_2) is the unique scaling that matches the analytic SE.
+# anchor. The SEs do not depend on the random multipliers.
 # ------------------------------------------------------------------------------
 test_that("bootstrap event_study SEs match the analytic cluster SEs to machine precision", {
 	fit <- .es_boot_fit(se_type = "cluster")
@@ -164,7 +162,7 @@ test_that("bootstrap event_study SEs match the analytic cluster SEs to machine p
 	expect_equal(.es_se_from(bo), .es_se_from(an), tolerance = 1e-9)
 })
 
-test_that("bootstrap event_study critical value matches the analytic qmvnorm one", {
+test_that("bootstrap event_study critical value is close to the analytic qmvnorm one on the cluster fixture", {
 	fit <- .es_boot_fit(se_type = "cluster")
 	an <- simultaneousCIs(fit, family = "event_study", method = "analytic")
 	bo <- simultaneousCIs(
@@ -177,7 +175,7 @@ test_that("bootstrap event_study critical value matches the analytic qmvnorm one
 	expect_lt(abs(bo$critical_value - an$critical_value), 0.12)
 })
 
-test_that("bootstrap event_study critical value sits in [pointwise, Bonferroni]", {
+test_that("bootstrap event_study critical value lies between pointwise and Bonferroni on the cluster fixture", {
 	fit <- .es_boot_fit(se_type = "cluster")
 	bo <- simultaneousCIs(
 		fit,
@@ -191,7 +189,6 @@ test_that("bootstrap event_study critical value sits in [pointwise, Bonferroni]"
 	expect_identical(bo$regime, "fixed-p")
 	expect_gte(bo$critical_value, bo$pointwise_critical_value - 1e-8)
 	expect_lte(bo$critical_value, bo$bonferroni_critical_value + 1e-8)
-	# strictly tighter than Bonferroni when K > 1 and effects are correlated
 	expect_lt(bo$critical_value, bo$bonferroni_critical_value)
 })
 

@@ -82,7 +82,6 @@ test_that("gls = FALSE high-dim bootstrap bands run for every family (finite, hi
 		expect_true(all(
 			c("feasibility", "converged", "lambda_node") %in% names(bo)
 		))
-		# studentized sup-t critical value in [pointwise, Bonferroni].
 		expect_gte(bo$critical_value, bo$pointwise_critical_value - 1e-8)
 		expect_lte(bo$critical_value, bo$bonferroni_critical_value + 1e-8)
 	}

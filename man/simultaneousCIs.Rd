@@ -176,9 +176,14 @@ paper's fixed-dim framing no high-dimensional correction is needed.
 The pointwise critical value \code{qnorm(1 - alpha/2)} (per-effect coverage) and
 the Bonferroni-conservative critical value \verb{qnorm(1 - alpha/(2K))} (family-
 wise coverage with no correlation assumption) are returned for side-by-side
-comparison; the simultaneous critical value is always between them when the
-effects are positively correlated (as is typical in difference-in-
+comparison. Under \code{method = "analytic"}, the Gaussian simultaneous critical
+value always lies between them (and is strictly smaller than Bonferroni when
+\code{K > 1} and effects are correlated, as is typical in difference-in-
 differences, where effects share the regression-coefficient variance piece).
+Under \code{method = "bootstrap"}, \verb{$critical_value} is floored at the pointwise
+value but is not capped above at the Gaussian Bonferroni value because
+finite-sample multiplier distributions are non-Gaussian and subject to
+Monte-Carlo error.
 }
 \details{
 \strong{Family resolution and \code{K}.} \code{"event_study"} resolves to one effect per

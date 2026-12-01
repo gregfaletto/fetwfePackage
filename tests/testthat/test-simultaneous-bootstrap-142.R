@@ -1,13 +1,10 @@
 # Tests for the multiplier-bootstrap method of simultaneousCIs() (#142, Phase 1).
 #
-# The bootstrap perturbs the per-unit influence-function matrix F (N x K) instead
-# of computing the analytic mvtnorm::qmvnorm() critical value. Phase 1 covers the
-# regression-channel families (cohort / all_post_treatment / custom), where the
-# cohort-probability variance term is zero. The correctness anchor: F is built so
-# that crossprod(F)/(NT)^2 equals the cluster-robust Sigma, hence on a
-# se_type = "cluster" fit the bootstrap per-effect SEs equal the analytic
-# per-effect SEs to machine precision; and the bootstrap critical value matches
-# the analytic qmvnorm one up to Monte-Carlo error.
+# Covers the regression-channel families (cohort / all_post_treatment / custom),
+# where the cohort-probability variance term is zero. On a se_type = "cluster"
+# fit, the bootstrap per-effect SEs equal the analytic cluster per-effect SEs to
+# machine precision, and the bootstrap critical value agrees asymptotically with
+# the analytic qmvnorm one.
 
 .boot_fit <- function(
 	se_type = "cluster",
@@ -57,7 +54,7 @@ test_that("bootstrap per-effect SEs match the analytic cluster SEs to machine pr
 	expect_equal(.se_from(bo), .se_from(an), tolerance = 1e-9)
 })
 
-test_that("bootstrap critical value matches the analytic qmvnorm one up to Monte-Carlo error", {
+test_that("bootstrap critical value is close to the analytic qmvnorm one on the cluster fixture", {
 	fit <- .boot_fit(se_type = "cluster")
 	for (fam in c("cohort", "all_post_treatment")) {
 		an <- simultaneousCIs(fit, family = fam, method = "analytic")
@@ -72,7 +69,7 @@ test_that("bootstrap critical value matches the analytic qmvnorm one up to Monte
 	}
 })
 
-test_that("bootstrap critical value sits in [pointwise, Bonferroni]", {
+test_that("bootstrap critical value lies between pointwise and Bonferroni on the cluster fixture", {
 	fit <- .boot_fit(se_type = "cluster")
 	bo <- simultaneousCIs(
 		fit,
@@ -83,7 +80,6 @@ test_that("bootstrap critical value sits in [pointwise, Bonferroni]", {
 	)
 	expect_gte(bo$critical_value, bo$pointwise_critical_value - 1e-8)
 	expect_lte(bo$critical_value, bo$bonferroni_critical_value + 1e-8)
-	# strictly tighter than Bonferroni when K > 1 and effects are correlated
 	expect_lt(bo$critical_value, bo$bonferroni_critical_value)
 })
 
@@ -145,7 +141,7 @@ test_that("seed is restored: a seeded bootstrap does not perturb the ambient RNG
 	expect_identical(before, after)
 })
 
-test_that("mammen multipliers also produce an in-range critical value", {
+test_that("mammen multipliers produce a critical value between pointwise and Bonferroni on the cluster fixture", {
 	fit <- .boot_fit(se_type = "cluster")
 	bo <- simultaneousCIs(
 		fit,
