@@ -3,8 +3,7 @@
 # Covers the regression-channel families (cohort / all_post_treatment / custom),
 # where the cohort-probability variance term is zero. On a se_type = "cluster"
 # fit, the bootstrap per-effect SEs equal the analytic cluster per-effect SEs to
-# machine precision, and the bootstrap critical value agrees asymptotically with
-# the analytic qmvnorm one.
+# machine precision.
 
 .boot_fit <- function(
 	se_type = "cluster",
