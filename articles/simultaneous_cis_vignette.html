@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-11-29</h4>
+            <h4 data-toc-skip class="date">2026-12-01</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/simultaneous_cis_vignette.Rmd" class="external-link"><code>vignettes/simultaneous_cis_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>simultaneous_cis_vignette.Rmd</code></div>
@@ -164,9 +164,9 @@ for reference), and <code>$bonferroni_critical_value</code>
 the conservative family-wise upper bound). When effects are positively
 correlated — as they typically are in DiD, because event-study
 coefficients share the regression-coefficient variance piece — the
-simultaneous critical value sits strictly between the pointwise and
-Bonferroni values, giving tighter intervals than Bonferroni while
-preserving family-wise coverage.</p>
+analytic simultaneous critical value lies between the pointwise and
+Bonferroni values, typically giving tighter intervals than Bonferroni
+while preserving family-wise coverage.</p>
 <p>The four available family options are <code>"event_study"</code> (one
 effect per post-treatment event time), <code>"cohort"</code> (one effect
 per treated cohort), <code>"all_post_treatment"</code> (one effect per
@@ -206,21 +206,37 @@ whereas a multiplier bootstrap is stochastic and resampling-based.</p>
 <h3 id="the-multiplier-bootstrap-method-method-bootstrap">The multiplier-bootstrap method:
 <code>method = "bootstrap"</code><a class="anchor" aria-label="anchor" href="#the-multiplier-bootstrap-method-method-bootstrap"></a>
 </h3>
-<p><code>simultaneousCIs(..., method = "bootstrap")</code> computes the
-same sup-t critical value by the CCK (2013) multiplier bootstrap
-directly — the procedure <code>did</code> uses. It perturbs the per-unit
+<p><code>simultaneousCIs(..., method = "bootstrap")</code> computes a
+multiplier-bootstrap sup-t critical value directly following CCK (2013)
+— the procedure <code>did</code> uses. It perturbs the per-unit
 influence functions
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mover><mi>f</mi><mo accent="true">̂</mo></mover><mi>i</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><annotation encoding="application/x-tex">\hat f_i^{(k)}</annotation></semantics></math>
 with random multipliers
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ξ</mi><mi>i</mi></msub><annotation encoding="application/x-tex">\xi_i</annotation></semantics></math>
-(<code>multiplier = "rademacher"</code> or <code>"mammen"</code>), forms
+(<code>multiplier = "rademacher"</code>, <code>"mammen"</code>, or
+<code>"webb"</code>), forms
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>b</mi><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo>=</mo><msub><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mi>k</mi></msub><mo stretchy="false" form="prefix">|</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>ξ</mi><mi>i</mi></msub><msubsup><mover><mi>f</mi><mo accent="true">̂</mo></mover><mi>i</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo stretchy="false" form="prefix">|</mo><mi>/</mi><msub><mover><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">d</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">T^{(b)} = \max_k |\frac{1}{N}\sum_i \xi_i \hat f_i^{(k)}| / \widehat{\mathrm{sd}}_k</annotation></semantics></math>
 over
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>
 replicates, and takes the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(1-\alpha)</annotation></semantics></math>
-quantile. The analytic and bootstrap critical values agree up to
-Monte-Carlo error:</p>
+quantile. Asymptotically (as both
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>
+grow), the analytic and bootstrap critical values agree under
+fixed-dimensional Gaussianity. In finite samples they can differ even at
+large
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>:
+discrete multipliers over the empirical per-unit influence functions
+have non-Gaussian finite-sample tails (for example, bounded Rademacher
+weights are lighter-tailed than Gaussian, pulling the quantile slightly
+below the Gaussian <code>qmvnorm</code> value when per-effect effective
+sample sizes are modest), a non-<code>cluster</code> fit such as
+<code>res_default</code> uses model-based correlation analytically
+versus cluster-robust correlation in the bootstrap, and
+finite-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>
+draws carry Monte-Carlo variability:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sci_boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simultaneousCIs.html">simultaneousCIs</a></span><span class="op">(</span><span class="va">res_default</span>, family <span class="op">=</span> <span class="st">"all_post_treatment"</span>,</span>
 <span>                            method <span class="op">=</span> <span class="st">"bootstrap"</span>, B <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -272,8 +288,14 @@ Step 5), so their variances add with no cross-term — which is exactly
 why the multipliers are drawn independently. On a
 <code>se_type = "cluster"</code> fit the event-study bootstrap
 per-effect standard errors equal the analytic ones to machine precision,
-and the critical value matches the analytic <code>qmvnorm</code> one up
-to Monte-Carlo error:</p>
+while the analytic and bootstrap critical values agree asymptotically
+and differ in finite samples for the same reasons noted above, plus an
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mi>/</mi><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(1/N)</annotation></semantics></math><code>cadjust</code> weighting difference between
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\Sigma_1</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\Sigma_2</annotation></semantics></math>
+(the chunk below runs on the non-<code>cluster</code> fit
+<code>res_default</code>):</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">es_boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simultaneousCIs.html">simultaneousCIs</a></span><span class="op">(</span><span class="va">res_default</span>, family <span class="op">=</span> <span class="st">"event_study"</span>,</span>
 <span>                           method <span class="op">=</span> <span class="st">"bootstrap"</span>, B <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>

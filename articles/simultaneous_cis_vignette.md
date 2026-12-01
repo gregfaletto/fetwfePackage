@@ -102,9 +102,9 @@ reference), and `$bonferroni_critical_value` ($`z_{1-\alpha/(2K)}`$, the
 conservative family-wise upper bound). When effects are positively
 correlated — as they typically are in DiD, because event-study
 coefficients share the regression-coefficient variance piece — the
-simultaneous critical value sits strictly between the pointwise and
-Bonferroni values, giving tighter intervals than Bonferroni while
-preserving family-wise coverage.
+analytic simultaneous critical value lies between the pointwise and
+Bonferroni values, typically giving tighter intervals than Bonferroni
+while preserving family-wise coverage.
 
 The four available family options are `"event_study"` (one effect per
 post-treatment event time), `"cohort"` (one effect per treated cohort),
@@ -145,14 +145,23 @@ stochastic and resampling-based.
 
 ### The multiplier-bootstrap method: `method = "bootstrap"`
 
-`simultaneousCIs(..., method = "bootstrap")` computes the same sup-t
-critical value by the CCK (2013) multiplier bootstrap directly — the
-procedure `did` uses. It perturbs the per-unit influence functions
+`simultaneousCIs(..., method = "bootstrap")` computes a
+multiplier-bootstrap sup-t critical value directly following CCK (2013)
+— the procedure `did` uses. It perturbs the per-unit influence functions
 $`\hat f_i^{(k)}`$ with random multipliers $`\xi_i`$
-(`multiplier = "rademacher"` or `"mammen"`), forms
+(`multiplier = "rademacher"`, `"mammen"`, or `"webb"`), forms
 $`T^{(b)} = \max_k |\frac{1}{N}\sum_i \xi_i \hat f_i^{(k)}| / \widehat{\mathrm{sd}}_k`$
-over $`B`$ replicates, and takes the $`(1-\alpha)`$ quantile. The
-analytic and bootstrap critical values agree up to Monte-Carlo error:
+over $`B`$ replicates, and takes the $`(1-\alpha)`$ quantile.
+Asymptotically (as both $`N`$ and $`B`$ grow), the analytic and
+bootstrap critical values agree under fixed-dimensional Gaussianity. In
+finite samples they can differ even at large $`B`$: discrete multipliers
+over the empirical per-unit influence functions have non-Gaussian
+finite-sample tails (for example, bounded Rademacher weights are
+lighter-tailed than Gaussian, pulling the quantile slightly below the
+Gaussian `qmvnorm` value when per-effect effective sample sizes are
+modest), a non-`cluster` fit such as `res_default` uses model-based
+correlation analytically versus cluster-robust correlation in the
+bootstrap, and finite-$`B`$ draws carry Monte-Carlo variability:
 
 ``` r
 
@@ -196,8 +205,11 @@ The two channels are asymptotically uncorrelated (paper Theorem C.1,
 Step 5), so their variances add with no cross-term — which is exactly
 why the multipliers are drawn independently. On a `se_type = "cluster"`
 fit the event-study bootstrap per-effect standard errors equal the
-analytic ones to machine precision, and the critical value matches the
-analytic `qmvnorm` one up to Monte-Carlo error:
+analytic ones to machine precision, while the analytic and bootstrap
+critical values agree asymptotically and differ in finite samples for
+the same reasons noted above, plus an $`O(1/N)`$`cadjust` weighting
+difference between $`\Sigma_1`$ and $`\Sigma_2`$ (the chunk below runs
+on the non-`cluster` fit `res_default`):
 
 ``` r
 

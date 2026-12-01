@@ -12,9 +12,14 @@ paper's fixed-dim framing no high-dimensional correction is needed.
 The pointwise critical value qnorm(1 - alpha/2) (per-effect coverage) and
 the Bonferroni-conservative critical value qnorm(1 - alpha/(2K)) (family-
 wise coverage with no correlation assumption) are returned for side-by-side
-comparison; the simultaneous critical value is always between them when the
-effects are positively correlated (as is typical in difference-in-
-differences, where effects share the regression-coefficient variance piece)."><meta property="og:description" content="Computes simultaneous (family-wise) confidence intervals for a user-
+comparison. Under method = &quot;analytic&quot;, the simultaneous critical value
+always lies between them (typically smaller than Bonferroni when K &amp;gt; 1 and
+effects are correlated, as in difference-in-differences, where effects share
+the regression-coefficient variance piece).
+Under method = &quot;bootstrap&quot;, $critical_value is floored at the pointwise
+value but is not capped above at the Gaussian Bonferroni value because
+finite-sample multiplier distributions are non-Gaussian and subject to
+Monte-Carlo error."><meta property="og:description" content="Computes simultaneous (family-wise) confidence intervals for a user-
 specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value c_{1 - alpha}
 is the (1 - alpha) quantile of max_k |Z_k| where Z follows a
@@ -27,9 +32,14 @@ paper's fixed-dim framing no high-dimensional correction is needed.
 The pointwise critical value qnorm(1 - alpha/2) (per-effect coverage) and
 the Bonferroni-conservative critical value qnorm(1 - alpha/(2K)) (family-
 wise coverage with no correlation assumption) are returned for side-by-side
-comparison; the simultaneous critical value is always between them when the
-effects are positively correlated (as is typical in difference-in-
-differences, where effects share the regression-coefficient variance piece)."></head><body>
+comparison. Under method = &quot;analytic&quot;, the simultaneous critical value
+always lies between them (typically smaller than Bonferroni when K &amp;gt; 1 and
+effects are correlated, as in difference-in-differences, where effects share
+the regression-coefficient variance piece).
+Under method = &quot;bootstrap&quot;, $critical_value is floored at the pointwise
+value but is not capped above at the Gaussian Bonferroni value because
+finite-sample multiplier distributions are non-Gaussian and subject to
+Monte-Carlo error."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -80,9 +90,14 @@ paper's fixed-dim framing no high-dimensional correction is needed.</p>
 <p>The pointwise critical value <code>qnorm(1 - alpha/2)</code> (per-effect coverage) and
 the Bonferroni-conservative critical value <code>qnorm(1 - alpha/(2K))</code> (family-
 wise coverage with no correlation assumption) are returned for side-by-side
-comparison; the simultaneous critical value is always between them when the
-effects are positively correlated (as is typical in difference-in-
-differences, where effects share the regression-coefficient variance piece).</p>
+comparison. Under <code>method = "analytic"</code>, the simultaneous critical value
+always lies between them (typically smaller than Bonferroni when <code>K &gt; 1</code> and
+effects are correlated, as in difference-in-differences, where effects share
+the regression-coefficient variance piece).
+Under <code>method = "bootstrap"</code>, <code>$critical_value</code> is floored at the pointwise
+value but is not capped above at the Gaussian Bonferroni value because
+finite-sample multiplier distributions are non-Gaussian and subject to
+Monte-Carlo error.</p>
     </div>
 
     <div class="section level2">
