@@ -581,6 +581,7 @@
   alphabetically. Previously, for panels whose adoption times cross a digit-width
   boundary, cohorts `2, 3, ..., 10, 11` rendered in string order
   (`10, 11, 2, ...`). (#396)
+
 ## Version 1.56.12
 
 ### Bug fixes
