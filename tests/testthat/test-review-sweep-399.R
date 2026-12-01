@@ -7,7 +7,7 @@
 #          (e.g. `group_B`), not the leaked `model.matrix` term label
 #          (`group_pdata[[v]]B`).
 # Item 12: the targeted-sparsity degeneracy guards compare against a
-#          scale-relative tolerance, so a floating-point-cancelling DGP is
+#          scale-relative tolerance, so a floating-point-canceling DGP is
 #          rejected while a legitimately small (but nonzero-variance) one is not.
 
 # ---- Item 11: processFactors clean dummy names -------------------------------

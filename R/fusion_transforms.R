@@ -1,6 +1,6 @@
 # Fusion-transform matrix generators used by FETWFE: forward / backward
 # transforms applied to the treatment-effect block, their inverses, and
-# the full-coefficient analogues used during post-selection
+# the full-coefficient analogs used during post-selection
 # untransformation. Moved from R/fetwfe_core.R (and one helper from
 # R/core_funcs.R) in 1.9.25.
 
@@ -282,7 +282,7 @@ transformXintImproved <- function(
 #' | covariate x treatment | same two-way helper per feature (interleaved, level-major) | \((D^{(2)}(\mathcal G))^{-1}\otimes I_d\) |
 #'
 #' @param beta_hat_mod Numeric vector (length \eqn{p}).
-#'   Estimated coefficients returned by a penalised fit on the transformed
+#'   Estimated coefficients returned by a penalized fit on the transformed
 #'   design matrix.
 #' @param T Integer. Total time periods.
 #' @param G Integer. Number of treated cohorts.
@@ -329,7 +329,7 @@ transformXintImproved <- function(
 #' num_treats <- getNumTreats(G, T)
 #' p <- G + (T-1) + d + d*G + d*(T-1) + num_treats + d*num_treats
 #'
-#' ## pretend we ran a penalised regression in the transformed space
+#' ## pretend we ran a penalized regression in the transformed space
 #' beta_hat_mod <- rnorm(p)
 #'
 #' ## back-transform:
@@ -1028,7 +1028,7 @@ genInvEventStudyFusionTransformMat <- function(n_vars, first_inds, G) {
 #' coefficient scale \(\beta\), and is also used to multiply \(Z\) on the right
 #' to transform the features into a transformed feature space:
 #' \deqn{\beta \;=\;D_N^{-1}\,\theta.}
-#' The block layout follows the factorisation proved in the
+#' The block layout follows the factorization proved in the
 #' paper -- repeated here using the helper generators already available in the
 #' package.
 #'

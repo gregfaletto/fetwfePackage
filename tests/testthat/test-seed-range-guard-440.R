@@ -196,7 +196,7 @@ test_that("Group D: .validate_boot_args() range-checks `seed`", {
 		"integer.max",
 		fixed = TRUE
 	)
-	# Both flavours of the message prefix are witnessed.
+	# Both flavors of the message prefix are witnessed.
 	expect_error(
 		fetwfe:::.validate_boot_args(100, 3e9, "debiasedATT"),
 		"debiasedATT()",

@@ -1,4 +1,4 @@
-# Regression test for #166: idCohorts() now uses a vectorised
+# Regression test for #166: idCohorts() now uses a vectorized
 # (sort-once + reshape-to-T-by-N) strategy instead of the per-unit
 # O(N^2 * T) row-filter loop. The existing test-idcohorts-collect-
 # violations.R covers error-message wording and lex-ordering; this
@@ -146,11 +146,11 @@ test_that("idCohorts reports unbalanced + duplicate-time + absorbing violations 
 })
 
 # ------------------------------------------------------------------------------
-# Performance smoke test: vectorised idCohorts on a large balanced panel
+# Performance smoke test: vectorized idCohorts on a large balanced panel
 # completes under a generous wall-clock budget. Skip on CRAN.
 # ------------------------------------------------------------------------------
 
-test_that("idCohorts vectorised path scales to N=2000 in under 1 second", {
+test_that("idCohorts vectorized path scales to N=2000 in under 1 second", {
 	skip_on_cran()
 	N <- 2000L
 	T <- 5L

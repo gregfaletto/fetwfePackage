@@ -173,9 +173,9 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'   `withCallingHandlers()` rather than `tryCatch()`: the handler must muffle
 #'   the warning and let the call *continue*, returning the same data frame a
 #'   direct call returns. The condition object is **the same one** the worker
-#'   signalled -- `.fit_band_for_family()` captures it (`pending <<- w`) and
+#'   signaled -- `.fit_band_for_family()` captures it (`pending <<- w`) and
 #'   re-raises that identical object (`warning(pending)`); measured,
-#'   `identical()` on the two is `TRUE`. What differs is the signalling *event*:
+#'   `identical()` on the two is `TRUE`. What differs is the signaling *event*:
 #'   the worker's signal is muffled inside that helper's `suppressMessages()` /
 #'   `tryCatch(error = )` region, and the re-raise happens after the region ends
 #'   -- see that helper's `@details` for why. So the signal this handler sees has

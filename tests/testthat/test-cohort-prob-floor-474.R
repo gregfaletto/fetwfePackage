@@ -64,7 +64,7 @@ library(fetwfe)
 # `test-matrix-floor-conditions-470.R`'s two rules unchanged:
 #
 #   1. `fixed = TRUE` on every one. The message template contains `(`, `)`,
-#      `.` and `-`; used as a regex a parenthesised literal matches text with
+#      `.` and `-`; used as a regex a parenthesized literal matches text with
 #      the parentheses stripped.
 #   2. Every site label is ANCHORED with its closing quote --
 #      `site 'getSecondVarTermOLS/att_var_2'`, never the bare label. There is

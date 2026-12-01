@@ -40,7 +40,7 @@ NULL
 }
 
 # Render the "Cohort effects:" block shared by print.FETWFE_tes and
-# print.summary.FETWFE_tes (#270). Cohorts are labelled by adoption time via
+# print.summary.FETWFE_tes (#270). Cohorts are labeled by adoption time via
 # .resolve_tes_cohort_times().
 #' @keywords internal
 #' @noRd

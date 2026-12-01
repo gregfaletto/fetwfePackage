@@ -247,12 +247,12 @@ test_that(".floor_cluster_quad respects custom thresholds", {
 # `.floor_cluster_quad_diag()` (matrix in / matrix out) and
 # `.floor_variance_diag()` (vector in / vector out) over the shared
 # `.floor_psd_diag_core()`. They mirror the scalar block above, plus the three
-# properties the scalar helper has no analogue for: ONE aggregated condition
+# properties the scalar helper has no analog for: ONE aggregated condition
 # per call however many entries offend, untouched off-diagonals, and a classed
 # condition on both tiers.
 #
 # Every message assertion here is `fixed = TRUE`. The rendered messages carry
-# `(`, `)`, `.` and `-`, and a parenthesised literal used as a REGEX matches
+# `(`, `)`, `.` and `-`, and a parenthesized literal used as a REGEX matches
 # text with the parentheses stripped out entirely, while an unbalanced one is a
 # hard `invalid regular expression` error. `expect_error()` / `expect_warning()`
 # pass the pattern to `grepl()` under edition 2, so both reach the assertion.
@@ -654,7 +654,7 @@ test_that(".floor_psd_diag_core respects custom thresholds", {
 # Derived rather than hardcoded because the family's members do not agree on
 # it: `.floor_cluster_quad()`'s is `q` and `.floor_cluster_quad_diag()`'s is
 # `M`. A hardcoded `"q"` made `.floor_cluster_quad_diag(M = form, site = "x")`
-# -- behaviour-identical to the positional spelling -- read as having no
+# -- behavior-identical to the positional spelling -- read as having no
 # argument at all, turning A8 red on correct code (#470).
 .clf_floor_first_formal <- function(floor_call) {
 	nm <- .clf_callee_name(floor_call)
@@ -680,7 +680,7 @@ test_that(".floor_psd_diag_core respects custom thresholds", {
 # matches it: the first formal named EXPLICITLY wins wherever it sits in source
 # order, otherwise the first positional argument. Reading `call[[2]]` instead
 # would reject `.floor_cluster_quad(site = "x", q = form)`, which is
-# behaviour-identical.
+# behavior-identical.
 .clf_floor_q_arg <- function(floor_call) {
 	args <- as.list(floor_call)[-1]
 	if (length(args) == 0L) {
