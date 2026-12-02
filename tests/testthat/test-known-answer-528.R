@@ -98,7 +98,8 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() with supplied varian
 		em_e <- as.data.frame(etwfe::emfx(e_pkg, type = "event"))
 		idx_e <- match(es$event_time, em_e$event)
 		expect_false(anyNA(idx_e))
-		expect_length(idx_e, nrow(es))
+		expect_equal(nrow(es), T_ - 1L)
+		expect_equal(nrow(es), nrow(em_e))
 		expect_equal(
 			as.numeric(es$estimate),
 			as.numeric(em_e$estimate[idx_e]),
@@ -194,7 +195,8 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() under default REML v
 		em_e <- as.data.frame(etwfe::emfx(e_pkg, type = "event"))
 		idx_e <- match(es$event_time, em_e$event)
 		expect_false(anyNA(idx_e))
-		expect_length(idx_e, nrow(es))
+		expect_equal(nrow(es), T_ - 1L)
+		expect_equal(nrow(es), nrow(em_e))
 		expect_equal(
 			as.numeric(es$estimate),
 			as.numeric(em_e$estimate[idx_e]),
