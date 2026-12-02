@@ -388,9 +388,9 @@ the `selected` flag on `catt_df` an **implicit hypothesis test** of
 $`H_0: \tau_{\text{ATT}}(g) = 0`$, for free, with no extra computation.
 The mapping is:
 
-- `selected = TRUE` (estimate $`\neq 0`$) is the asymptotic analogue of
+- `selected = TRUE` (estimate $`\neq 0`$) is the asymptotic analog of
   **reject $`H_0`$**: the effect is nonzero.
-- `selected = FALSE` (estimate exactly $`0`$) is the asymptotic analogue
+- `selected = FALSE` (estimate exactly $`0`$) is the asymptotic analog
   of **fail to reject $`H_0`$** — and, under Theorem 6.2, it is the
   *stronger* statement that the truth is zero with probability tending
   to one.

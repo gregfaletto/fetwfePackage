@@ -682,12 +682,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0590534210205078
+#> 0.0470452308654785
 #> Time to get sqrt inverse matrix:
-#> 0.000276565551757812
+#> 0.000219821929931641
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.0899755954742432
+#> 0.0758640766143799
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

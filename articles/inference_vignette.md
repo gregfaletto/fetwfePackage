@@ -318,7 +318,7 @@ theory is:
 
 These extensions are mechanically routine but conceptually non-trivial,
 and they are explicitly outside the package’s current scope. Until they
-land, `se_type = "cluster"` is exposed as an opt-in, clearly-labelled
+land, `se_type = "cluster"` is exposed as an opt-in, clearly-labeled
 experimental feature.
 
 **Recommendation.** Until the theory lands, treat `se_type = "cluster"`
