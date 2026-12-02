@@ -22,6 +22,57 @@
 	df
 }
 
+# Forward cohort-fusion differences theta = D^{(2)} beta (Lemma E.1).
+.ka528_cohort_difference <- function(beta, first_inds, n_k, G) {
+	theta <- numeric(length(beta))
+	theta[first_inds[1L]] <- beta[first_inds[1L]]
+	if (n_k[1L] >= 2L) {
+		for (e in seq_len(n_k[1L] - 1L)) {
+			idx <- first_inds[1L] + e
+			theta[idx] <- beta[idx] - beta[idx - 1L]
+		}
+	}
+	if (G >= 2L) {
+		for (k in 2:G) {
+			theta[first_inds[k]] <- beta[first_inds[k]] -
+				beta[first_inds[k - 1L]]
+			if (n_k[k] >= 2L) {
+				for (e in seq_len(n_k[k] - 1L)) {
+					idx <- first_inds[k] + e
+					theta[idx] <- beta[idx] - beta[idx - 1L]
+				}
+			}
+		}
+	}
+	theta
+}
+
+# Muffle only did::att_gt()'s expected T = 2 Wald pre-test warning.
+.ka528_did_att_gt <- function(df) {
+	withCallingHandlers(
+		did::att_gt(
+			yname = "y",
+			tname = "time",
+			idname = "unit_id",
+			gname = "g",
+			data = df,
+			control_group = "nevertreated",
+			bstrap = FALSE
+		),
+		warning = function(w) {
+			if (
+				grepl(
+					"No pre-treatment periods available",
+					conditionMessage(w),
+					fixed = TRUE
+				)
+			) {
+				invokeRestart("muffleWarning")
+			}
+		}
+	)
+}
+
 test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() with supplied variances", {
 	skip_if_not_installed("etwfe")
 
@@ -71,6 +122,7 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() with supplied varian
 			tvar = time,
 			gvar = g,
 			data = df,
+			cgroup = "notyet",
 			vcov = ~unit,
 			nthreads = 1
 		)
@@ -87,7 +139,6 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() with supplied varian
 		expect_length(cohorts, G)
 		idx_g <- match(cohorts, em_g$g)
 		expect_false(anyNA(idx_g))
-		expect_length(idx_g, G)
 		expect_equal(
 			as.numeric(e_fit$catt_hats),
 			as.numeric(em_g$estimate[idx_g]),
@@ -121,7 +172,7 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() with supplied varian
 
 test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() under default REML variances", {
 	skip_if_not_installed("etwfe")
-	# Default REML variance estimation calls lme4::lmer().
+	# Default REML path via lme4::lmer() (exercises default call, not REML SEs).
 	skip_if_not_installed("lme4")
 
 	G <- 3L
@@ -168,6 +219,7 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() under default REML v
 			tvar = time,
 			gvar = g,
 			data = df,
+			cgroup = "notyet",
 			vcov = ~unit,
 			nthreads = 1
 		)
@@ -184,7 +236,6 @@ test_that("etwfe() matches etwfe::etwfe() and etwfe::emfx() under default REML v
 		expect_length(cohorts, G)
 		idx_g <- match(cohorts, em_g$g)
 		expect_false(anyNA(idx_g))
-		expect_length(idx_g, G)
 		expect_equal(
 			as.numeric(e_fit$catt_hats),
 			as.numeric(em_g$estimate[idx_g]),
@@ -478,19 +529,7 @@ test_that("etwfe() at G = 1, T = 2 matches did::att_gt() with supplied variances
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5
 	)
-	# did::att_gt() warns at T = 2 because no pre-treatment period exists for
-	# its Wald pre-test.
-	did_res <- suppressWarnings(
-		did::att_gt(
-			yname = "y",
-			tname = "time",
-			idname = "unit_id",
-			gname = "g",
-			data = df,
-			control_group = "nevertreated",
-			bstrap = FALSE
-		)
-	)
+	did_res <- .ka528_did_att_gt(df)
 
 	expect_length(did_res$att, 1L)
 	expect_length(e_fit$catt_hats, 1L)
@@ -539,17 +578,7 @@ test_that("etwfe() at G = 1, T = 2 matches did::att_gt() under default REML vari
 		treatment = "treatment",
 		response = "y"
 	)
-	did_res <- suppressWarnings(
-		did::att_gt(
-			yname = "y",
-			tname = "time",
-			idname = "unit_id",
-			gname = "g",
-			data = df,
-			control_group = "nevertreated",
-			bstrap = FALSE
-		)
-	)
+	did_res <- .ka528_did_att_gt(df)
 
 	expect_length(did_res$att, 1L)
 	expect_length(e_fit$catt_hats, 1L)
@@ -567,12 +596,15 @@ test_that("etwfe() at G = 1, T = 2 matches did::att_gt() under default REML vari
 	expect_true(is.finite(did_res$se) && did_res$se > 0)
 })
 
-test_that("algebraic no-fusion OLS on X_mod reproduces etwfe() across d and fusion structures", {
+test_that("algebraic no-fusion GLS on X_mod reproduces etwfe() and matches forward differences", {
 	# The gBridge(lambda -> 0) solver limit is tracked separately in #525.
 	G <- 3L
 	T_ <- 5L
 	N <- 120L
-	nt <- fetwfe:::getNumTreats(G = G, T = T_)
+	setup <- .es_setup(G = G, T = T_)
+	nt <- setup$num_treats
+	first_inds <- setup$first_inds
+	n_k <- setup$n_k
 
 	for (d_val in c(0L, 2L)) {
 		coefs <- genCoefs(
@@ -605,6 +637,13 @@ test_that("algebraic no-fusion OLS on X_mod reproduces etwfe() across d and fusi
 			sig_eps_c_sq = 0.5
 		)
 		p <- fetwfe:::getP(G = G, T = T_, d = d_val, num_treats = nt)
+		treat_inds <- fetwfe:::getTreatInds(
+			G = G,
+			T = T_,
+			d = d_val,
+			num_treats = nt
+		)
+		beta_treat <- as.numeric(e_fit$beta_hat[treat_inds])
 
 		for (fs in c("cohort", "event_study")) {
 			X_mod <- fetwfe:::transformXintImproved(
@@ -622,6 +661,17 @@ test_that("algebraic no-fusion OLS on X_mod reproduces etwfe() across d and fusi
 			expect_length(theta_ols, p)
 			expect_false(anyNA(theta_ols))
 			expect_gt(max(abs(theta_ols - as.numeric(e_fit$beta_hat))), 0.1)
+
+			expected_theta_treat <- if (fs == "cohort") {
+				.ka528_cohort_difference(beta_treat, first_inds, n_k, G)
+			} else {
+				.es_difference(beta_treat, first_inds, n_k, G)
+			}
+			expect_equal(
+				theta_ols[treat_inds],
+				expected_theta_treat,
+				tolerance = 1e-10
+			)
 
 			beta_rec <- fetwfe:::untransformCoefImproved(
 				theta_ols,
@@ -679,6 +729,7 @@ test_that("algebraic full-fusion anchor subspace reduces to pooled 3-regressor O
 	)
 	df0 <- .ka528_prepare_panel(sim0$pdata)
 
+	# sig_eps_c_sq = 0 matches OLS on the 3-regressor anchor model (GLS differs).
 	e_fit <- etwfe(
 		pdata = df0,
 		time_var = "time",
@@ -869,23 +920,26 @@ test_that("fetwfe() shrinks to exact zero at large lambda and recovers anchor fu
 	)
 	df0 <- .ka528_prepare_panel(sim0$pdata)
 
-	f_big <- fetwfe(
-		pdata = df0,
-		time_var = "time",
-		unit_var = "unit",
-		treatment = "treatment",
-		response = "y",
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0,
-		lambda.max = 1e6,
-		lambda.min = 0.5,
-		nlambda = 2,
-		lambda_selection = "bic"
-	)
-	expect_identical(f_big$att_hat, 0)
-	expect_identical(as.integer(f_big$p), as.integer(p))
-	expect_identical(as.numeric(f_big$beta_hat), rep(0, p))
-	expect_identical(f_big$catt_df$selected, rep(FALSE, G))
+	for (fs in c("cohort", "event_study")) {
+		f_big <- fetwfe(
+			pdata = df0,
+			time_var = "time",
+			unit_var = "unit",
+			treatment = "treatment",
+			response = "y",
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0,
+			lambda.max = 1e6,
+			lambda.min = 0.5,
+			nlambda = 2,
+			lambda_selection = "bic",
+			fusion_structure = fs
+		)
+		expect_identical(f_big$att_hat, 0)
+		expect_identical(as.integer(f_big$p), as.integer(p))
+		expect_identical(as.numeric(f_big$beta_hat), rep(0, p))
+		expect_identical(f_big$catt_df$selected, rep(FALSE, G))
+	}
 
 	df_hom <- df0
 	set.seed(52857L)
