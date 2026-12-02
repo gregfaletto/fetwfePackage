@@ -118,7 +118,7 @@
 			call. = FALSE
 		)
 	}
-	# Keeps the friendly `fn_name`-flavoured front door for the bootstrap path,
+	# Keeps the friendly `fn_name`-flavored front door for the bootstrap path,
 	# rather than falling through to `.apply_seed()`'s generic wording several
 	# frames later. (#440)
 	if (!is.null(seed) && .exceeds_integer_max(seed)) {
@@ -173,7 +173,7 @@
 			# Carry the original message: this handler catches EVERY error from
 			# the loop, not only rank deficiency (a `Psi_full` whose row count
 			# does not match the selected support raises "'b' (m x 1) must be
-			# compatible with 'a' (p x p)"), and relabelling that as a rank
+			# compatible with 'a' (p x p)"), and relabeling that as a rank
 			# problem would misdirect the diagnosis. (Note: a NON-FINITE entry in
 			# `Psi_full` does NOT error here -- `solve()` propagates NA/NaN
 			# silently -- so it is not an example of this, #403 review round 4.)

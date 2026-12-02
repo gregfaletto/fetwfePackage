@@ -1,11 +1,11 @@
 # Regression tests for #165 / hardened in #178: the GLS whitening step in
 # `.estimate_variance_and_gls()` (R/gls_machinery.R) uses the block-apply
 # identity (I_N kron A) %*% vec_{T,N}(M) = vec_{T,N}(A %*% M) instead of
-# materialising the (N*T) x (N*T) Kronecker matrix.
+# materializing the (N*T) x (N*T) Kronecker matrix.
 #
 # Block 1 (sanity prologue): the algebraic identity `(I_N kron A) %*% vec(M)
 # = vec(A %*% M)` holds for a small numeric fixture. Documents the math the
-# optimisation relies on; this assertion is necessary but not sufficient.
+# optimization relies on; this assertion is necessary but not sufficient.
 #
 # Block 2: directly call `fetwfe:::.estimate_variance_and_gls()`
 # and assert its `y_gls` / `X_gls` match an explicit-Kronecker reference

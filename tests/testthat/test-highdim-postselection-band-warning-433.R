@@ -31,7 +31,7 @@
 # COUNTS ARE COUNTED, NOT MATCHED. This suite runs testthat edition 2
 # (`DESCRIPTION` carries no `Config/testthat/edition`), under which
 # `expect_warning(expr, pattern)` PASSES when a second, unmatched warning is
-# also signalled -- measured. So "exactly one warning" uses
+# also signaled -- measured. So "exactly one warning" uses
 # `capture_warnings()` + `expect_length()`, and "exactly once in the rendered
 # output" uses `sum(grepl(..., fixed = TRUE))`, never `expect_match()`.
 

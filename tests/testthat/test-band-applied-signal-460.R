@@ -1,7 +1,7 @@
 library(testthat)
 library(fetwfe)
 
-# Issue #460: `print()` and `summary()` labelled BOTH preview blocks from
+# Issue #460: `print()` and `summary()` labeled BOTH preview blocks from
 # `x$ci_type`, which records what the user ASKED FOR rather than what was
 # APPLIED -- so a fit whose band came back `NULL` rendered
 # `[simultaneous 95% CI]` over bounds that are not a simultaneous band.
@@ -274,7 +274,7 @@ test_that("ci_type = 'pointwise' sets neither signal and labels both headers (#4
 #
 #    The disagreement assertion is load-bearing: this block and block 9 -- the
 #    unmocked demonstration -- are the two that redden when the event-study
-#    header is labelled from `x$catt_band_applied` instead of the attribute.
+#    header is labeled from `x$catt_band_applied` instead of the attribute.
 # ------------------------------------------------------------------------------
 test_that("a calc_ses fit whose cohort band failed labels only that header pointwise (#460)", {
 	skip_if_not_installed("lme4")

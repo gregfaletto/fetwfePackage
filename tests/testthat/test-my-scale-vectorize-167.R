@@ -1,5 +1,5 @@
 # Regression test for #167: `my_scale()` was rewritten to use
-# vectorised colMeans / colSums / broadcasting instead of
+# vectorized colMeans / colSums / broadcasting instead of
 # `apply(x, 2, sd)` and `sweep(...)`. Algebraically identical; the
 # floating-point reorder gives differences at the ~1e-15 level on
 # realistic inputs (verified pre-merge via a manual parity run).
@@ -58,7 +58,7 @@ test_that("my_scale handles zero-variance columns by setting scale to 1", {
 	expect_equal(attr(out, "scaled:center")[3L], 3.5, tolerance = 1e-12)
 	expect_equal(attr(out, "scaled:scale")[3L], 1, tolerance = 1e-12)
 	expect_true(all(out[, 3L] == 0))
-	# The other columns are still standardised.
+	# The other columns are still standardized.
 	expect_equal(
 		unname(colMeans(out[, -3L])),
 		rep(0, 4L),

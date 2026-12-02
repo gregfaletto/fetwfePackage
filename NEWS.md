@@ -1,6 +1,4 @@
-# NEWS
-
-## fetwfe (development version)
+## Version 1.56.18.9000
 
 ### Breaking changes
 
@@ -246,7 +244,7 @@
 
 - `print()` and `summary()` no longer label a confidence-interval preview
   `simultaneous` when no simultaneous band was applied (#460). Both preview
-  headers were labelled from the fit's `ci_type` slot, which records the
+  headers were labeled from the fit's `ci_type` slot, which records the
   argument the user passed and not what the band construction actually
   produced, so a fit whose band came back `NULL` --- including one whose
   reported bounds are all `NA` --- announced a family-wise coverage guarantee
@@ -254,7 +252,7 @@
   logical slot `catt_band_applied`, recording whether the fit-time
   cohort-family band was written into `catt_df`, and the data frame
   `eventStudy()` returns carries the logical attribute
-  `attr(., "band_applied")` for its own family; each preview header is labelled
+  `attr(., "band_applied")` for its own family; each preview header is labeled
   from the signal belonging to the family it describes. The two are separate
   because the two bands are built from different contrast matrices over the
   same covariance and fail independently. **One visible consequence beyond the
@@ -583,6 +581,7 @@
   alphabetically. Previously, for panels whose adoption times cross a digit-width
   boundary, cohorts `2, 3, ..., 10, 11` rendered in string order
   (`10, 11, 2, ...`). (#396)
+
 ## Version 1.56.12
 
 ### Bug fixes
@@ -968,7 +967,7 @@
   which under scattered offsets both mis-weight and overrun the treatment-effect
   index, so the band cross-validated a different penalty constant than
   `debiasedATT()` — silently breaking the documented "one `lambda_c` for the point
-  estimate and the band" guarantee (the band center no longer equalled
+  estimate and the band" guarantee (the band center no longer equaled
   `debiasedATT()$att`). It now uses the offset-resolved sizes
   `diff(c(first_inds, num_treats + 1L))`, matching `debiasedATT()`. Consecutive
   adoption (the common case) and the default `lambda_c = 1.0` are byte-identical;
@@ -1997,13 +1996,14 @@
     `getFirstIndsFromOffsets(cohort_offsets_int, T)` (in
     `R/utility.R`) parallels `getFirstInds(R, T)` but accepts an
     arbitrary strictly-increasing vector of cohort offsets. The
-    helper formula `first_inds[r] = 1 + sum_{k < r} (T - offsets[k]
-    + 1)` reduces to the existing `1 + (r - 1) * (2 * T - r) / 2`
+    helper formula
+    `first_inds[r] = 1 + sum_{k < r} (T - offsets[k] + 1)`
+    reduces to the existing `1 + (r - 1) * (2 * T - r) / 2`
     when `offsets = c(2, 3, ..., R + 1)`. `eventStudy()` derives the
     actual offsets from `names(x$cohort_probs)` (treatment-start
     years) and `x$internal$first_year` (a new internal slot exposed
     by `prepXints()`); if the cohort labels are not integer-
-    coercible (synthetic genCoefs-based fixtures) the path falls
+    coercible (synthetic `genCoefs`-based fixtures) the path falls
     back to `getFirstInds(R, T)`, preserving byte-identical results
     on the synthetic test suite. The validity set `V_e` at each
     event time is reworked from `seq_len(R) <= T - 1 - e` to the
@@ -2036,7 +2036,7 @@
 
 ### Performance
 
-- Vectorised `my_scale()` in `R/utility.R` (called once per `fetwfe()`
+- Vectorized `my_scale()` in `R/utility.R` (called once per `fetwfe()`
   / `etwfe()` / `betwfe()` / `twfeCovs()` call from
   `prep_for_etwfe_regression()`). Replaced the per-column
   `apply(x, 2, sd)` R-level loop with a single-pass `colSums(x_c^2)`-
@@ -2173,7 +2173,7 @@ Issue #164.
 - Unit-scaled variance estimators `tilde_v_N := hat_v_N / T` from paper
   line 2006 exposed alongside `V_1` / `V_2` on the variance-components
   block. `tilde_v_N` is the headline value backing `att_se`; the four
-  catalogued unit-scaled variance estimators
+  cataloged unit-scaled variance estimators
   (`tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
   `tilde_v_N_cons`) correspond to the paper's equations
   `v.n.r.t.att.const`, `v.n.r.t.att.rand`, `v.n.r.t.att.rand.cons`,
@@ -2910,7 +2910,7 @@ Issues #141 and #146.
   alignment against future refactors of the SE machinery.
 - (Item 2) `R/fetwfe_core.R::getSecondVarTermDataApp()` line 2022
   relaxes `stopifnot(length(sel_inds[[r]]) < length(sel_inds[[r-1]]))`
-  to `<=`, matching the OLS analogue at `R/ols_calcs.R:449`. Both
+  to `<=`, matching the OLS analog at `R/ols_calcs.R:449`. Both
   assertions guard the same invariant; under the package's standard
   cohort layout (`first_inds = getFirstInds(R, T)`) block sizes are
   strictly decreasing and both forms pass. Behavior unchanged on
@@ -2930,7 +2930,7 @@ Issues #141 and #146.
   for `N >= 50`. The symmetric guard
   (`stopifnot(length(cohort_probs_overall) == R)` and
   `stopifnot(sum(cohort_probs_overall) < 1 - 1e-6)`) is added to the
-  FETWFE analogue `R/fetwfe_core.R::getSecondVarTermDataApp()`,
+  FETWFE analog `R/fetwfe_core.R::getSecondVarTermDataApp()`,
   which previously had no such guard.
 - (Item 4) `R/utility.R::idCohorts()` panel-balance `stop()` message
   now has balanced parentheses. The previous message read

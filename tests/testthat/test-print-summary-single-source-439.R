@@ -53,7 +53,7 @@ library(fetwfe)
 	expect_false(any(grepl(literal, blob, fixed = TRUE)))
 }
 
-# #460: since each preview header is labelled from its OWN family's
+# #460: since each preview header is labeled from its OWN family's
 # applied-signal, both `[simultaneous 95% CI]` and `[pointwise 95% CI]` can
 # appear in one rendered blob -- and routinely do on `.pdata_439`. A blob-level
 # presence assertion is then satisfied by a mutant that SWAPS the two headers,

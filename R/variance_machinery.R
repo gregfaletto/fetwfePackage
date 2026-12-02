@@ -1759,7 +1759,7 @@ getSecondVarTermDataApp <- function(
 #' Computes the **Cohort Average Treatment Effect on the Treated**
 #' \deqn{\tau_{\text{ATT},g}\;=\;\frac1{T-g+1}\sum_{t=g}^{T}\tau_{\text{ATT}}(g,t)}
 #' for every treated cohort \(g\in\{1,\dots,G\}\).\cr
-#' In the fused-parameterisation used by the estimator, each
+#' In the fused-parameterization used by the estimator, each
 #' \(\tau_{\text{ATT}}(g,t)\) is a *row* of
 #' \((D^{(2)}(\mathcal G))^{-1}\widehat\theta\).
 #' Averaging those rows within a cohort produces a

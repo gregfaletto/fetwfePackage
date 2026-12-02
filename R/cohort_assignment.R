@@ -15,7 +15,7 @@
 #'
 #' Shared validator for the `assignment_strength` and
 #' `assignment_interaction_strength` arguments on `genCoefs()` and the
-#' `strength` argument on `.gen_assignment_coefs()`. Centralises the
+#' `strength` argument on `.gen_assignment_coefs()`. Centralizes the
 #' "non-negative numeric scalar" check that existed at three sites
 #' before #191 added `assignment_interaction_strength`. Errors with a
 #' user-readable message naming the offending argument.

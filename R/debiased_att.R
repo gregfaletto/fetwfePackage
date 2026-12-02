@@ -817,7 +817,7 @@ debiasedATT <- function(
 			ci_high = att
 		))
 	}
-	# Studentized bootstrap-t draw. This is the scalar analogue of
+	# Studentized bootstrap-t draw. This is the scalar analog of
 	# `.simultaneous_bootstrap_crit()` (R/simultaneous_bootstrap.R), which does the
 	# K-dimensional sup-t with a FIXED per-effect studentization; here the scalar
 	# denominator `den` is re-drawn per replicate (a genuine bootstrap-t).

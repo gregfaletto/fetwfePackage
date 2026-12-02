@@ -44,10 +44,10 @@ test_that(".cv_lambda_node only scores feasible grid points", {
 	s <- .cv295_synth()
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
 	# A CV loss exists for exactly the feasible grid points (NA elsewhere): the
-	# minimiser is taken only over feasible candidates.
+	# minimizer is taken only over feasible candidates.
 	expect_true(all(is.na(r$cv_loss[!r$feasible])))
 	expect_true(all(!is.na(r$cv_loss[r$feasible])))
-	# The picked multiplier minimises the loss over the feasible set.
+	# The picked multiplier minimizes the loss over the feasible set.
 	feas <- which(r$feasible)
 	expect_identical(
 		r$lambda_c,

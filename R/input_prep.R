@@ -45,7 +45,7 @@
 #'   they are estimated via \code{estOmegaSqrtInv()}.
 #' @param y Numeric vector of length \(N\times T\).  Centered response.
 #' @param X_ints Numeric matrix.  Full design matrix in the \emph{original}
-#'   parameterisation.
+#'   parameterization.
 #' @param X_mod Numeric matrix.  Same dimensions as \code{X_ints}.  In the
 #'   ETWFE path this is usually a transformed version, but for OLS it is
 #'   often identical to \code{X_ints}.
@@ -262,7 +262,7 @@ prep_for_etwfe_regression <- function(
 #' `etwfe_core()`, `twfeCovs_core()`, and related fitting routines.  The function
 #' (i) keeps only the relevant variables, (ii) one-hot-encodes or otherwise
 #' expands any *factor* covariates, (iii) builds the stacked design matrix
-#' `X_ints` and centred response `y` via \code{prepXints()}, and (iv) performs a
+#' `X_ints` and centered response `y` via \code{prepXints()}, and (iv) performs a
 #' battery of **sanity checks** on cohort counts before estimation proceeds.
 #'
 #' @param pdata A **data.frame** in long (unit x time) format containing at
@@ -288,7 +288,7 @@ prep_for_etwfe_regression <- function(
 #'   \item{covs}{Updated character vector of covariate names after dummy-expansion.}
 #'   \item{X_ints}{Design matrix with unit FE, time FE, covariates,
 #'     treatment dummies and their interactions (dimensions \(N T \times p\)).}
-#'   \item{y}{Centred response vector of length \(N T\).}
+#'   \item{y}{Centered response vector of length \(N T\).}
 #'   \item{y_mean}{Mean of the original (pre-centering) response. Preserved so
 #'     downstream methods (`augment()`, `predict()`) can return fitted values
 #'     on the original response scale.}

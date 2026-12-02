@@ -73,7 +73,7 @@ test_that("debiasedATT(method='bootstrap') runs on two-sample (indep_counts) fit
 	expect_s3_class(res, "debiased_att")
 	expect_identical(res$method, "bootstrap")
 
-	# (ii) The studentized bootstrap crit value honours the #363 Gaussian floor and
+	# (ii) The studentized bootstrap crit value honors the #363 Gaussian floor and
 	#      drives the interval; `se` is the two-channel two-sample SE.
 	expect_gte(res$crit_value, qnorm(1 - alpha / 2))
 	expect_equal(
