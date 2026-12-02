@@ -218,7 +218,7 @@ etwfeToFetwfeDf <- function(
 #' @section Typical usage:
 #' End-users should not call this function directly.  Instead, use one of
 #' the thin wrappers that merely translate argument names:
-#' * [etwfeToFetwfeDf()] - for data already labelled with `etwfe` conventions.
+#' * [etwfeToFetwfeDf()] - for data already labeled with `etwfe` conventions.
 #' * [attgtToFetwfeDf()] - for data prepared for `did::att_gt()`.
 #'
 #' @param data A `data.frame` in long panel format.
@@ -234,7 +234,7 @@ etwfeToFetwfeDf <- function(
 #'   unchanged (default `character(0)`).
 #' @param drop_first_period_treated Logical.  If `TRUE` (default), observations
 #'   that are already treated in the *earliest* sample period are removed before
-#'   creating the treatment dummy.  This mirrors the internal behaviour of
+#'   creating the treatment dummy.  This mirrors the internal behavior of
 #'   **fetwfe** but keeps the returned data frame cleaner.
 #' @param out_names Named list of length four giving the desired column names
 #'   in the returned data frame.  Defaults are

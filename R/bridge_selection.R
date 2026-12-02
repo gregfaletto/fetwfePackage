@@ -492,7 +492,7 @@ getBetaCV <- function(
 #'   percent — roughly 7% at `gBridge`'s `n > p` default (`lambda.min = 0.001`)
 #'   and roughly 3% at its `n <= p` default (`0.05`), this package's usual
 #'   regime. Either is six or seven orders of magnitude above `all.equal()`'s
-#'   `1.5e-8` relative tolerance, so a wrong neighbour is rejected with enormous
+#'   `1.5e-8` relative tolerance, so a wrong neighbor is rejected with enormous
 #'   margin. Measured directly: the assertion accepts a `1e-8` relative
 #'   perturbation of `lambda_star` and rejects `1e-7`.
 #' @param cv_fit A `cv.grpreg` fit (with `$lambda.min` and `$fit$lambda`).

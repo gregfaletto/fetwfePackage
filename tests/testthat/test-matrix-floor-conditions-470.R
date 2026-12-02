@@ -8,7 +8,7 @@ library(fetwfe)
 # That guardrail is lexical: it checks that every cluster-sandwich quadratic
 # form sits inside a floor call. It says nothing about whether the condition
 # the floor raises ever reaches a user. On the internal routes it does not, by
-# default: `.assemble_joint_cov_var1()`'s conditions are signalled two frames
+# default: `.assemble_joint_cov_var1()`'s conditions are signaled two frames
 # below `.fit_band_for_family()`, inside a `suppressMessages()` /
 # `tryCatch(error = function(e) NULL)` region, and that helper's own
 # `WHAT GETS THROUGH` list already records condition suppression more than one
@@ -52,12 +52,12 @@ library(fetwfe)
 # anti-patterns:
 #
 #   1. `fixed = TRUE` on every one of them. The pinned message template
-#      contains `(`, `)`, `.` and `-`. Measured: a parenthesised literal used
+#      contains `(`, `)`, `.` and `-`. Measured: a parenthesized literal used
 #      as a REGEX matches text with the parentheses stripped out entirely
 #      (TRUE where the test wants FALSE), and an unbalanced one is a hard
 #      `invalid regular expression ... Missing ')'` error rather than a quiet
 #      failure. `expect_error()` / `expect_warning()` pass the pattern to
-#      `grepl()` under edition 2, so both behaviours reach the assertion.
+#      `grepl()` under edition 2, so both behaviors reach the assertion.
 #   2. Every site label is ANCHORED with its closing delimiter --
 #      `site 'simultaneous_cis_impl/Sigma'`, never the bare
 #      `simultaneous_cis_impl/Sigma`. `fixed = TRUE` makes a pattern literal;
@@ -477,7 +477,7 @@ test_that("plot() stays loud on an event-study-only breakdown (#470)", {
 #    The two cases differ ONLY in which model-based floor bound, and their site
 #    labels are in a strict prefix relation, so this block is the reason rule 2
 #    in the header exists. Each case asserts the other's anchored literal is
-#    FALSE on its own message -- the catalogue's own discharge for a
+#    FALSE on its own message -- the catalog's own discharge for a
 #    non-discriminating assertion.
 # ------------------------------------------------------------------------------
 test_that("the model-based floors warn and still return a band (#470)", {

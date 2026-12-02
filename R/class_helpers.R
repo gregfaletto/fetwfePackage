@@ -814,7 +814,7 @@
 #' the CATT and event-study preview headers (#197, #460).
 #'
 #' Takes the **scalar applied-signal of the family whose header is being
-#' labelled**, never the object and never `ci_type`: the CATT header is labelled
+#' labeled**, never the object and never `ci_type`: the CATT header is labeled
 #' from the fit's (or summary's) `catt_band_applied` slot and the event-study
 #' header from `attr(<event-study frame>, "band_applied")`. `ci_type` records
 #' what the user *asked for*; these record what was *applied*, and the two
@@ -845,7 +845,7 @@
 #' the list does not have to search a file to find out which function is meant.
 #'
 #' @param band_applied Logical scalar or `NULL`; the applied-signal of the
-#'   family whose header is being labelled.
+#'   family whose header is being labeled.
 #' @return A length-1 character, `"simultaneous"` or `"pointwise"`.
 #' @keywords internal
 #' @noRd
@@ -1328,7 +1328,7 @@
 	))
 
 	## Cohort effects
-	# Band-type label (#197, #460): each header is labelled from ITS OWN
+	# Band-type label (#197, #460): each header is labeled from ITS OWN
 	# family's applied-signal, not from the shared `ci_type`. This one
 	# describes `x$catt_df`, written at fit time by `.finalize_ci_type()`, so
 	# it reads the fit's `catt_band_applied` slot. A fit carrying no such slot
@@ -1387,7 +1387,7 @@
 				# #460: this header describes the frame `.event_study_quiet()`
 				# just recomputed, whose band comes from the EVENT-STUDY family
 				# -- a different contrast matrix over the same sandwich, which
-				# can fail while the cohort band succeeds. So it is labelled
+				# can fail while the cohort band succeeds. So it is labeled
 				# from the frame's own attribute, never from
 				# `x$catt_band_applied`. `.truncate_event_study()` preserves
 				# the attribute (row subsetting copies the attribute list).
@@ -1530,7 +1530,7 @@
 		ci_type = object$ci_type,
 		# #460: whether the fit-time cohort-family band was actually applied.
 		# This is what labels the CATT preview header in
-		# `print.summary.<class>`. `isTRUE()` normalises the field to a real
+		# `print.summary.<class>`. `isTRUE()` normalizes the field to a real
 		# logical, so a fit serialized before #460 (no slot -> NULL) carries
 		# FALSE rather than NULL. The NAME survives either way -- `list(x =
 		# NULL)` retains it, and so does the `out[keep]` subset below; see
@@ -1622,7 +1622,7 @@
 
 	ci_pct <- 100 * (1 - x$alpha)
 	# Band-type label (#197, #460): the print-path twin of this comment lives
-	# in `.print_estimator_output()`. Each preview header is labelled from ITS
+	# in `.print_estimator_output()`. Each preview header is labeled from ITS
 	# OWN family's applied-signal -- the CATT header from the summary's
 	# `catt_band_applied` field, the event-study header from
 	# `attr(x$event_study, "band_applied")` -- because the two families fail
@@ -1685,7 +1685,7 @@
 			x$event_study,
 			sprintf(
 				"Event Study (preview) [%s %.0f%% CI]:\n",
-				# #460: labelled from the cached frame's own attribute, which
+				# #460: labeled from the cached frame's own attribute, which
 				# `.summary_estimator_output()` carried across unaided (the
 				# attribute survives `.truncate_event_study()`), never from the
 				# summary's `catt_band_applied`.

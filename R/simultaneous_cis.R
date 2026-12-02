@@ -428,7 +428,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 )
 
 #' @title Text of the high-dimensional post-selection-fallback warning
-#' @description Builds the message signalled (as the classed condition
+#' @description Builds the message signaled (as the classed condition
 #'   `"fetwfe_highdim_postselection_band"`) whenever a `p >= NT` call returns
 #'   the fixed-`p` post-selection band rather than a uniformly-valid one (#433).
 #'   One text, two leads: on a non-`fetwfe` fit the estimator itself has no
@@ -822,7 +822,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	#         the mvtnorm guard). A singular Gram in this regime is the
 	#         package's signature failure mode, not an exotic case.
 	#
-	#         Signalled as a CLASSED condition, not a plain string: the three
+	#         Signaled as a CLASSED condition, not a plain string: the three
 	#         internal `eventStudy()` callers (print / summary / plot) muffle it
 	#         by class via `.event_study_quiet()`, and users can catch it the
 	#         same way. A bare `warning(msg)` here would pass every text-matching
@@ -1170,8 +1170,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		# It said "unconditionally" until #474 routed that floor through
 		# `.floor_psd_diag_core()`, whose `if (!is.numeric(v)) return(v)`
 		# pass-through makes it conditional in the letter but never at this
-		# site. Kept as defence in depth should the no-op claim ever stop being
-		# true. A reader who has just seen its neighbour gain a diagnostic
+		# site. Kept as defense in depth should the no-op claim ever stop being
+		# true. A reader who has just seen its neighbor gain a diagnostic
 		# would otherwise read its absence here as an oversight (#470).
 		#
 		# THE FAILURE MODE THAT CHANGED WITH #474, and the reason this line
@@ -1180,7 +1180,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		# SUPPRESSES the diagnostic #474 added, absorbing the negative that
 		# floor exists to report. That is the same silent-revert shape
 		# `.floor_cluster_quad_diag()`'s `stop()` guard was written about
-		# (`R/cluster_floor.R`). Defence in depth on the value, diagnostic
+		# (`R/cluster_floor.R`). Defense in depth on the value, diagnostic
 		# suppression on the signal.
 		v2 <- pmax(diag(Sigma_2), 0)
 		ses <- .cauchy_schwarz_se(v1, v2)
@@ -1322,7 +1322,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   left unrestricted, the Cauchy-Schwarz upper bound on
 #'   `Var(component_1 + component_2)` is `v1 + v2 + 2 * sqrt(v1 * v2)`, whose
 #'   square root equals `sqrt(v1) + sqrt(v2)` (the sum of the two component
-#'   SEs). This is the per-effect band analogue of the conservative overall-ATT
+#'   SEs). This is the per-effect band analog of the conservative overall-ATT
 #'   SE assembled in `getTeResults*()`.
 #' @param v1 Numeric vector (length `K`, entries `>= 0`); the first variance
 #'   component per effect (`diag(Sigma_1)`).
@@ -1409,7 +1409,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   `plot()`, which reach `eventStudy()` internally, muffle the resulting
 #'   classed condition at their own call sites via `.event_study_quiet()`.
 #' @details **The #433 condition is deferred past the `tryCatch()`, and that is
-#'   a correctness requirement rather than tidiness.** Signalling it inside the
+#'   a correctness requirement rather than tidiness.** Signaling it inside the
 #'   protected region makes `options(warn = 2)` convert it to an error that the
 #'   `error = function(e) NULL` handler swallows, so the band degrades to
 #'   `NULL` and `eventStudy()` silently returns the POINTWISE interval under a
@@ -1485,7 +1485,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	warn_caller = "simultaneousCIs()"
 ) {
 	# The #433 condition is CAPTURED here and re-raised below, OUTSIDE the
-	# `tryCatch(error = )`. Signalling it inside is a wrong-answer bug under
+	# `tryCatch(error = )`. Signaling it inside is a wrong-answer bug under
 	# `options(warn = 2)`: R converts the warning to an error, that error is
 	# raised inside the protected region, `sci` comes back NULL, and
 	# `.event_study_simultaneous_bounds()` falls through to the POINTWISE

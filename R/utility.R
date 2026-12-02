@@ -183,7 +183,7 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 	balance_violations <- character(0)
 	absorbing_violations <- character(0)
 
-	# Vectorised replacement for the per-unit `for (s in units) df[df[,
+	# Vectorized replacement for the per-unit `for (s in units) df[df[,
 	# unit_var] == s, ]` filter loop that was O(N^2 * T) (#166). Strategy:
 	# sort `df` once by `(unit_var, time_var)` so each unit's T rows are
 	# contiguous at positions `(k-1)*T + 1 .. k*T` of the k-th lex-sorted
@@ -293,7 +293,7 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 		}
 
 		# Absorbing-state check: for each treated unit, check the tail
-		# from `first_treat_idx[k]` onwards is all 1s.
+		# from `first_treat_idx[k]` onward is all 1s.
 		abs_bad_mask <- logical(N_bal)
 		treated_cols <- which(any_treat)
 		for (k in treated_cols) {
@@ -890,7 +890,7 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 #' @title Assemble a multi-line input-violations error message
 #' @description Internal helper used by `checkEtwfeInputs()` and
 #'   `checkFetwfeInputs()` to render a vector of per-arg violation
-#'   lines as a multi-line `stop()` body. Centralising the header /
+#'   lines as a multi-line `stop()` body. Centralizing the header /
 #'   prefix here means both validators speak with one voice, and the
 #'   four entry points (`fetwfe`, `etwfe`, `betwfe`, `twfeCovs`)
 #'   continue to produce byte-identical messages --- a property the
@@ -946,7 +946,7 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 #' @keywords internal
 #' @noRd
 my_scale <- function(x) {
-	# Vectorised column-wise centering and scaling. The previous
+	# Vectorized column-wise centering and scaling. The previous
 	# implementation used `apply(x, 2, sd)` (a per-column R-level loop
 	# through a generic apply() shim) and `sweep(x, 2, ..., FUN = "-")`
 	# / `sweep(..., FUN = "/")` (each dispatches through match.fun and
@@ -960,7 +960,7 @@ my_scale <- function(x) {
 	ctr <- colMeans(x)
 	# Centered in-place; equivalent to sweep(x, 2, ctr, "-").
 	scaled <- x - rep(ctr, each = n)
-	# Column-wise sd via vectorised colSums on the squared, centered
+	# Column-wise sd via vectorized colSums on the squared, centered
 	# columns. Equivalent to apply(x, 2, sd) but executed in compiled
 	# C with a single pass instead of a 50-iteration R loop.
 	sds <- sqrt(colSums(scaled * scaled) / (n - 1))

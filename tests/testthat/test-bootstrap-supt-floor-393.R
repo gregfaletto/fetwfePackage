@@ -16,7 +16,7 @@ test_that(".simultaneous_bootstrap_crit() floors the K>=2 sup-t crit at qnorm(1-
 	N <- 200L
 	# Three near-perfectly correlated IF columns (common base + tiny noise): the
 	# sup-t statistic collapses to ~|Z|, so its 1-alpha MC quantile fluctuates
-	# around z and dips below it on a sizeable fraction (~44%) of bootstrap draws.
+	# around z and dips below it on a sizable fraction (~44%) of bootstrap draws.
 	set.seed(393)
 	v <- stats::rnorm(N)
 	F_mat <- sapply(1:3, function(k) v + 0.01 * stats::rnorm(N))
