@@ -12,7 +12,8 @@ estimator without re-shaping your data:
   — for a panel formatted for
   [`did::att_gt()`](https://bcallaway11.github.io/did/reference/att_gt.html),
 - [`etwfeToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfeToFetwfeDf.md)
-  — for a panel formatted for `etwfe::etwfe()`.
+  — for a panel formatted for
+  [`etwfe::etwfe()`](https://grantmcdermott.com/etwfe/reference/etwfe.html).
 
 Both take a long panel plus the column names you already use; each
 returns a data frame with the `time_var` / `unit_var` / `treatment` /
@@ -78,9 +79,10 @@ round(c(ATT = res$att_hat, SE = res$att_se), 4)
 
 ## From `etwfe`
 
-`etwfe::etwfe()` uses the same long-panel shape, identified by `yvar` /
-`tvar` / `idvar` / `gvar` — where `gvar` is again the first-treated
-period (`0` for never-treated).
+[`etwfe::etwfe()`](https://grantmcdermott.com/etwfe/reference/etwfe.html)
+uses the same long-panel shape, identified by `yvar` / `tvar` / `idvar`
+/ `gvar` — where `gvar` is again the first-treated period (`0` for
+never-treated).
 [`etwfeToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfeToFetwfeDf.md)
 is the parallel converter. Since `mpdta` is already in that shape
 (`first.treat` is the cohort variable), it converts identically:

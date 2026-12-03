@@ -77,7 +77,9 @@ Convert data frames from other DiD packages into the FETWFE format.
 - [`etwfeToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfeToFetwfeDf.md)
   :
 
-  Convert data prepared for `etwfe::etwfe()` to the format required by
+  Convert data prepared for
+  [`etwfe::etwfe()`](https://grantmcdermott.com/etwfe/reference/etwfe.html)
+  to the format required by
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   and
   [`fetwfe::etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)

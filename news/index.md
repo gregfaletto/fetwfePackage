@@ -4507,7 +4507,8 @@ CRAN release: 2025-07-02
     [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
     and `fewtfe::etwfe()`
   - `ewtfeToFetwfeDf()` (converts data.frame formatted for
-    `etwfe::etwfe()` to format required for
+    [`etwfe::etwfe()`](https://grantmcdermott.com/etwfe/reference/etwfe.html)
+    to format required for
     [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
     and
     [`fetwfe::etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)

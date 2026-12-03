@@ -305,9 +305,10 @@ matrix is invertible.
 ### 3.2 Why we call this experimental
 
 The CR1 sandwich is a textbook estimator and the package’s
-implementation matches `sandwich::vcovCL()` to numerical precision on a
-clean panel without selection. What is *not* yet covered by the paper’s
-theory is:
+implementation matches
+[`sandwich::vcovCL()`](https://zeileis.codeberg.page/sandwich/reference/vcovCL.html)
+to numerical precision on a clean panel without selection. What is *not*
+yet covered by the paper’s theory is:
 
 - Verification that the bridge oracle property of Theorem 6.3 still
   holds under the relaxed covariance structure that motivates

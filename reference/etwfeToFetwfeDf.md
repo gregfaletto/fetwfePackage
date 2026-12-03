@@ -1,8 +1,9 @@
 # Convert data prepared for `etwfe::etwfe()` to the format required by `fetwfe()` and `fetwfe::etwfe()`
 
 `etwfeToFetwfeDf()` reshapes and renames a panel dataset that is already
-formatted for `etwfe::etwfe()` (McDermott 2024) so that it can be passed
-directly to
+formatted for
+[`etwfe::etwfe()`](https://grantmcdermott.com/etwfe/reference/etwfe.html)
+(McDermott 2024) so that it can be passed directly to
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 or
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
