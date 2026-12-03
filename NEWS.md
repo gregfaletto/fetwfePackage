@@ -349,6 +349,13 @@
   p-value or above its Bonferroni bound, and those bands' critical value stays
   between the pointwise and the Bonferroni critical values (#551).
 
+- `simultaneousCIs()` and the internal analytic simultaneous-band routes now
+  scale `mvtnorm::GenzBretz()` integration budgets with family size, tighten
+  absolute error tolerances at small `alpha` and small adjusted p-values,
+  retry once when an integration stops short of tolerance, and emit a classed
+  `fetwfe_mvtnorm_tolerance` warning if any integration still misses tolerance
+  (#579).
+
 ### Internal
 
 - The remaining six items of the test-power audit that followed the #400/#401

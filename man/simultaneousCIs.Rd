@@ -272,12 +272,26 @@ handled before this branch: a fit without standard errors stops, and an
 all-zeroed support returns the degenerate band.
 
 \strong{Numerical integration.} The critical value is computed via
-\code{mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())} (mvtnorm's default
-quasi-Monte Carlo integrator). That critical value, and the adjusted p-values
-\code{mvtnorm::pmvnorm()} computes alongside it, are then kept within their exact
-bounds: \verb{[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]} for the critical value,
-and \verb{[p, min(1, m * p)]} for each effect's adjusted p-value, where \code{p} is the
-effect's pointwise p-value and \code{m} the number of non-degenerate effects.
+\code{mvtnorm::qmvnorm()} and the dual adjusted p-values via \code{mvtnorm::pmvnorm()}
+using \code{mvtnorm::GenzBretz()} with \code{maxpts} scaled to the non-degenerate
+family size \code{m} as \code{min(25000 * m, 2000000)}. The absolute error tolerance
+\code{abseps} is \code{min(1e-3, alpha / 10)} for \code{qmvnorm()} (which retains its
+default probit-scale \code{ptol = 0.001}) and adaptively
+\code{min(1e-3, max(1e-4, m * p / 10))} for each adjusted p-value, where \code{p} is
+the effect's pointwise p-value. Completion status is checked for both the
+critical value (via \code{qmvnorm()}'s status message and a verification
+\code{pmvnorm()} call at the returned quantile) and each adjusted p-value; any
+call that stops short of \code{abseps} is retried once at up to \code{4 * maxpts}
+(capped at \code{2000000}). If any integration still fails to complete within
+tolerance after retry, a single classed warning of class
+\code{"fetwfe_mvtnorm_tolerance"} is signaled (which callers can catch or muffle
+with \code{withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)}). Very small
+\code{alpha} on large families may exhaust \code{maxpts} and trigger this retry and
+warning; \code{simultaneousCIs(..., method = "bootstrap")} avoids
+multivariate-normal integration. The critical value and adjusted p-values
+are then kept within their exact bounds:
+\verb{[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]} for the critical value, and
+\verb{[p, min(1, m * p)]} for each effect's adjusted p-value.
 \code{mvtnorm} is an
 \code{Imports} dependency (as of version 1.16.0, when simultaneous bands became
 the default reported confidence interval; see the \code{ci_type} argument of
