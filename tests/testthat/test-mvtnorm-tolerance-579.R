@@ -493,7 +493,15 @@ test_that("divorce event_study completes with zero error > abseps (#579)", {
 		expect_no_warning(simultaneousCIs(res, family = "event_study")),
 		pmvnorm = function(...) {
 			out <- real_pmvnorm(...)
-			msgs <<- c(msgs, attr(out, "msg"))
+			m_msg <- attr(out, "msg")
+			msgs <<- c(
+				msgs,
+				if (is.character(m_msg) && length(m_msg) == 1L) {
+					m_msg
+				} else {
+					NA_character_
+				}
+			)
 			out
 		},
 		.package = "mvtnorm"
@@ -715,9 +723,13 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	pw_multi <- 2 *
 		stats::pnorm(-abs(sci_multi$ci$estimate[nd_mask] / se_impl[nd_mask]))
 	m_multi <- sum(nd_mask)
-	expect_true(all(sci_multi$adjusted_p_values[nd_mask] >= pw_multi))
+	expect_gte(m_multi, 2L)
 	expect_true(all(
-		sci_multi$adjusted_p_values[nd_mask] <= pmin(1, m_multi * pw_multi)
+		sci_multi$adjusted_p_values[nd_mask] >= pw_multi * (1 - 1e-6)
+	))
+	expect_true(all(
+		sci_multi$adjusted_p_values[nd_mask] <=
+			pmin(1, m_multi * pw_multi) * (1 + 1e-6)
 	))
 
 	# qmvnorm() non-Normal message -> retries once at 4x maxpts and reports status

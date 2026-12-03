@@ -1167,7 +1167,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 					q_val >= 0
 				qmv_msg_ok <- .mvtnorm_qmvnorm_ok(qmv)
 				qmv_ok <- qmv_msg_ok && q_valid
-				chk <- if (q_valid) {
+				chk <- if (qmv_ok) {
 					mvtnorm::pmvnorm(
 						lower = rep(-q_val, m_nd),
 						upper = rep(q_val, m_nd),
@@ -1205,7 +1205,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 						q_val >= 0
 					qmv_msg_ok <- .mvtnorm_qmvnorm_ok(qmv)
 					qmv_ok <- qmv_msg_ok && q_valid
-					chk <- if (q_valid) {
+					chk <- if (qmv_ok) {
 						mvtnorm::pmvnorm(
 							lower = rep(-q_val, m_nd),
 							upper = rep(q_val, m_nd),
