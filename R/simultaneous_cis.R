@@ -1201,13 +1201,15 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			# effects: the duals of `.maxt_adjusted_p_nd()`'s bounds, so the
 			# band and the adjusted p-values stay duals (#551). Fall back to
 			# the conservative Bonferroni critical value if qmvnorm() returns a
-			# non-finite quantile so the band never becomes NA.
+			# non-finite or negative quantile so the band never becomes NA or
+			# anti-conservative.
 			bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
 			raw_crit <- rng_out$crit
 			crit <- if (
 				is.numeric(raw_crit) &&
 					length(raw_crit) == 1L &&
-					is.finite(raw_crit)
+					is.finite(raw_crit) &&
+					raw_crit >= 0
 			) {
 				min(bonferroni_crit_nd, max(pointwise_crit, raw_crit))
 			} else {
@@ -1395,23 +1397,24 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @title Call `mvtnorm::qmvnorm()` with post-check and a single retry
 #' @description Evaluates `mvtnorm::qmvnorm()` with `GenzBretz(maxpts, abseps)`
 #'   and verifies the returned quantile via `mvtnorm::pmvnorm()` (checking both
-#'   completion status and tail-probability deviation `|P(max|Z| <= q) - (1 -
-#'   alpha)| <= abseps`). When retryable and `maxpts` is below the cap, retries
-#'   once at `.mvtnorm_retry_maxpts(maxpts)` and keeps whichever valid attempt
-#'   has the smaller tail-probability deviation.
+#'   completion status and tail-probability deviation against `dev_tol`; see
+#'   "Numerical integration" in [simultaneousCIs()]). When retryable and
+#'   `maxpts` is below the cap, retries once at `.mvtnorm_retry_maxpts(maxpts)`
+#'   and keeps whichever valid attempt has the smaller tail-probability
+#'   deviation.
 #' @inheritParams .mvtnorm_crit_abseps
 #' @param corr Correlation matrix passed to `mvtnorm::qmvnorm()`.
 #' @param maxpts Integer scalar `maxpts` budget.
 #' @param abseps Numeric scalar absolute error tolerance.
 #' @return A list with elements `crit` and `crit_diag` (`missed`, `retried`,
-#'   `dev`, `error`, `abseps`, `msg`).
+#'   `dev`, `dev_tol`, `error`, `abseps`, `msg`).
 #' @keywords internal
 #' @noRd
 .mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
 	m_nd <- nrow(corr)
-	# Two independent GenzBretz(abseps) evaluations (qmvnorm root + post-check
-	# pmvnorm) can legitimately differ from (1 - alpha) by up to 2 * abseps by
-	# the triangle inequality even on Normal Completion.
+	# Two independent GenzBretz evaluations (qmvnorm root + post-check pmvnorm)
+	# can legitimately differ from (1 - alpha) by up to 2 * min(1e-3, alpha /
+	# 10) by the triangle inequality even on Normal Completion.
 	dev_tol <- 2 * min(1e-3, alpha / 10)
 	eval_attempt <- function(mp) {
 		qmv <- mvtnorm::qmvnorm(
@@ -2027,7 +2030,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   (`fetwfe_negative_variance_floored` and
 #'   `fetwfe_negative_variance_catastrophic`) as well as
 #'   `fetwfe_mvtnorm_tolerance` (signaled by `.warn_mvtnorm_tolerance()` when
-#'   `mvtnorm` integration misses tolerance after retry). Each warning class is
+#'   `mvtnorm` integration misses tolerance). Each warning class is
 #'   captured and muffled by a class-keyed `withCallingHandlers()` inside the
 #'   `tryCatch()` and re-raised below it so `options(warn = 2)` cannot convert
 #'   it into a swallowed error that silently degrades simultaneous bands to

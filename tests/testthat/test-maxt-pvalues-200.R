@@ -411,9 +411,7 @@ test_that("the analytic critical value stays within its bounds at a small alpha 
 	}
 })
 
-# simultaneousCIs() with mvtnorm::qmvnorm()'s quantile overwritten by `q`. The
-# real qmvnorm() still runs, so the RNG stream the adjusted p-values draw from
-# is unchanged.
+# simultaneousCIs() with mvtnorm::qmvnorm()'s quantile overwritten by `q`.
 sci_with_forced_quantile_551 <- function(fit, family, q) {
 	real_qmvnorm <- mvtnorm::qmvnorm
 	testthat::with_mocked_bindings(

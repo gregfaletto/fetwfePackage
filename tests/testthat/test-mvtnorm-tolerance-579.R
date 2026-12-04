@@ -283,6 +283,55 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_true(res_q_cap$crit_diag$missed)
 	expect_false(res_q_cap$crit_diag$retried)
 
+	# .mvtnorm_qmvnorm_with_retry(): Normal Completion post-check with dev > dev_tol
+	# still triggers retry and reports missed = TRUE (guards dev_ok directly)
+	n_q_devonly <- 0L
+	res_q_devonly <- testthat::with_mocked_bindings(
+		fetwfe:::.mvtnorm_qmvnorm_with_retry(
+			alpha = 0.05,
+			corr = rho2,
+			maxpts = 50000L,
+			abseps = 1e-3
+		),
+		qmvnorm = function(p, corr, tail, algorithm, ...) {
+			n_q_devonly <<- n_q_devonly + 1L
+			q_ret <- if (n_q_devonly == 1L) 2.20 else 2.22
+			structure(list(quantile = q_ret), message = "Normal Completion")
+		},
+		pmvnorm = function(lower, upper, corr, algorithm, ...) {
+			if (abs(upper[1] - 2.20) < 1e-8) {
+				structure(0.945, error = 5e-4, msg = "Normal Completion")
+			} else {
+				structure(0.946, error = 5e-4, msg = "Normal Completion")
+			}
+		},
+		.package = "mvtnorm"
+	)
+	expect_identical(n_q_devonly, 2L)
+	expect_equal(res_q_devonly$crit, 2.22)
+	expect_true(res_q_devonly$crit_diag$missed)
+	expect_true(res_q_devonly$crit_diag$retried)
+	expect_equal(res_q_devonly$crit_diag$dev, 4e-3)
+	expect_equal(res_q_devonly$crit_diag$dev_tol, 2e-3)
+	ws_devonly <- list()
+	withCallingHandlers(
+		fetwfe:::.warn_mvtnorm_tolerance(
+			crit_diag = res_q_devonly$crit_diag,
+			pval_diag = list(n_missed = 0L),
+			m = 2L
+		),
+		warning = function(w) {
+			ws_devonly[[length(ws_devonly) + 1L]] <<- w
+			invokeRestart("muffleWarning")
+		}
+	)
+	expect_length(ws_devonly, 1L)
+	expect_true(grepl(
+		"after retry for the critical value (tail-probability deviation 4.00e-03 > tolerance 2.00e-03)",
+		conditionMessage(ws_devonly[[1]]),
+		fixed = TRUE
+	))
+
 	# .warn_mvtnorm_tolerance(): no-op when neither missed
 	expect_no_warning(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -321,6 +370,11 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		msg_crit,
 		fixed = TRUE
 	))
+	expect_true(grepl(
+		'simultaneousCIs(..., method = "bootstrap")',
+		msg_crit,
+		fixed = TRUE
+	))
 
 	# .warn_mvtnorm_tolerance(): crit tail-probability deviation without retry
 	ws_dev <- list()
@@ -350,11 +404,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		fixed = TRUE
 	))
 	expect_false(grepl("after retry", msg_dev, fixed = TRUE))
-	expect_true(grepl(
-		'simultaneousCIs(..., method = "bootstrap")',
-		msg_crit,
-		fixed = TRUE
-	))
 
 	# .warn_mvtnorm_tolerance(): pval-only tolerance miss
 	ws_pval <- list()
@@ -904,7 +953,8 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	expect_false(grepl("estimated error", msg_maxiter, fixed = TRUE))
 
 	# qmvnorm() negative / non-finite quantile with "Normal Completion":
-	# falls back to finite pointwise/Bonferroni bounds so band is never NA
+	# falls back to conservative Bonferroni critical value so band is never NA
+	# or anti-conservative
 	for (bad_q in list(-1, NA_real_, NaN, Inf)) {
 		n_qmv_bad <- 0L
 		ws_bad <- list()
@@ -926,18 +976,11 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		expect_length(ws_bad, 1L)
 		expect_s3_class(ws_bad[[1]], "fetwfe_mvtnorm_tolerance")
 		expect_true(is.finite(sci_bad$critical_value))
-		if (is.finite(bad_q) && bad_q < 0) {
-			expect_equal(
-				sci_bad$critical_value,
-				sci_bad$pointwise_critical_value
-			)
-		} else {
-			m_bad <- sum(!is.na(sci_bad$adjusted_p_values))
-			expect_equal(
-				sci_bad$critical_value,
-				stats::qnorm(1 - sci_bad$alpha / (2 * m_bad))
-			)
-		}
+		m_bad <- sum(!is.na(sci_bad$adjusted_p_values))
+		expect_equal(
+			sci_bad$critical_value,
+			stats::qnorm(1 - sci_bad$alpha / (2 * m_bad))
+		)
 		msg_bad <- conditionMessage(ws_bad[[1]])
 		expect_true(grepl(
 			"(status: non-finite or negative quantile)",
