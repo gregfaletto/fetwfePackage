@@ -358,12 +358,10 @@
   with `alpha`, retry a checked miss once below the budget cap (keeping the
   larger valid critical-value quantile), and signal a classed
   `fetwfe_mvtnorm_tolerance` warning (an error under `options(warn = 2)`) if a
-  checked integration still misses tolerance, fixing previously silent
-  tolerance stops and small-`alpha` critical-value undershoot; below
-  `alpha = 0.01`, larger families can take seconds to minutes per call (and
-  `print()`, `summary()`, and `plot()` recompute the event-study band each
-  time; `simultaneousCIs(..., method = "bootstrap")` avoids the integration)
-  (#579).
+  checked integration still misses tolerance; below `alpha = 0.01`, larger
+  families can take seconds to minutes per call (and `print()`, `summary()`,
+  and `plot()` recompute the event-study band each time;
+  `simultaneousCIs(..., method = "bootstrap")` avoids the integration) (#579).
 
 ### Internal
 
