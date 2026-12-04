@@ -79,7 +79,7 @@ jobs:
         run: |
           rout="check/fetwfe.Rcheck/tests/testthat.Rout"
           test -f "$rout" || { echo "Missing $rout"; exit 1; }
-          if grep -qF "FETWFE_SLOW_TESTS=true to run" "$rout"; then
-            echo "ERROR: test-simultaneous-cis.R Test 3 was skipped on ubuntu-latest (release)"
+          if grep -qE "test-simultaneous-cis\.R:[0-9]+:[0-9]+" "$rout"; then
+            echo "ERROR: test-simultaneous-cis.R was skipped on ubuntu-latest (release)"
             exit 1
           fi

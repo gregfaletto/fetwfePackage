@@ -753,8 +753,8 @@ test_that("high dimensions, gls = FALSE: debiasedATT() and the bootstrap band ar
 	sim
 }
 
-# The fits warn at every scale that the panel was truncated; capture and
-# assert an exact warning count of 1 alongside the literal message.
+# Fits warn that the panel was truncated; capture and assert count == 1 so an
+# extra warning fails the test rather than only surfacing as a WARN.
 .rse428_fit_no_never_treated <- function(k, sim) {
 	ws <- testthat::capture_warnings(
 		fit <- .rse428_scaled_fit(

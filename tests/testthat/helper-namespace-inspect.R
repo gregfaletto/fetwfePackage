@@ -17,10 +17,10 @@
 # defines -- including `@noRd` internals -- rather than whichever files someone
 # remembered to list.
 #
-# testthat sources every `helper-*.R` in `tests/testthat/` once, before any
-# `test-*.R` runs, under both runners, so these are in scope for every test
-# file with no `source()` call. The `.ns_` prefix keeps them from colliding
-# with the fixtures the other `helper-*.R` files put in the same environment.
+# testthat sources every `helper-*.R` in `tests/testthat/` once per worker,
+# before any `test-*.R` runs, under both runners, so these are in scope for
+# every test file with no `source()` call. The `.ns_` prefix keeps them from
+# colliding with fixtures that other `helper-*.R` files put in the environment.
 #
 # Everything here is package-agnostic on purpose; anything specific to one
 # guardrail's domain belongs in that guardrail's own test file.

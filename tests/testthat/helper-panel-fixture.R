@@ -1,7 +1,7 @@
 # Shared panel-data test fixtures.
 #
-# testthat sources every `helper-*.R` in `tests/testthat/` once at the
-# start of `devtools::test()` / `testthat::test_check()`, BEFORE any
+# testthat sources every `helper-*.R` in `tests/testthat/` once per worker at
+# the start of `devtools::test()` / `testthat::test_check()`, BEFORE any
 # `test-*.R` runs. So the three helpers defined here are in scope for
 # every test file in this directory without any `source()` call.
 #
