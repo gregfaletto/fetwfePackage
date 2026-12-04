@@ -22,6 +22,7 @@ test_that(".maxt_adjusted_p_nd equals an independent pmvnorm recomputation", {
 	indep <- vapply(
 		seq_len(K),
 		function(k) {
+			set.seed(1L)
 			z <- abs(estimates[k] / ses[k])
 			1 -
 				as.numeric(mvtnorm::pmvnorm(
@@ -416,7 +417,12 @@ test_that("the analytic critical value stays within its bounds at a small alpha 
 sci_with_forced_quantile_551 <- function(fit, family, q) {
 	real_qmvnorm <- mvtnorm::qmvnorm
 	testthat::with_mocked_bindings(
-		suppressMessages(simultaneousCIs(fit, family = family)),
+		withCallingHandlers(
+			suppressMessages(simultaneousCIs(fit, family = family)),
+			fetwfe_mvtnorm_tolerance = function(w) {
+				invokeRestart("muffleWarning")
+			}
+		),
 		qmvnorm = function(...) {
 			out <- real_qmvnorm(...)
 			out$quantile <- q

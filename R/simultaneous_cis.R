@@ -1137,115 +1137,27 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			# correlation matrix cov2cor(V) (Hothorn, Bretz, Westfall 2008).
 			m_nd <- sum(nondeg)
 			maxpts <- .mvtnorm_maxpts(m_nd)
-			crit_abseps <- .mvtnorm_crit_abseps(alpha)
-			retry_maxpts <- .mvtnorm_retry_maxpts(maxpts)
+			crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
 			rng_out <- .with_preserved_rng(1L, {
-				qmv <- mvtnorm::qmvnorm(
-					p = 1 - alpha,
+				crit_out <- .mvtnorm_qmvnorm_with_retry(
+					alpha = alpha,
 					corr = rho,
-					tail = "both.tails",
-					algorithm = mvtnorm::GenzBretz(
-						maxpts = maxpts,
-						abseps = crit_abseps
-					)
+					maxpts = maxpts,
+					abseps = crit_abseps
 				)
 				# Single-step max-T adjusted p-values over the
 				# non-degenerate sub-family -- the exact dual of the band, in
-				# the same RNG-protected region. Evaluated before the qmvnorm
-				# post-check so the RNG state entering adjusted p-values on the
-				# try-1 path is preserved.
+				# the same RNG-protected region.
 				pval_out <- .maxt_adjusted_p_nd_core(
 					estimates,
 					ses,
 					nondeg,
 					rho
 				)
-				q_val <- qmv$quantile
-				q_valid <- is.numeric(q_val) &&
-					length(q_val) == 1L &&
-					is.finite(q_val) &&
-					q_val >= 0
-				qmv_msg_ok <- .mvtnorm_qmvnorm_ok(qmv)
-				qmv_ok <- qmv_msg_ok && q_valid
-				chk <- if (qmv_ok) {
-					mvtnorm::pmvnorm(
-						lower = rep(-q_val, m_nd),
-						upper = rep(q_val, m_nd),
-						corr = rho,
-						algorithm = mvtnorm::GenzBretz(
-							maxpts = maxpts,
-							abseps = crit_abseps
-						)
-					)
-				} else {
-					NULL
-				}
-				chk_ok <- if (!is.null(chk)) {
-					.mvtnorm_pmvnorm_ok(chk)
-				} else {
-					FALSE
-				}
-				if (
-					(!qmv_ok || .mvtnorm_pmvnorm_retryable(chk)) &&
-						retry_maxpts > maxpts
-				) {
-					qmv <- mvtnorm::qmvnorm(
-						p = 1 - alpha,
-						corr = rho,
-						tail = "both.tails",
-						algorithm = mvtnorm::GenzBretz(
-							maxpts = retry_maxpts,
-							abseps = crit_abseps
-						)
-					)
-					q_val <- qmv$quantile
-					q_valid <- is.numeric(q_val) &&
-						length(q_val) == 1L &&
-						is.finite(q_val) &&
-						q_val >= 0
-					qmv_msg_ok <- .mvtnorm_qmvnorm_ok(qmv)
-					qmv_ok <- qmv_msg_ok && q_valid
-					chk <- if (qmv_ok) {
-						mvtnorm::pmvnorm(
-							lower = rep(-q_val, m_nd),
-							upper = rep(q_val, m_nd),
-							corr = rho,
-							algorithm = mvtnorm::GenzBretz(
-								maxpts = retry_maxpts,
-								abseps = crit_abseps
-							)
-						)
-					} else {
-						NULL
-					}
-					chk_ok <- if (!is.null(chk)) {
-						.mvtnorm_pmvnorm_ok(chk)
-					} else {
-						FALSE
-					}
-				}
-				crit_diag <- list(
-					missed = !(qmv_ok && chk_ok),
-					error = if (qmv_ok && !chk_ok && !is.null(chk)) {
-						attr(chk, "error")
-					} else {
-						NA_real_
-					},
-					abseps = crit_abseps,
-					msg = if (!qmv_msg_ok) {
-						attr(qmv, "message")
-					} else if (!q_valid) {
-						"non-finite or negative quantile"
-					} else if (!is.null(chk)) {
-						attr(chk, "msg")
-					} else {
-						NA_character_
-					}
-				)
 				list(
-					crit = q_val,
+					crit = crit_out$crit,
 					adjusted_p_values = pval_out$adjusted_p_values,
-					crit_diag = crit_diag,
+					crit_diag = crit_out$crit_diag,
 					pval_diag = pval_out
 				)
 			})
@@ -1262,9 +1174,20 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			# Clamp to the exact bounds on the max-T quantile, the pointwise
 			# critical value and the Bonferroni one over the non-degenerate
 			# effects: the duals of `.maxt_adjusted_p_nd()`'s bounds, so the
-			# band and the adjusted p-values stay duals (#551).
+			# band and the adjusted p-values stay duals (#551). Fall back to
+			# the conservative Bonferroni critical value if qmvnorm() returns a
+			# non-finite quantile so the band never becomes NA.
 			bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
-			crit <- min(bonferroni_crit_nd, max(pointwise_crit, rng_out$crit))
+			raw_crit <- rng_out$crit
+			crit <- if (
+				is.numeric(raw_crit) &&
+					length(raw_crit) == 1L &&
+					is.finite(raw_crit)
+			) {
+				min(bonferroni_crit_nd, max(pointwise_crit, raw_crit))
+			} else {
+				bonferroni_crit_nd
+			}
 			adjusted_p_values <- rng_out$adjusted_p_values
 		}
 	} else {
@@ -1374,13 +1297,19 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
 #' @title Absolute error tolerance for `mvtnorm::qmvnorm()`
 #' @description Computes `abseps` for the critical-value integration at level
-#'   `alpha`. See "Numerical integration" in [simultaneousCIs()].
+#'   `alpha` and non-degenerate family size `m`. See "Numerical integration" in
+#'   [simultaneousCIs()].
 #' @param alpha Numeric scalar in `(0, 1)`; significance level.
+#' @inheritParams .mvtnorm_maxpts
 #' @return Numeric scalar `abseps`.
 #' @keywords internal
 #' @noRd
-.mvtnorm_crit_abseps <- function(alpha) {
-	min(1e-3, alpha / 10)
+.mvtnorm_crit_abseps <- function(alpha, m) {
+	if (m < 8L) {
+		min(1e-3, alpha / 40)
+	} else {
+		min(1e-3, alpha / 10)
+	}
 }
 
 #' @title Adaptive absolute error tolerance for `mvtnorm::pmvnorm()`
@@ -1438,6 +1367,132 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	is.null(msg) || identical(msg, "Normal Completion")
 }
 
+#' @title Call `mvtnorm::qmvnorm()` with post-check and a single retry
+#' @description Evaluates `mvtnorm::qmvnorm()` with `GenzBretz(maxpts, abseps)`
+#'   and verifies the returned quantile via `mvtnorm::pmvnorm()` (checking both
+#'   completion status and tail-probability deviation `|P(max|Z| <= q) - (1 -
+#'   alpha)| <= abseps`). When retryable and `maxpts` is below the cap, retries
+#'   once at `.mvtnorm_retry_maxpts(maxpts)` and keeps whichever valid attempt
+#'   has the smaller tail-probability deviation.
+#' @inheritParams .mvtnorm_crit_abseps
+#' @param corr Correlation matrix passed to `mvtnorm::qmvnorm()`.
+#' @param maxpts Integer scalar `maxpts` budget.
+#' @param abseps Numeric scalar absolute error tolerance.
+#' @return A list with elements `crit` and `crit_diag` (`missed`, `retried`,
+#'   `dev`, `error`, `abseps`, `msg`).
+#' @keywords internal
+#' @noRd
+.mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
+	m_nd <- nrow(corr)
+	eval_attempt <- function(mp) {
+		qmv <- mvtnorm::qmvnorm(
+			p = 1 - alpha,
+			corr = corr,
+			tail = "both.tails",
+			algorithm = mvtnorm::GenzBretz(maxpts = mp, abseps = abseps)
+		)
+		q_val <- qmv$quantile
+		q_valid <- is.numeric(q_val) &&
+			length(q_val) == 1L &&
+			is.finite(q_val) &&
+			q_val >= 0
+		qmv_msg_ok <- .mvtnorm_qmvnorm_ok(qmv)
+		qmv_ok <- qmv_msg_ok && q_valid
+		chk <- if (qmv_ok) {
+			mvtnorm::pmvnorm(
+				lower = rep(-q_val, m_nd),
+				upper = rep(q_val, m_nd),
+				corr = corr,
+				algorithm = mvtnorm::GenzBretz(maxpts = mp, abseps = abseps)
+			)
+		} else {
+			NULL
+		}
+		chk_ok <- if (!is.null(chk)) {
+			.mvtnorm_pmvnorm_ok(chk)
+		} else {
+			FALSE
+		}
+		chk_val <- if (!is.null(chk)) as.numeric(chk) else NA_real_
+		dev <- if (
+			!is.null(chk) &&
+				is.numeric(chk_val) &&
+				length(chk_val) == 1L &&
+				is.finite(chk_val)
+		) {
+			abs(chk_val - (1 - alpha))
+		} else {
+			NA_real_
+		}
+		dev_ok <- is.finite(dev) && dev <= abseps
+		list(
+			qmv = qmv,
+			q_val = q_val,
+			q_valid = q_valid,
+			qmv_msg_ok = qmv_msg_ok,
+			qmv_ok = qmv_ok,
+			chk = chk,
+			chk_ok = chk_ok,
+			dev = dev,
+			dev_ok = dev_ok,
+			ok = qmv_ok && chk_ok && dev_ok
+		)
+	}
+
+	a1 <- eval_attempt(maxpts)
+	best <- a1
+	retried <- FALSE
+	retry_maxpts <- .mvtnorm_retry_maxpts(maxpts)
+	need_retry <- !a1$ok &&
+		(!a1$qmv_ok ||
+			.mvtnorm_pmvnorm_retryable(a1$chk) ||
+			(a1$chk_ok && !a1$dev_ok))
+	if (need_retry && retry_maxpts > maxpts) {
+		retried <- TRUE
+		a2 <- eval_attempt(retry_maxpts)
+		if (a2$ok) {
+			best <- a2
+		} else if (a2$qmv_ok && !a1$qmv_ok) {
+			best <- a2
+		} else if (a1$qmv_ok && !a2$qmv_ok) {
+			best <- a1
+		} else if (a1$qmv_ok && a2$qmv_ok) {
+			if (
+				is.finite(a1$dev) &&
+					(!is.finite(a2$dev) || a1$dev <= a2$dev)
+			) {
+				best <- a1
+			} else {
+				best <- a2
+			}
+		} else {
+			best <- a2
+		}
+	}
+
+	crit_diag <- list(
+		missed = !best$ok,
+		retried = retried,
+		dev = if (best$qmv_ok && is.finite(best$dev)) best$dev else NA_real_,
+		error = if (best$qmv_ok && !best$chk_ok && !is.null(best$chk)) {
+			attr(best$chk, "error")
+		} else {
+			NA_real_
+		},
+		abseps = abseps,
+		msg = if (!best$qmv_msg_ok) {
+			attr(best$qmv, "message")
+		} else if (!best$q_valid) {
+			"non-finite or negative quantile"
+		} else if (!is.null(best$chk)) {
+			attr(best$chk, "msg")
+		} else {
+			NA_character_
+		}
+	)
+	list(crit = best$q_val, crit_diag = crit_diag)
+}
+
 #' @title Call `mvtnorm::pmvnorm()` with a single retry on tolerance miss
 #' @description Evaluates `mvtnorm::pmvnorm()` with `GenzBretz(maxpts, abseps)`,
 #'   retrying once at `.mvtnorm_retry_maxpts(maxpts)` when the result is
@@ -1447,7 +1502,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @param corr Correlation matrix passed to `mvtnorm::pmvnorm()`.
 #' @param maxpts Integer scalar `maxpts` budget.
 #' @param abseps Numeric scalar absolute error tolerance.
-#' @return A list with elements `prob`, `ok`, `error`, `msg`, and `abseps`.
+#' @return A list with elements `prob`, `ok`, `retried`, `error`, `msg`, and
+#'   `abseps`.
 #' @keywords internal
 #' @noRd
 .mvtnorm_pmvnorm_with_retry <- function(lower, upper, corr, maxpts, abseps) {
@@ -1457,9 +1513,11 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		corr = corr,
 		algorithm = mvtnorm::GenzBretz(maxpts = maxpts, abseps = abseps)
 	)
+	retried <- FALSE
 	if (!.mvtnorm_pmvnorm_ok(prob) && .mvtnorm_pmvnorm_retryable(prob)) {
 		retry_maxpts <- .mvtnorm_retry_maxpts(maxpts)
 		if (retry_maxpts > maxpts) {
+			retried <- TRUE
 			prob <- mvtnorm::pmvnorm(
 				lower = lower,
 				upper = upper,
@@ -1474,6 +1532,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	list(
 		prob = prob,
 		ok = .mvtnorm_pmvnorm_ok(prob),
+		retried = retried,
 		error = attr(prob, "error"),
 		msg = attr(prob, "msg"),
 		abseps = abseps
@@ -1483,9 +1542,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @title Signal a classed warning when `mvtnorm` integration misses tolerance
 #' @description Emits at most one `fetwfe_mvtnorm_tolerance` warning per
 #'   analytic band calculation summarizing missed critical-value and/or
-#'   adjusted-p-value integrations after retry.
-#' @param crit_diag List with `missed`, and when missed, `error`, `abseps`, and
-#'   `msg`.
+#'   adjusted-p-value integrations.
+#' @param crit_diag List with `missed`, and when missed, `retried`, `dev`,
+#'   `error`, `abseps`, and `msg`.
 #' @param pval_diag Diagnostic list returned by `.maxt_adjusted_p_nd_core()`.
 #' @inheritParams .mvtnorm_maxpts
 #' @return `invisible(NULL)`.
@@ -1504,8 +1563,40 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
 	parts <- character(0)
 	if (crit_missed) {
+		crit_abseps <- crit_diag$abseps
+		crit_dev <- crit_diag$dev
+		crit_tol_msg <- identical(
+			crit_diag$msg,
+			"Completion with error > abseps"
+		)
+		crit_ok_msg <- is.character(crit_diag$msg) &&
+			length(crit_diag$msg) == 1L &&
+			crit_diag$msg %in%
+				c(
+					"Normal Completion",
+					"lower == upper",
+					"univariate: using pnorm"
+				)
 		if (
-			identical(crit_diag$msg, "Completion with error > abseps") &&
+			(crit_ok_msg || crit_tol_msg) &&
+				is.numeric(crit_dev) &&
+				length(crit_dev) == 1L &&
+				is.finite(crit_dev) &&
+				is.numeric(crit_abseps) &&
+				length(crit_abseps) == 1L &&
+				is.finite(crit_abseps) &&
+				crit_dev > crit_abseps
+		) {
+			parts <- c(
+				parts,
+				sprintf(
+					"the critical value (tail-probability deviation %.2e > abseps %.2e)",
+					crit_dev,
+					crit_abseps
+				)
+			)
+		} else if (
+			crit_tol_msg &&
 				is.numeric(crit_diag$error) &&
 				length(crit_diag$error) == 1L &&
 				is.finite(crit_diag$error)
@@ -1515,7 +1606,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				sprintf(
 					"the critical value (estimated error %.2e > abseps %.2e)",
 					crit_diag$error,
-					crit_diag$abseps
+					crit_abseps
 				)
 			)
 		} else {
@@ -1590,9 +1681,15 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		)
 	}
 
+	any_retried <- (crit_missed && isTRUE(crit_diag$retried)) ||
+		(n_pval_missed > 0L && isTRUE(pval_diag$any_retried))
+	retry_phrase <- if (any_retried) " after retry" else ""
+
 	msg <- paste0(
 		"Analytic max-T multivariate-normal integration did not meet ",
-		"tolerance after retry for ",
+		"tolerance",
+		retry_phrase,
+		" for ",
 		paste(parts, collapse = " and "),
 		". Returned values remain clamped to their exact pointwise and ",
 		"Bonferroni bounds; for large families, ",
@@ -1616,8 +1713,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   `.warn_mvtnorm_tolerance()`.
 #' @inheritParams .maxt_adjusted_p_nd
 #' @return A list with elements `adjusted_p_values`, `n_missed`,
-#'   `n_tol_missed`, `max_error`, `worst_abseps`, `n_other_missed`, and
-#'   `other_msg`.
+#'   `n_tol_missed`, `max_error`, `worst_abseps`, `n_other_missed`,
+#'   `other_msg`, and `any_retried`.
 #' @keywords internal
 #' @noRd
 .maxt_adjusted_p_nd_core <- function(estimates, ses, nondeg, rho) {
@@ -1635,8 +1732,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	worst_abseps <- NA_real_
 	n_other_missed <- 0L
 	other_msg <- NA_character_
+	any_retried <- FALSE
 
 	for (j in seq_len(m)) {
+		set.seed(1L)
 		abseps_j <- .mvtnorm_pval_abseps(pw[j], m)
 		res <- .mvtnorm_pmvnorm_with_retry(
 			lower = rep(-z[j], m),
@@ -1647,6 +1746,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		)
 		if (!isTRUE(res$ok)) {
 			n_missed <- n_missed + 1L
+			if (isTRUE(res$retried)) {
+				any_retried <- TRUE
+			}
 			if (
 				identical(res$msg, "Completion with error > abseps") &&
 					is.numeric(res$error) &&
@@ -1684,7 +1786,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		max_error = max_error,
 		worst_abseps = worst_abseps,
 		n_other_missed = n_other_missed,
-		other_msg = other_msg
+		other_msg = other_msg,
+		any_retried = any_retried
 	)
 }
 
