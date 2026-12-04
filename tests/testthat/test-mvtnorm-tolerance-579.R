@@ -237,7 +237,7 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		pmvnorm = function(lower, upper, corr, algorithm, ...) {
 			if (abs(upper[1] - 2.24) < 1e-8) {
 				structure(
-					0.948,
+					0.947,
 					error = 1.5e-3,
 					msg = "Completion with error > abseps"
 				)
@@ -255,7 +255,8 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_equal(res_q_worse$crit, 2.24)
 	expect_true(res_q_worse$crit_diag$missed)
 	expect_true(res_q_worse$crit_diag$retried)
-	expect_equal(res_q_worse$crit_diag$dev, 2e-3)
+	expect_equal(res_q_worse$crit_diag$dev, 3e-3)
+	expect_equal(res_q_worse$crit_diag$dev_tol, 2e-3)
 
 	n_q_cap <- 0L
 	res_q_cap <- testthat::with_mocked_bindings(
@@ -966,7 +967,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		pmvnorm = function(lower, upper, corr, algorithm, ...) {
 			if (abs(upper[1] - 2.4321) < 1e-8) {
 				return(structure(
-					0.948,
+					0.947,
 					error = 1.5e-3,
 					msg = "Completion with error > abseps"
 				))
@@ -993,7 +994,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	expect_length(ws_worse, 1L)
 	msg_worse <- conditionMessage(ws_worse[[1]])
 	expect_true(grepl(
-		"after retry for the critical value (tail-probability deviation 2.00e-03 > tolerance 1.00e-03)",
+		"after retry for the critical value (tail-probability deviation 3.00e-03 > tolerance 2.00e-03)",
 		msg_worse,
 		fixed = TRUE
 	))

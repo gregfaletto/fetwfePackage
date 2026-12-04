@@ -285,7 +285,7 @@ p-value, where \code{p} is the effect's pointwise p-value (this tightens below
 Completion status is checked for the critical value (via \code{qmvnorm()}'s
 status message and a verification \code{pmvnorm()} call at the returned quantile,
 which also checks that the tail-probability deviation
-\verb{|P(max |Z| <= q) - (1 - alpha)|} is at most \code{min(1e-3, alpha / 10)}) and
+\verb{|P(max |Z| <= q) - (1 - alpha)|} is at most \code{2 * min(1e-3, alpha / 10)}) and
 for each adjusted-p-value integral (\code{qmvnorm()}'s internal evaluations are
 not checked). A critical-value tolerance or deviation miss, or an
 adjusted-p-value integral that stops short of \code{abseps}, is retried once at

@@ -284,7 +284,7 @@ utils::globalVariables(c(
 #' Completion status is checked for the critical value (via `qmvnorm()`'s
 #' status message and a verification `pmvnorm()` call at the returned quantile,
 #' which also checks that the tail-probability deviation
-#' `|P(max |Z| <= q) - (1 - alpha)|` is at most `min(1e-3, alpha / 10)`) and
+#' `|P(max |Z| <= q) - (1 - alpha)|` is at most `2 * min(1e-3, alpha / 10)`) and
 #' for each adjusted-p-value integral (`qmvnorm()`'s internal evaluations are
 #' not checked). A critical-value tolerance or deviation miss, or an
 #' adjusted-p-value integral that stops short of `abseps`, is retried once at
@@ -1409,7 +1409,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @noRd
 .mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
 	m_nd <- nrow(corr)
-	dev_tol <- min(1e-3, alpha / 10)
+	# Two independent GenzBretz(abseps) evaluations (qmvnorm root + post-check
+	# pmvnorm) can legitimately differ from (1 - alpha) by up to 2 * abseps by
+	# the triangle inequality even on Normal Completion.
+	dev_tol <- 2 * min(1e-3, alpha / 10)
 	eval_attempt <- function(mp) {
 		qmv <- mvtnorm::qmvnorm(
 			p = 1 - alpha,
