@@ -9,9 +9,8 @@
 library(testthat)
 library(fetwfe)
 
-# Keep CRAN checks single-process so multi-threaded BLAS/solvers inside parallel
-# workers cannot exceed CRAN's 2-core CPU/elapsed threshold. Local devtools and
-# CI set NOT_CRAN=true and still run in parallel.
+# Keep CRAN on its single-process execution model; local devtools and CI set
+# NOT_CRAN=true and still run in parallel.
 if (
 	!identical(Sys.getenv("NOT_CRAN"), "true") &&
 		!nzchar(Sys.getenv("TESTTHAT_PARALLEL"))

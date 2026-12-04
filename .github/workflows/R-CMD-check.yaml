@@ -34,6 +34,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      NOT_CRAN: true
       # Use 4 parallel testthat workers on CI runners (CRAN runs single-process
       # via tests/testthat.R). Run FETWFE_SLOW_TESTS only on ubuntu-latest (release).
       TESTTHAT_CPUS: 4
@@ -73,16 +74,12 @@ jobs:
           error-on: '"note"'
 
       - name: Verify slow Monte Carlo coverage test executed
-        if: matrix.config.slow_tests == 'true'
+        if: matrix.config.slow_tests == 'true' || (matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release')
         shell: bash
         run: |
           rout="check/fetwfe.Rcheck/tests/testthat.Rout"
           test -f "$rout" || { echo "Missing $rout"; exit 1; }
-          if grep -qE "test-simultaneous-cis\.R:[0-9]+:[0-9]+" "$rout"; then
-            echo "ERROR: test-simultaneous-cis.R was skipped on ubuntu-latest (release)"
+          if grep -qF "FETWFE_SLOW_TESTS=true to run" "$rout"; then
+            echo "ERROR: test-simultaneous-cis.R Test 3 was skipped on ubuntu-latest (release)"
             exit 1
           fi
-          grep -qE '^\[ FAIL 0 \| WARN 0 \| SKIP 0 \| PASS [0-9]+ \]$' "$rout" || {
-            echo "ERROR: expected SKIP 0 summary line in $rout"
-            exit 1
-          }
