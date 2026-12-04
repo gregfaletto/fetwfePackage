@@ -3,8 +3,8 @@
 # WHY THESE EXIST, rather than expect_error()-and-reuse. A cell whose mutation
 # makes the call SUCCEED has to fail its loop cleanly rather than abort it.
 # expect_error() on a non-erroring call records its failure and returns NULL,
-# and conditionMessage(NULL) raises -- ending the whole test_that() block and
-# skipping every later cell.
+# and conditionMessage(NULL) aborts the block, skipping later cells and hiding
+# the lost checks behind the block failure.
 #
 # These two degrade to a readable value instead of raising, so every assertion
 # in a loop still runs and a red cell names itself.

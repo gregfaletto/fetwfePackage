@@ -38,3 +38,4 @@ Config/roxygen2/version: 8.1.1
 Config/Needs/website: pkgdown
 Config/testthat/edition: 3
 Config/testthat/parallel: true
+Config/testthat/start-first: simultaneous-cis, cv-fold-order-524, time-label-positions-506, simultaneous-bootstrap-highdim-142, simultaneous-bootstrap-fpi-desparsify-309

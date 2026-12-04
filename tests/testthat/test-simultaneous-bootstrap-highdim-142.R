@@ -352,9 +352,9 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 	# bridge ES estimate for the last event time is exactly 0; the debiased center
 	# is not -- the configuration that makes the t_stat source decisive.
 	# `fit2` is high-dimensional (`regime == "high-dimensional"` above), so the
-	# analytic route returns the post-selection fallback band and warns (#433).
-	# Assign `an <-` inside `expect_warning()` to capture the band alongside the
-	# warning assertion.
+	# analytic route returns the post-selection fallback band and warns (#433;
+	# asserted, not suppressed). Assign `an <-` inside `expect_warning()` to
+	# capture the band alongside the warning assertion.
 	expect_warning(
 		an <- simultaneousCIs(
 			fit2,

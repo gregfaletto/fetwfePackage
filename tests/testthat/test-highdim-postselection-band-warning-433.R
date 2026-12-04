@@ -29,8 +29,8 @@
 # (issue #458).
 #
 # COUNTS ARE COUNTED, NOT MATCHED. "Exactly one warning" uses
-# `capture_warnings()` + `expect_length()`, and "exactly once in the rendered
-# output" uses `sum(grepl(..., fixed = TRUE))`.
+# `capture_warnings()` + `expect_length()` (a bare `expect_warning()` only warns
+# on an extra warning), and rendered counts use `sum(grepl(..., fixed = TRUE))`.
 
 # ------------------------------------------------------------------------------
 # Fixtures. Built LAZILY and memoized, not at file scope: every block below
@@ -474,8 +474,8 @@ test_that("a p < NT fit warns on neither route (#433)", {
 #    dimensional fit EXACTLY ONE warning fires and it is the #304 one -- the new
 #    site sits after that path's early return.
 #
-#    Written with `capture_warnings()` + `expect_length(ws, 1L)` to assert
-#    the exact warning count directly.
+#    Uses `capture_warnings()` + `expect_length(ws, 1L)` so an extra warning
+#    fails the test rather than only surfacing as a WARN.
 # ------------------------------------------------------------------------------
 test_that("a degenerate p >= NT fit keeps only its #304 warning (#433)", {
 	skip_on_cran()

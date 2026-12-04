@@ -92,11 +92,20 @@ test_that(".estimate_variance_and_gls() matches explicit Kronecker GLS form (loa
 
 	# Production return shapes per `.estimate_variance_and_gls()`: `y_gls` is
 	# (N*T) x 1 matrix (NOT a length-N*T vector); `X_gls` is (N*T) x p
-	# matrix. `ignore_attr = TRUE` because `kronecker(...)` returns
-	# matrices without dimnames whereas the production return may carry
-	# names.
-	expect_equal(res$y_gls, y_gls_ref, tolerance = 1e-10, ignore_attr = TRUE)
-	expect_equal(res$X_gls, X_gls_ref, tolerance = 1e-10, ignore_attr = TRUE)
+	# matrix. `ignore_attr = "dimnames"` ignores only dimnames while still
+	# checking `dim`.
+	expect_equal(
+		res$y_gls,
+		y_gls_ref,
+		tolerance = 1e-10,
+		ignore_attr = "dimnames"
+	)
+	expect_equal(
+		res$X_gls,
+		X_gls_ref,
+		tolerance = 1e-10,
+		ignore_attr = "dimnames"
+	)
 	expect_identical(res$sig_eps_sq, sig_eps_sq)
 	expect_identical(res$sig_eps_c_sq, sig_eps_c_sq)
 })
@@ -144,11 +153,16 @@ test_that(".estimate_variance_and_gls() handles sig_eps_c_sq = 0 (edge case)", {
 	# zero, and `a + 0 = a` under any summation order. Byte-equality here is
 	# guaranteed by the branch condition rather than by the BLAS, so it is a real
 	# invariant worth pinning exactly.
-	expect_equal(res$y_gls, big_kron %*% y, tolerance = 0, ignore_attr = TRUE)
+	expect_equal(
+		res$y_gls,
+		big_kron %*% y,
+		tolerance = 0,
+		ignore_attr = "dimnames"
+	)
 	expect_equal(
 		res$X_gls,
 		big_kron %*% X_mod,
 		tolerance = 0,
-		ignore_attr = TRUE
+		ignore_attr = "dimnames"
 	)
 })
