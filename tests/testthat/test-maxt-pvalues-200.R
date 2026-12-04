@@ -46,10 +46,10 @@ test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
 })
 
 # ---------------------------------------------------------------------------
-# 2. The adjusted p-value is the exact dual of the qmvnorm band:
+# 2. The adjusted p-value is the dual of the qmvnorm band:
 #    z_k > crit  <=>  adjusted_p_k < alpha (away from the MC-noise boundary).
 # ---------------------------------------------------------------------------
-test_that(".maxt_adjusted_p_nd is the exact dual of the qmvnorm critical value", {
+test_that(".maxt_adjusted_p_nd is the dual of the qmvnorm critical value", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho <- matrix(0.45, K, K)

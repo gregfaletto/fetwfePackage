@@ -349,25 +349,21 @@
   p-value or above its Bonferroni bound, and those bands' critical value stays
   between the pointwise and the Bonferroni critical values (#551).
 
-- Analytic simultaneous bands' critical values at small `alpha` and adjusted
-  p-values on larger families could previously stop short of `mvtnorm`'s
-  integration tolerance without notice, understating critical values or
-  mis-estimating adjusted p-values; `simultaneousCIs()`, `fetwfe()`, `etwfe()`,
+- Analytic simultaneous bands (`simultaneousCIs()`, `fetwfe()`, `etwfe()`,
   `betwfe()`, `twfeCovs()`, `eventStudy()`, `print()`, `summary()`, and
-  `plot()` now scale `mvtnorm::GenzBretz()` integration budgets with family
-  size, tighten critical-value tolerances at small `alpha` (tighter still for
-  small families `m < 8` below `alpha = 0.04`) and adjusted-p-value tolerances
-  where the Bonferroni bound `m * p < 0.01`, seed each adjusted-p-value
-  integration independently so adjusted p-values do not vary with `alpha`,
-  retry a checked miss once below the budget cap (keeping the larger valid
-  critical-value quantile on retry), and signal a classed
-  `fetwfe_mvtnorm_tolerance` warning (an error under `options(warn = 2)`) if
-  any checked integration still misses tolerance (#579). Below `alpha = 0.01`,
-  a family of a few dozen effects can take from seconds to minutes per call
-  (and small families can also trigger the warning at extreme tails such as
-  `alpha = 1e-4`; `print()`, `summary()`, and `plot()` recompute the
-  event-study band each time; `simultaneousCIs(..., method = "bootstrap")`
-  avoids multivariate-normal integration).
+  `plot()`) now scale `mvtnorm::GenzBretz()` budgets with family size, tighten
+  critical-value tolerances at small `alpha` (and below `alpha = 0.04` for
+  small families `m < 8`) and adjusted-p-value tolerances where `m * p < 0.01`,
+  seed each adjusted p-value independently so adjusted p-values do not vary
+  with `alpha`, retry a checked miss once below the budget cap (keeping the
+  larger valid critical-value quantile), and signal a classed
+  `fetwfe_mvtnorm_tolerance` warning (an error under `options(warn = 2)`) if a
+  checked integration still misses tolerance, fixing previously silent
+  tolerance stops and small-`alpha` critical-value undershoot; below
+  `alpha = 0.01`, larger families can take seconds to minutes per call (and
+  `print()`, `summary()`, and `plot()` recompute the event-study band each
+  time; `simultaneousCIs(..., method = "bootstrap")` avoids the integration)
+  (#579).
 
 ### Internal
 

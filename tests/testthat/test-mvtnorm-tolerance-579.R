@@ -220,9 +220,10 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	)
 
 	# .mvtnorm_qmvnorm_with_retry(): keeps the larger valid quantile on retry
-	# (even if a smaller retry passes every check), keeps a larger passing
-	# retry without warning, pins dev_tol below alpha = 0.01, and skips retry
-	# when already at the maxpts cap
+	# (even if a smaller retry passes, without warning when the retry passed),
+	# warns when both attempts miss, prefers a normally-completed retry over a
+	# larger maxiter try 1, pins dev_tol below alpha = 0.01 for m < 8 and
+	# m >= 8, and skips retry when already at the maxpts cap
 	q_attempt <- 0L
 	res_q_worse <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -244,7 +245,7 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 					msg = "Completion with error > abseps"
 				)
 			} else {
-				# Smaller retry passes every check, yet larger valid try-1 wins
+				# Smaller passing retry keeps larger try-1 with missed = FALSE
 				structure(
 					0.9495,
 					error = 4e-4,
@@ -256,10 +257,68 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	)
 	expect_identical(q_attempt, 2L)
 	expect_equal(res_q_worse$crit, 2.24)
-	expect_true(res_q_worse$crit_diag$missed)
+	expect_false(res_q_worse$crit_diag$missed)
 	expect_true(res_q_worse$crit_diag$retried)
 	expect_equal(res_q_worse$crit_diag$dev, 3e-3)
 	expect_equal(res_q_worse$crit_diag$dev_tol, 2e-3)
+
+	# When both attempts miss tolerance, larger valid try-1 is kept and missed = TRUE
+	q_both_miss <- 0L
+	res_q_both_miss <- testthat::with_mocked_bindings(
+		fetwfe:::.mvtnorm_qmvnorm_with_retry(
+			alpha = 0.05,
+			corr = rho2,
+			maxpts = 50000L,
+			abseps = 1e-3
+		),
+		qmvnorm = function(p, corr, tail, algorithm, ...) {
+			q_both_miss <<- q_both_miss + 1L
+			q_ret <- if (q_both_miss == 1L) 2.24 else 2.10
+			structure(list(quantile = q_ret), message = "Normal Completion")
+		},
+		pmvnorm = function(lower, upper, corr, algorithm, ...) {
+			structure(
+				0.947,
+				error = 1.5e-3,
+				msg = "Completion with error > abseps"
+			)
+		},
+		.package = "mvtnorm"
+	)
+	expect_identical(q_both_miss, 2L)
+	expect_equal(res_q_both_miss$crit, 2.24)
+	expect_true(res_q_both_miss$crit_diag$missed)
+	expect_true(res_q_both_miss$crit_diag$retried)
+
+	# Normally-completed retry beats a larger try-1 that hit maxiter (pins qmv_ok)
+	q_maxiter_vs_ok <- 0L
+	res_q_maxiter_vs_ok <- testthat::with_mocked_bindings(
+		fetwfe:::.mvtnorm_qmvnorm_with_retry(
+			alpha = 0.05,
+			corr = rho2,
+			maxpts = 50000L,
+			abseps = 1e-3
+		),
+		qmvnorm = function(p, corr, tail, algorithm, ...) {
+			q_maxiter_vs_ok <<- q_maxiter_vs_ok + 1L
+			if (q_maxiter_vs_ok == 1L) {
+				structure(
+					list(quantile = 2.50),
+					message = "Maximum number of iterations reached without sufficient accuracy"
+				)
+			} else {
+				structure(list(quantile = 2.22), message = "Normal Completion")
+			}
+		},
+		pmvnorm = function(lower, upper, corr, algorithm, ...) {
+			structure(0.9501, error = 4e-4, msg = "Normal Completion")
+		},
+		.package = "mvtnorm"
+	)
+	expect_identical(q_maxiter_vs_ok, 2L)
+	expect_equal(res_q_maxiter_vs_ok$crit, 2.22)
+	expect_false(res_q_maxiter_vs_ok$crit_diag$missed)
+	expect_true(res_q_maxiter_vs_ok$crit_diag$retried)
 
 	# Larger retry that passes every check is kept with missed = FALSE
 	q_larger_ok <- 0L
@@ -293,7 +352,7 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_false(res_q_larger_ok$crit_diag$missed)
 	expect_true(res_q_larger_ok$crit_diag$retried)
 
-	# Pin dev_tol = 2 * alpha / 10 below alpha = 0.01 (2e-4 at alpha = 0.001)
+	# Pin dev_tol = 2 * alpha / 10 below alpha = 0.01 (m < 8 and m >= 8)
 	n_q_small_a <- 0L
 	res_q_small_a <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -316,6 +375,26 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_true(res_q_small_a$crit_diag$retried)
 	expect_equal(res_q_small_a$crit_diag$dev, 3e-4)
 	expect_equal(res_q_small_a$crit_diag$dev_tol, 2e-4)
+
+	rho8 <- matrix(0.3, 8, 8)
+	diag(rho8) <- 1
+	res_q_small_a8 <- testthat::with_mocked_bindings(
+		fetwfe:::.mvtnorm_qmvnorm_with_retry(
+			alpha = 0.001,
+			corr = rho8,
+			maxpts = 200000L,
+			abseps = 1e-4
+		),
+		qmvnorm = function(p, corr, tail, algorithm, ...) {
+			structure(list(quantile = 3.80), message = "Normal Completion")
+		},
+		pmvnorm = function(lower, upper, corr, algorithm, ...) {
+			structure(0.9987, error = 1e-5, msg = "Normal Completion")
+		},
+		.package = "mvtnorm"
+	)
+	expect_true(res_q_small_a8$crit_diag$missed)
+	expect_equal(res_q_small_a8$crit_diag$dev_tol, 2e-4)
 
 	n_q_cap <- 0L
 	res_q_cap <- testthat::with_mocked_bindings(
@@ -950,7 +1029,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 			)
 			out <- real_qmvnorm(..., algorithm = algorithm)
 			if (crit_try == 1L) {
-				out$quantile <- out$quantile - 1e-3
+				out$quantile <- out$quantile - 0.05
 				q1_retry_val <<- out$quantile
 			}
 			out
@@ -976,6 +1055,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		.package = "mvtnorm"
 	)
 	expect_identical(crit_try, 2L)
+	expect_identical(crit_retry_maxpts[1L], 125000L)
 	expect_identical(
 		crit_retry_maxpts[2L],
 		fetwfe:::.mvtnorm_retry_maxpts(crit_retry_maxpts[1L])

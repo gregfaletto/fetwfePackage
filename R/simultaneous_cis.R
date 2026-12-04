@@ -293,26 +293,30 @@ utils::globalVariables(c(
 #' adjusted-p-value integral that stops short of `abseps`, is retried once at
 #' 4 times its initial budget (capped at `2000000`, so up to `min(16 * 25000 * m,
 #' 2000000)` for small-`m` critical values below `alpha = 0.04`); nothing is
-#' retried when the initial budget is already at the `2000000` cap or on a
-#' non-tolerance failure status (such as a non-positive-semidefinite correlation
-#' matrix). On a critical-value retry, when both attempts complete normally
-#' with a finite non-negative quantile, the larger quantile is kept (avoiding
-#' far-tail downward bias from `GenzBretz()`); if no finite non-negative
-#' quantile is returned, the critical value falls back to the conservative Bonferroni value.
-#' If any checked integration (using the kept critical-value attempt) still
-#' fails to complete within tolerance, a single classed warning of class
-#' `"fetwfe_mvtnorm_tolerance"` is signaled (which callers can catch or muffle
-#' with `withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)`, and which
-#' becomes an error under `options(warn = 2)`). Below `alpha = 0.01`, a family
-#' of a few dozen effects can take from seconds to minutes per call, and small
-#' families can also trigger this warning at extreme tails such as
-#' `alpha = 1e-4`. At `alpha = 0.001` and below on families of a few dozen
-#' effects, the analytic band can still sit 0.5%--1% narrow with or without a
-#' warning, and at `alpha <= 1e-4` the warning does not catch every
-#' under-covering draw; `print()`, `summary()`, and `plot()` recompute the
-#' event-study band each time they are called, and `simultaneousCIs(...,
-#' method = "bootstrap")` avoids multivariate-normal integration. The critical
-#' value and adjusted p-values are then kept within their exact bounds:
+#' retried when the initial budget is already at the `2000000` cap, and
+#' `pmvnorm()` calls are not retried on non-tolerance failure statuses (such as
+#' a non-positive-semidefinite correlation matrix; `qmvnorm()` retries below the
+#' cap on any non-normal `qmvnorm()` status or invalid quantile). On a
+#' critical-value retry, when both attempts complete normally with a finite
+#' non-negative quantile, the larger quantile is kept (reducing far-tail
+#' downward bias from `GenzBretz()`); if no finite non-negative quantile is
+#' returned, the critical value falls back to the conservative Bonferroni value.
+#' If any checked integration still fails to complete within tolerance (for the
+#' critical value, when neither attempt meets tolerance), a single classed
+#' warning of class `"fetwfe_mvtnorm_tolerance"` is signaled (which callers can
+#' catch or muffle with `withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)`,
+#' and which becomes an error under `options(warn = 2)`). Below `alpha = 0.01`,
+#' a family of a few dozen effects can take from seconds to minutes per call,
+#' and small families can also trigger this warning at extreme tails such as
+#' `alpha = 1e-4`. For `alpha` between `1e-4` and `0.001` on families of a few
+#' dozen effects, the analytic band can still sit 0.5%--1% narrow with or
+#' without a warning (and at `alpha = 1e-4` the warning can miss roughly half of
+#' under-covering draws); at extreme tails such as `alpha = 1e-6`, bands can sit
+#' roughly 2%--3% narrow with true family-wise error rate around double `alpha`.
+#' `print()`, `summary()`, and `plot()` recompute the event-study band each time
+#' they are called, and `simultaneousCIs(..., method = "bootstrap")` avoids
+#' multivariate-normal integration. The critical value and adjusted p-values are
+#' then kept within their exact bounds:
 #' `[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]` for the critical value, and
 #' `[p, min(1, m * p)]` for each effect's adjusted p-value.
 #' `mvtnorm` is an
@@ -1415,11 +1419,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @noRd
 .mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
 	m_nd <- nrow(corr)
-	# Two independent GenzBretz evaluations (qmvnorm root + post-check pmvnorm)
-	# can differ from (1 - alpha) by up to 2 * abseps = 2 * min(1e-3, alpha /
-	# 10) for m >= 8 by the triangle inequality even on Normal Completion;
-	# keeping the same alpha-relative tolerance for m < 8 (where abseps =
-	# alpha / 40) is empirical so near-exact small-m roots do not warn falsely.
+	# Two GenzBretz calls (qmvnorm + post-check pmvnorm) can nominally differ
+	# from (1 - alpha) by up to 2 * abseps = 2 * min(1e-3, alpha / 10) for
+	# m >= 8 by the triangle inequality even on Normal Completion; using the
+	# same tolerance for m < 8 (abseps = alpha / 40) is empirical.
 	dev_tol <- 2 * min(1e-3, alpha / 10)
 	eval_attempt <- function(mp) {
 		qmv <- mvtnorm::qmvnorm(
@@ -1477,6 +1480,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	}
 
 	a1 <- eval_attempt(maxpts)
+	a2 <- NULL
 	best <- a1
 	retried <- FALSE
 	retry_maxpts <- .mvtnorm_retry_maxpts(maxpts)
@@ -1499,7 +1503,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	}
 
 	crit_diag <- list(
-		missed = !best$ok,
+		missed = !best$ok && !(retried && isTRUE(a2$ok)),
 		retried = retried,
 		dev = if (best$qmv_ok && is.finite(best$dev)) best$dev else NA_real_,
 		dev_tol = dev_tol,
