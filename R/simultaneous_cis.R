@@ -272,22 +272,39 @@ utils::globalVariables(c(
 #' **Numerical integration.** The critical value is computed via
 #' `mvtnorm::qmvnorm()` and the dual adjusted p-values via `mvtnorm::pmvnorm()`
 #' using `mvtnorm::GenzBretz()` with `maxpts` scaled to the non-degenerate
-#' family size `m` as `min(25000 * m, 2000000)`. The absolute error tolerance
-#' `abseps` is `min(1e-3, alpha / 10)` for `qmvnorm()` (which retains its
-#' default probit-scale `ptol = 0.001`) and adaptively
-#' `min(1e-3, max(1e-4, m * p / 10))` for each adjusted p-value, where `p` is
-#' the effect's pointwise p-value. Completion status is checked for both the
-#' critical value (via `qmvnorm()`'s status message and a verification
-#' `pmvnorm()` call at the returned quantile) and each adjusted p-value; any
-#' call that stops short of `abseps` is retried once at up to `4 * maxpts`
-#' (capped at `2000000`). If any integration still fails to complete within
-#' tolerance after retry, a single classed warning of class
+#' family size `m` as `min(25000 * m, 2000000)` (raised to `min(4 * maxpts,
+#' 2000000)` for the critical value when `m < 8` and `abseps < 1e-3`). The
+#' absolute error tolerance `abseps` is `min(1e-3, alpha / 40)` for `m < 8` and
+#' `min(1e-3, alpha / 10)` for `m >= 8` in `qmvnorm()` (which retains its
+#' default probit-scale `ptol = 0.001`; even when integrals converge within
+#' `abseps`, `ptol` can leave a residual of roughly 0.01%--0.1% on the critical
+#' value), and adaptively `min(1e-3, max(1e-4, m * p / 10))` for each adjusted
+#' p-value, where `p` is the effect's pointwise p-value (this tightens below
+#' `1e-3` only where the Bonferroni bound `m * p < 0.01`, flooring at `1e-4`).
+#' Completion status is checked for the critical value (via `qmvnorm()`'s
+#' status message and a verification `pmvnorm()` call at the returned quantile,
+#' which also checks that the tail-probability deviation
+#' `|P(max |Z| <= q) - (1 - alpha)|` is at most `min(1e-3, alpha / 10)`) and
+#' for each adjusted-p-value integral (`qmvnorm()`'s internal evaluations are
+#' not checked). A critical-value tolerance or deviation miss, or an
+#' adjusted-p-value integral that stops short of `abseps`, is retried once at
+#' up to `4 * maxpts` (capped at `2000000`); nothing is retried when `maxpts`
+#' is already at the `2000000` cap or on a non-tolerance failure status (such
+#' as a non-positive-semidefinite correlation matrix). On a
+#' critical-value retry, if neither attempt meets every criterion, the valid
+#' attempt with the smaller tail-probability deviation is kept; if no finite
+#' non-negative quantile is returned, the critical value falls back to the
+#' conservative Bonferroni value. If any checked integration still fails to
+#' complete within tolerance, a single classed warning of class
 #' `"fetwfe_mvtnorm_tolerance"` is signaled (which callers can catch or muffle
-#' with `withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)`). Very small
-#' `alpha` on large families may exhaust `maxpts` and trigger this retry and
-#' warning; `simultaneousCIs(..., method = "bootstrap")` avoids
-#' multivariate-normal integration. The critical value and adjusted p-values
-#' are then kept within their exact bounds:
+#' with `withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)`, and which
+#' becomes an error under `options(warn = 2)`). Below `alpha = 0.01`, a family
+#' of a few dozen effects can take from seconds to minutes per call, and very
+#' small `alpha` on large families may exhaust `maxpts` and trigger this
+#' warning; `print()`, `summary()`, and `plot()` recompute the event-study band
+#' each time they are called, and `simultaneousCIs(..., method = "bootstrap")`
+#' avoids multivariate-normal integration. The critical value and adjusted
+#' p-values are then kept within their exact bounds:
 #' `[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]` for the critical value, and
 #' `[p, min(1, m * p)]` for each effect's adjusted p-value.
 #' `mvtnorm` is an
@@ -300,15 +317,18 @@ utils::globalVariables(c(
 #'
 #' **Determinism contract.** The function is deterministic in its inputs: the
 #' same fit plus the same `family`, `alpha`, and `contrasts` always produces
-#' the same critical value across calls. This is achieved by wrapping the
-#' internal `mvtnorm::qmvnorm()` call with a save/restore of the caller's
-#' `.Random.seed` and a fixed internal `set.seed(1L)` immediately before the
-#' call. The function does NOT mutate the caller's `.Random.seed` (the
-#' save/restore via `on.exit()` leaves the caller's RNG state identical pre- and
-#' post-call), matching the convention adopted by
-#' `R/fetwfe_core.R::getBetaCV()` in PR #181 / v1.13.5. Users do not need to
-#' call `set.seed()` before `simultaneousCIs()` to get reproducible results,
-#' and downstream RNG-using code observes no perturbation.
+#' the same critical value and adjusted p-values across calls. This is achieved
+#' by wrapping the internal `mvtnorm` calls with a save/restore of the caller's
+#' `.Random.seed` and applying a fixed internal `set.seed(1L)` before the
+#' critical-value integration and again before each adjusted-p-value
+#' integration (so adjusted p-values do not vary with `alpha`, and tied
+#' standardized statistics receive identical adjusted p-values). The function
+#' does NOT mutate the caller's `.Random.seed` (the save/restore via
+#' `on.exit()` leaves the caller's RNG state identical pre- and post-call),
+#' matching the convention adopted by `R/fetwfe_core.R::getBetaCV()` in PR #181
+#' / v1.13.5. Users do not need to call `set.seed()` before `simultaneousCIs()`
+#' to get reproducible results, and downstream RNG-using code observes no
+#' perturbation.
 #' @references
 #' Chernozhukov, V., Chetverikov, D., & Kato, K. (2013). Gaussian
 #'   Approximations and Multiplier Bootstrap for Maxima of Sums of
@@ -1828,7 +1848,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @return Numeric vector of length `K`: the adjusted p-value for each
 #'   non-degenerate effect, `NA_real_` for degenerate effects.
 #' @details Must be called inside the caller's `.Random.seed` save/restore region
-#'   (it consumes RNG via `mvtnorm::GenzBretz()`). Integration budget, adaptive
+#'   (each effect resets `set.seed(1L)` before `mvtnorm::GenzBretz()`).
+#'   `.simultaneous_cis_impl()` calls `.maxt_adjusted_p_nd_core()` directly so
+#'   any `fetwfe_mvtnorm_tolerance` warning fires once outside
+#'   `.with_preserved_rng()` rather than inside it. Integration budget, adaptive
 #'   tolerance, retry, and warning emission are single-sourced in
 #'   `.mvtnorm_maxpts()`, `.mvtnorm_pval_abseps()`,
 #'   `.mvtnorm_pmvnorm_with_retry()`, and `.warn_mvtnorm_tolerance()` (see
@@ -2182,10 +2205,14 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	# Cohort family. Positional alignment: `.build_psi_tes_for_family(family =
 	# "cohort")` iterates g = 1:G in cohort-block order, the same order
 	# `getCohortATTsFinal()` builds `catt_df`, so `sci$ci` is already
-	# row-aligned to `catt_df`. `warn_highdim_postselection = FALSE` silences
-	# the #433 post-selection advisory on this fit-time route; deferred
-	# diagnostic conditions (variance floors and `fetwfe_mvtnorm_tolerance`)
-	# still propagate per `.fit_band_for_family()`'s `@details`.
+	# row-aligned to `catt_df`. This call site silences the worker's advisory
+	# output by three mechanisms (`suppressMessages()` and
+	# `warn_degenerate_highdim = FALSE` in `.fit_band_for_family()`, plus
+	# `warn_highdim_postselection = FALSE` below). Silence is a per-caller
+	# choice (`R/event_study.R` passes TRUE for the third), so any fourth
+	# advisory mechanism belongs here; deferred diagnostic conditions (variance
+	# floors and `fetwfe_mvtnorm_tolerance`) still propagate per
+	# `.fit_band_for_family()`'s `@details`.
 	.fit_band_for_family(
 		x,
 		"cohort",

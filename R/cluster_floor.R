@@ -500,7 +500,7 @@
 # `.floor_cluster_quad_diag()` and `.floor_cohort_prob_var()` at the time of
 # writing. Stated as the predicate, without a count: this sentence said "the
 # two" until #474 made it three, and `.fit_band_for_family()`'s `@details`
-# owns the tenant count, so a second copy of it here is a second place to
+# owns the deferral inventory, so a second copy of it here is a second place to
 # correct.
 #
 # Deliberately absent from `test-cluster_floor.R`'s recognized floor-function

@@ -349,12 +349,23 @@
   p-value or above its Bonferroni bound, and those bands' critical value stays
   between the pointwise and the Bonferroni critical values (#551).
 
-- `simultaneousCIs()` and the internal analytic simultaneous-band routes now
-  scale `mvtnorm::GenzBretz()` integration budgets with family size, tighten
-  absolute error tolerances at small `alpha` and small adjusted p-values,
-  retry once when an integration stops short of tolerance, and emit a classed
-  `fetwfe_mvtnorm_tolerance` warning if any integration still misses tolerance
-  (#579).
+- Analytic simultaneous bands' critical values at small `alpha` and adjusted
+  p-values on larger families could previously stop short of `mvtnorm`'s
+  integration tolerance without notice, understating critical values or
+  mis-estimating adjusted p-values; `simultaneousCIs()`, `fetwfe()`, `etwfe()`,
+  `betwfe()`, `twfeCovs()`, `eventStudy()`, `print()`, `summary()`, and
+  `plot()` now scale `mvtnorm::GenzBretz()` integration budgets with family
+  size, tighten critical-value tolerances at small `alpha` (tighter still for
+  small families `m < 8`) and adjusted-p-value tolerances where the Bonferroni
+  bound `m * p < 0.01`, seed each adjusted-p-value integration independently so
+  adjusted p-values do not vary with `alpha`, retry a checked miss once below
+  the budget cap (keeping the critical-value attempt with smaller
+  tail-probability deviation), and signal a classed `fetwfe_mvtnorm_tolerance`
+  warning (an error under `options(warn = 2)`) if any checked integration still
+  misses tolerance (#579). Below `alpha = 0.01`, a family of a few dozen
+  effects can take from seconds to minutes per call (`print()`, `summary()`,
+  and `plot()` recompute the event-study band each time; `simultaneousCIs(...,
+  method = "bootstrap")` avoids multivariate-normal integration).
 
 ### Internal
 

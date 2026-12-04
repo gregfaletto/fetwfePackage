@@ -274,22 +274,38 @@ all-zeroed support returns the degenerate band.
 \strong{Numerical integration.} The critical value is computed via
 \code{mvtnorm::qmvnorm()} and the dual adjusted p-values via \code{mvtnorm::pmvnorm()}
 using \code{mvtnorm::GenzBretz()} with \code{maxpts} scaled to the non-degenerate
-family size \code{m} as \code{min(25000 * m, 2000000)}. The absolute error tolerance
-\code{abseps} is \code{min(1e-3, alpha / 10)} for \code{qmvnorm()} (which retains its
-default probit-scale \code{ptol = 0.001}) and adaptively
-\code{min(1e-3, max(1e-4, m * p / 10))} for each adjusted p-value, where \code{p} is
-the effect's pointwise p-value. Completion status is checked for both the
-critical value (via \code{qmvnorm()}'s status message and a verification
-\code{pmvnorm()} call at the returned quantile) and each adjusted p-value; any
-call that stops short of \code{abseps} is retried once at up to \code{4 * maxpts}
-(capped at \code{2000000}). If any integration still fails to complete within
-tolerance after retry, a single classed warning of class
+family size \code{m} as \code{min(25000 * m, 2000000)} (raised to \code{min(4 * maxpts, 2000000)} for the critical value when \code{m < 8} and \code{abseps < 1e-3}). The
+absolute error tolerance \code{abseps} is \code{min(1e-3, alpha / 40)} for \code{m < 8} and
+\code{min(1e-3, alpha / 10)} for \code{m >= 8} in \code{qmvnorm()} (which retains its
+default probit-scale \code{ptol = 0.001}; even when integrals converge within
+\code{abseps}, \code{ptol} can leave a residual of roughly 0.01\%--0.1\% on the critical
+value), and adaptively \code{min(1e-3, max(1e-4, m * p / 10))} for each adjusted
+p-value, where \code{p} is the effect's pointwise p-value (this tightens below
+\code{1e-3} only where the Bonferroni bound \code{m * p < 0.01}, flooring at \code{1e-4}).
+Completion status is checked for the critical value (via \code{qmvnorm()}'s
+status message and a verification \code{pmvnorm()} call at the returned quantile,
+which also checks that the tail-probability deviation
+\verb{|P(max |Z| <= q) - (1 - alpha)|} is at most \code{min(1e-3, alpha / 10)}) and
+for each adjusted-p-value integral (\code{qmvnorm()}'s internal evaluations are
+not checked). A critical-value tolerance or deviation miss, or an
+adjusted-p-value integral that stops short of \code{abseps}, is retried once at
+up to \code{4 * maxpts} (capped at \code{2000000}); nothing is retried when \code{maxpts}
+is already at the \code{2000000} cap or on a non-tolerance failure status (such
+as a non-positive-semidefinite correlation matrix). On a
+critical-value retry, if neither attempt meets every criterion, the valid
+attempt with the smaller tail-probability deviation is kept; if no finite
+non-negative quantile is returned, the critical value falls back to the
+conservative Bonferroni value. If any checked integration still fails to
+complete within tolerance, a single classed warning of class
 \code{"fetwfe_mvtnorm_tolerance"} is signaled (which callers can catch or muffle
-with \code{withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)}). Very small
-\code{alpha} on large families may exhaust \code{maxpts} and trigger this retry and
-warning; \code{simultaneousCIs(..., method = "bootstrap")} avoids
-multivariate-normal integration. The critical value and adjusted p-values
-are then kept within their exact bounds:
+with \code{withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)}, and which
+becomes an error under \code{options(warn = 2)}). Below \code{alpha = 0.01}, a family
+of a few dozen effects can take from seconds to minutes per call, and very
+small \code{alpha} on large families may exhaust \code{maxpts} and trigger this
+warning; \code{print()}, \code{summary()}, and \code{plot()} recompute the event-study band
+each time they are called, and \code{simultaneousCIs(..., method = "bootstrap")}
+avoids multivariate-normal integration. The critical value and adjusted
+p-values are then kept within their exact bounds:
 \verb{[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]} for the critical value, and
 \verb{[p, min(1, m * p)]} for each effect's adjusted p-value.
 \code{mvtnorm} is an
@@ -302,15 +318,18 @@ it is somehow unavailable (e.g., a corrupted install).
 
 \strong{Determinism contract.} The function is deterministic in its inputs: the
 same fit plus the same \code{family}, \code{alpha}, and \code{contrasts} always produces
-the same critical value across calls. This is achieved by wrapping the
-internal \code{mvtnorm::qmvnorm()} call with a save/restore of the caller's
-\code{.Random.seed} and a fixed internal \code{set.seed(1L)} immediately before the
-call. The function does NOT mutate the caller's \code{.Random.seed} (the
-save/restore via \code{on.exit()} leaves the caller's RNG state identical pre- and
-post-call), matching the convention adopted by
-\code{R/fetwfe_core.R::getBetaCV()} in PR #181 / v1.13.5. Users do not need to
-call \code{set.seed()} before \code{simultaneousCIs()} to get reproducible results,
-and downstream RNG-using code observes no perturbation.
+the same critical value and adjusted p-values across calls. This is achieved
+by wrapping the internal \code{mvtnorm} calls with a save/restore of the caller's
+\code{.Random.seed} and applying a fixed internal \code{set.seed(1L)} before the
+critical-value integration and again before each adjusted-p-value
+integration (so adjusted p-values do not vary with \code{alpha}, and tied
+standardized statistics receive identical adjusted p-values). The function
+does NOT mutate the caller's \code{.Random.seed} (the save/restore via
+\code{on.exit()} leaves the caller's RNG state identical pre- and post-call),
+matching the convention adopted by \code{R/fetwfe_core.R::getBetaCV()} in PR #181
+/ v1.13.5. Users do not need to call \code{set.seed()} before \code{simultaneousCIs()}
+to get reproducible results, and downstream RNG-using code observes no
+perturbation.
 }
 \examples{
 \donttest{

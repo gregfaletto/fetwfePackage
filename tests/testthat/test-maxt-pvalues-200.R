@@ -4,7 +4,7 @@
 # adjusted p-value; under "pointwise" it stays the per-effect Wald p-value.
 
 # ---------------------------------------------------------------------------
-# 1. The core helper `.maxt_adjusted_p_nd` matches an independent pmvnorm
+# 1. The wrapper `.maxt_adjusted_p_nd` matches an independent pmvnorm
 #    recomputation, and the adjustment strictly inflates the pointwise p.
 # ---------------------------------------------------------------------------
 test_that(".maxt_adjusted_p_nd equals an independent pmvnorm recomputation", {
