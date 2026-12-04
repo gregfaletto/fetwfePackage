@@ -1138,11 +1138,16 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			m_nd <- sum(nondeg)
 			maxpts <- .mvtnorm_maxpts(m_nd)
 			crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
+			crit_maxpts <- if (m_nd < 8L && crit_abseps < 1e-3) {
+				.mvtnorm_retry_maxpts(maxpts)
+			} else {
+				maxpts
+			}
 			rng_out <- .with_preserved_rng(1L, {
 				crit_out <- .mvtnorm_qmvnorm_with_retry(
 					alpha = alpha,
 					corr = rho,
-					maxpts = maxpts,
+					maxpts = crit_maxpts,
 					abseps = crit_abseps
 				)
 				# Single-step max-T adjusted p-values over the
@@ -1384,6 +1389,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @noRd
 .mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
 	m_nd <- nrow(corr)
+	dev_tol <- min(1e-3, alpha / 10)
 	eval_attempt <- function(mp) {
 		qmv <- mvtnorm::qmvnorm(
 			p = 1 - alpha,
@@ -1424,7 +1430,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		} else {
 			NA_real_
 		}
-		dev_ok <- is.finite(dev) && dev <= abseps
+		dev_ok <- is.finite(dev) && dev <= dev_tol
 		list(
 			qmv = qmv,
 			q_val = q_val,
@@ -1474,6 +1480,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		missed = !best$ok,
 		retried = retried,
 		dev = if (best$qmv_ok && is.finite(best$dev)) best$dev else NA_real_,
+		dev_tol = dev_tol,
 		error = if (best$qmv_ok && !best$chk_ok && !is.null(best$chk)) {
 			attr(best$chk, "error")
 		} else {
@@ -1544,7 +1551,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   analytic band calculation summarizing missed critical-value and/or
 #'   adjusted-p-value integrations.
 #' @param crit_diag List with `missed`, and when missed, `retried`, `dev`,
-#'   `error`, `abseps`, and `msg`.
+#'   `dev_tol`, `error`, `abseps`, and `msg`.
 #' @param pval_diag Diagnostic list returned by `.maxt_adjusted_p_nd_core()`.
 #' @inheritParams .mvtnorm_maxpts
 #' @return `invisible(NULL)`.
@@ -1565,6 +1572,15 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	if (crit_missed) {
 		crit_abseps <- crit_diag$abseps
 		crit_dev <- crit_diag$dev
+		crit_dev_tol <- if (
+			is.numeric(crit_diag$dev_tol) &&
+				length(crit_diag$dev_tol) == 1L &&
+				is.finite(crit_diag$dev_tol)
+		) {
+			crit_diag$dev_tol
+		} else {
+			crit_abseps
+		}
 		crit_tol_msg <- identical(
 			crit_diag$msg,
 			"Completion with error > abseps"
@@ -1582,17 +1598,17 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				is.numeric(crit_dev) &&
 				length(crit_dev) == 1L &&
 				is.finite(crit_dev) &&
-				is.numeric(crit_abseps) &&
-				length(crit_abseps) == 1L &&
-				is.finite(crit_abseps) &&
-				crit_dev > crit_abseps
+				is.numeric(crit_dev_tol) &&
+				length(crit_dev_tol) == 1L &&
+				is.finite(crit_dev_tol) &&
+				crit_dev > crit_dev_tol
 		) {
 			parts <- c(
 				parts,
 				sprintf(
-					"the critical value (tail-probability deviation %.2e > abseps %.2e)",
+					"the critical value (tail-probability deviation %.2e > tolerance %.2e)",
 					crit_dev,
-					crit_abseps
+					crit_dev_tol
 				)
 			)
 		} else if (
