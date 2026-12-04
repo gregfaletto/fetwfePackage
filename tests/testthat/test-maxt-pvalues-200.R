@@ -1,5 +1,5 @@
 # Tests for issue #200: single-step max-T multiplicity-adjusted p-values, the
-# exact dual of the simultaneous CI band. Under ci_type = "simultaneous" (the
+# dual of the simultaneous CI band. Under ci_type = "simultaneous" (the
 # default) the catt_df / eventStudy() `p_value` is the family-wise max-T
 # adjusted p-value; under "pointwise" it stays the per-effect Wald p-value.
 

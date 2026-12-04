@@ -295,10 +295,10 @@ adjusted-p-value integral that stops short of \code{abseps}, is retried once at
 4 times its initial budget (capped at \code{2000000}, so up to \code{min(16 * 25000 * m, 2000000)} for small-\code{m} critical values below \code{alpha = 0.04}); nothing is
 retried when the initial budget is already at the \code{2000000} cap or on a
 non-tolerance failure status (such as a non-positive-semidefinite correlation
-matrix). On a critical-value retry, when both attempts return a finite
-non-negative quantile, the larger quantile is kept (avoiding far-tail
-downward bias from \code{GenzBretz()}); if no finite non-negative quantile is
-returned, the critical value falls back to the conservative Bonferroni value.
+matrix). On a critical-value retry, when both attempts complete normally
+with a finite non-negative quantile, the larger quantile is kept (avoiding
+far-tail downward bias from \code{GenzBretz()}); if no finite non-negative
+quantile is returned, the critical value falls back to the conservative Bonferroni value.
 If any checked integration (using the kept critical-value attempt) still
 fails to complete within tolerance, a single classed warning of class
 \code{"fetwfe_mvtnorm_tolerance"} is signaled (which callers can catch or muffle

@@ -295,10 +295,10 @@ utils::globalVariables(c(
 #' 2000000)` for small-`m` critical values below `alpha = 0.04`); nothing is
 #' retried when the initial budget is already at the `2000000` cap or on a
 #' non-tolerance failure status (such as a non-positive-semidefinite correlation
-#' matrix). On a critical-value retry, when both attempts return a finite
-#' non-negative quantile, the larger quantile is kept (avoiding far-tail
-#' downward bias from `GenzBretz()`); if no finite non-negative quantile is
-#' returned, the critical value falls back to the conservative Bonferroni value.
+#' matrix). On a critical-value retry, when both attempts complete normally
+#' with a finite non-negative quantile, the larger quantile is kept (avoiding
+#' far-tail downward bias from `GenzBretz()`); if no finite non-negative
+#' quantile is returned, the critical value falls back to the conservative Bonferroni value.
 #' If any checked integration (using the kept critical-value attempt) still
 #' fails to complete within tolerance, a single classed warning of class
 #' `"fetwfe_mvtnorm_tolerance"` is signaled (which callers can catch or muffle
@@ -1178,9 +1178,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 					maxpts = crit_maxpts,
 					abseps = crit_abseps
 				)
-				# Single-step max-T adjusted p-values over the
-				# non-degenerate sub-family -- the exact dual of the band, in
-				# the same RNG-protected region.
+				# Single-step max-T adjusted p-values over the non-degenerate
+				# sub-family, in the same RNG-protected region.
 				pval_out <- .maxt_adjusted_p_nd_core(
 					estimates,
 					ses,
@@ -1403,12 +1402,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 }
 
 #' @title Call `mvtnorm::qmvnorm()` with post-check and a single retry
-#' @description Evaluates `mvtnorm::qmvnorm()` with `GenzBretz(maxpts, abseps)`
-#'   and verifies the returned quantile via `mvtnorm::pmvnorm()` (checking both
-#'   completion status and tail-probability deviation against `dev_tol`; see
-#'   "Numerical integration" in [simultaneousCIs()]). When retryable and
-#'   `maxpts` is below the cap, retries once at `.mvtnorm_retry_maxpts(maxpts)`;
-#'   when both attempts return a valid quantile, keeps the larger one.
+#' @description Evaluates `mvtnorm::qmvnorm()` with `GenzBretz(maxpts, abseps)`,
+#'   verifies the returned quantile via `mvtnorm::pmvnorm()`, and retries once
+#'   below the `maxpts` cap per "Numerical integration" in [simultaneousCIs()].
 #' @inheritParams .mvtnorm_crit_abseps
 #' @param corr Correlation matrix passed to `mvtnorm::qmvnorm()`.
 #' @param maxpts Integer scalar `maxpts` budget.
