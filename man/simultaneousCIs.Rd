@@ -134,8 +134,10 @@ An object of S3 class \code{"simultaneous_cis"}: a list with
 \code{pointwise_ci_high} (one row per effect in the family).}
 \item{adjusted_p_values}{Numeric vector of length \code{K}: the single-step
 max-T multiplicity-adjusted (family-wise) p-value for each effect, the
-exact dual of the simultaneous band (a coefficient lies outside the
-\code{(1 - alpha)} band iff its adjusted p-value is \verb{< alpha}). Computed via
+dual of the simultaneous band up to numerical integration error (a
+coefficient lies outside the \code{(1 - alpha)} band when its adjusted
+p-value is \verb{< alpha}, though boundary statistics can occasionally fall
+on opposite sides due to \code{GenzBretz} integration error). Computed via
 \code{mvtnorm::pmvnorm()} over the same correlation matrix the band uses
 (or, in the conservative fallback described in Details, the
 Bonferroni adjustment \code{min(1, K * pointwise_p)}). \code{NA} for degenerate
@@ -274,11 +276,12 @@ all-zeroed support returns the degenerate band.
 \strong{Numerical integration.} The critical value is computed via
 \code{mvtnorm::qmvnorm()} and the dual adjusted p-values via \code{mvtnorm::pmvnorm()}
 using \code{mvtnorm::GenzBretz()} with \code{maxpts} scaled to the non-degenerate
-family size \code{m} as \code{min(25000 * m, 2000000)} (raised to \code{min(4 * maxpts, 2000000)} for the critical value when \code{m < 8} and \code{abseps < 1e-3}). The
+family size \code{m} as \code{min(25000 * m, 2000000)} (raised to \code{min(4 * maxpts, 2000000)} as the initial critical-value budget when \code{m < 8} and
+\code{abseps < 1e-3}, i.e., for \code{alpha < 0.04}). The
 absolute error tolerance \code{abseps} is \code{min(1e-3, alpha / 40)} for \code{m < 8} and
 \code{min(1e-3, alpha / 10)} for \code{m >= 8} in \code{qmvnorm()} (which retains its
 default probit-scale \code{ptol = 0.001}; even when integrals converge within
-\code{abseps}, \code{ptol} can leave a residual of roughly 0.01\%--0.1\% on the critical
+\code{abseps}, \code{ptol} can leave a residual of up to about 0.04\% on the critical
 value), and adaptively \code{min(1e-3, max(1e-4, m * p / 10))} for each adjusted
 p-value, where \code{p} is the effect's pointwise p-value (this tightens below
 \code{1e-3} only where the Bonferroni bound \code{m * p < 0.01}, flooring at \code{1e-4}).
@@ -289,23 +292,26 @@ which also checks that the tail-probability deviation
 for each adjusted-p-value integral (\code{qmvnorm()}'s internal evaluations are
 not checked). A critical-value tolerance or deviation miss, or an
 adjusted-p-value integral that stops short of \code{abseps}, is retried once at
-up to \code{4 * maxpts} (capped at \code{2000000}); nothing is retried when \code{maxpts}
-is already at the \code{2000000} cap or on a non-tolerance failure status (such
-as a non-positive-semidefinite correlation matrix). On a
-critical-value retry, if neither attempt meets every criterion, the valid
-attempt with the smaller tail-probability deviation is kept; if no finite
-non-negative quantile is returned, the critical value falls back to the
-conservative Bonferroni value. If any checked integration still fails to
-complete within tolerance, a single classed warning of class
+4 times its initial budget (capped at \code{2000000}, so up to \code{min(16 * 25000 * m, 2000000)} for small-\code{m} critical values below \code{alpha = 0.04}); nothing is
+retried when the initial budget is already at the \code{2000000} cap or on a
+non-tolerance failure status (such as a non-positive-semidefinite correlation
+matrix). On a critical-value retry, when both attempts return a finite
+non-negative quantile, the larger quantile is kept (avoiding far-tail
+downward bias from \code{GenzBretz()}); if no finite non-negative quantile is
+returned, the critical value falls back to the conservative Bonferroni value.
+If any checked integration (using the kept critical-value attempt) still
+fails to complete within tolerance, a single classed warning of class
 \code{"fetwfe_mvtnorm_tolerance"} is signaled (which callers can catch or muffle
 with \code{withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)}, and which
 becomes an error under \code{options(warn = 2)}). Below \code{alpha = 0.01}, a family
-of a few dozen effects can take from seconds to minutes per call, and very
-small \code{alpha} on large families may exhaust \code{maxpts} and trigger this
-warning; \code{print()}, \code{summary()}, and \code{plot()} recompute the event-study band
-each time they are called, and \code{simultaneousCIs(..., method = "bootstrap")}
-avoids multivariate-normal integration. The critical value and adjusted
-p-values are then kept within their exact bounds:
+of a few dozen effects can take from seconds to minutes per call, and small
+families can also trigger this warning at extreme tails such as
+\code{alpha = 1e-4}. At \code{alpha = 0.001} and below on families of a few dozen
+effects, the analytic band can still sit 0.5\%--1\% narrow with or without a
+warning, and at \code{alpha <= 1e-4} the warning does not catch every
+under-covering draw; \code{print()}, \code{summary()}, and \code{plot()} recompute the
+event-study band each time they are called, and \code{simultaneousCIs(..., method = "bootstrap")} avoids multivariate-normal integration. The critical
+value and adjusted p-values are then kept within their exact bounds:
 \verb{[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]} for the critical value, and
 \verb{[p, min(1, m * p)]} for each effect's adjusted p-value.
 \code{mvtnorm} is an

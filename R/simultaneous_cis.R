@@ -157,8 +157,10 @@ utils::globalVariables(c(
 #'       `pointwise_ci_high` (one row per effect in the family).}
 #'     \item{adjusted_p_values}{Numeric vector of length `K`: the single-step
 #'       max-T multiplicity-adjusted (family-wise) p-value for each effect, the
-#'       exact dual of the simultaneous band (a coefficient lies outside the
-#'       `(1 - alpha)` band iff its adjusted p-value is `< alpha`). Computed via
+#'       dual of the simultaneous band up to numerical integration error (a
+#'       coefficient lies outside the `(1 - alpha)` band when its adjusted
+#'       p-value is `< alpha`, though boundary statistics can occasionally fall
+#'       on opposite sides due to `GenzBretz` integration error). Computed via
 #'       `mvtnorm::pmvnorm()` over the same correlation matrix the band uses
 #'       (or, in the conservative fallback described in Details, the
 #'       Bonferroni adjustment `min(1, K * pointwise_p)`). `NA` for degenerate
@@ -273,11 +275,12 @@ utils::globalVariables(c(
 #' `mvtnorm::qmvnorm()` and the dual adjusted p-values via `mvtnorm::pmvnorm()`
 #' using `mvtnorm::GenzBretz()` with `maxpts` scaled to the non-degenerate
 #' family size `m` as `min(25000 * m, 2000000)` (raised to `min(4 * maxpts,
-#' 2000000)` for the critical value when `m < 8` and `abseps < 1e-3`). The
+#' 2000000)` as the initial critical-value budget when `m < 8` and
+#' `abseps < 1e-3`, i.e., for `alpha < 0.04`). The
 #' absolute error tolerance `abseps` is `min(1e-3, alpha / 40)` for `m < 8` and
 #' `min(1e-3, alpha / 10)` for `m >= 8` in `qmvnorm()` (which retains its
 #' default probit-scale `ptol = 0.001`; even when integrals converge within
-#' `abseps`, `ptol` can leave a residual of roughly 0.01%--0.1% on the critical
+#' `abseps`, `ptol` can leave a residual of up to about 0.04% on the critical
 #' value), and adaptively `min(1e-3, max(1e-4, m * p / 10))` for each adjusted
 #' p-value, where `p` is the effect's pointwise p-value (this tightens below
 #' `1e-3` only where the Bonferroni bound `m * p < 0.01`, flooring at `1e-4`).
@@ -288,23 +291,28 @@ utils::globalVariables(c(
 #' for each adjusted-p-value integral (`qmvnorm()`'s internal evaluations are
 #' not checked). A critical-value tolerance or deviation miss, or an
 #' adjusted-p-value integral that stops short of `abseps`, is retried once at
-#' up to `4 * maxpts` (capped at `2000000`); nothing is retried when `maxpts`
-#' is already at the `2000000` cap or on a non-tolerance failure status (such
-#' as a non-positive-semidefinite correlation matrix). On a
-#' critical-value retry, if neither attempt meets every criterion, the valid
-#' attempt with the smaller tail-probability deviation is kept; if no finite
-#' non-negative quantile is returned, the critical value falls back to the
-#' conservative Bonferroni value. If any checked integration still fails to
-#' complete within tolerance, a single classed warning of class
+#' 4 times its initial budget (capped at `2000000`, so up to `min(16 * 25000 * m,
+#' 2000000)` for small-`m` critical values below `alpha = 0.04`); nothing is
+#' retried when the initial budget is already at the `2000000` cap or on a
+#' non-tolerance failure status (such as a non-positive-semidefinite correlation
+#' matrix). On a critical-value retry, when both attempts return a finite
+#' non-negative quantile, the larger quantile is kept (avoiding far-tail
+#' downward bias from `GenzBretz()`); if no finite non-negative quantile is
+#' returned, the critical value falls back to the conservative Bonferroni value.
+#' If any checked integration (using the kept critical-value attempt) still
+#' fails to complete within tolerance, a single classed warning of class
 #' `"fetwfe_mvtnorm_tolerance"` is signaled (which callers can catch or muffle
 #' with `withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)`, and which
 #' becomes an error under `options(warn = 2)`). Below `alpha = 0.01`, a family
-#' of a few dozen effects can take from seconds to minutes per call, and very
-#' small `alpha` on large families may exhaust `maxpts` and trigger this
-#' warning; `print()`, `summary()`, and `plot()` recompute the event-study band
-#' each time they are called, and `simultaneousCIs(..., method = "bootstrap")`
-#' avoids multivariate-normal integration. The critical value and adjusted
-#' p-values are then kept within their exact bounds:
+#' of a few dozen effects can take from seconds to minutes per call, and small
+#' families can also trigger this warning at extreme tails such as
+#' `alpha = 1e-4`. At `alpha = 0.001` and below on families of a few dozen
+#' effects, the analytic band can still sit 0.5%--1% narrow with or without a
+#' warning, and at `alpha <= 1e-4` the warning does not catch every
+#' under-covering draw; `print()`, `summary()`, and `plot()` recompute the
+#' event-study band each time they are called, and `simultaneousCIs(...,
+#' method = "bootstrap")` avoids multivariate-normal integration. The critical
+#' value and adjusted p-values are then kept within their exact bounds:
 #' `[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]` for the critical value, and
 #' `[p, min(1, m * p)]` for each effect's adjusted p-value.
 #' `mvtnorm` is an
@@ -1399,9 +1407,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   and verifies the returned quantile via `mvtnorm::pmvnorm()` (checking both
 #'   completion status and tail-probability deviation against `dev_tol`; see
 #'   "Numerical integration" in [simultaneousCIs()]). When retryable and
-#'   `maxpts` is below the cap, retries once at `.mvtnorm_retry_maxpts(maxpts)`
-#'   and keeps whichever valid attempt has the smaller tail-probability
-#'   deviation.
+#'   `maxpts` is below the cap, retries once at `.mvtnorm_retry_maxpts(maxpts)`;
+#'   when both attempts return a valid quantile, keeps the larger one.
 #' @inheritParams .mvtnorm_crit_abseps
 #' @param corr Correlation matrix passed to `mvtnorm::qmvnorm()`.
 #' @param maxpts Integer scalar `maxpts` budget.
@@ -1413,8 +1420,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 .mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
 	m_nd <- nrow(corr)
 	# Two independent GenzBretz evaluations (qmvnorm root + post-check pmvnorm)
-	# can legitimately differ from (1 - alpha) by up to 2 * min(1e-3, alpha /
-	# 10) by the triangle inequality even on Normal Completion.
+	# can differ from (1 - alpha) by up to 2 * abseps = 2 * min(1e-3, alpha /
+	# 10) for m >= 8 by the triangle inequality even on Normal Completion;
+	# keeping the same alpha-relative tolerance for m < 8 (where abseps =
+	# alpha / 40) is empirical so near-exact small-m roots do not warn falsely.
 	dev_tol <- 2 * min(1e-3, alpha / 10)
 	eval_attempt <- function(mp) {
 		qmv <- mvtnorm::qmvnorm(
@@ -1482,21 +1491,12 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	if (need_retry && retry_maxpts > maxpts) {
 		retried <- TRUE
 		a2 <- eval_attempt(retry_maxpts)
-		if (a2$ok) {
+		if (a1$qmv_ok && a2$qmv_ok) {
+			best <- if (a2$q_val >= a1$q_val) a2 else a1
+		} else if (a2$qmv_ok) {
 			best <- a2
-		} else if (a2$qmv_ok && !a1$qmv_ok) {
-			best <- a2
-		} else if (a1$qmv_ok && !a2$qmv_ok) {
+		} else if (a1$qmv_ok) {
 			best <- a1
-		} else if (a1$qmv_ok && a2$qmv_ok) {
-			if (
-				is.finite(a1$dev) &&
-					(!is.finite(a2$dev) || a1$dev <= a2$dev)
-			) {
-				best <- a1
-			} else {
-				best <- a2
-			}
 		} else {
 			best <- a2
 		}
@@ -1611,14 +1611,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			crit_diag$msg,
 			"Completion with error > abseps"
 		)
-		crit_ok_msg <- is.character(crit_diag$msg) &&
-			length(crit_diag$msg) == 1L &&
-			crit_diag$msg %in%
-				c(
-					"Normal Completion",
-					"lower == upper",
-					"univariate: using pnorm"
-				)
+		crit_ok_msg <- .mvtnorm_pmvnorm_ok(structure(0, msg = crit_diag$msg))
 		if (
 			(crit_ok_msg || crit_tol_msg) &&
 				is.numeric(crit_dev) &&
@@ -1734,7 +1727,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		" for ",
 		paste(parts, collapse = " and "),
 		". Returned values remain clamped to their exact pointwise and ",
-		"Bonferroni bounds; for large families, ",
+		"Bonferroni bounds; for large families or very small alpha, ",
 		"simultaneousCIs(..., method = \"bootstrap\") avoids ",
 		"multivariate-normal integration."
 	)
@@ -1836,8 +1829,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 # .maxt_adjusted_p_nd
 #' @title Single-step max-T multiplicity-adjusted p-values
 #' @description Computes the single-step max-T (family-wise) adjusted p-value for
-#'   each non-degenerate effect in a family, the exact dual of the simultaneous
-#'   band's critical value. Both are kept within their exact bounds: see the
+#'   each non-degenerate effect in a family, the dual of the simultaneous band's
+#'   critical value (up to numerical integration error). Both are kept within
+#'   their exact bounds: see the
 #'   details below, and the critical-value clamp in `.simultaneous_cis_impl()`.
 #'   For effect `k` with standardized
 #'   statistic `z_k = estimate_k / se_k`, the adjusted p-value is

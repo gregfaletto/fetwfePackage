@@ -4,10 +4,10 @@
 # adjusted p-value; under "pointwise" it stays the per-effect Wald p-value.
 
 # ---------------------------------------------------------------------------
-# 1. The wrapper `.maxt_adjusted_p_nd` matches an independent pmvnorm
-#    recomputation, and the adjustment strictly inflates the pointwise p.
+# 1. The wrapper `.maxt_adjusted_p_nd` matches direct mvtnorm::pmvnorm() under
+#    the same per-effect seed, and the adjustment strictly inflates the pointwise p.
 # ---------------------------------------------------------------------------
-test_that(".maxt_adjusted_p_nd equals an independent pmvnorm recomputation", {
+test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho <- matrix(0.45, K, K)

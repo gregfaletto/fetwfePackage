@@ -356,16 +356,18 @@
   `betwfe()`, `twfeCovs()`, `eventStudy()`, `print()`, `summary()`, and
   `plot()` now scale `mvtnorm::GenzBretz()` integration budgets with family
   size, tighten critical-value tolerances at small `alpha` (tighter still for
-  small families `m < 8`) and adjusted-p-value tolerances where the Bonferroni
-  bound `m * p < 0.01`, seed each adjusted-p-value integration independently so
-  adjusted p-values do not vary with `alpha`, retry a checked miss once below
-  the budget cap (keeping the critical-value attempt with smaller
-  tail-probability deviation), and signal a classed `fetwfe_mvtnorm_tolerance`
-  warning (an error under `options(warn = 2)`) if any checked integration still
-  misses tolerance (#579). Below `alpha = 0.01`, a family of a few dozen
-  effects can take from seconds to minutes per call (`print()`, `summary()`,
-  and `plot()` recompute the event-study band each time; `simultaneousCIs(...,
-  method = "bootstrap")` avoids multivariate-normal integration).
+  small families `m < 8` below `alpha = 0.04`) and adjusted-p-value tolerances
+  where the Bonferroni bound `m * p < 0.01`, seed each adjusted-p-value
+  integration independently so adjusted p-values do not vary with `alpha`,
+  retry a checked miss once below the budget cap (keeping the larger valid
+  critical-value quantile on retry), and signal a classed
+  `fetwfe_mvtnorm_tolerance` warning (an error under `options(warn = 2)`) if
+  any checked integration still misses tolerance (#579). Below `alpha = 0.01`,
+  a family of a few dozen effects can take from seconds to minutes per call
+  (and small families can also trigger the warning at extreme tails such as
+  `alpha = 1e-4`; `print()`, `summary()`, and `plot()` recompute the
+  event-study band each time; `simultaneousCIs(..., method = "bootstrap")`
+  avoids multivariate-normal integration).
 
 ### Internal
 
