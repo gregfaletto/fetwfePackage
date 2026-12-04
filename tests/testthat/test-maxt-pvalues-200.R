@@ -1,13 +1,13 @@
 # Tests for issue #200: single-step max-T multiplicity-adjusted p-values, the
-# exact dual of the simultaneous CI band. Under ci_type = "simultaneous" (the
+# dual of the simultaneous CI band. Under ci_type = "simultaneous" (the
 # default) the catt_df / eventStudy() `p_value` is the family-wise max-T
 # adjusted p-value; under "pointwise" it stays the per-effect Wald p-value.
 
 # ---------------------------------------------------------------------------
-# 1. The core helper `.maxt_adjusted_p_nd` matches an independent pmvnorm
-#    recomputation, and the adjustment strictly inflates the pointwise p.
+# 1. The wrapper `.maxt_adjusted_p_nd` matches direct mvtnorm::pmvnorm() under
+#    the same per-effect seed, and the adjustment strictly inflates the pointwise p.
 # ---------------------------------------------------------------------------
-test_that(".maxt_adjusted_p_nd equals an independent pmvnorm recomputation", {
+test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho <- matrix(0.45, K, K)
@@ -22,6 +22,7 @@ test_that(".maxt_adjusted_p_nd equals an independent pmvnorm recomputation", {
 	indep <- vapply(
 		seq_len(K),
 		function(k) {
+			set.seed(1L)
 			z <- abs(estimates[k] / ses[k])
 			1 -
 				as.numeric(mvtnorm::pmvnorm(
@@ -45,10 +46,10 @@ test_that(".maxt_adjusted_p_nd equals an independent pmvnorm recomputation", {
 })
 
 # ---------------------------------------------------------------------------
-# 2. The adjusted p-value is the exact dual of the qmvnorm band:
+# 2. The adjusted p-value is the dual of the qmvnorm band:
 #    z_k > crit  <=>  adjusted_p_k < alpha (away from the MC-noise boundary).
 # ---------------------------------------------------------------------------
-test_that(".maxt_adjusted_p_nd is the exact dual of the qmvnorm critical value", {
+test_that(".maxt_adjusted_p_nd is the dual of the qmvnorm critical value", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho <- matrix(0.45, K, K)
@@ -410,13 +411,16 @@ test_that("the analytic critical value stays within its bounds at a small alpha 
 	}
 })
 
-# simultaneousCIs() with mvtnorm::qmvnorm()'s quantile overwritten by `q`. The
-# real qmvnorm() still runs, so the RNG stream the adjusted p-values draw from
-# is unchanged.
+# simultaneousCIs() with mvtnorm::qmvnorm()'s quantile overwritten by `q`.
 sci_with_forced_quantile_551 <- function(fit, family, q) {
 	real_qmvnorm <- mvtnorm::qmvnorm
 	testthat::with_mocked_bindings(
-		suppressMessages(simultaneousCIs(fit, family = family)),
+		withCallingHandlers(
+			suppressMessages(simultaneousCIs(fit, family = family)),
+			fetwfe_mvtnorm_tolerance = function(w) {
+				invokeRestart("muffleWarning")
+			}
+		),
 		qmvnorm = function(...) {
 			out <- real_qmvnorm(...)
 			out$quantile <- q

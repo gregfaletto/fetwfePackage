@@ -349,6 +349,20 @@
   p-value or above its Bonferroni bound, and those bands' critical value stays
   between the pointwise and the Bonferroni critical values (#551).
 
+- Analytic simultaneous bands (`simultaneousCIs()`, `fetwfe()`, `etwfe()`,
+  `betwfe()`, `twfeCovs()`, `eventStudy()`, `print()`, `summary()`, and
+  `plot()`) now scale `mvtnorm::GenzBretz()` budgets with family size, tighten
+  critical-value tolerances at small `alpha` (and below `alpha = 0.04` for
+  small families `m < 8`) and adjusted-p-value tolerances where `m * p < 0.01`,
+  seed each adjusted p-value independently so adjusted p-values do not vary
+  with `alpha`, retry a checked miss once below the budget cap (keeping the
+  larger valid critical-value quantile), and signal a classed
+  `fetwfe_mvtnorm_tolerance` warning (an error under `options(warn = 2)`) if a
+  checked integration still misses tolerance; below `alpha = 0.01`, larger
+  families can take seconds to minutes per call (and `print()`, `summary()`,
+  and `plot()` recompute the event-study band each time;
+  `simultaneousCIs(..., method = "bootstrap")` avoids the integration) (#579).
+
 ### Internal
 
 - The remaining six items of the test-power audit that followed the #400/#401

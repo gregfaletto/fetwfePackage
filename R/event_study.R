@@ -88,6 +88,13 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' that condition, so they do not repeat it on every render; `print()` and
 #' `summary()` render a two-line caveat under their CATT preview instead, and
 #' `plot()` renders none.
+#'
+#' **Numerical-integration tolerance warnings.** Under `ci_type = "simultaneous"`,
+#' if any checked `mvtnorm` integration for the event-study band still misses
+#' tolerance (see "Numerical integration" in [simultaneousCIs()]),
+#' `eventStudy()` signals a classed `"fetwfe_mvtnorm_tolerance"` warning. That
+#' warning becomes an error under `options(warn = 2)` and is **not** muffled by
+#' `print()`, `summary()`, or `plot()`.
 #' @return A data frame with class `c("eventStudy", "data.frame")` and
 #'   columns:
 #'   \describe{

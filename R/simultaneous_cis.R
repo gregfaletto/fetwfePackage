@@ -157,8 +157,10 @@ utils::globalVariables(c(
 #'       `pointwise_ci_high` (one row per effect in the family).}
 #'     \item{adjusted_p_values}{Numeric vector of length `K`: the single-step
 #'       max-T multiplicity-adjusted (family-wise) p-value for each effect, the
-#'       exact dual of the simultaneous band (a coefficient lies outside the
-#'       `(1 - alpha)` band iff its adjusted p-value is `< alpha`). Computed via
+#'       dual of the simultaneous band up to numerical integration error (a
+#'       coefficient lies outside the `(1 - alpha)` band when its adjusted
+#'       p-value is `< alpha`, though boundary statistics can occasionally fall
+#'       on opposite sides due to `GenzBretz` integration error). Computed via
 #'       `mvtnorm::pmvnorm()` over the same correlation matrix the band uses
 #'       (or, in the conservative fallback described in Details, the
 #'       Bonferroni adjustment `min(1, K * pointwise_p)`). `NA` for degenerate
@@ -270,12 +272,53 @@ utils::globalVariables(c(
 #' all-zeroed support returns the degenerate band.
 #'
 #' **Numerical integration.** The critical value is computed via
-#' `mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())` (mvtnorm's default
-#' quasi-Monte Carlo integrator). That critical value, and the adjusted p-values
-#' `mvtnorm::pmvnorm()` computes alongside it, are then kept within their exact
-#' bounds: `[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]` for the critical value,
-#' and `[p, min(1, m * p)]` for each effect's adjusted p-value, where `p` is the
-#' effect's pointwise p-value and `m` the number of non-degenerate effects.
+#' `mvtnorm::qmvnorm()` and the dual adjusted p-values via `mvtnorm::pmvnorm()`
+#' using `mvtnorm::GenzBretz()` with `maxpts` scaled to the non-degenerate
+#' family size `m` as `min(25000 * m, 2000000)` (raised to `min(4 * maxpts,
+#' 2000000)` as the initial critical-value budget when `m < 8` and
+#' `abseps < 1e-3`, i.e., for `alpha < 0.04`). The
+#' absolute error tolerance `abseps` is `min(1e-3, alpha / 40)` for `m < 8` and
+#' `min(1e-3, alpha / 10)` for `m >= 8` in `qmvnorm()` (which retains its
+#' default probit-scale `ptol = 0.001`; even when integrals converge within
+#' `abseps`, `ptol` can leave a residual of up to about 0.04% on the critical
+#' value), and adaptively `min(1e-3, max(1e-4, m * p / 10))` for each adjusted
+#' p-value, where `p` is the effect's pointwise p-value (this tightens below
+#' `1e-3` only where the Bonferroni bound `m * p < 0.01`, flooring at `1e-4`).
+#' Completion status is checked for the critical value (via `qmvnorm()`'s
+#' status message and a verification `pmvnorm()` call at the returned quantile,
+#' which also checks that the tail-probability deviation
+#' `|P(max |Z| <= q) - (1 - alpha)|` is at most `2 * min(1e-3, alpha / 10)`) and
+#' for each adjusted-p-value integral (`qmvnorm()`'s internal evaluations are
+#' not checked). A critical-value tolerance or deviation miss, or an
+#' adjusted-p-value integral that stops short of `abseps`, is retried once at
+#' 4 times its initial budget (capped at `2000000`, so up to `min(16 * 25000 * m,
+#' 2000000)` for small-`m` critical values below `alpha = 0.04`); nothing is
+#' retried when the initial budget is already at the `2000000` cap, and
+#' `pmvnorm()` calls are not retried on non-tolerance failure statuses (such as
+#' a non-positive-semidefinite correlation matrix; `qmvnorm()` retries below the
+#' cap on any non-normal `qmvnorm()` status or invalid quantile). On a
+#' critical-value retry, when both attempts complete normally with a finite
+#' non-negative quantile, the larger quantile is kept (reducing far-tail
+#' downward bias from `GenzBretz()`); if no finite non-negative quantile is
+#' returned, the critical value falls back to the conservative Bonferroni value.
+#' If any checked integration still fails to complete within tolerance (for the
+#' critical value, when neither attempt meets tolerance), a single classed
+#' warning of class `"fetwfe_mvtnorm_tolerance"` is signaled (which callers can
+#' catch or muffle with `withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)`,
+#' and which becomes an error under `options(warn = 2)`). Below `alpha = 0.01`,
+#' a family of a few dozen effects can take from seconds to minutes per call,
+#' and small families can also trigger this warning at extreme tails such as
+#' `alpha = 1e-4`. For `alpha` between `1e-4` and `0.001` on families of a few
+#' dozen effects, the analytic band can still sit 0.5%--1% narrow with or
+#' without a warning (and at `alpha = 1e-4` the warning can miss roughly half of
+#' under-covering draws); at extreme tails such as `alpha = 1e-6`, bands can sit
+#' roughly 2%--3% narrow with true family-wise error rate around double `alpha`.
+#' `print()`, `summary()`, and `plot()` recompute the event-study band each time
+#' they are called, and `simultaneousCIs(..., method = "bootstrap")` avoids
+#' multivariate-normal integration. The critical value and adjusted p-values are
+#' then kept within their exact bounds:
+#' `[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]` for the critical value, and
+#' `[p, min(1, m * p)]` for each effect's adjusted p-value.
 #' `mvtnorm` is an
 #' `Imports` dependency (as of version 1.16.0, when simultaneous bands became
 #' the default reported confidence interval; see the `ci_type` argument of
@@ -286,15 +329,18 @@ utils::globalVariables(c(
 #'
 #' **Determinism contract.** The function is deterministic in its inputs: the
 #' same fit plus the same `family`, `alpha`, and `contrasts` always produces
-#' the same critical value across calls. This is achieved by wrapping the
-#' internal `mvtnorm::qmvnorm()` call with a save/restore of the caller's
-#' `.Random.seed` and a fixed internal `set.seed(1L)` immediately before the
-#' call. The function does NOT mutate the caller's `.Random.seed` (the
-#' save/restore via `on.exit()` leaves the caller's RNG state identical pre- and
-#' post-call), matching the convention adopted by
-#' `R/fetwfe_core.R::getBetaCV()` in PR #181 / v1.13.5. Users do not need to
-#' call `set.seed()` before `simultaneousCIs()` to get reproducible results,
-#' and downstream RNG-using code observes no perturbation.
+#' the same critical value and adjusted p-values across calls. This is achieved
+#' by wrapping the internal `mvtnorm` calls with a save/restore of the caller's
+#' `.Random.seed` and applying a fixed internal `set.seed(1L)` before the
+#' critical-value integration and again before each adjusted-p-value
+#' integration (so adjusted p-values do not vary with `alpha`, and tied
+#' standardized statistics receive identical adjusted p-values). The function
+#' does NOT mutate the caller's `.Random.seed` (the save/restore via
+#' `on.exit()` leaves the caller's RNG state identical pre- and post-call),
+#' matching the convention adopted by `R/fetwfe_core.R::getBetaCV()` in PR #181
+#' / v1.13.5. Users do not need to call `set.seed()` before `simultaneousCIs()`
+#' to get reproducible results, and downstream RNG-using code observes no
+#' perturbation.
 #' @references
 #' Chernozhukov, V., Chetverikov, D., & Kato, K. (2013). Gaussian
 #'   Approximations and Multiplier Bootstrap for Maxima of Sums of
@@ -1121,34 +1167,65 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			# (1 - alpha) critical value is the (1 - alpha) quantile of
 			# max_k |Z_k / sqrt(V_kk)|, computed by mvtnorm::qmvnorm() over the
 			# correlation matrix cov2cor(V) (Hothorn, Bretz, Westfall 2008).
+			m_nd <- sum(nondeg)
+			maxpts <- .mvtnorm_maxpts(m_nd)
+			crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
+			crit_maxpts <- if (m_nd < 8L && crit_abseps < 1e-3) {
+				.mvtnorm_retry_maxpts(maxpts)
+			} else {
+				maxpts
+			}
 			rng_out <- .with_preserved_rng(1L, {
-				qmv <- mvtnorm::qmvnorm(
-					p = 1 - alpha,
+				crit_out <- .mvtnorm_qmvnorm_with_retry(
+					alpha = alpha,
 					corr = rho,
-					tail = "both.tails",
-					algorithm = mvtnorm::GenzBretz()
+					maxpts = crit_maxpts,
+					abseps = crit_abseps
 				)
-				# Single-step max-T adjusted p-values over the
-				# non-degenerate sub-family -- the exact dual of the band, in
-				# the same RNG-protected region. Both are kept within their exact
-				# bounds: see `.maxt_adjusted_p_nd()`'s @details, and the clamp
-				# below.
+				# Single-step max-T adjusted p-values over the non-degenerate
+				# sub-family, in the same RNG-protected region.
+				pval_out <- .maxt_adjusted_p_nd_core(
+					estimates,
+					ses,
+					nondeg,
+					rho
+				)
 				list(
-					crit = qmv$quantile,
-					adjusted_p_values = .maxt_adjusted_p_nd(
-						estimates,
-						ses,
-						nondeg,
-						rho
-					)
+					crit = crit_out$crit,
+					adjusted_p_values = pval_out$adjusted_p_values,
+					crit_diag = crit_out$crit_diag,
+					pval_diag = pval_out
 				)
 			})
+			if (
+				isTRUE(rng_out$crit_diag$missed) ||
+					rng_out$pval_diag$n_missed > 0L
+			) {
+				.warn_mvtnorm_tolerance(
+					rng_out$crit_diag,
+					rng_out$pval_diag,
+					m_nd
+				)
+			}
 			# Clamp to the exact bounds on the max-T quantile, the pointwise
 			# critical value and the Bonferroni one over the non-degenerate
 			# effects: the duals of `.maxt_adjusted_p_nd()`'s bounds, so the
-			# band and the adjusted p-values stay duals (#551).
-			bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * sum(nondeg)))
-			crit <- min(bonferroni_crit_nd, max(pointwise_crit, rng_out$crit))
+			# band and the adjusted p-values stay duals (#551). Fall back to
+			# the conservative Bonferroni critical value if qmvnorm() returns a
+			# non-finite or negative quantile so the band never becomes NA or
+			# anti-conservative.
+			bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
+			raw_crit <- rng_out$crit
+			crit <- if (
+				is.numeric(raw_crit) &&
+					length(raw_crit) == 1L &&
+					is.finite(raw_crit) &&
+					raw_crit >= 0
+			) {
+				min(bonferroni_crit_nd, max(pointwise_crit, raw_crit))
+			} else {
+				bonferroni_crit_nd
+			}
 			adjusted_p_values <- rng_out$adjusted_p_values
 		}
 	} else {
@@ -1227,11 +1304,534 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 }
 
+.MVTNORM_BASE_MAXPTS <- 25000L
+.MVTNORM_MAXPTS_CAP <- 2000000L
+
+#' @title Scaled `GenzBretz()` integration-point budget
+#' @description Computes the initial `maxpts` passed to `mvtnorm::GenzBretz()`
+#'   for a non-degenerate family of size `m`. See "Numerical integration" in
+#'   [simultaneousCIs()].
+#' @param m Positive integer; number of non-degenerate effects.
+#' @return Integer scalar `maxpts`.
+#' @keywords internal
+#' @noRd
+.mvtnorm_maxpts <- function(m) {
+	as.integer(min(
+		as.numeric(.MVTNORM_BASE_MAXPTS) * as.numeric(m),
+		as.numeric(.MVTNORM_MAXPTS_CAP)
+	))
+}
+
+#' @title Retry `GenzBretz()` integration-point budget
+#' @description Scales `maxpts` for the single retry when a `mvtnorm` call
+#'   misses tolerance. See "Numerical integration" in [simultaneousCIs()].
+#' @param maxpts Positive integer; initial `maxpts` budget.
+#' @return Integer scalar `maxpts` for the retry.
+#' @keywords internal
+#' @noRd
+.mvtnorm_retry_maxpts <- function(maxpts) {
+	as.integer(min(4 * as.numeric(maxpts), as.numeric(.MVTNORM_MAXPTS_CAP)))
+}
+
+#' @title Absolute error tolerance for `mvtnorm::qmvnorm()`
+#' @description Computes `abseps` for the critical-value integration at level
+#'   `alpha` and non-degenerate family size `m`. See "Numerical integration" in
+#'   [simultaneousCIs()].
+#' @param alpha Numeric scalar in `(0, 1)`; significance level.
+#' @inheritParams .mvtnorm_maxpts
+#' @return Numeric scalar `abseps`.
+#' @keywords internal
+#' @noRd
+.mvtnorm_crit_abseps <- function(alpha, m) {
+	if (m < 8L) {
+		min(1e-3, alpha / 40)
+	} else {
+		min(1e-3, alpha / 10)
+	}
+}
+
+#' @title Adaptive absolute error tolerance for `mvtnorm::pmvnorm()`
+#' @description Computes `abseps` for one adjusted p-value evaluation given its
+#'   pointwise p-value `pw_j` and family size `m`. See "Numerical integration"
+#'   in [simultaneousCIs()].
+#' @param pw_j Numeric scalar; the effect's pointwise p-value.
+#' @inheritParams .mvtnorm_maxpts
+#' @return Numeric scalar `abseps`.
+#' @keywords internal
+#' @noRd
+.mvtnorm_pval_abseps <- function(pw_j, m) {
+	if (is.finite(pw_j)) {
+		min(1e-3, max(1e-4, m * pw_j / 10))
+	} else {
+		1e-3
+	}
+}
+
+#' @title Check `mvtnorm::pmvnorm()` completion status
+#' @description Returns `TRUE` when `attr(prob, "msg")` indicates normal
+#'   completion (including zero-width intervals and the univariate shortcut).
+#' @param prob Object returned by `mvtnorm::pmvnorm()`.
+#' @return Logical scalar.
+#' @keywords internal
+#' @noRd
+.mvtnorm_pmvnorm_ok <- function(prob) {
+	msg <- attr(prob, "msg")
+	is.character(msg) &&
+		length(msg) == 1L &&
+		msg %in%
+			c("Normal Completion", "lower == upper", "univariate: using pnorm")
+}
+
+#' @title Check whether a `mvtnorm::pmvnorm()` failure is retryable
+#' @description Returns `TRUE` only when `attr(prob, "msg")` reports exhausted
+#'   points (`"Completion with error > abseps"`).
+#' @inheritParams .mvtnorm_pmvnorm_ok
+#' @return Logical scalar.
+#' @keywords internal
+#' @noRd
+.mvtnorm_pmvnorm_retryable <- function(prob) {
+	identical(attr(prob, "msg"), "Completion with error > abseps")
+}
+
+#' @title Check `mvtnorm::qmvnorm()` completion status
+#' @description Returns `TRUE` when `attr(qmv, "message")` is `"Normal
+#'   Completion"` or absent (`NULL`).
+#' @param qmv Object returned by `mvtnorm::qmvnorm()`.
+#' @return Logical scalar.
+#' @keywords internal
+#' @noRd
+.mvtnorm_qmvnorm_ok <- function(qmv) {
+	msg <- attr(qmv, "message")
+	is.null(msg) || identical(msg, "Normal Completion")
+}
+
+#' @title Call `mvtnorm::qmvnorm()` with post-check and a single retry
+#' @description Evaluates `mvtnorm::qmvnorm()` with `GenzBretz(maxpts, abseps)`,
+#'   verifies the returned quantile via `mvtnorm::pmvnorm()`, and retries once
+#'   below the `maxpts` cap per "Numerical integration" in [simultaneousCIs()].
+#' @inheritParams .mvtnorm_crit_abseps
+#' @param corr Correlation matrix passed to `mvtnorm::qmvnorm()`.
+#' @param maxpts Integer scalar `maxpts` budget.
+#' @param abseps Numeric scalar absolute error tolerance.
+#' @return A list with elements `crit` and `crit_diag` (`missed`, `retried`,
+#'   `dev`, `dev_tol`, `error`, `abseps`, `msg`).
+#' @keywords internal
+#' @noRd
+.mvtnorm_qmvnorm_with_retry <- function(alpha, corr, maxpts, abseps) {
+	m_nd <- nrow(corr)
+	# Two GenzBretz calls (qmvnorm + post-check pmvnorm) can nominally differ
+	# from (1 - alpha) by up to 2 * abseps = 2 * min(1e-3, alpha / 10) for
+	# m >= 8 by the triangle inequality even on Normal Completion; using the
+	# same tolerance for m < 8 (abseps = alpha / 40) is empirical.
+	dev_tol <- 2 * min(1e-3, alpha / 10)
+	eval_attempt <- function(mp) {
+		qmv <- mvtnorm::qmvnorm(
+			p = 1 - alpha,
+			corr = corr,
+			tail = "both.tails",
+			algorithm = mvtnorm::GenzBretz(maxpts = mp, abseps = abseps)
+		)
+		q_val <- qmv$quantile
+		q_valid <- is.numeric(q_val) &&
+			length(q_val) == 1L &&
+			is.finite(q_val) &&
+			q_val >= 0
+		qmv_msg_ok <- .mvtnorm_qmvnorm_ok(qmv)
+		qmv_ok <- qmv_msg_ok && q_valid
+		chk <- if (qmv_ok) {
+			mvtnorm::pmvnorm(
+				lower = rep(-q_val, m_nd),
+				upper = rep(q_val, m_nd),
+				corr = corr,
+				algorithm = mvtnorm::GenzBretz(maxpts = mp, abseps = abseps)
+			)
+		} else {
+			NULL
+		}
+		chk_ok <- if (!is.null(chk)) {
+			.mvtnorm_pmvnorm_ok(chk)
+		} else {
+			FALSE
+		}
+		chk_val <- if (!is.null(chk)) as.numeric(chk) else NA_real_
+		dev <- if (
+			!is.null(chk) &&
+				is.numeric(chk_val) &&
+				length(chk_val) == 1L &&
+				is.finite(chk_val)
+		) {
+			abs(chk_val - (1 - alpha))
+		} else {
+			NA_real_
+		}
+		dev_ok <- is.finite(dev) && dev <= dev_tol
+		list(
+			qmv = qmv,
+			q_val = q_val,
+			q_valid = q_valid,
+			qmv_msg_ok = qmv_msg_ok,
+			qmv_ok = qmv_ok,
+			chk = chk,
+			chk_ok = chk_ok,
+			dev = dev,
+			dev_ok = dev_ok,
+			ok = qmv_ok && chk_ok && dev_ok
+		)
+	}
+
+	a1 <- eval_attempt(maxpts)
+	a2 <- NULL
+	best <- a1
+	retried <- FALSE
+	retry_maxpts <- .mvtnorm_retry_maxpts(maxpts)
+	need_retry <- !a1$ok &&
+		(!a1$qmv_ok ||
+			.mvtnorm_pmvnorm_retryable(a1$chk) ||
+			(a1$chk_ok && !a1$dev_ok))
+	if (need_retry && retry_maxpts > maxpts) {
+		retried <- TRUE
+		a2 <- eval_attempt(retry_maxpts)
+		if (a1$qmv_ok && a2$qmv_ok) {
+			best <- if (a2$q_val >= a1$q_val) a2 else a1
+		} else if (a2$qmv_ok) {
+			best <- a2
+		} else if (a1$qmv_ok) {
+			best <- a1
+		} else {
+			best <- a2
+		}
+	}
+
+	crit_diag <- list(
+		missed = !best$ok && !(retried && isTRUE(a2$ok)),
+		retried = retried,
+		dev = if (best$qmv_ok && is.finite(best$dev)) best$dev else NA_real_,
+		dev_tol = dev_tol,
+		error = if (best$qmv_ok && !best$chk_ok && !is.null(best$chk)) {
+			attr(best$chk, "error")
+		} else {
+			NA_real_
+		},
+		abseps = abseps,
+		msg = if (!best$qmv_msg_ok) {
+			attr(best$qmv, "message")
+		} else if (!best$q_valid) {
+			"non-finite or negative quantile"
+		} else if (!is.null(best$chk)) {
+			attr(best$chk, "msg")
+		} else {
+			NA_character_
+		}
+	)
+	list(crit = best$q_val, crit_diag = crit_diag)
+}
+
+#' @title Call `mvtnorm::pmvnorm()` with a single retry on tolerance miss
+#' @description Evaluates `mvtnorm::pmvnorm()` with `GenzBretz(maxpts, abseps)`,
+#'   retrying once at `.mvtnorm_retry_maxpts(maxpts)` when the result is
+#'   retryable and `maxpts` is below the cap.
+#' @param lower Numeric vector of lower integration limits.
+#' @param upper Numeric vector of upper integration limits.
+#' @param corr Correlation matrix passed to `mvtnorm::pmvnorm()`.
+#' @param maxpts Integer scalar `maxpts` budget.
+#' @param abseps Numeric scalar absolute error tolerance.
+#' @return A list with elements `prob`, `ok`, `retried`, `error`, `msg`, and
+#'   `abseps`.
+#' @keywords internal
+#' @noRd
+.mvtnorm_pmvnorm_with_retry <- function(lower, upper, corr, maxpts, abseps) {
+	prob <- mvtnorm::pmvnorm(
+		lower = lower,
+		upper = upper,
+		corr = corr,
+		algorithm = mvtnorm::GenzBretz(maxpts = maxpts, abseps = abseps)
+	)
+	retried <- FALSE
+	if (!.mvtnorm_pmvnorm_ok(prob) && .mvtnorm_pmvnorm_retryable(prob)) {
+		retry_maxpts <- .mvtnorm_retry_maxpts(maxpts)
+		if (retry_maxpts > maxpts) {
+			retried <- TRUE
+			prob <- mvtnorm::pmvnorm(
+				lower = lower,
+				upper = upper,
+				corr = corr,
+				algorithm = mvtnorm::GenzBretz(
+					maxpts = retry_maxpts,
+					abseps = abseps
+				)
+			)
+		}
+	}
+	list(
+		prob = prob,
+		ok = .mvtnorm_pmvnorm_ok(prob),
+		retried = retried,
+		error = attr(prob, "error"),
+		msg = attr(prob, "msg"),
+		abseps = abseps
+	)
+}
+
+#' @title Signal a classed warning when `mvtnorm` integration misses tolerance
+#' @description Emits at most one `fetwfe_mvtnorm_tolerance` warning per
+#'   analytic band calculation summarizing missed critical-value and/or
+#'   adjusted-p-value integrations.
+#' @param crit_diag List with `missed`, and when missed, `retried`, `dev`,
+#'   `dev_tol`, `error`, `abseps`, and `msg`.
+#' @param pval_diag Diagnostic list returned by `.maxt_adjusted_p_nd_core()`.
+#' @inheritParams .mvtnorm_maxpts
+#' @return `invisible(NULL)`.
+#' @keywords internal
+#' @noRd
+.warn_mvtnorm_tolerance <- function(crit_diag, pval_diag, m) {
+	crit_missed <- isTRUE(crit_diag$missed)
+	n_pval_missed <- if (is.null(pval_diag$n_missed)) {
+		0L
+	} else {
+		as.integer(pval_diag$n_missed)
+	}
+	if (!crit_missed && n_pval_missed <= 0L) {
+		return(invisible(NULL))
+	}
+
+	parts <- character(0)
+	if (crit_missed) {
+		crit_abseps <- crit_diag$abseps
+		crit_dev <- crit_diag$dev
+		crit_dev_tol <- if (
+			is.numeric(crit_diag$dev_tol) &&
+				length(crit_diag$dev_tol) == 1L &&
+				is.finite(crit_diag$dev_tol)
+		) {
+			crit_diag$dev_tol
+		} else {
+			crit_abseps
+		}
+		crit_tol_msg <- identical(
+			crit_diag$msg,
+			"Completion with error > abseps"
+		)
+		crit_ok_msg <- .mvtnorm_pmvnorm_ok(structure(0, msg = crit_diag$msg))
+		if (
+			(crit_ok_msg || crit_tol_msg) &&
+				is.numeric(crit_dev) &&
+				length(crit_dev) == 1L &&
+				is.finite(crit_dev) &&
+				is.numeric(crit_dev_tol) &&
+				length(crit_dev_tol) == 1L &&
+				is.finite(crit_dev_tol) &&
+				crit_dev > crit_dev_tol
+		) {
+			parts <- c(
+				parts,
+				sprintf(
+					"the critical value (tail-probability deviation %.2e > tolerance %.2e)",
+					crit_dev,
+					crit_dev_tol
+				)
+			)
+		} else if (
+			crit_tol_msg &&
+				is.numeric(crit_diag$error) &&
+				length(crit_diag$error) == 1L &&
+				is.finite(crit_diag$error)
+		) {
+			parts <- c(
+				parts,
+				sprintf(
+					"the critical value (estimated error %.2e > abseps %.2e)",
+					crit_diag$error,
+					crit_abseps
+				)
+			)
+		} else {
+			status_txt <- if (
+				is.character(crit_diag$msg) &&
+					length(crit_diag$msg) == 1L &&
+					!is.na(crit_diag$msg) &&
+					nzchar(crit_diag$msg)
+			) {
+				crit_diag$msg
+			} else {
+				"unknown"
+			}
+			parts <- c(
+				parts,
+				sprintf("the critical value (status: %s)", status_txt)
+			)
+		}
+	}
+
+	if (n_pval_missed > 0L) {
+		n_tol <- if (is.null(pval_diag$n_tol_missed)) {
+			0L
+		} else {
+			as.integer(pval_diag$n_tol_missed)
+		}
+		n_other <- if (is.null(pval_diag$n_other_missed)) {
+			0L
+		} else {
+			as.integer(pval_diag$n_other_missed)
+		}
+		detail_parts <- character(0)
+		if (
+			n_tol > 0L &&
+				is.numeric(pval_diag$max_error) &&
+				length(pval_diag$max_error) == 1L &&
+				is.finite(pval_diag$max_error)
+		) {
+			detail_parts <- c(
+				detail_parts,
+				sprintf(
+					"estimated error %.2e > abseps %.2e",
+					pval_diag$max_error,
+					pval_diag$worst_abseps
+				)
+			)
+		}
+		if (n_other > 0L) {
+			other_txt <- if (
+				is.character(pval_diag$other_msg) &&
+					length(pval_diag$other_msg) == 1L &&
+					!is.na(pval_diag$other_msg) &&
+					nzchar(pval_diag$other_msg)
+			) {
+				pval_diag$other_msg
+			} else {
+				"unknown"
+			}
+			detail_parts <- c(detail_parts, sprintf("status: %s", other_txt))
+		}
+		if (length(detail_parts) == 0L) {
+			detail_parts <- "status: unknown"
+		}
+		parts <- c(
+			parts,
+			sprintf(
+				"%d of %d adjusted p-values (%s)",
+				n_pval_missed,
+				as.integer(m),
+				paste(detail_parts, collapse = "; ")
+			)
+		)
+	}
+
+	any_retried <- (crit_missed && isTRUE(crit_diag$retried)) ||
+		(n_pval_missed > 0L && isTRUE(pval_diag$any_retried))
+	retry_phrase <- if (any_retried) " after retry" else ""
+
+	msg <- paste0(
+		"Analytic max-T multivariate-normal integration did not meet ",
+		"tolerance",
+		retry_phrase,
+		" for ",
+		paste(parts, collapse = " and "),
+		". Returned values remain clamped to their exact pointwise and ",
+		"Bonferroni bounds; for large families or very small alpha, ",
+		"simultaneousCIs(..., method = \"bootstrap\") avoids ",
+		"multivariate-normal integration."
+	)
+	warning(warningCondition(
+		msg,
+		class = "fetwfe_mvtnorm_tolerance",
+		call = NULL
+	))
+	invisible(NULL)
+}
+
+# .maxt_adjusted_p_nd_core
+#' @title Core single-step max-T adjusted p-values with integration diagnostics
+#' @description Evaluates the single-step max-T adjusted p-values via
+#'   `.mvtnorm_maxpts()`, `.mvtnorm_pval_abseps()`, and
+#'   `.mvtnorm_pmvnorm_with_retry()`, returning the clamped adjusted p-values
+#'   together with structured completion diagnostics for
+#'   `.warn_mvtnorm_tolerance()`.
+#' @inheritParams .maxt_adjusted_p_nd
+#' @return A list with elements `adjusted_p_values`, `n_missed`,
+#'   `n_tol_missed`, `max_error`, `worst_abseps`, `n_other_missed`,
+#'   `other_msg`, and `any_retried`.
+#' @keywords internal
+#' @noRd
+.maxt_adjusted_p_nd_core <- function(estimates, ses, nondeg, rho) {
+	K <- length(estimates)
+	adj <- rep(NA_real_, K)
+	nd_idx <- which(nondeg)
+	m <- length(nd_idx)
+	z <- abs(estimates[nd_idx] / ses[nd_idx])
+	pw <- .compute_p_values(estimates[nd_idx], ses[nd_idx])
+	maxpts <- .mvtnorm_maxpts(m)
+
+	n_missed <- 0L
+	n_tol_missed <- 0L
+	max_error <- NA_real_
+	worst_abseps <- NA_real_
+	n_other_missed <- 0L
+	other_msg <- NA_character_
+	any_retried <- FALSE
+
+	for (j in seq_len(m)) {
+		set.seed(1L)
+		abseps_j <- .mvtnorm_pval_abseps(pw[j], m)
+		res <- .mvtnorm_pmvnorm_with_retry(
+			lower = rep(-z[j], m),
+			upper = rep(z[j], m),
+			corr = rho,
+			maxpts = maxpts,
+			abseps = abseps_j
+		)
+		if (!isTRUE(res$ok)) {
+			n_missed <- n_missed + 1L
+			if (isTRUE(res$retried)) {
+				any_retried <- TRUE
+			}
+			if (
+				identical(res$msg, "Completion with error > abseps") &&
+					is.numeric(res$error) &&
+					length(res$error) == 1L &&
+					is.finite(res$error)
+			) {
+				n_tol_missed <- n_tol_missed + 1L
+				if (is.na(max_error) || res$error > max_error) {
+					max_error <- res$error
+					worst_abseps <- res$abseps
+				}
+			} else {
+				n_other_missed <- n_other_missed + 1L
+				if (
+					is.na(other_msg) &&
+						is.character(res$msg) &&
+						length(res$msg) == 1L &&
+						!is.na(res$msg) &&
+						nzchar(res$msg)
+				) {
+					other_msg <- res$msg
+				}
+			}
+		}
+		adj[nd_idx[j]] <- min(
+			min(1, m * pw[j]),
+			max(pw[j], 1 - as.numeric(res$prob))
+		)
+	}
+
+	list(
+		adjusted_p_values = adj,
+		n_missed = n_missed,
+		n_tol_missed = n_tol_missed,
+		max_error = max_error,
+		worst_abseps = worst_abseps,
+		n_other_missed = n_other_missed,
+		other_msg = other_msg,
+		any_retried = any_retried
+	)
+}
+
 # .maxt_adjusted_p_nd
 #' @title Single-step max-T multiplicity-adjusted p-values
 #' @description Computes the single-step max-T (family-wise) adjusted p-value for
-#'   each non-degenerate effect in a family, the exact dual of the simultaneous
-#'   band's critical value. Both are kept within their exact bounds: see the
+#'   each non-degenerate effect in a family, the dual of the simultaneous band's
+#'   critical value (up to numerical integration error). Both are kept within
+#'   their exact bounds: see the
 #'   details below, and the critical-value clamp in `.simultaneous_cis_impl()`.
 #'   For effect `k` with standardized
 #'   statistic `z_k = estimate_k / se_k`, the adjusted p-value is
@@ -1248,7 +1848,14 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @return Numeric vector of length `K`: the adjusted p-value for each
 #'   non-degenerate effect, `NA_real_` for degenerate effects.
 #' @details Must be called inside the caller's `.Random.seed` save/restore region
-#'   (it consumes RNG via `mvtnorm::GenzBretz()`). Each value is clamped to
+#'   (each effect resets `set.seed(1L)` before `mvtnorm::GenzBretz()`).
+#'   `.simultaneous_cis_impl()` calls `.maxt_adjusted_p_nd_core()` directly so
+#'   any `fetwfe_mvtnorm_tolerance` warning fires once outside
+#'   `.with_preserved_rng()` rather than inside it. Integration budget, adaptive
+#'   tolerance, retry, and warning emission are single-sourced in
+#'   `.mvtnorm_maxpts()`, `.mvtnorm_pval_abseps()`,
+#'   `.mvtnorm_pmvnorm_with_retry()`, and `.warn_mvtnorm_tolerance()` (see
+#'   "Numerical integration" in [simultaneousCIs()]). Each value is clamped to
 #'   `[p_k, min(1, m * p_k)]`, where `p_k = 2 * pnorm(-|z_k|)` is the effect's
 #'   pointwise p-value and `m = sum(nondeg)`. Both ends are exact bounds for any
 #'   correlation matrix: the event `max_j |Z_j| >= |z_k|` contains
@@ -1260,25 +1867,15 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @keywords internal
 #' @noRd
 .maxt_adjusted_p_nd <- function(estimates, ses, nondeg, rho) {
-	K <- length(estimates)
-	adj <- rep(NA_real_, K)
-	nd_idx <- which(nondeg)
-	m <- length(nd_idx)
-	z <- abs(estimates[nd_idx] / ses[nd_idx])
-	pw <- .compute_p_values(estimates[nd_idx], ses[nd_idx])
-	for (j in seq_len(m)) {
-		prob <- mvtnorm::pmvnorm(
-			lower = rep(-z[j], m),
-			upper = rep(z[j], m),
-			corr = rho,
-			algorithm = mvtnorm::GenzBretz()
-		)
-		adj[nd_idx[j]] <- min(
-			min(1, m * pw[j]),
-			max(pw[j], 1 - as.numeric(prob))
+	core <- .maxt_adjusted_p_nd_core(estimates, ses, nondeg, rho)
+	if (core$n_missed > 0L) {
+		.warn_mvtnorm_tolerance(
+			crit_diag = list(missed = FALSE),
+			pval_diag = core,
+			m = length(which(nondeg))
 		)
 	}
-	adj
+	core$adjusted_p_values
 }
 
 # .band_nondegenerate
@@ -1420,38 +2017,33 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   warn-then-degrade shape and leaves `.event_study_quiet()`'s muffle
 #'   working. Pinned by
 #'   `tests/testthat/test-highdim-postselection-band-warning-433.R`.
-#' @details **The deferral has three tenants, not one (#470, #474).** The
-#'   variance-floor conditions raised by `.floor_cluster_quad_diag()`,
-#'   `.floor_variance_diag()` and -- since #474 -- `.floor_cohort_prob_var()`
-#'   at `.assemble_joint_cov_var2()`'s `Sigma_2` diagonal are deferred past the
-#'   `tryCatch()` for exactly the reason the #433 one is, and by the same
-#'   idiom: the
-#'   `fetwfe_negative_variance_floored` warning is captured and muffled by a
-#'   class-keyed `withCallingHandlers()`, and the
-#'   `fetwfe_negative_variance_catastrophic` error is captured by a
-#'   class-specific `tryCatch()` handler that returns `NULL`. Both are
-#'   re-raised below the `tryCatch()`. **The catastrophic tier is re-raised
-#'   with `stop()` and therefore PROPAGATES** rather than degrading to
-#'   pointwise: a fit whose PSD invariant is broken badly enough to put a
-#'   variance below `-1` fails loudly at `fetwfe()` call time instead of
-#'   returning a silently-zeroed standard error. An ordinary error still
-#'   degrades to `NULL`, which is what keeps the change narrow. The third
-#'   tenant needed no change here at all: it shares the same two condition
-#'   classes, so the existing handler pair covers it -- which is the whole
-#'   reason `R/cluster_floor.R` routes the cohort-probability family through
-#'   `.floor_psd_diag_core()` rather than giving it classes of its own. **This
-#'   block owns the tenant count**; `R/cluster_floor.R`'s header points here
-#'   rather than restating it.
+#' @details **Deferred conditions (#433, #470, #474, #579).** Alongside
+#'   `fetwfe_highdim_postselection_band`, this helper defers the variance-floor
+#'   conditions raised by `.floor_cluster_quad_diag()`,
+#'   `.floor_variance_diag()`, and `.floor_cohort_prob_var()`
+#'   (`fetwfe_negative_variance_floored` and
+#'   `fetwfe_negative_variance_catastrophic`) as well as
+#'   `fetwfe_mvtnorm_tolerance` (signaled by `.warn_mvtnorm_tolerance()` when
+#'   `mvtnorm` integration misses tolerance). Each warning class is
+#'   captured and muffled by a class-keyed `withCallingHandlers()` inside the
+#'   `tryCatch()` and re-raised below it so `options(warn = 2)` cannot convert
+#'   it into a swallowed error that silently degrades simultaneous bands to
+#'   pointwise. `fetwfe_negative_variance_catastrophic` is captured by a
+#'   class-specific `tryCatch()` handler that returns `NULL` and re-raised with
+#'   `stop()`, so a broken PSD invariant fails loudly rather than degrading; an
+#'   ordinary error still degrades to `NULL`. `.event_study_quiet()` muffles
+#'   only `fetwfe_highdim_postselection_band`, so the variance-floor and
+#'   `fetwfe_mvtnorm_tolerance` conditions surface on `eventStudy()`, `print()`,
+#'   `summary()`, `plot()`, and fit-time cohort routes. **This block owns the
+#'   deferral inventory**; `R/cluster_floor.R` and
+#'   `.apply_simultaneous_catt_band()` point here rather than restating it.
 #' @details **The re-raise ORDER is load-bearing: `stop(fatal)` comes first,
-#'   so a catastrophic #470 condition supersedes a pending #433 warning.**
-#'   Deliberate, and measured both ways. Re-raising the #433 warning first
-#'   hands the caller a *warning* and never reaches `stop(fatal)`, so a
-#'   `tryCatch(warning = )` caller loses the catastrophic condition entirely
-#'   and a `warn = 2` user gets the wrong error. The cost is that a call
-#'   which warned at step 7b and then hit a catastrophic floor loses the #433
-#'   warning; that is the right trade, and it is why the comment above the
-#'   re-raises says the warn-then-degrade shape is preserved for
-#'   warn-then-degrade specifically and not for warn-then-`stop()`.
+#'   so a catastrophic #470 condition supersedes pending warnings.**
+#'   Re-raising a warning first hands a `tryCatch(warning = )` caller a warning
+#'   and never reaches `stop(fatal)`, and gives a `warn = 2` caller the wrong
+#'   error. Pending warnings (`fetwfe_highdim_postselection_band`,
+#'   `fetwfe_negative_variance_floored`, and `fetwfe_mvtnorm_tolerance`) are
+#'   re-raised in order after `stop(fatal)` and before either `NULL` return.
 #' @param x A fully-classed estimator object.
 #' @param family Character; `"cohort"` or `"event_study"`.
 #' @param alpha Numeric; the significance level.
@@ -1511,6 +2103,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	# one firing per invocation and the cost of being wrong is a lost warning.
 	pending <- NULL
 	pending_floor <- list()
+	pending_mvtnorm <- list()
 	fatal <- NULL
 	sci <- tryCatch(
 		withCallingHandlers(
@@ -1532,6 +2125,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			},
 			fetwfe_negative_variance_floored = function(w) {
 				pending_floor[[length(pending_floor) + 1L]] <<- w
+				invokeRestart("muffleWarning")
+			},
+			fetwfe_mvtnorm_tolerance = function(w) {
+				pending_mvtnorm[[length(pending_mvtnorm) + 1L]] <<- w
 				invokeRestart("muffleWarning")
 			}
 		),
@@ -1560,6 +2157,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		warning(pending)
 	}
 	for (w in pending_floor) {
+		warning(w)
+	}
+	for (w in pending_mvtnorm) {
 		warning(w)
 	}
 	if (is.null(sci)) {
@@ -1603,42 +2203,16 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		return(NULL)
 	}
 	# Cohort family. Positional alignment: `.build_psi_tes_for_family(family =
-	# "cohort")` iterates g = 1:G in cohort-block order, the SAME order
-	# `getCohortATTsFinal()` builds `catt_df`, so the worker's `sci$ci` is
-	# already row-aligned to `catt_df`. `.fit_band_for_family()` degrades to
-	# NULL on error and asserts the row count defensively; this call site
-	# silences the worker's ADVISORY output by three mechanisms and no more:
-	# `suppressMessages()` and `warn_degenerate_highdim = FALSE` inside the
-	# helper (#304), plus the explicit `warn_highdim_postselection = FALSE`
-	# below (#433). Silence is a
-	# per-caller choice rather than a property of the helper -- the event-study
-	# call site (`R/event_study.R`) passes TRUE for the third one -- so a fourth
-	# advisory mechanism added later belongs here, not there.
-	#
-	# THE ROUTE IS NOT UNCONDITIONALLY SILENT, and since #470 it can be audible
-	# on a fit that would previously have succeeded silently. (On
-	# well-conditioned data nothing fires at all and the route is as silent as
-	# it ever was; the change is confined to fits whose variance invariant is
-	# already broken.) Those three mechanisms cover the two advisory notices and
-	# nothing else; a broken variance invariant is a bug signal, not an
-	# advisory, and is deliberately audible here. The helper's
-	# class-keyed `withCallingHandlers()` is therefore not a fourth silencer but
-	# the opposite: it captures `fetwfe_negative_variance_floored` only to
-	# muffle it INSIDE the protected region and re-raise it below the
-	# `tryCatch(error = )`, so the warning reaches this caller rather than being
-	# converted by `options(warn = 2)` and swallowed (see that helper's
-	# `@details`). Its sibling `fetwfe_negative_variance_catastrophic` handler
-	# works the same way and does NOT re-raise: it stores the condition in
-	# `fatal` and returns NULL, and the helper re-raises it with `stop(fatal)`
-	# BELOW the `tryCatch()` -- that is where it propagates from, failing the
-	# fit outright. (A `stop()` from inside the handler would not escape: the
-	# sibling `error = function(e) NULL` is still established and would catch
-	# it. The helper's own comment at that handler says so, and says not to
-	# write a comment claiming otherwise.) Both tiers can fire on this fit-time
-	# cohort route. The #433 condition is the one thing that cannot: with
-	# `warn_highdim_postselection = FALSE` the worker never
-	# signals it, so on this route that handler captures nothing and re-raises
-	# nothing.
+	# "cohort")` iterates g = 1:G in cohort-block order, the same order
+	# `getCohortATTsFinal()` builds `catt_df`, so `sci$ci` is already
+	# row-aligned to `catt_df`. This call site silences the worker's advisory
+	# output by three mechanisms (`suppressMessages()` and
+	# `warn_degenerate_highdim = FALSE` in `.fit_band_for_family()`, plus
+	# `warn_highdim_postselection = FALSE` below). Silence is a per-caller
+	# choice (`R/event_study.R` passes TRUE for the third), so any fourth
+	# advisory mechanism belongs here; deferred diagnostic conditions (variance
+	# floors and `fetwfe_mvtnorm_tolerance`) still propagate per
+	# `.fit_band_for_family()`'s `@details`.
 	.fit_band_for_family(
 		x,
 		"cohort",

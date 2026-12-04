@@ -1314,7 +1314,7 @@ test_that("no call site neuters .floor_cluster_quad's diagnostic contract", {
 # The protected region is exactly the transitive closure of
 # `.simultaneous_cis_impl()`: that is the single PACKAGE call inside the
 # `tryCatch()`. The region also holds `withCallingHandlers()`,
-# `suppressMessages()` and three handler closures; none of them reaches
+# `suppressMessages()` and its condition-handler closures; none of them reaches
 # package code, which is why seeding the walk with the one call is enough.
 
 # Every namespace function `f` calls, by CALL HEAD, `::` / `:::` unwrapped.

@@ -131,6 +131,13 @@ withCallingHandlers(
 that condition, so they do not repeat it on every render; \code{print()} and
 \code{summary()} render a two-line caveat under their CATT preview instead, and
 \code{plot()} renders none.
+
+\strong{Numerical-integration tolerance warnings.} Under \code{ci_type = "simultaneous"},
+if any checked \code{mvtnorm} integration for the event-study band still misses
+tolerance (see "Numerical integration" in \code{\link[=simultaneousCIs]{simultaneousCIs()}}),
+\code{eventStudy()} signals a classed \code{"fetwfe_mvtnorm_tolerance"} warning. That
+warning becomes an error under \code{options(warn = 2)} and is \strong{not} muffled by
+\code{print()}, \code{summary()}, or \code{plot()}.
 }
 \examples{
 \dontrun{

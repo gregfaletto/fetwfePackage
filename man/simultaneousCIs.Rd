@@ -134,8 +134,10 @@ An object of S3 class \code{"simultaneous_cis"}: a list with
 \code{pointwise_ci_high} (one row per effect in the family).}
 \item{adjusted_p_values}{Numeric vector of length \code{K}: the single-step
 max-T multiplicity-adjusted (family-wise) p-value for each effect, the
-exact dual of the simultaneous band (a coefficient lies outside the
-\code{(1 - alpha)} band iff its adjusted p-value is \verb{< alpha}). Computed via
+dual of the simultaneous band up to numerical integration error (a
+coefficient lies outside the \code{(1 - alpha)} band when its adjusted
+p-value is \verb{< alpha}, though boundary statistics can occasionally fall
+on opposite sides due to \code{GenzBretz} integration error). Computed via
 \code{mvtnorm::pmvnorm()} over the same correlation matrix the band uses
 (or, in the conservative fallback described in Details, the
 Bonferroni adjustment \code{min(1, K * pointwise_p)}). \code{NA} for degenerate
@@ -272,12 +274,51 @@ handled before this branch: a fit without standard errors stops, and an
 all-zeroed support returns the degenerate band.
 
 \strong{Numerical integration.} The critical value is computed via
-\code{mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())} (mvtnorm's default
-quasi-Monte Carlo integrator). That critical value, and the adjusted p-values
-\code{mvtnorm::pmvnorm()} computes alongside it, are then kept within their exact
-bounds: \verb{[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]} for the critical value,
-and \verb{[p, min(1, m * p)]} for each effect's adjusted p-value, where \code{p} is the
-effect's pointwise p-value and \code{m} the number of non-degenerate effects.
+\code{mvtnorm::qmvnorm()} and the dual adjusted p-values via \code{mvtnorm::pmvnorm()}
+using \code{mvtnorm::GenzBretz()} with \code{maxpts} scaled to the non-degenerate
+family size \code{m} as \code{min(25000 * m, 2000000)} (raised to \code{min(4 * maxpts, 2000000)} as the initial critical-value budget when \code{m < 8} and
+\code{abseps < 1e-3}, i.e., for \code{alpha < 0.04}). The
+absolute error tolerance \code{abseps} is \code{min(1e-3, alpha / 40)} for \code{m < 8} and
+\code{min(1e-3, alpha / 10)} for \code{m >= 8} in \code{qmvnorm()} (which retains its
+default probit-scale \code{ptol = 0.001}; even when integrals converge within
+\code{abseps}, \code{ptol} can leave a residual of up to about 0.04\% on the critical
+value), and adaptively \code{min(1e-3, max(1e-4, m * p / 10))} for each adjusted
+p-value, where \code{p} is the effect's pointwise p-value (this tightens below
+\code{1e-3} only where the Bonferroni bound \code{m * p < 0.01}, flooring at \code{1e-4}).
+Completion status is checked for the critical value (via \code{qmvnorm()}'s
+status message and a verification \code{pmvnorm()} call at the returned quantile,
+which also checks that the tail-probability deviation
+\verb{|P(max |Z| <= q) - (1 - alpha)|} is at most \code{2 * min(1e-3, alpha / 10)}) and
+for each adjusted-p-value integral (\code{qmvnorm()}'s internal evaluations are
+not checked). A critical-value tolerance or deviation miss, or an
+adjusted-p-value integral that stops short of \code{abseps}, is retried once at
+4 times its initial budget (capped at \code{2000000}, so up to \code{min(16 * 25000 * m, 2000000)} for small-\code{m} critical values below \code{alpha = 0.04}); nothing is
+retried when the initial budget is already at the \code{2000000} cap, and
+\code{pmvnorm()} calls are not retried on non-tolerance failure statuses (such as
+a non-positive-semidefinite correlation matrix; \code{qmvnorm()} retries below the
+cap on any non-normal \code{qmvnorm()} status or invalid quantile). On a
+critical-value retry, when both attempts complete normally with a finite
+non-negative quantile, the larger quantile is kept (reducing far-tail
+downward bias from \code{GenzBretz()}); if no finite non-negative quantile is
+returned, the critical value falls back to the conservative Bonferroni value.
+If any checked integration still fails to complete within tolerance (for the
+critical value, when neither attempt meets tolerance), a single classed
+warning of class \code{"fetwfe_mvtnorm_tolerance"} is signaled (which callers can
+catch or muffle with \code{withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)},
+and which becomes an error under \code{options(warn = 2)}). Below \code{alpha = 0.01},
+a family of a few dozen effects can take from seconds to minutes per call,
+and small families can also trigger this warning at extreme tails such as
+\code{alpha = 1e-4}. For \code{alpha} between \code{1e-4} and \code{0.001} on families of a few
+dozen effects, the analytic band can still sit 0.5\%--1\% narrow with or
+without a warning (and at \code{alpha = 1e-4} the warning can miss roughly half of
+under-covering draws); at extreme tails such as \code{alpha = 1e-6}, bands can sit
+roughly 2\%--3\% narrow with true family-wise error rate around double \code{alpha}.
+\code{print()}, \code{summary()}, and \code{plot()} recompute the event-study band each time
+they are called, and \code{simultaneousCIs(..., method = "bootstrap")} avoids
+multivariate-normal integration. The critical value and adjusted p-values are
+then kept within their exact bounds:
+\verb{[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]} for the critical value, and
+\verb{[p, min(1, m * p)]} for each effect's adjusted p-value.
 \code{mvtnorm} is an
 \code{Imports} dependency (as of version 1.16.0, when simultaneous bands became
 the default reported confidence interval; see the \code{ci_type} argument of
@@ -288,15 +329,18 @@ it is somehow unavailable (e.g., a corrupted install).
 
 \strong{Determinism contract.} The function is deterministic in its inputs: the
 same fit plus the same \code{family}, \code{alpha}, and \code{contrasts} always produces
-the same critical value across calls. This is achieved by wrapping the
-internal \code{mvtnorm::qmvnorm()} call with a save/restore of the caller's
-\code{.Random.seed} and a fixed internal \code{set.seed(1L)} immediately before the
-call. The function does NOT mutate the caller's \code{.Random.seed} (the
-save/restore via \code{on.exit()} leaves the caller's RNG state identical pre- and
-post-call), matching the convention adopted by
-\code{R/fetwfe_core.R::getBetaCV()} in PR #181 / v1.13.5. Users do not need to
-call \code{set.seed()} before \code{simultaneousCIs()} to get reproducible results,
-and downstream RNG-using code observes no perturbation.
+the same critical value and adjusted p-values across calls. This is achieved
+by wrapping the internal \code{mvtnorm} calls with a save/restore of the caller's
+\code{.Random.seed} and applying a fixed internal \code{set.seed(1L)} before the
+critical-value integration and again before each adjusted-p-value
+integration (so adjusted p-values do not vary with \code{alpha}, and tied
+standardized statistics receive identical adjusted p-values). The function
+does NOT mutate the caller's \code{.Random.seed} (the save/restore via
+\code{on.exit()} leaves the caller's RNG state identical pre- and post-call),
+matching the convention adopted by \code{R/fetwfe_core.R::getBetaCV()} in PR #181
+/ v1.13.5. Users do not need to call \code{set.seed()} before \code{simultaneousCIs()}
+to get reproducible results, and downstream RNG-using code observes no
+perturbation.
 }
 \examples{
 \donttest{
