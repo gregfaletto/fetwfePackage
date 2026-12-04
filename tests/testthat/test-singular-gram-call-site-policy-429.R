@@ -131,20 +131,17 @@ for (.cs429_case in .cs429_cases) {
 			# policy on a legitimate object, not on a broken one.
 			expect_no_error(fetwfe:::.assert_estimator_object(fit_mod))
 
-			# 2-3. Degrade. The warning assertion is NOT hygiene: it is what
-			# attributes the all-NA SEs to the singular-Gram branch
-			# specifically, rather than to the calc_ses = FALSE path that Part 3
-			# of test-cross-accessor-scaffold-guardrail-400.R already covers. Do
-			# not replace it with suppressWarnings(). expect_warning() returns
-			# its expression's value, so each accessor is called exactly once.
-			# The `length(x) > 0 &&` clause matters because
-			# all(is.na(numeric(0))) is TRUE.
-			es_se <- expect_warning(eventStudy(fit_mod), "not invertible")$se
+			# 2-3. Degrade. The warning assertion attributes the all-NA SEs to
+			# the singular-Gram branch rather than the calc_ses = FALSE path
+			# covered by test-cross-accessor-scaffold-guardrail-400.R. Assign
+			# inside expect_warning() so each accessor is called once; the
+			# `length(x) > 0 &&` clause guards against empty numeric(0).
+			expect_warning(es_se <- eventStudy(fit_mod)$se, "not invertible")
 			expect_true(length(es_se) > 0 && all(is.na(es_se)))
-			cta_se <- expect_warning(
-				cohortTimeATTs(fit_mod),
+			expect_warning(
+				cta_se <- cohortTimeATTs(fit_mod)$se,
 				"not invertible"
-			)$se
+			)
 			expect_true(length(cta_se) > 0 && all(is.na(cta_se)))
 
 			# 4. Stop, with EXACTLY the shared constant. The nesting is
@@ -160,8 +157,8 @@ for (.cs429_case in .cs429_cases) {
 			# used: its pattern defaults to a regex and this message contains
 			# "(p >= NT)", so the default form does not match its own subject.
 			# Measured: default FAILS, fixed = TRUE PASSES.
-			e <- expect_warning(
-				tryCatch(
+			expect_warning(
+				e <- tryCatch(
 					simultaneousCIs(fit_mod, family = "cohort"),
 					error = function(e) e
 				),

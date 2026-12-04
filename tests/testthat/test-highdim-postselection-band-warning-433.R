@@ -28,12 +28,9 @@
 # never the shared word `unreliable`, which the #304 warning also contains
 # (issue #458).
 #
-# COUNTS ARE COUNTED, NOT MATCHED. This suite runs testthat edition 2
-# (`DESCRIPTION` carries no `Config/testthat/edition`), under which
-# `expect_warning(expr, pattern)` PASSES when a second, unmatched warning is
-# also signaled -- measured. So "exactly one warning" uses
+# COUNTS ARE COUNTED, NOT MATCHED. "Exactly one warning" uses
 # `capture_warnings()` + `expect_length()`, and "exactly once in the rendered
-# output" uses `sum(grepl(..., fixed = TRUE))`, never `expect_match()`.
+# output" uses `sum(grepl(..., fixed = TRUE))`.
 
 # ------------------------------------------------------------------------------
 # Fixtures. Built LAZILY and memoized, not at file scope: every block below
@@ -477,9 +474,8 @@ test_that("a p < NT fit warns on neither route (#433)", {
 #    dimensional fit EXACTLY ONE warning fires and it is the #304 one -- the new
 #    site sits after that path's early return.
 #
-#    NOT written with expect_warning(): under edition 2 that passes with a
-#    second warning present, so it would ship green under the exact mutation it
-#    exists to catch (hoisting the new block above the degenerate early return).
+#    Written with `capture_warnings()` + `expect_length(ws, 1L)` to assert
+#    the exact warning count directly.
 # ------------------------------------------------------------------------------
 test_that("a degenerate p >= NT fit keeps only its #304 warning (#433)", {
 	skip_on_cran()
@@ -504,17 +500,10 @@ test_that("a degenerate p >= NT fit keeps only its #304 warning (#433)", {
 #    NOT `identical()` and NOT `tolerance = 0` (#427): these are qmvnorm /
 #    Gram-inverse quantities.
 #
-#    WHAT 1e-8 ACTUALLY ACCEPTS HERE (the edition-2 comparison switches between
-#    relative and absolute with the magnitude of the expected value, so "1e-8"
-#    names no unit on its own). `all.equal.numeric` defaults to
-#    `countEQ = FALSE`, so the mean is taken over only the DIFFERING entries and
-#    a single bad element is not diluted by the other three. Perturbing exactly
-#    one element therefore fails at about `1e-8 * |that element|`, except that
-#    an element whose expected value is exactly 0 is judged on the absolute
-#    branch at 1e-8 (the relative branch is skipped when the target mean is 0).
-#    That is far above cross-BLAS noise of a few ULPs, and far below anything a
-#    real change produces: a 0.1% shift in one bound fails, and an exact-zero row
-#    moving to 1e-6 fails.
+#    `expect_equal(..., tolerance = 1e-8)` compares via `waldo::compare()`
+#    (`waldo:::num_equal()`), averaging over differing entries only and
+#    switching from relative to absolute when the expected mean is below
+#    `tolerance` (including exact-zero entries).
 #
 #    The event_study family, not cohort: the bridge keeps only one of this
 #    fixture's three cohorts (the `sim` fixture above), so only one cohort has

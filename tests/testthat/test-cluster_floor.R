@@ -254,8 +254,8 @@ test_that(".floor_cluster_quad respects custom thresholds", {
 # Every message assertion here is `fixed = TRUE`. The rendered messages carry
 # `(`, `)`, `.` and `-`, and a parenthesized literal used as a REGEX matches
 # text with the parentheses stripped out entirely, while an unbalanced one is a
-# hard `invalid regular expression` error. `expect_error()` / `expect_warning()`
-# pass the pattern to `grepl()` under edition 2, so both reach the assertion.
+# hard `invalid regular expression` error; `expect_error()` / `expect_warning()`
+# treat patterns as regexes unless `fixed = TRUE`.
 
 # Collect every condition of one class raised by `expr`, without muffling
 # anything else, and return them. An observe-only handler on purpose: a
