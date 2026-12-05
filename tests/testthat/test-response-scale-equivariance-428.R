@@ -522,7 +522,7 @@ test_that("debiasedATT()'s estimate on a fixed-p gls = FALSE fit is equivariant 
 
 test_that("a supplied lambda.max keeps its meaning on the BIC route: non-regression pin (#428)", {
 	skip_if_not_installed("lme4")
-	# Post-#590 un-whitened BIC scoring at k = 1 with lambda.max = 2.
+	# The values 7179af7 returns with #590's un-whitened BIC intercept.
 	fit <- .rse428_scaled_fit(
 		fetwfe,
 		1,

@@ -139,14 +139,14 @@
 #'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
 #'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default switched to `"cv"` in v1.13.0 after simulation studies
-#'   found severe finite-sample bias under the prior BIC default (#164),
-#'   which in moderate dimensions was later traced to an intercept-scaling
-#'   bug in BIC scoring (fixed in #590). With that fix, BIC performs close
-#'   to CV in moderate dimensions, while still selecting much sparser
-#'   models in high-dimensional fits (such as the divorce application), so
-#'   `"cv"` remains the default and recommended choice. See the inference
-#'   vignette section "Choosing the bridge penalty parameter" for details.
+#'   The paper's simulations and applications select `lambda` by
+#'   cross-validation, and `"cv"` remains the default (on `betwfe()`, CV
+#'   achieves higher CI coverage than fixed BIC in moderate dimensions,
+#'   and on `bacondecomp::divorce` BIC keeps 1 feature where CV keeps 36).
+#'   The default switched in v1.13.0 after severe bias under the prior BIC
+#'   default (#164), traced in moderate dimensions to a BIC scoring bug
+#'   (#590). See `inference_vignette` ("Choosing the bridge penalty
+#'   parameter") for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
 #' @param cv_seed Integer or `NULL`; the seed passed to `set.seed()` to draw

@@ -67,8 +67,9 @@
   Multiplying the response by any `c > 0`, and a supplied variance by `c^2`,
   now multiplies every estimate, standard error and interval bound by `c`. The
   reported lambda values stay in the response's units, and on the BIC route a
-  supplied `lambda.max` without `add_ridge` gives the same fit as before, except
-  where `delta` had distorted the old fit.
+  supplied `lambda.max` without `add_ridge` keeps its scale in the response's
+  units (the BIC scoring fix in #590 below changes which lambda is selected
+  when unit-level variance is positive).
   Because a `sig_eps_sq` supplied together with `sig_eps_c_sq` now also sets
   where the lambda grid sits, a variance supplied in the wrong units can move
   the estimates, not only their standard errors.
@@ -369,9 +370,9 @@
   `colMeans(X_ints) %*% beta_hat` (#591).
 
 - `fetwfe()` and `betwfe()` with `lambda_selection = "bic"` now score each
-  candidate `lambda` using the un-whitened intercept on `(y, X_mod)` instead of
-  the GLS-whitened intercept, eliminating the shrinkage bias toward zero when
-  unit-level variance is positive (#590).
+  candidate `lambda` with the un-whitened intercept instead of the
+  GLS-whitened intercept; existing `lambda_selection = "bic"` estimates with
+  positive unit-level variance move (#590).
 
 ### Internal
 

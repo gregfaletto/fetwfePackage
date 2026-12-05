@@ -107,8 +107,7 @@ test_that("getBetaBIC() scores un-whitened intercept at every lambda and preserv
 		tolerance = 1e-10
 	)
 
-	# Return contract: theta_hat keeps the whitened back-transformed intercept
-	# and "(Intercept)" name expected by downstream fixed-p consumers.
+	# Return contract: theta_hat keeps the whitened back-transformed intercept.
 	j <- res$lambda_star_ind
 	slopes_j <- fit$beta[-1L, j] / scale_scale
 	indep_theta <- stats::setNames(
@@ -324,6 +323,15 @@ test_that("fetwfe() and betwfe() GLS BIC match independent un-whitened BIC (#590
 		unname(indep_fe_ridge$beta_hat * resp_scale),
 		tolerance = 1e-8
 	)
+
+	c_whiten <- sqrt(sig_eps_sq / (sig_eps_sq + 5 * sig_eps_c_sq))
+	for (cap in list(out_fe$cap, out_be$cap, out_fe_ridge$cap)) {
+		expect_equal(
+			unname(c_whiten * colMeans(cap$X_mod)),
+			unname(cap$scale_center),
+			tolerance = 1e-10
+		)
+	}
 })
 
 test_that("gls = FALSE and sig_eps_c_sq = 0 non-ridge BIC coincide with whitened intercept (#590)", {
