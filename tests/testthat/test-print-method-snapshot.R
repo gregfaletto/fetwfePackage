@@ -30,12 +30,6 @@ library(fetwfe)
 # which testthat sources before any test file (#91 consolidated what had been 14
 # inline copies). This comment previously said the body was duplicated verbatim
 # here; that stopped being true at #91.
-#
-# Snapshot tests require testthat edition 3 and skip under CRAN by default
-# (so `R CMD check --as-cran` shows SKIPs for these tests; `devtools::test()`
-# runs them).
-
-testthat::local_edition(3)
 
 # generate_panel_data() is defined in tests/testthat/helper-panel-fixture.R
 # (sourced by testthat before this file runs; issue #91).

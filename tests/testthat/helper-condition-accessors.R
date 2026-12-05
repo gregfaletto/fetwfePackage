@@ -2,11 +2,9 @@
 #
 # WHY THESE EXIST, rather than expect_error()-and-reuse. A cell whose mutation
 # makes the call SUCCEED has to fail its loop cleanly rather than abort it.
-# expect_error() on a non-erroring call records its failure and returns the
-# expression's VALUE, and conditionMessage() on that value raises -- which ends
-# the whole test_that() block and silently skips every later cell. The mutation
-# battery would still show the row as detected, because the aborted block
-# reports a failure either way, so the loss is invisible.
+# expect_error() on a non-erroring call records its failure and returns NULL,
+# and conditionMessage(NULL) aborts the block, skipping later cells and hiding
+# the lost checks behind the block failure.
 #
 # These two degrade to a readable value instead of raising, so every assertion
 # in a loop still runs and a red cell names itself.

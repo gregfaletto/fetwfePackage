@@ -471,8 +471,7 @@ test_that("etwfe warns when all covariates are removed due to constant values", 
 			verbose = FALSE
 		),
 		regexp = "All remaining covariates were removed because they were constant across units",
-		fixed = TRUE, # literal match
-		all = FALSE # accept extra warnings
+		fixed = TRUE # literal match
 	)
 })
 
@@ -1148,29 +1147,22 @@ test_that("etwfe throws error when a cohort contains fewer than d + 1 units", {
 	)
 
 	expect_warning(
-		etwfe(
-			pdata = df,
-			time_var = "time",
-			unit_var = "unit",
-			treatment = "treatment",
-			covs = c("cov1", "cov2"),
-			response = "y",
-			verbose = FALSE,
-			add_ridge = TRUE
+		expect_warning(
+			res <- etwfe(
+				pdata = df,
+				time_var = "time",
+				unit_var = "unit",
+				treatment = "treatment",
+				covs = c("cov1", "cov2"),
+				response = "y",
+				verbose = FALSE,
+				add_ridge = TRUE
+			),
+			"At least one cohort contains fewer than d \\+ 1 units\\. The design matrix is rank-deficient\\. Calculating standard errors will not be possible, and estimating treatment effects is only possible using add_ridge = TRUE\\."
 		),
-		"At least one cohort contains fewer than d \\+ 1 units\\. The design matrix is rank-deficient\\. Calculating standard errors will not be possible, and estimating treatment effects is only possible using add_ridge = TRUE\\."
+		"not invertible",
+		fixed = TRUE
 	)
-
-	res <- suppressWarnings(etwfe(
-		pdata = df,
-		time_var = "time",
-		unit_var = "unit",
-		treatment = "treatment",
-		covs = c("cov1", "cov2"),
-		response = "y",
-		verbose = FALSE,
-		add_ridge = TRUE
-	))
 
 	expect_false(res$calc_ses)
 	expect_true(is.na(res$att_se))

@@ -33,8 +33,8 @@ test_that("getGramInv() does not abort on a near-singular Gram (#205)", {
 
 	# On the OLD code this call either threw (solve abort) or returned
 	# calc_ses = TRUE (silent garbage inverse) -- both fail the assertions below.
-	res <- expect_warning(
-		getGramInv(
+	expect_warning(
+		res <- getGramInv(
 			N = N,
 			T = T,
 			X_final = X_final,
@@ -56,8 +56,8 @@ test_that("getGramInv() degrades gracefully on an exactly-singular Gram (#205)",
 	z2 <- stats::rnorm(N * T)
 	X_final <- cbind(z1, z1, z2) # duplicated column -> exactly rank-deficient
 
-	res <- expect_warning(
-		getGramInv(
+	expect_warning(
+		res <- getGramInv(
 			N = N,
 			T = T,
 			X_final = X_final,

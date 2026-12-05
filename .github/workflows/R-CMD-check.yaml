@@ -22,7 +22,7 @@ jobs:
           - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,   r: 'release'}
+          - {os: ubuntu-latest,   r: 'release', slow_tests: 'true'}
           - {os: ubuntu-latest,   r: 'oldrel-1'}
           # Deviation from the stock template: this job covers the minimum R
           # version DESCRIPTION declares. `oldrel-2` resolves to 4.4.3 today,
@@ -34,6 +34,11 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      NOT_CRAN: true
+      # Use 4 parallel testthat workers on CI runners (CRAN runs single-process
+      # via tests/testthat.R). Run FETWFE_SLOW_TESTS only on ubuntu-latest (release).
+      TESTTHAT_CPUS: 4
+      FETWFE_SLOW_TESTS: ${{ matrix.config.slow_tests || '' }}
 
     steps:
       - uses: actions/checkout@v6
@@ -67,3 +72,14 @@ jobs:
           # Other NOTE classes are not ruled out -- notably R-devel's new checks,
           # which land before CRAN rejects on them.
           error-on: '"note"'
+
+      - name: Verify slow Monte Carlo coverage test executed
+        if: matrix.config.slow_tests == 'true' || (matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release')
+        shell: bash
+        run: |
+          rout="check/fetwfe.Rcheck/tests/testthat.Rout"
+          test -f "$rout" || { echo "Missing $rout"; exit 1; }
+          if grep -qE "test-simultaneous-cis\.R:[0-9]+:[0-9]+" "$rout"; then
+            echo "ERROR: test-simultaneous-cis.R was skipped on ubuntu-latest (release)"
+            exit 1
+          fi

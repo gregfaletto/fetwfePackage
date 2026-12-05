@@ -26,9 +26,8 @@ library(fetwfe)
 #    PRODUCTION idiom (a missing signal must land on "pointwise", the
 #    conservative side) and exactly the wrong TEST idiom, because it collapses
 #    "absent" and `FALSE` -- the two states this file exists to distinguish.
-#    Measured under this suite's edition (2): `expect_false(NULL)` FAILS
-#    ("Expected NULL to be FALSE"), which is what makes the literal form red on
-#    a tree where the slot and the attribute do not exist.
+#    `expect_false(NULL)` requires a logical `FALSE` and rejects `NULL`,
+#    distinguishing an absent slot/attribute from an explicit `FALSE`.
 #
 # 2. `fixed = TRUE` ON EVERY RENDERED-LITERAL ASSERTION, without exception.
 #    `[pointwise 95% CI]` and `[simultaneous 95% CI]` are CHARACTER CLASSES, so

@@ -129,7 +129,8 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 })
 
 # ------------------------------------------------------------------------------
-# Test 3: simultaneous coverage ~ nominal at 500 MC reps (skip_on_cran).
+# Test 3: simultaneous coverage ~ nominal at 500 MC reps (skip_on_cran and
+# gated behind FETWFE_SLOW_TESTS=true).
 # Recalibrated to 500 reps (from 200) for 3.1-sigma headroom around 0.95.
 # Pinned seed sequence; per-rep variation via the `seed` argument to
 # simulateData() (as of #250 the panel RNG is controlled by that argument).
@@ -147,6 +148,10 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 # ------------------------------------------------------------------------------
 test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	skip_on_cran()
+	skip_if_not(
+		identical(tolower(Sys.getenv("FETWFE_SLOW_TESTS")), "true"),
+		"Slow 500-rep Monte Carlo coverage test; set FETWFE_SLOW_TESTS=true to run"
+	)
 
 	R_ <- 3L
 	T_ <- 6L

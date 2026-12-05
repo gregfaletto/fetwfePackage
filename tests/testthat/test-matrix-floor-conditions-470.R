@@ -56,8 +56,8 @@ library(fetwfe)
 #      as a REGEX matches text with the parentheses stripped out entirely
 #      (TRUE where the test wants FALSE), and an unbalanced one is a hard
 #      `invalid regular expression ... Missing ')'` error rather than a quiet
-#      failure. `expect_error()` / `expect_warning()` pass the pattern to
-#      `grepl()` under edition 2, so both behaviors reach the assertion.
+#      failure. `expect_error()` / `expect_warning()` treat patterns as
+#      regexes unless `fixed = TRUE`.
 #   2. Every site label is ANCHORED with its closing delimiter --
 #      `site 'simultaneous_cis_impl/Sigma'`, never the bare
 #      `simultaneous_cis_impl/Sigma`. `fixed = TRUE` makes a pattern literal;

@@ -251,11 +251,8 @@ test_that(".floor_cluster_quad respects custom thresholds", {
 # per call however many entries offend, untouched off-diagonals, and a classed
 # condition on both tiers.
 #
-# Every message assertion here is `fixed = TRUE`. The rendered messages carry
-# `(`, `)`, `.` and `-`, and a parenthesized literal used as a REGEX matches
-# text with the parentheses stripped out entirely, while an unbalanced one is a
-# hard `invalid regular expression` error. `expect_error()` / `expect_warning()`
-# pass the pattern to `grepl()` under edition 2, so both reach the assertion.
+# Every message assertion here uses `fixed = TRUE` (see header item 1 of
+# `test-matrix-floor-conditions-470.R` for regex-metacharacter rationale).
 
 # Collect every condition of one class raised by `expr`, without muffling
 # anything else, and return them. An observe-only handler on purpose: a

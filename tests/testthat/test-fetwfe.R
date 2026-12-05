@@ -396,8 +396,7 @@ test_that("fetwfe warns when all covariates are removed due to constant values",
 			verbose = FALSE
 		),
 		regexp = "All remaining covariates were removed because they were constant across units",
-		fixed = TRUE, # literal match
-		all = FALSE # accept extra warnings
+		fixed = TRUE # literal match
 	)
 })
 

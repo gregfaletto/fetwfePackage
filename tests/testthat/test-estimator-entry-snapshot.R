@@ -17,12 +17,6 @@ library(fetwfe)
 # asserts byte-equality of the captured `conditionMessage()`. The
 # canonical message is then snapshotted so it can't drift without
 # explicit re-blessing.
-#
-# Snapshot tests require testthat edition 3 and skip under CRAN by
-# default (so `R CMD check --as-cran` shows SKIPs for these tests;
-# `devtools::test()` runs them).
-
-testthat::local_edition(3)
 
 # In-file panel fixture (NOT shared with other test files; this PR's
 # scope is intentionally narrow). 4 units x 3 time periods = 12 rows.

@@ -9,4 +9,13 @@
 library(testthat)
 library(fetwfe)
 
+# Keep CRAN on its single-process execution model; local devtools and CI set
+# NOT_CRAN=true and still run in parallel.
+if (
+	!identical(Sys.getenv("NOT_CRAN"), "true") &&
+		!nzchar(Sys.getenv("TESTTHAT_PARALLEL"))
+) {
+	Sys.setenv(TESTTHAT_PARALLEL = "false")
+}
+
 test_check("fetwfe")
