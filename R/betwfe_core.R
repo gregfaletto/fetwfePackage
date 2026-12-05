@@ -142,7 +142,7 @@
 #'   The paper's simulations and applications select `lambda` by
 #'   cross-validation, and `"cv"` remains the default (on `betwfe()`, CV
 #'   achieves higher CI coverage than fixed BIC in moderate dimensions,
-#'   and on `bacondecomp::divorce` BIC keeps 1 feature where CV keeps 36).
+#'   and on `bacondecomp::divorce` BIC keeps 7 features where CV keeps 16).
 #'   The default switched in v1.13.0 after severe bias under the prior BIC
 #'   default (#164), traced in moderate dimensions to a BIC scoring bug
 #'   (#590). See `inference_vignette` ("Choosing the bridge penalty
