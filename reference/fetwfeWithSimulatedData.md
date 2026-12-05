@@ -125,14 +125,16 @@ fetwfeWithSimulatedData(
   Character; method for selecting the bridge penalty parameter `lambda`.
   Either `"cv"` (10-fold cross-validation on `cv.grpreg`; the v1.13.0+
   default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior
-  default for v1.12.0 and earlier). The default changed in v1.13.0 to
-  address a finite-sample bias issue documented in simulation studies
-  (see issue \#164): under the prior BIC default, the overall-ATT
-  estimator was biased toward zero at moderate sample sizes, producing
-  95% confidence intervals whose empirical coverage was as low as 0.00
-  in some regimes. Cross-validation restores near-nominal coverage in
-  every regime tested. See the inference vignette section "Choosing the
-  bridge penalty parameter" for details.
+  default for v1.12.0 and earlier). The paper's simulations and
+  applications select `lambda` by cross-validation, and `"cv"` remains
+  the default; on the
+  [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
+  application, BIC keeps 1 feature where CV keeps 36. The default
+  switched in v1.13.0 after simulation studies found severe
+  finite-sample bias under the prior BIC default (#164), which in
+  moderate dimensions was later traced to an intercept-scaling bug in
+  BIC scoring (fixed in \#590). See the inference vignette section
+  "Choosing the bridge penalty parameter" for details.
 
 - cv_folds:
 

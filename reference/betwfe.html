@@ -268,9 +268,14 @@ Default is <code>"default"</code>.</p></dd>
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation
 on <code>cv.grpreg</code>; the v1.13.0+ default) or <code>"bic"</code> (BIC over the
 <code>grpreg</code> lambda grid; the prior default for v1.12.0 and earlier).
-The default changed in v1.13.0 to address a finite-sample bias issue
-documented in simulation studies (see issue #164). See the inference
-vignette section "Choosing the bridge penalty parameter" for details.</p></dd>
+The paper's simulations and applications select <code>lambda</code> by
+cross-validation, and <code>"cv"</code> remains the default (on <code>betwfe()</code>, CV
+achieves higher CI coverage than BIC in moderate dimensions,
+and on <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> BIC keeps 7 features where CV keeps 16).
+The default switched in v1.13.0 after severe bias under the prior BIC
+default (#164), traced in moderate dimensions to a BIC scoring bug
+(#590). See <code>inference_vignette</code> ("Choosing the bridge penalty
+parameter") for details.</p></dd>
 
 
 <dt id="arg-cv-folds">cv_folds<a class="anchor" aria-label="anchor" href="#arg-cv-folds"></a></dt>
@@ -636,12 +641,12 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No covariates provided; skipping covariate processing.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Getting omega sqrt inverse estimate...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time to estimate noise variances:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0532152652740479</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0626490116119385</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Time to get sqrt inverse matrix:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000248193740844727</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000275135040283203</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Estimating bridge regression with 10-fold CV...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time for estimation:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0774729251861572</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0841646194458008</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No treatment features selected; all treatment effects estimated to be 0.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0 0</span>

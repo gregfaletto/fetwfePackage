@@ -559,24 +559,28 @@ follow accordingly.</p>
 </h2>
 <p>As of v1.13.0, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> select
 the bridge penalty <code>lambda</code> via 10-fold cross-validation by
-default (using <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code>). The prior default was
-BIC over the same <code>grpreg</code> lambda grid. The change addresses
-a finite-sample bias issue documented in simulation studies (see issue
-#164 in the package repository): under the prior BIC default, the
-overall ATT estimator was biased toward zero at moderate sample sizes,
-producing 95% confidence intervals whose empirical coverage was as low
-as 0.00 in some regimes. Cross-validation restores near-nominal coverage
-in every regime tested and additionally has the lowest MSE in the
-high-dim regime FETWFE was originally designed for.</p>
+default (using <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code>), matching the paper’s
+simulations and applications. The prior default was BIC over the same
+<code>grpreg</code> lambda grid. The default switched to
+<code>"cv"</code> after simulation studies documented severe
+finite-sample bias under the prior BIC default (issue #164 in the
+package repository); in moderate dimensions, that bias was later traced
+to an intercept-scaling bug in BIC scoring (fixed in issue #590). With
+that fix, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> BIC tracks CV closely in moderate
+dimensions (while <code><a href="../reference/betwfe.html">betwfe()</a></code> CV still achieves higher CI
+coverage), and on <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code>
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> BIC keeps 1 feature where CV keeps 36 (and
+<code><a href="../reference/betwfe.html">betwfe()</a></code> keeps 7 vs. 16), so <code>"cv"</code> remains the
+default and recommended choice.</p>
 <p>The <code>lambda_star</code> and <code>lambda_star_model_size</code>
 result slots are populated identically under both selection paths; only
 the underlying selection criterion differs. The CV path stores its
-provenance in three new top-level slots: <code>lambda_selection</code>,
+provenance in three top-level slots: <code>lambda_selection</code>,
 <code>cv_folds</code>, and <code>cv_seed</code>. The seed defaults to
 <code>as.integer(N * T)</code> so consecutive calls on the same dataset
 are reproducible without the user having to specify a seed.</p>
-<p><code>lambda_selection = "bic"</code> remains available for backward
-compatibility only.</p>
+<p><code>lambda_selection = "bic"</code> remains available as an opt-in
+selection criterion.</p>
 <p>To control the CV fold assignment explicitly, pass
 <code>cv_folds</code> and/or <code>cv_seed</code>:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">

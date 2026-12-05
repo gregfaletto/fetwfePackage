@@ -410,25 +410,32 @@ and
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
 select the bridge penalty `lambda` via 10-fold cross-validation by
 default (using
-[`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)).
-The prior default was BIC over the same `grpreg` lambda grid. The change
-addresses a finite-sample bias issue documented in simulation studies
-(see issue \#164 in the package repository): under the prior BIC
-default, the overall ATT estimator was biased toward zero at moderate
-sample sizes, producing 95% confidence intervals whose empirical
-coverage was as low as 0.00 in some regimes. Cross-validation restores
-near-nominal coverage in every regime tested and additionally has the
-lowest MSE in the high-dim regime FETWFE was originally designed for.
+[`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)),
+matching the paper’s simulations and applications. The prior default was
+BIC over the same `grpreg` lambda grid. The default switched to `"cv"`
+after simulation studies documented severe finite-sample bias under the
+prior BIC default (issue \#164 in the package repository); in moderate
+dimensions, that bias was later traced to an intercept-scaling bug in
+BIC scoring (fixed in issue \#590). With that fix,
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+BIC tracks CV closely in moderate dimensions (while
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+CV still achieves higher CI coverage), and on
+[`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+BIC keeps 1 feature where CV keeps 36 (and
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+keeps 7 vs. 16), so `"cv"` remains the default and recommended choice.
 
 The `lambda_star` and `lambda_star_model_size` result slots are
 populated identically under both selection paths; only the underlying
 selection criterion differs. The CV path stores its provenance in three
-new top-level slots: `lambda_selection`, `cv_folds`, and `cv_seed`. The
-seed defaults to `as.integer(N * T)` so consecutive calls on the same
-dataset are reproducible without the user having to specify a seed.
+top-level slots: `lambda_selection`, `cv_folds`, and `cv_seed`. The seed
+defaults to `as.integer(N * T)` so consecutive calls on the same dataset
+are reproducible without the user having to specify a seed.
 
-`lambda_selection = "bic"` remains available for backward compatibility
-only.
+`lambda_selection = "bic"` remains available as an opt-in selection
+criterion.
 
 To control the CV fold assignment explicitly, pass `cv_folds` and/or
 `cv_seed`:

@@ -233,10 +233,16 @@ betwfe(
   Character; method for selecting the bridge penalty parameter `lambda`.
   Either `"cv"` (10-fold cross-validation on `cv.grpreg`; the v1.13.0+
   default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior
-  default for v1.12.0 and earlier). The default changed in v1.13.0 to
-  address a finite-sample bias issue documented in simulation studies
-  (see issue \#164). See the inference vignette section "Choosing the
-  bridge penalty parameter" for details.
+  default for v1.12.0 and earlier). The paper's simulations and
+  applications select `lambda` by cross-validation, and `"cv"` remains
+  the default (on `betwfe()`, CV achieves higher CI coverage than BIC in
+  moderate dimensions, and on
+  [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
+  BIC keeps 7 features where CV keeps 16). The default switched in
+  v1.13.0 after severe bias under the prior BIC default (#164), traced
+  in moderate dimensions to a BIC scoring bug (#590). See
+  `inference_vignette` ("Choosing the bridge penalty parameter") for
+  details.
 
 - cv_folds:
 
@@ -682,12 +688,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0532152652740479
+#> 0.0626490116119385
 #> Time to get sqrt inverse matrix:
-#> 0.000248193740844727
+#> 0.000275135040283203
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.0774729251861572
+#> 0.0841646194458008
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0
