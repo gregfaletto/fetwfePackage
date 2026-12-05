@@ -68,7 +68,7 @@
   now multiplies every estimate, standard error and interval bound by `c`. The
   reported lambda values stay in the response's units, and on the BIC route a
   supplied `lambda.max` without `add_ridge` keeps its scale in the response's
-  units (the BIC scoring fix in #590 below changes which lambda is selected
+  units (the BIC scoring fix in #590 below can change which lambda is selected
   when unit-level variance is positive).
   Because a `sig_eps_sq` supplied together with `sig_eps_c_sq` now also sets
   where the lambda grid sits, a variance supplied in the wrong units can move
@@ -372,7 +372,7 @@
 - `fetwfe()` and `betwfe()` with `lambda_selection = "bic"` now score each
   candidate `lambda` with the un-whitened intercept instead of the
   GLS-whitened intercept; existing `lambda_selection = "bic"` estimates with
-  positive unit-level variance move (#590).
+  positive unit-level variance can move (#590).
 
 ### Internal
 

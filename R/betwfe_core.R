@@ -141,7 +141,7 @@
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
 #'   The paper's simulations and applications select `lambda` by
 #'   cross-validation, and `"cv"` remains the default (on `betwfe()`, CV
-#'   achieves higher CI coverage than fixed BIC in moderate dimensions,
+#'   achieves higher CI coverage than BIC in moderate dimensions,
 #'   and on `bacondecomp::divorce` BIC keeps 7 features where CV keeps 16).
 #'   The default switched in v1.13.0 after severe bias under the prior BIC
 #'   default (#164), traced in moderate dimensions to a BIC scoring bug
