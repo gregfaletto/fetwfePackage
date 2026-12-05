@@ -19,7 +19,7 @@
 \description{
 \code{augment()} is intentionally not provided for \code{twfeCovs()} objects (#58):
 the fit's coefficient vector lives in a reduced cohort-level basis that the
-shared fitted-value path (\code{X \%*\% beta_hat}) does not match, so a meaningful
+shared fitted-value path does not match, so a meaningful
 \code{.fitted} / \code{.resid} cannot be reconstructed. Use \code{\link[=tidy.twfeCovs]{tidy.twfeCovs()}},
 \code{\link[=glance.twfeCovs]{glance.twfeCovs()}}, or \code{summary()} instead. Calling this method always
 raises an error.

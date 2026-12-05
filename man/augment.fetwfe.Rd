@@ -21,12 +21,12 @@ A copy of \code{data} with two extra numeric columns: \code{.fitted}
 and \code{.resid}.
 }
 \description{
-Computes \code{.fitted = X \%*\% beta_hat + x$y_mean} and
-\code{.resid = data[[x$response_col_name]] - .fitted}, then column-binds those
-two columns onto \code{data}. The response mean and column name are stored on
-the fitted object during fitting (the estimator internally centers \code{y}
-before solving), so fitted values come back on the original-response
-scale without the caller having to remember either.
+Computes \code{.fitted = as.vector(X \%*\% beta_hat) - sum(colMeans(X) * beta_hat) + x$y_mean}
+and \code{.resid = data[[x$response_col_name]] - .fitted}, then column-binds those
+two columns onto \code{data}. Because each estimator internally centers \code{y} and
+fits against column-centered predictors while storing the uncentered design
+matrix \code{X}, subtracting \code{sum(colMeans(X) * beta_hat)} restores the fitted
+intercept on the original-response scale.
 }
 \details{
 \code{data} is auto-handled to match the fitted design: rows are auto-sorted

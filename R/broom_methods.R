@@ -220,16 +220,9 @@ NULL
 #' @title Shared augment implementation for fetwfe / etwfe / betwfe
 #'
 #' @description
-#' Computes `.fitted = X %*% beta_hat + x$y_mean` and
-#' `.resid = data[[x$response_col_name]] - .fitted`, then column-binds to
-#' the (possibly auto-trimmed) panel. If `nrow(data) != nrow(X_ints)`, the
-#' method calls the package's internal cohort-identification routine on
-#' `data` using the `time_var` / `unit_var` / `treatment` slots
-#' stashed at fit time, which drops units treated in the first time
-#' period (their treatment effect is unidentifiable). The returned data
-#' frame therefore corresponds to the panel the estimator actually fit
-#' on --- broom's `augment.lm` convention of returning the model frame
-#' rather than the user's input.
+#' Shared implementation behind [augment.fetwfe()], [augment.fetwfe_etwfe()],
+#' and [augment.betwfe()]; see [augment.fetwfe()] for the fitted-value formula
+#' and auto-alignment contract.
 #' @keywords internal
 #' @noRd
 .augment_estimator_output <- function(x, data, ...) {
@@ -346,7 +339,10 @@ NULL
 		)
 	}
 
-	fitted_centered <- as.vector(X %*% beta)
+	# Under compound-symmetric GLS whitening, Omega^{-1/2} 1 = c * 1, so
+	# subtracting sum(colMeans(X) * beta) restores the exact intercept for
+	# both GLS and OLS fits.
+	fitted_centered <- as.vector(X %*% beta) - sum(colMeans(X) * beta)
 	.fitted <- fitted_centered + y_mean
 	.resid <- y_obs - .fitted
 
@@ -921,12 +917,12 @@ glance.betwfe <- function(x, ...) {
 
 #' Augment user-supplied data with fitted values and residuals from a fetwfe fit
 #'
-#' Computes `.fitted = X %*% beta_hat + x$y_mean` and
-#' `.resid = data[[x$response_col_name]] - .fitted`, then column-binds those
-#' two columns onto `data`. The response mean and column name are stored on
-#' the fitted object during fitting (the estimator internally centers `y`
-#' before solving), so fitted values come back on the original-response
-#' scale without the caller having to remember either.
+#' Computes `.fitted = as.vector(X %*% beta_hat) - sum(colMeans(X) * beta_hat) + x$y_mean`
+#' and `.resid = data[[x$response_col_name]] - .fitted`, then column-binds those
+#' two columns onto `data`. Because each estimator internally centers `y` and
+#' fits against column-centered predictors while storing the uncentered design
+#' matrix `X`, subtracting `sum(colMeans(X) * beta_hat)` restores the fitted
+#' intercept on the original-response scale.
 #'
 #' `data` is auto-handled to match the fitted design: rows are auto-sorted
 #' by `(unit, time)`, and any first-period-treated units (whose treatment
@@ -986,7 +982,7 @@ augment.fetwfe_etwfe <- function(x, data, ...) {
 #'
 #' `augment()` is intentionally not provided for `twfeCovs()` objects (#58):
 #' the fit's coefficient vector lives in a reduced cohort-level basis that the
-#' shared fitted-value path (`X %*% beta_hat`) does not match, so a meaningful
+#' shared fitted-value path does not match, so a meaningful
 #' `.fitted` / `.resid` cannot be reconstructed. Use [tidy.twfeCovs()],
 #' [glance.twfeCovs()], or `summary()` instead. Calling this method always
 #' raises an error.
