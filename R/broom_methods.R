@@ -339,9 +339,9 @@ NULL
 		)
 	}
 
-	# Under compound-symmetric GLS whitening, Omega^{-1/2} 1 = c * 1, so
-	# subtracting sum(colMeans(X) * beta) restores the exact intercept for
-	# both GLS and OLS fits.
+	# Under compound-symmetric GLS whitening (paper eq. g.def / opt.prob),
+	# Omega^{-1/2} 1 = c * 1, so subtracting sum(colMeans(X) * beta) gives
+	# the zero-mean-residual intercept for both GLS and OLS fits.
 	fitted_centered <- as.vector(X %*% beta) - sum(colMeans(X) * beta)
 	.fitted <- fitted_centered + y_mean
 	.resid <- y_obs - .fitted
@@ -917,12 +917,12 @@ glance.betwfe <- function(x, ...) {
 
 #' Augment user-supplied data with fitted values and residuals from a fetwfe fit
 #'
-#' Computes `.fitted = as.vector(X %*% beta_hat) - sum(colMeans(X) * beta_hat) + x$y_mean`
+#' Computes `.fitted = as.vector(X_ints %*% beta_hat) - sum(colMeans(X_ints) * beta_hat) + x$y_mean`
 #' and `.resid = data[[x$response_col_name]] - .fitted`, then column-binds those
-#' two columns onto `data`. Because each estimator internally centers `y` and
-#' fits against column-centered predictors while storing the uncentered design
-#' matrix `X`, subtracting `sum(colMeans(X) * beta_hat)` restores the fitted
-#' intercept on the original-response scale.
+#' two columns onto the aligned panel. Because each estimator internally centers
+#' `y` and fits against column-centered predictors while storing the uncentered
+#' design matrix `X_ints`, subtracting `sum(colMeans(X_ints) * beta_hat)` restores
+#' the fitted intercept on the original-response scale.
 #'
 #' `data` is auto-handled to match the fitted design: rows are auto-sorted
 #' by `(unit, time)`, and any first-period-treated units (whose treatment
@@ -938,8 +938,8 @@ glance.betwfe <- function(x, ...) {
 #'   under the same name used at fit time (see `x$response_col_name`).
 #'   First-period-treated units, if present, are auto-trimmed.
 #' @param ... Unused.
-#' @return A copy of `data` with two extra numeric columns: `.fitted`
-#'   and `.resid`.
+#' @return The aligned panel `data.frame` (sorted, first-period-treated units
+#'   dropped) with two extra numeric columns: `.fitted` and `.resid`.
 #' @examples
 #' \dontrun{
 #'   sim <- simulateData(genCoefs(G = 3, T = 6, d = 2, density = 0.5,
@@ -964,7 +964,7 @@ augment.fetwfe <- function(x, data, ...) {
 #'   `x$response_col_name`. Any sort order; first-period-treated units
 #'   are auto-trimmed.
 #' @param ... Unused.
-#' @return `data` with `.fitted` and `.resid` columns appended.
+#' @return The aligned panel with `.fitted` and `.resid` columns appended.
 #' @examples
 #' \dontrun{
 #'   sim <- simulateData(genCoefs(G = 3, T = 6, d = 2, density = 0.5,
@@ -1012,7 +1012,7 @@ augment.twfeCovs <- function(x, data, ...) {
 #'   `x$response_col_name`. Any sort order; first-period-treated units
 #'   are auto-trimmed.
 #' @param ... Unused.
-#' @return `data` with `.fitted` and `.resid` columns appended.
+#' @return The aligned panel with `.fitted` and `.resid` columns appended.
 #' @examples
 #' \dontrun{
 #'   sim <- simulateData(genCoefs(G = 3, T = 6, d = 2, density = 0.5,

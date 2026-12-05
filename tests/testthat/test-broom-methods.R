@@ -429,15 +429,11 @@ test_that("augment auto-trims first-period-treated units when present in data", 
 })
 
 # ------------------------------------------------------------------------------
-# Issue #116 Gap 3: the auto-trim test above asserts only the round-trip
-# identity .fitted + .resid == y, which holds by construction (.resid is
-# defined as y - .fitted) regardless of whether the rows are correctly
-# aligned. The row-order-invariance test at line ~286 is the genuine
-# alignment lock, but it runs on an UNTRIMMED panel. This test is the
-# intersection: it runs the permutation-invariance check on an auto-trimmed
-# fit, so a regression in augment's (unit, time) re-sort along the trim path
-# is caught. It deliberately does NOT assert the .fitted + .resid == y
-# tautology.
+# Issue #116 Gap 3: neither `.fitted + .resid == y` nor `mean(.resid) == 0` in
+# the auto-trim test above detects row misalignment (both are invariant to row
+# order). This test runs the permutation-invariance lock on an auto-trimmed fit
+# so a regression in augment()'s (unit, time) re-sort along the trim path is
+# caught.
 # ------------------------------------------------------------------------------
 test_that("augment row order is invariant after auto-trim of first-period-treated units", {
 	skip_if_not_installed("lme4")
@@ -537,10 +533,11 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 		seed = 591
 	)
 	pd <- sim$pdata
-	# Shift covariates far from zero so omitting -sum(colMeans(X) * beta) causes
-	# a large residual mean bias across all estimators.
+	# Shift covariates and response away from zero so omitting either
+	# -sum(colMeans(X_ints) * beta) or +y_mean causes a large residual bias.
 	pd$cov1 <- pd$cov1 + 10
 	pd$cov2 <- pd$cov2 - 5
+	pd$y <- pd$y + 3
 
 	base_args <- list(
 		pdata = pd,
@@ -594,6 +591,17 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 		expect_length(aug$.fitted, nrow(pd))
 		expect_true(all(is.finite(aug$.fitted)), info = nm)
 		expect_equal(mean(aug$.resid), 0, tolerance = 1e-8, info = nm)
+		X_nm <- fetwfe:::.get_X_ints(fits[[nm]])
+		expect_equal(
+			aug$.fitted,
+			fits[[nm]]$y_mean +
+				as.vector(
+					scale(X_nm, center = TRUE, scale = FALSE) %*%
+						fits[[nm]]$beta_hat
+				),
+			tolerance = 1e-8,
+			info = nm
+		)
 	}
 })
 
@@ -616,6 +624,7 @@ test_that("augment matches independent lm.fit() and hand-whitened GLS fitted val
 	pd <- sim$pdata
 	pd$cov1 <- pd$cov1 + 10
 	pd$cov2 <- pd$cov2 - 5
+	pd$y <- pd$y + 3
 	pd_sorted <- pd[order(pd$unit, pd$time), , drop = FALSE]
 
 	# OLS reference (sig_eps_c_sq = 0): compare element-wise against stats::lm.fit().

@@ -364,9 +364,9 @@
   `simultaneousCIs(..., method = "bootstrap")` avoids the integration) (#579).
 
 - `augment()` for `fetwfe`, `fetwfe_etwfe`, and `betwfe` fits now includes the
-  fitted intercept (`- sum(colMeans(X) * beta_hat)`), so `.fitted` and `.resid`
-  match the column-centered fit instead of shifting by `colMeans(X) %*% beta_hat`
-  (#591).
+  fitted intercept (`- sum(colMeans(X_ints) * beta_hat)`), so `.fitted` and
+  `.resid` match the column-centered fit instead of shifting by
+  `colMeans(X_ints) %*% beta_hat` (#591).
 
 ### Internal
 

@@ -17,16 +17,16 @@ First-period-treated units, if present, are auto-trimmed.}
 \item{...}{Unused.}
 }
 \value{
-A copy of \code{data} with two extra numeric columns: \code{.fitted}
-and \code{.resid}.
+The aligned panel \code{data.frame} (sorted, first-period-treated units
+dropped) with two extra numeric columns: \code{.fitted} and \code{.resid}.
 }
 \description{
-Computes \code{.fitted = as.vector(X \%*\% beta_hat) - sum(colMeans(X) * beta_hat) + x$y_mean}
+Computes \code{.fitted = as.vector(X_ints \%*\% beta_hat) - sum(colMeans(X_ints) * beta_hat) + x$y_mean}
 and \code{.resid = data[[x$response_col_name]] - .fitted}, then column-binds those
-two columns onto \code{data}. Because each estimator internally centers \code{y} and
-fits against column-centered predictors while storing the uncentered design
-matrix \code{X}, subtracting \code{sum(colMeans(X) * beta_hat)} restores the fitted
-intercept on the original-response scale.
+two columns onto the aligned panel. Because each estimator internally centers
+\code{y} and fits against column-centered predictors while storing the uncentered
+design matrix \code{X_ints}, subtracting \code{sum(colMeans(X_ints) * beta_hat)} restores
+the fitted intercept on the original-response scale.
 }
 \details{
 \code{data} is auto-handled to match the fitted design: rows are auto-sorted
