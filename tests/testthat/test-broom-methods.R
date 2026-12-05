@@ -363,6 +363,7 @@ test_that("augment works with factor covariates in the user's data", {
 	expect_equal(nrow(aug), nrow(pdata))
 	# Round-trip holds (sanity, not row-alignment proof — see preceding test).
 	expect_equal(aug$.fitted + aug$.resid, aug$y, tolerance = 1e-8)
+	expect_equal(mean(aug$.resid), 0, tolerance = 1e-8)
 	# Factor column is preserved in the output.
 	expect_true("group" %in% names(aug))
 	expect_s3_class(aug$group, "factor")
@@ -424,18 +425,15 @@ test_that("augment auto-trims first-period-treated units when present in data", 
 	expect_false(u %in% aug$unit)
 	# Round-trip property still holds on the trimmed panel.
 	expect_equal(aug$.fitted + aug$.resid, aug$y, tolerance = 1e-8)
+	expect_equal(mean(aug$.resid), 0, tolerance = 1e-8)
 })
 
 # ------------------------------------------------------------------------------
-# Issue #116 Gap 3: the auto-trim test above asserts only the round-trip
-# identity .fitted + .resid == y, which holds by construction (.resid is
-# defined as y - .fitted) regardless of whether the rows are correctly
-# aligned. The row-order-invariance test at line ~286 is the genuine
-# alignment lock, but it runs on an UNTRIMMED panel. This test is the
-# intersection: it runs the permutation-invariance check on an auto-trimmed
-# fit, so a regression in augment's (unit, time) re-sort along the trim path
-# is caught. It deliberately does NOT assert the .fitted + .resid == y
-# tautology.
+# Issue #116 Gap 3: neither `.fitted + .resid == y` nor `mean(.resid) == 0` in
+# the auto-trim test above detects row misalignment (both are invariant to row
+# order). This test runs the permutation-invariance lock on an auto-trimmed fit
+# so a regression in augment()'s (unit, time) re-sort along the trim path is
+# caught.
 # ------------------------------------------------------------------------------
 test_that("augment row order is invariant after auto-trim of first-period-treated units", {
 	skip_if_not_installed("lme4")
@@ -516,6 +514,171 @@ test_that("augment.fetwfe_etwfe and augment.betwfe work with flat X_ints slot", 
 		aug_betwfe$y,
 		tolerance = 1e-8
 	)
+})
+
+test_that("augment restores the fitted intercept with zero-mean residuals across estimators (#591)", {
+	coefs <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 2,
+		density = 0.5,
+		eff_size = 2,
+		seed = 591
+	)
+	sim <- simulateData(
+		coefs,
+		N = 90,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		seed = 591
+	)
+	pd <- sim$pdata
+	# Shift covariates and response away from zero so omitting either
+	# -sum(colMeans(X_ints) * beta) or +y_mean causes a large residual bias.
+	pd$cov1 <- pd$cov1 + 10
+	pd$cov2 <- pd$cov2 - 5
+	pd$y <- pd$y + 3
+
+	base_args <- list(
+		pdata = pd,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treatment",
+		covs = c("cov1", "cov2"),
+		response = "y",
+		verbose = FALSE
+	)
+	gls_args <- c(base_args, list(sig_eps_sq = 1, sig_eps_c_sq = 0.5))
+
+	fits <- list(
+		fetwfe_gls_cv = do.call(
+			fetwfe,
+			c(gls_args, list(gls = TRUE, lambda_selection = "cv"))
+		),
+		fetwfe_gls_bic = do.call(
+			fetwfe,
+			c(gls_args, list(gls = TRUE, lambda_selection = "bic"))
+		),
+		fetwfe_ols_cv = do.call(
+			fetwfe,
+			c(base_args, list(gls = FALSE, lambda_selection = "cv"))
+		),
+		fetwfe_add_ridge = do.call(
+			fetwfe,
+			c(gls_args, list(add_ridge = TRUE))
+		),
+		fetwfe_no_covs = do.call(
+			fetwfe,
+			modifyList(gls_args, list(covs = character(0)))
+		),
+		etwfe_gls = do.call(etwfe, gls_args),
+		etwfe_ols = do.call(
+			etwfe,
+			c(base_args, list(sig_eps_sq = 1, sig_eps_c_sq = 0))
+		),
+		betwfe_cv = do.call(
+			betwfe,
+			c(gls_args, list(lambda_selection = "cv"))
+		),
+		betwfe_bic = do.call(
+			betwfe,
+			c(gls_args, list(lambda_selection = "bic"))
+		)
+	)
+
+	for (nm in names(fits)) {
+		aug <- broom::augment(fits[[nm]], data = pd)
+		expect_length(aug$.fitted, nrow(pd))
+		expect_true(all(is.finite(aug$.fitted)), info = nm)
+		expect_equal(mean(aug$.resid), 0, tolerance = 1e-8, info = nm)
+		X_nm <- fetwfe:::.get_X_ints(fits[[nm]])
+		expect_equal(
+			aug$.fitted,
+			fits[[nm]]$y_mean +
+				as.vector(
+					scale(X_nm, center = TRUE, scale = FALSE) %*%
+						fits[[nm]]$beta_hat
+				),
+			tolerance = 1e-8,
+			info = nm
+		)
+	}
+})
+
+test_that("augment matches independent lm.fit() and hand-whitened GLS fitted values (#591)", {
+	coefs <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 2,
+		density = 0.5,
+		eff_size = 2,
+		seed = 591
+	)
+	sim <- simulateData(
+		coefs,
+		N = 90,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		seed = 591
+	)
+	pd <- sim$pdata
+	pd$cov1 <- pd$cov1 + 10
+	pd$cov2 <- pd$cov2 - 5
+	pd$y <- pd$y + 3
+	pd_sorted <- pd[order(pd$unit, pd$time), , drop = FALSE]
+
+	# OLS reference (sig_eps_c_sq = 0): compare element-wise against stats::lm.fit().
+	ef_ols <- etwfe(
+		pdata = pd,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treatment",
+		covs = c("cov1", "cov2"),
+		response = "y",
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0,
+		verbose = FALSE
+	)
+	aug_ols <- broom::augment(ef_ols, data = pd)
+	lm_ref <- stats::lm.fit(cbind(1, ef_ols$X_ints), pd_sorted$y)
+	expect_equal(
+		aug_ols$.fitted,
+		unname(lm_ref$fitted.values),
+		tolerance = 1e-8
+	)
+	expect_equal(aug_ols$.resid, unname(lm_ref$residuals), tolerance = 1e-8)
+
+	# GLS reference (sig_eps_sq = 1, sig_eps_c_sq = 0.5): hand-whitened block-GLS
+	# with an explicit intercept column via qr.solve().
+	ef_gls <- etwfe(
+		pdata = pd,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treatment",
+		covs = c("cov1", "cov2"),
+		response = "y",
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		verbose = FALSE
+	)
+	aug_gls <- broom::augment(ef_gls, data = pd)
+	T_val <- ef_gls$T
+	N_val <- ef_gls$N
+	Sigma <- diag(1, T_val) + matrix(0.5, T_val, T_val)
+	eig <- eigen(Sigma, symmetric = TRUE)
+	S_inv_half <- eig$vectors %*% diag(1 / sqrt(eig$values)) %*% t(eig$vectors)
+	X_int_gls <- cbind(1, ef_gls$X_ints)
+	Xw <- X_int_gls
+	yw <- pd_sorted$y
+	for (i in seq_len(N_val)) {
+		idx <- ((i - 1L) * T_val + 1L):(i * T_val)
+		Xw[idx, ] <- S_inv_half %*% X_int_gls[idx, , drop = FALSE]
+		yw[idx] <- as.vector(S_inv_half %*% pd_sorted$y[idx])
+	}
+	gls_coef <- qr.solve(Xw, yw)
+	gls_fitted <- as.vector(X_int_gls %*% gls_coef)
+	expect_equal(aug_gls$.fitted, gls_fitted, tolerance = 1e-8)
+	expect_equal(aug_gls$.resid, pd_sorted$y - gls_fitted, tolerance = 1e-8)
 })
 
 # ------------------------------------------------------------------------------

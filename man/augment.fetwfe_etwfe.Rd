@@ -16,7 +16,7 @@ are auto-trimmed.}
 \item{...}{Unused.}
 }
 \value{
-\code{data} with \code{.fitted} and \code{.resid} columns appended.
+The aligned panel with \code{.fitted} and \code{.resid} columns appended.
 }
 \description{
 Same shape as \code{\link[=augment.fetwfe]{augment.fetwfe()}}, dispatched on class \code{"fetwfe_etwfe"}. \code{data}
