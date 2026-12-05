@@ -229,6 +229,12 @@ precisely:</p>
 that condition, so they do not repeat it on every render; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
 <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> render a two-line caveat under their CATT preview instead, and
 <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> renders none.</p>
+<p><strong>Numerical-integration tolerance warnings.</strong> Under <code>ci_type = "simultaneous"</code>,
+if any checked <code>mvtnorm</code> integration for the event-study band still misses
+tolerance (see "Numerical integration" in <code><a href="simultaneousCIs.html">simultaneousCIs()</a></code>),
+<code>eventStudy()</code> signals a classed <code>"fetwfe_mvtnorm_tolerance"</code> warning. That
+warning becomes an error under <code>options(warn = 2)</code> and is <strong>not</strong> muffled by
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, or <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

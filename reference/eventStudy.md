@@ -173,6 +173,16 @@ on every render; [`print()`](https://rdrr.io/r/base/print.html) and
 caveat under their CATT preview instead, and
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) renders none.
 
+**Numerical-integration tolerance warnings.** Under
+`ci_type = "simultaneous"`, if any checked `mvtnorm` integration for the
+event-study band still misses tolerance (see "Numerical integration" in
+[`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)),
+`eventStudy()` signals a classed `"fetwfe_mvtnorm_tolerance"` warning.
+That warning becomes an error under `options(warn = 2)` and is **not**
+muffled by [`print()`](https://rdrr.io/r/base/print.html),
+[`summary()`](https://rdrr.io/r/base/summary.html), or
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html).
+
 ## See also
 
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)

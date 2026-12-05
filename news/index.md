@@ -546,6 +546,33 @@
   values
   ([\#551](https://github.com/gregfaletto/fetwfePackage/issues/551)).
 
+- Analytic simultaneous bands
+  ([`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md),
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
+  [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html)) now scale
+  [`mvtnorm::GenzBretz()`](https://rdrr.io/pkg/mvtnorm/man/algorithms.html)
+  budgets with family size, tighten critical-value tolerances at small
+  `alpha` (and below `alpha = 0.04` for small families `m < 8`) and
+  adjusted-p-value tolerances where `m * p < 0.01`, seed each adjusted
+  p-value independently so adjusted p-values do not vary with `alpha`,
+  retry a checked miss once below the budget cap (keeping the larger
+  valid critical-value quantile), and signal a classed
+  `fetwfe_mvtnorm_tolerance` warning (an error under
+  `options(warn = 2)`) if a checked integration still misses tolerance;
+  below `alpha = 0.01`, larger families can take seconds to minutes per
+  call (and [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) recompute the
+  event-study band each time;
+  `simultaneousCIs(..., method = "bootstrap")` avoids the integration)
+  ([\#579](https://github.com/gregfaletto/fetwfePackage/issues/579)).
+
 ### Internal
 
 - The remaining six items of the test-power audit that followed the

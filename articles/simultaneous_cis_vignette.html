@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-03</h4>
+            <h4 data-toc-skip class="date">2026-12-05</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/simultaneous_cis_vignette.Rmd" class="external-link"><code>vignettes/simultaneous_cis_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>simultaneous_cis_vignette.Rmd</code></div>
@@ -174,18 +174,23 @@ per treated cohort), <code>"all_post_treatment"</code> (one effect per
 <code>K x num_treats</code> contrast matrix following the
 <code>multcomp::glht()</code> convention; see
 <code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code>).</p>
-<p>The critical value is computed via
-<code>mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())</code>
-(mvtnorm’s default quasi-Monte Carlo integrator), sub-second on a
-typical fit for any realistic FETWFE family (no <code>K</code> cap of
-practical concern), and then kept within its exact bounds (see
-“Numerical integration” in <code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code>). The function
-is deterministic in its inputs: the same fit plus the same family plus
-the same <code>alpha</code> plus the same <code>contrasts</code>
-produces the same critical value across calls. This is achieved by
-save/restoring the caller’s <code>.Random.seed</code> and using a fixed
-internal seed immediately before the <code>qmvnorm()</code> call; the
-function does not mutate the caller’s RNG state.</p>
+<p>The critical value is computed via <code><a href="https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html" class="external-link">mvtnorm::qmvnorm()</a></code>
+using <code><a href="https://rdrr.io/pkg/mvtnorm/man/algorithms.html" class="external-link">mvtnorm::GenzBretz()</a></code> with an integration budget and
+error tolerance scaled to the family size and significance level,
+checked for completion and retried once below the budget cap if a
+checked integration stops short of tolerance (signaling a classed
+<code>"fetwfe_mvtnorm_tolerance"</code> warning if it still misses
+tolerance; for large families or small <code>alpha</code>,
+<code>method = "bootstrap"</code> avoids multivariate-normal
+integration), and then kept within its exact bounds (see “Numerical
+integration” in <code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code>). The function is
+deterministic in its inputs: the same fit plus the same family plus the
+same <code>alpha</code> plus the same <code>contrasts</code> produces
+the same critical value and adjusted p-values across calls. This is
+achieved by save/restoring the caller’s <code>.Random.seed</code> and
+using a fixed internal seed before the critical-value integration and
+each adjusted-p-value integration; the function does not mutate the
+caller’s RNG state.</p>
 <p>As of version 1.16.0 the <code>mvtnorm</code> package is an
 <code>Imports</code> dependency (it ships with the package), because
 simultaneous bands are now computed by default at fit time — see the
@@ -200,8 +205,8 @@ simultaneous bands are now computed by default at fit time — see the
 <code>did</code> package, which computes simultaneous bands via the CCK
 (2013) multiplier bootstrap. Asymptotically the two critical values are
 identical under fixed-dim Gaussianity; the analytic
-<code><a href="../reference/simultaneousCIs.html">simultaneousCIs()</a></code> path is deterministic and sub-second,
-whereas a multiplier bootstrap is stochastic and resampling-based.</p>
+<code><a href="../reference/simultaneousCIs.html">simultaneousCIs()</a></code> path is deterministic, whereas a
+multiplier bootstrap is stochastic and resampling-based.</p>
 <div class="section level3">
 <h3 id="the-multiplier-bootstrap-method-method-bootstrap">The multiplier-bootstrap method:
 <code>method = "bootstrap"</code><a class="anchor" aria-label="anchor" href="#the-multiplier-bootstrap-method-method-bootstrap"></a>
@@ -420,10 +425,9 @@ per-effect Wald intervals everywhere (the bounds you would get from
 <code>"simultaneous"</code> the <code>p_value</code> is the single-step
 max-T multiplicity-adjusted (family-wise) p-value matching the band;
 under <code>"pointwise"</code> it is the per-effect Wald p-value. The
-two correspond exactly: a coefficient lies outside its
-<code>1 - alpha</code> simultaneous band iff its adjusted
-<code>p_value</code> is <code>&lt; alpha</code> (version 1.18.0, #200).
-The standard errors (<code>se</code>), selection flags
+adjusted p-values are the dual of the simultaneous band (up to numerical
+integration error; see <code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code>, version 1.18.0,
+#200). The standard errors (<code>se</code>), selection flags
 (<code>selected</code>), and the overall-ATT confidence interval and
 p-value (a single scalar, <code>K = 1</code>, with no family and hence
 no widening) are <strong>the same</strong> under both settings — for the

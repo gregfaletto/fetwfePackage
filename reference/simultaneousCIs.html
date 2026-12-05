@@ -257,8 +257,10 @@ on machine speed, so the result can too. Ignored unless <code>lambda_c = "cv"</c
 <dt>adjusted_p_values</dt>
 <dd><p>Numeric vector of length <code>K</code>: the single-step
 max-T multiplicity-adjusted (family-wise) p-value for each effect, the
-exact dual of the simultaneous band (a coefficient lies outside the
-<code>(1 - alpha)</code> band iff its adjusted p-value is <code>&lt; alpha</code>). Computed via
+dual of the simultaneous band up to numerical integration error (a
+coefficient lies outside the <code>(1 - alpha)</code> band when its adjusted
+p-value is <code>&lt; alpha</code>, though boundary statistics can occasionally fall
+on opposite sides due to <code>GenzBretz</code> integration error). Computed via
 <code><a href="https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html" class="external-link">mvtnorm::pmvnorm()</a></code> over the same correlation matrix the band uses
 (or, in the conservative fallback described in Details, the
 Bonferroni adjustment <code>min(1, K * pointwise_p)</code>). <code>NA</code> for degenerate
@@ -374,12 +376,51 @@ generalize to a <code>K x K</code> covariance matrix. It then emits a brief
 handled before this branch: a fit without standard errors stops, and an
 all-zeroed support returns the degenerate band.</p>
 <p><strong>Numerical integration.</strong> The critical value is computed via
-<code>mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())</code> (mvtnorm's default
-quasi-Monte Carlo integrator). That critical value, and the adjusted p-values
-<code><a href="https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html" class="external-link">mvtnorm::pmvnorm()</a></code> computes alongside it, are then kept within their exact
-bounds: <code>[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]</code> for the critical value,
-and <code>[p, min(1, m * p)]</code> for each effect's adjusted p-value, where <code>p</code> is the
-effect's pointwise p-value and <code>m</code> the number of non-degenerate effects.
+<code><a href="https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html" class="external-link">mvtnorm::qmvnorm()</a></code> and the dual adjusted p-values via <code><a href="https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html" class="external-link">mvtnorm::pmvnorm()</a></code>
+using <code><a href="https://rdrr.io/pkg/mvtnorm/man/algorithms.html" class="external-link">mvtnorm::GenzBretz()</a></code> with <code>maxpts</code> scaled to the non-degenerate
+family size <code>m</code> as <code>min(25000 * m, 2000000)</code> (raised to <code>min(4 * maxpts, 2000000)</code> as the initial critical-value budget when <code>m &lt; 8</code> and
+<code>abseps &lt; 1e-3</code>, i.e., for <code>alpha &lt; 0.04</code>). The
+absolute error tolerance <code>abseps</code> is <code>min(1e-3, alpha / 40)</code> for <code>m &lt; 8</code> and
+<code>min(1e-3, alpha / 10)</code> for <code>m &gt;= 8</code> in <code>qmvnorm()</code> (which retains its
+default probit-scale <code>ptol = 0.001</code>; even when integrals converge within
+<code>abseps</code>, <code>ptol</code> can leave a residual of up to about 0.04% on the critical
+value), and adaptively <code>min(1e-3, max(1e-4, m * p / 10))</code> for each adjusted
+p-value, where <code>p</code> is the effect's pointwise p-value (this tightens below
+<code>1e-3</code> only where the Bonferroni bound <code>m * p &lt; 0.01</code>, flooring at <code>1e-4</code>).
+Completion status is checked for the critical value (via <code>qmvnorm()</code>'s
+status message and a verification <code>pmvnorm()</code> call at the returned quantile,
+which also checks that the tail-probability deviation
+<code>|P(max |Z| &lt;= q) - (1 - alpha)|</code> is at most <code>2 * min(1e-3, alpha / 10)</code>) and
+for each adjusted-p-value integral (<code>qmvnorm()</code>'s internal evaluations are
+not checked). A critical-value tolerance or deviation miss, or an
+adjusted-p-value integral that stops short of <code>abseps</code>, is retried once at
+4 times its initial budget (capped at <code>2000000</code>, so up to <code>min(16 * 25000 * m, 2000000)</code> for small-<code>m</code> critical values below <code>alpha = 0.04</code>); nothing is
+retried when the initial budget is already at the <code>2000000</code> cap, and
+<code>pmvnorm()</code> calls are not retried on non-tolerance failure statuses (such as
+a non-positive-semidefinite correlation matrix; <code>qmvnorm()</code> retries below the
+cap on any non-normal <code>qmvnorm()</code> status or invalid quantile). On a
+critical-value retry, when both attempts complete normally with a finite
+non-negative quantile, the larger quantile is kept (reducing far-tail
+downward bias from <code>GenzBretz()</code>); if no finite non-negative quantile is
+returned, the critical value falls back to the conservative Bonferroni value.
+If any checked integration still fails to complete within tolerance (for the
+critical value, when neither attempt meets tolerance), a single classed
+warning of class <code>"fetwfe_mvtnorm_tolerance"</code> is signaled (which callers can
+catch or muffle with <code>withCallingHandlers(..., fetwfe_mvtnorm_tolerance = ...)</code>,
+and which becomes an error under <code>options(warn = 2)</code>). Below <code>alpha = 0.01</code>,
+a family of a few dozen effects can take from seconds to minutes per call,
+and small families can also trigger this warning at extreme tails such as
+<code>alpha = 1e-4</code>. For <code>alpha</code> between <code>1e-4</code> and <code>0.001</code> on families of a few
+dozen effects, the analytic band can still sit 0.5%–1% narrow with or
+without a warning (and at <code>alpha = 1e-4</code> the warning can miss roughly half of
+under-covering draws); at extreme tails such as <code>alpha = 1e-6</code>, bands can sit
+roughly 2%–3% narrow with true family-wise error rate around double <code>alpha</code>.
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> recompute the event-study band each time
+they are called, and <code>simultaneousCIs(..., method = "bootstrap")</code> avoids
+multivariate-normal integration. The critical value and adjusted p-values are
+then kept within their exact bounds:
+<code>[qnorm(1 - alpha/2), qnorm(1 - alpha/(2m))]</code> for the critical value, and
+<code>[p, min(1, m * p)]</code> for each effect's adjusted p-value.
 <code>mvtnorm</code> is an
 <code>Imports</code> dependency (as of version 1.16.0, when simultaneous bands became
 the default reported confidence interval; see the <code>ci_type</code> argument of
@@ -389,15 +430,18 @@ dependency), and retains a defensive <code><a href="https://rdrr.io/r/base/stop.
 it is somehow unavailable (e.g., a corrupted install).</p>
 <p><strong>Determinism contract.</strong> The function is deterministic in its inputs: the
 same fit plus the same <code>family</code>, <code>alpha</code>, and <code>contrasts</code> always produces
-the same critical value across calls. This is achieved by wrapping the
-internal <code><a href="https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html" class="external-link">mvtnorm::qmvnorm()</a></code> call with a save/restore of the caller's
-<code>.Random.seed</code> and a fixed internal <code>set.seed(1L)</code> immediately before the
-call. The function does NOT mutate the caller's <code>.Random.seed</code> (the
-save/restore via <code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code> leaves the caller's RNG state identical pre- and
-post-call), matching the convention adopted by
-<code>R/fetwfe_core.R::getBetaCV()</code> in PR #181 / v1.13.5. Users do not need to
-call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> before <code>simultaneousCIs()</code> to get reproducible results,
-and downstream RNG-using code observes no perturbation.</p>
+the same critical value and adjusted p-values across calls. This is achieved
+by wrapping the internal <code>mvtnorm</code> calls with a save/restore of the caller's
+<code>.Random.seed</code> and applying a fixed internal <code>set.seed(1L)</code> before the
+critical-value integration and again before each adjusted-p-value
+integration (so adjusted p-values do not vary with <code>alpha</code>, and tied
+standardized statistics receive identical adjusted p-values). The function
+does NOT mutate the caller's <code>.Random.seed</code> (the save/restore via
+<code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code> leaves the caller's RNG state identical pre- and post-call),
+matching the convention adopted by <code>R/fetwfe_core.R::getBetaCV()</code> in PR #181
+/ v1.13.5. Users do not need to call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> before <code>simultaneousCIs()</code>
+to get reproducible results, and downstream RNG-using code observes no
+perturbation.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

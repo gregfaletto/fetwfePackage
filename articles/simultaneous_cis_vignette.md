@@ -114,17 +114,23 @@ user-supplied `K x num_treats` contrast matrix following the
 [`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)).
 
 The critical value is computed via
-`mvtnorm::qmvnorm(..., algorithm = mvtnorm::GenzBretz())` (mvtnorm’s
-default quasi-Monte Carlo integrator), sub-second on a typical fit for
-any realistic FETWFE family (no `K` cap of practical concern), and then
+[`mvtnorm::qmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html)
+using
+[`mvtnorm::GenzBretz()`](https://rdrr.io/pkg/mvtnorm/man/algorithms.html)
+with an integration budget and error tolerance scaled to the family size
+and significance level, checked for completion and retried once below
+the budget cap if a checked integration stops short of tolerance
+(signaling a classed `"fetwfe_mvtnorm_tolerance"` warning if it still
+misses tolerance; for large families or small `alpha`,
+`method = "bootstrap"` avoids multivariate-normal integration), and then
 kept within its exact bounds (see “Numerical integration” in
 [`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)).
 The function is deterministic in its inputs: the same fit plus the same
 family plus the same `alpha` plus the same `contrasts` produces the same
-critical value across calls. This is achieved by save/restoring the
-caller’s `.Random.seed` and using a fixed internal seed immediately
-before the `qmvnorm()` call; the function does not mutate the caller’s
-RNG state.
+critical value and adjusted p-values across calls. This is achieved by
+save/restoring the caller’s `.Random.seed` and using a fixed internal
+seed before the critical-value integration and each adjusted-p-value
+integration; the function does not mutate the caller’s RNG state.
 
 As of version 1.16.0 the `mvtnorm` package is an `Imports` dependency
 (it ships with the package), because simultaneous bands are now computed
@@ -140,8 +146,8 @@ Callaway-Sant’Anna `did` package, which computes simultaneous bands via
 the CCK (2013) multiplier bootstrap. Asymptotically the two critical
 values are identical under fixed-dim Gaussianity; the analytic
 [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
-path is deterministic and sub-second, whereas a multiplier bootstrap is
-stochastic and resampling-based.
+path is deterministic, whereas a multiplier bootstrap is stochastic and
+resampling-based.
 
 ### The multiplier-bootstrap method: `method = "bootstrap"`
 
@@ -336,15 +342,16 @@ As of version 1.16.0, the confidence-interval bounds that
 The interval bounds **and** the per-cohort p-values (`p_value`) follow
 `ci_type`. Under `"simultaneous"` the `p_value` is the single-step max-T
 multiplicity-adjusted (family-wise) p-value matching the band; under
-`"pointwise"` it is the per-effect Wald p-value. The two correspond
-exactly: a coefficient lies outside its `1 - alpha` simultaneous band
-iff its adjusted `p_value` is `< alpha` (version 1.18.0, \#200). The
-standard errors (`se`), selection flags (`selected`), and the
-overall-ATT confidence interval and p-value (a single scalar, `K = 1`,
-with no family and hence no widening) are **the same** under both
-settings — for the bounds the only difference is the critical-value
-multiplier (`qnorm(1 - alpha/2)` for pointwise vs the joint
-$`c_{1-\alpha}`$ for simultaneous).
+`"pointwise"` it is the per-effect Wald p-value. The adjusted p-values
+are the dual of the simultaneous band (up to numerical integration
+error; see
+[`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md),
+version 1.18.0, \#200). The standard errors (`se`), selection flags
+(`selected`), and the overall-ATT confidence interval and p-value (a
+single scalar, `K = 1`, with no family and hence no widening) are **the
+same** under both settings — for the bounds the only difference is the
+critical-value multiplier (`qnorm(1 - alpha/2)` for pointwise vs the
+joint $`c_{1-\alpha}`$ for simultaneous).
 
 ``` r
 
