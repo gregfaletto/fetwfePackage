@@ -151,7 +151,7 @@ test_that("getBetaBIC() floor survives a degenerate var(y) (#403)", {
 	# instead of going -Inf and winning unconditionally.
 	y_const <- rep(4.2, N * T)
 	fit_const <- list(
-		beta = cbind(c(4.2, 0, 0), c(0, 0, 0)) # col 1 interpolates exactly
+		beta = cbind(c(0, 0, 0), c(0, 1, 0)) # col 1 interpolates exactly
 	)
 	expect_warning(res_const <- call_bic(fit_const, y_const), "interpolates")
 	expect_true(all(is.finite(res_const$theta_hat)))

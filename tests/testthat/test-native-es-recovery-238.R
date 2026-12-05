@@ -8,15 +8,9 @@ library(fetwfe)
 # regression anchor). The shared forward-differencing helper .es_setup() lives
 # in tests/testthat/helper-es-fusion.R.
 #
-# Empirical note (density- AND shape-dependence): on native event-study-sparse
-# truth the event-study penalty's MSE advantage over the cohort penalty is
-# reliable only at favorable shapes (large treatment block + covariates) and low
-# density. At the vignette shape (G=6,T=9,d=1,N=400,density=0.25) it wins on the
-# majority of seeds (median ratio ~0.47); at d=0 / smaller shapes the MSE race is
-# a coin flip or worse (e.g. (5,8,0) median ~1.5). Per-cell RECOVERY (correlation
-# with the truth) is excellent (~1.0) regardless. So the "beats cohort" claim is
-# asserted only at the favorable shape; the d=0 transform path is covered by
-# recovery.
+# The first test asserts the MSE advantage of event_study over cohort at the
+# vignette shape (G=6, T=9, d=1, N=400, density=0.25); the second covers
+# per-cell recovery on both the d > 0 and d = 0 transform paths.
 
 # Per-seed MSE ratio (event_study / cohort) for native event-study-sparse truth;
 # NA for a degenerate all-zero treatment block.

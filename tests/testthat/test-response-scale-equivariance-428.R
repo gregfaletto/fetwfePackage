@@ -522,16 +522,16 @@ test_that("debiasedATT()'s estimate on a fixed-p gls = FALSE fit is equivariant 
 
 test_that("a supplied lambda.max keeps its meaning on the BIC route: non-regression pin (#428)", {
 	skip_if_not_installed("lme4")
-	# The values origin/main returns at 7179af7.
+	# The values 7179af7 returns with #590's un-whitened BIC intercept.
 	fit <- .rse428_scaled_fit(
 		fetwfe,
 		1,
 		lambda_selection = "bic",
 		lambda.max = 2
 	)
-	expect_equal(fit$att_hat, -0.9828402446, tolerance = .RSE428_TOL)
-	expect_equal(fit$att_se, 0.2132159268, tolerance = .RSE428_TOL)
-	expect_identical(fit$lambda_star_model_size, 13L)
+	expect_equal(fit$att_hat, -1.4169463430, tolerance = .RSE428_TOL)
+	expect_equal(fit$att_se, 0.1629624597, tolerance = .RSE428_TOL)
+	expect_identical(fit$lambda_star_model_size, 23L)
 	expect_equal(fit$lambda.max, 2, tolerance = 1e-12)
 	# gBridge's default lambda.min is the fraction 0.001 of lambda.max when n > p.
 	expect_equal(fit$lambda.min, 0.002, tolerance = 1e-12)

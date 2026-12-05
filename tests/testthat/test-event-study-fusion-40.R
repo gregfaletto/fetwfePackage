@@ -152,9 +152,8 @@ test_that("event_study recovers event-time-structured truth better than default 
 		}
 	}
 
-	# Averaged over seeds to be flake-resistant: the per-seed improvement is
-	# real but modest (mse_e / mse_d ~= 0.88 at seed 40), so assert on the mean
-	# ratio and that event_study wins on a clear majority of seeds.
+	# Averaged over seeds so the comparison is flake-resistant: assert on the
+	# mean ratio and that event_study wins on a clear majority of seeds.
 	ratios <- vapply(
 		c(40L, 41L, 42L, 7L, 99L),
 		function(sd) {

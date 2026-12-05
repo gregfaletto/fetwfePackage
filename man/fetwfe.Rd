@@ -191,14 +191,14 @@ conservative default behavior, pass \code{se_type = "conservative"} without
 penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation
 on \code{cv.grpreg}; the v1.13.0+ default) or \code{"bic"} (BIC over the
 \code{grpreg} lambda grid; the prior default for v1.12.0 and earlier).
-The default changed in v1.13.0 to address a finite-sample bias issue
-documented in simulation studies (see issue #164): under the prior
-BIC default, the overall-ATT estimator was biased toward zero at
-moderate sample sizes, producing 95\% confidence intervals whose
-empirical coverage was as low as 0.00 in some regimes.
-Cross-validation restores near-nominal coverage in every regime
-tested. See the inference vignette section "Choosing the bridge
-penalty parameter" for details.}
+The paper's simulations and applications select \code{lambda} by
+cross-validation, and \code{"cv"} remains the default; on the
+\code{bacondecomp::divorce} application, BIC keeps 1 feature where CV
+keeps 36. The default switched in v1.13.0 after simulation studies
+found severe finite-sample bias under the prior BIC default (#164),
+which in moderate dimensions was later traced to an intercept-scaling
+bug in BIC scoring (fixed in #590). See the inference vignette
+section "Choosing the bridge penalty parameter" for details.}
 
 \item{cv_folds}{Integer; number of folds for the CV path. Ignored when
 \code{lambda_selection = "bic"}. Default is 10.}

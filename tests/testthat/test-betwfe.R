@@ -1061,8 +1061,7 @@ test_that("betwfe produces at least one selected-out cohort in a sparse simulati
 		seed = NA
 	)
 	# Pin to BIC: this test asserts a stronger-selection property of the
-	# BIC path. The v1.13.0+ CV default is less likely to select out, by
-	# design (CV trades a small bias for substantially better coverage).
+	# BIC path (the v1.13.0+ CV default is less likely to select out).
 	res <- betwfeWithSimulatedData(
 		dat,
 		verbose = FALSE,

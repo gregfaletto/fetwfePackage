@@ -139,9 +139,14 @@
 #'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
 #'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default changed in v1.13.0 to address a finite-sample bias issue
-#'   documented in simulation studies (see issue #164). See the inference
-#'   vignette section "Choosing the bridge penalty parameter" for details.
+#'   The paper's simulations and applications select `lambda` by
+#'   cross-validation, and `"cv"` remains the default (on `betwfe()`, CV
+#'   achieves higher CI coverage than BIC in moderate dimensions,
+#'   and on `bacondecomp::divorce` BIC keeps 7 features where CV keeps 16).
+#'   The default switched in v1.13.0 after severe bias under the prior BIC
+#'   default (#164), traced in moderate dimensions to a BIC scoring bug
+#'   (#590). See `inference_vignette` ("Choosing the bridge penalty
+#'   parameter") for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
 #' @param cv_seed Integer or `NULL`; the seed passed to `set.seed()` to draw
@@ -571,13 +576,6 @@ betwfe <- function(
 #' the simulator's independent cohort counts (`simulated_obj$indep_counts`) to
 #' `betwfe()`, so `"conservative"` gives the same `att_se` as `"default"`.
 #' Default is `"default"`.
-#' @param lambda_selection Character; method for selecting the bridge
-#'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
-#'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
-#'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default changed in v1.13.0 to address a finite-sample bias issue
-#'   documented in simulation studies (see issue #164). See the inference
-#'   vignette section "Choosing the bridge penalty parameter" for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
 #' @inheritParams betwfe
