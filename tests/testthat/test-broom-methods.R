@@ -337,9 +337,7 @@ test_that("augment works with factor covariates in the user's data", {
 	# the factor column intact.
 	setup <- .simulated_setup()
 	pdata <- setup$sim$pdata
-	# Random factor with enough variation across units that the dummies
-	# survive processCovs (which drops covariates whose first-period value
-	# is constant across all units).
+	# Random factor with period-1 variation across units.
 	set.seed(13)
 	unit_to_group <- setNames(
 		sample(c("a", "b", "c"), length(unique(pdata$unit)), replace = TRUE),
