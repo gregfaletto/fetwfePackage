@@ -364,6 +364,7 @@ Hothorn, T., Bretz, F., & Westfall, P. (2008). Simultaneous Inference in
 General Parametric Models. \emph{Biometrical Journal} 50(3), 346-363.
 }
 \seealso{
-\code{\link[=eventStudy]{eventStudy()}} for the per-point event-study estimates and Wald
-intervals that \code{family = "event_study"} provides simultaneous bands over.
+\code{\link[=eventStudy]{eventStudy()}} for the event-study accessor (which reports the
+\code{family = "event_study"} simultaneous band by default, or pointwise Wald
+intervals when \code{ci_type = "pointwise"}).
 }

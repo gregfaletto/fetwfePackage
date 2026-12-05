@@ -106,21 +106,26 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'       pooled estimate at event time `e`.}
 #'     \item{estimate}{Numeric; the pooled event-time ATT estimate.}
 #'     \item{se}{Numeric; combined standard error.}
-#'     \item{ci_low}{Numeric; lower bound of the (1 - alpha) Wald CI.}
-#'     \item{ci_high}{Numeric; upper bound of the (1 - alpha) Wald CI.}
-#'     \item{p_value}{Numeric; follows the fit's `ci_type`. Under
-#'       `"pointwise"`, the two-sided Wald p-value
-#'       (`2 * pnorm(-|estimate / se|)`); under `"simultaneous"` (the
-#'       default), the single-step max-T multiplicity-adjusted (family-wise)
-#'       p-value matching the simultaneous band (#200). `NA` when `se` is `0`
-#'       or `NA`.}
+#'     \item{ci_low, ci_high}{Numeric; lower and upper `1 - alpha`
+#'       confidence-interval bounds following `ci_type` (defaulting to the
+#'       fit's `ci_type`): the event-study-family simultaneous (family-wise)
+#'       band under `"simultaneous"` (the default for new fits), or pointwise
+#'       `1 - alpha` Wald bounds under `"pointwise"` (or when the band falls
+#'       back; see `attr(., "band_applied")` below). `NA` when `se` is `NA`,
+#'       and `(estimate, estimate)` when `se` is `0`.}
+#'     \item{p_value}{Numeric; follows `ci_type` (defaulting to the fit's
+#'       `ci_type`). Under `"pointwise"` (or when the band falls back), the
+#'       two-sided Wald p-value (`2 * pnorm(-|estimate / se|)`); under
+#'       `"simultaneous"` (the default for new fits), the single-step max-T
+#'       multiplicity-adjusted (family-wise) p-value matching the simultaneous
+#'       band (#200). `NA` when `se` is `0` or `NA`.}
 #'   }
 #'   The returned frame also carries the logical attribute
 #'   `attr(., "band_applied")` (#460), `TRUE` when its `ci_low` / `ci_high` ARE
 #'   the event-study-family simultaneous band and `FALSE` when they are the
-#'   pointwise Wald bounds --- because the fit asked for pointwise intervals,
-#'   because standard errors were unavailable on the selected support, or
-#'   because the band construction degraded. It is not the same
+#'   pointwise Wald bounds --- because the fit or the call asked for pointwise
+#'   intervals, because standard errors were unavailable on the selected
+#'   support, or because the band construction degraded. It is not the same
 #'   question as the fit's `ci_type`, which records what was requested, nor as
 #'   the fit's `catt_band_applied` slot, which answers it for the cohort family:
 #'   the two families are built from different contrast matrices and fail

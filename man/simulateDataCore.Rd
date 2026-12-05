@@ -166,7 +166,7 @@ and their interactions.
   coefs_core <- genCoefsCore(G = G, T = T, d = d, density = 0.2, eff_size = 2, seed = 123)
 
   # Now simulate the data. Setting gen_ints = TRUE generates the full design
-  matrix with interactions.
+  # matrix with interactions.
   sim_data <- simulateDataCore(
     N = N,
     T = T,

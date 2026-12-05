@@ -352,8 +352,9 @@ utils::globalVariables(c(
 #'
 #' Hothorn, T., Bretz, F., & Westfall, P. (2008). Simultaneous Inference in
 #'   General Parametric Models. \emph{Biometrical Journal} 50(3), 346-363.
-#' @seealso [eventStudy()] for the per-point event-study estimates and Wald
-#'   intervals that `family = "event_study"` provides simultaneous bands over.
+#' @seealso [eventStudy()] for the event-study accessor (which reports the
+#'   `family = "event_study"` simultaneous band by default, or pointwise Wald
+#'   intervals when `ci_type = "pointwise"`).
 #' @examples
 #' \donttest{
 #'   coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
