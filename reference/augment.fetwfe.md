@@ -1,11 +1,13 @@
 # Augment user-supplied data with fitted values and residuals from a fetwfe fit
 
-Computes `.fitted = X %*% beta_hat + x$y_mean` and
-`.resid = data[[x$response_col_name]] - .fitted`, then column-binds
-those two columns onto `data`. The response mean and column name are
-stored on the fitted object during fitting (the estimator internally
-centers `y` before solving), so fitted values come back on the
-original-response scale without the caller having to remember either.
+Computes
+`.fitted = as.vector(X_ints %*% beta_hat) - sum(colMeans(X_ints) * beta_hat) + x$y_mean`
+and `.resid = data[[x$response_col_name]] - .fitted`, then column-binds
+those two columns onto the aligned panel. Because each estimator
+internally centers `y` and fits against column-centered predictors while
+storing the uncentered design matrix `X_ints`, subtracting
+`sum(colMeans(X_ints) * beta_hat)` restores the fitted intercept on the
+original-response scale.
 
 ## Usage
 
@@ -33,7 +35,8 @@ augment(x, data, ...)
 
 ## Value
 
-A copy of `data` with two extra numeric columns: `.fitted` and `.resid`.
+The aligned panel `data.frame` (sorted, first-period-treated units
+dropped) with two extra numeric columns: `.fitted` and `.resid`.
 
 ## Details
 

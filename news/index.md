@@ -573,6 +573,13 @@
   `simultaneousCIs(..., method = "bootstrap")` avoids the integration)
   ([\#579](https://github.com/gregfaletto/fetwfePackage/issues/579)).
 
+- [`augment()`](https://generics.r-lib.org/reference/augment.html) for
+  `fetwfe`, `fetwfe_etwfe`, and `betwfe` fits now includes the fitted
+  intercept (`- sum(colMeans(X_ints) * beta_hat)`), so `.fitted` and
+  `.resid` match the column-centered fit instead of shifting by
+  `colMeans(X_ints) %*% beta_hat`
+  ([\#591](https://github.com/gregfaletto/fetwfePackage/issues/591)).
+
 ### Internal
 
 - The remaining six items of the test-power audit that followed the

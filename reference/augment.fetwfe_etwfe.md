@@ -32,7 +32,7 @@ augment(x, data, ...)
 
 ## Value
 
-`data` with `.fitted` and `.resid` columns appended.
+The aligned panel with `.fitted` and `.resid` columns appended.
 
 ## Examples
 

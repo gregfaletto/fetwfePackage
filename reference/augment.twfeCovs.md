@@ -3,9 +3,8 @@
 `augment()` is intentionally not provided for
 [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
 objects (#58): the fit's coefficient vector lives in a reduced
-cohort-level basis that the shared fitted-value path (`X %*% beta_hat`)
-does not match, so a meaningful `.fitted` / `.resid` cannot be
-reconstructed. Use
+cohort-level basis that the shared fitted-value path does not match, so
+a meaningful `.fitted` / `.resid` cannot be reconstructed. Use
 [`tidy.twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.twfeCovs.md),
 [`glance.twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/glance.twfeCovs.md),
 or [`summary()`](https://rdrr.io/r/base/summary.html) instead. Calling

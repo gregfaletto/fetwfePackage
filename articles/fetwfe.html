@@ -780,19 +780,19 @@ handed to <code><a href="../reference/fetwfe.html">fetwfe()</a></code> works):</
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment</a></span><span class="op">(</span><span class="va">result</span>, data <span class="op">=</span> <span class="va">pdata</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   time unit treated  response       cov1      cov2       cov3  .fitted</span></span>
-<span><span class="co">## 1    1    1       0 1.3403587 -0.8962503 0.1582893 -0.5019485 37.87288</span></span>
-<span><span class="co">## 2    2    1       0 0.2842639 -0.8962503 0.1582893 -0.5019485 39.01147</span></span>
-<span><span class="co">## 3    3    1       0 3.7222320 -0.8962503 0.1582893 -0.5019485 39.72203</span></span>
-<span><span class="co">## 4    4    1       0 3.6309664 -0.8962503 0.1582893 -0.5019485 40.87976</span></span>
-<span><span class="co">## 5    5    1       0 6.6701082 -0.8962503 0.1582893 -0.5019485 41.90971</span></span>
-<span><span class="co">## 6    6    1       0 6.0159986 -0.8962503 0.1582893 -0.5019485 43.21438</span></span>
+<span><span class="co">## 1    1    1       0 1.3403587 -0.8962503 0.1582893 -0.5019485 16.31689</span></span>
+<span><span class="co">## 2    2    1       0 0.2842639 -0.8962503 0.1582893 -0.5019485 17.45548</span></span>
+<span><span class="co">## 3    3    1       0 3.7222320 -0.8962503 0.1582893 -0.5019485 18.16603</span></span>
+<span><span class="co">## 4    4    1       0 3.6309664 -0.8962503 0.1582893 -0.5019485 19.32377</span></span>
+<span><span class="co">## 5    5    1       0 6.6701082 -0.8962503 0.1582893 -0.5019485 20.35371</span></span>
+<span><span class="co">## 6    6    1       0 6.0159986 -0.8962503 0.1582893 -0.5019485 21.65839</span></span>
 <span><span class="co">##      .resid</span></span>
-<span><span class="co">## 1 -36.53252</span></span>
-<span><span class="co">## 2 -38.72720</span></span>
-<span><span class="co">## 3 -35.99979</span></span>
-<span><span class="co">## 4 -37.24880</span></span>
-<span><span class="co">## 5 -35.23960</span></span>
-<span><span class="co">## 6 -37.19838</span></span></code></pre>
+<span><span class="co">## 1 -14.97653</span></span>
+<span><span class="co">## 2 -17.17121</span></span>
+<span><span class="co">## 3 -14.44380</span></span>
+<span><span class="co">## 4 -15.69280</span></span>
+<span><span class="co">## 5 -13.68360</span></span>
+<span><span class="co">## 6 -15.64239</span></span></code></pre>
 <p>From there, the tidied output goes straight into <code>ggplot2</code>
 or <code>modelsummary</code> without needing to read the package’s class
 documentation:</p>
