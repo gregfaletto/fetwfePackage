@@ -106,8 +106,8 @@ getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 	## --- unscale slopes and compute un-whitened intercept ------------
 	beta_hat <- beta_s / scale_scale # row i divided by scale_scale[i]
 	# Under compound-symmetric GLS whitening (paper eq. g.def / opt.prob),
-	# Omega^{-1/2} 1 = c * 1 scales the fitted intercept by c; evaluate the
-	# un-whitened intercept directly on (y, X_mod) for BIC scoring (#590).
+	# sigma * Omega^{-1/2} 1 = c * 1 scales the fitted intercept by c; evaluate
+	# the un-whitened intercept directly on (y, X_mod) for BIC scoring (#590).
 	eta_hat <- mean(y) - as.vector(crossprod(colMeans(X_mod), beta_hat))
 
 	## --- residual MSE for every lambda in a single matmul ------------

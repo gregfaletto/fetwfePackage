@@ -38,7 +38,7 @@ test_that("getBetaBIC() scores un-whitened intercept at every lambda and preserv
 	p <- 4L
 	sig_eps_sq <- 5
 	sig_eps_c_sq <- 5
-	# Compound-symmetric whitening: Omega^{-1/2} 1 = c * 1 with c = sqrt(5 / 30).
+	# Compound-symmetric whitening: sigma * Omega^{-1/2} 1 = c * 1, c = sqrt(5/30).
 	omega <- sig_eps_sq * diag(T) + sig_eps_c_sq * matrix(1, nrow = T, ncol = T)
 	eig <- eigen(omega, symmetric = TRUE)
 	omega_sqrt_inv <- eig$vectors %*%
