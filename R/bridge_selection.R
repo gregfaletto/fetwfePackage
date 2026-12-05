@@ -63,10 +63,11 @@
 #'   It's used here to calculate SSE against the un-whitened `y`.
 #' @param y Numeric vector; the response before the GLS transform, in the units
 #'   `.dispatch_bridge_selection()` fits it in. Length `N*T`.
-#' @param scale_center Numeric vector; the centering values used to scale `X_mod`
-#'   before fitting `gBridge`. Length `p`.
-#' @param scale_scale Numeric vector; the scaling values used to scale `X_mod`
-#'   before fitting `gBridge`. Length `p`.
+#' @param scale_center Numeric vector; the centering values `my_scale()`
+#'   computed on the GLS-transformed design `X_final` before fitting `gBridge`.
+#'   Length `p`.
+#' @param scale_scale Numeric vector; the scaling values `my_scale()` computed
+#'   on the GLS-transformed design `X_final` before fitting `gBridge`. Length `p`.
 #' @return A list containing:
 #'   \item{theta_hat}{Numeric vector of length `p+1`. The selected coefficients
 #'     (including intercept at `theta_hat[1]`) for the unscaled design.}
@@ -76,12 +77,12 @@
 #'     (excluding intercept) in the selected model.}
 #' @details For every lambda in `fit$lambda` (all evaluated together rather than
 #'   in a per-lambda loop):
-#'   1. It extracts the intercepts (`eta_s`) and slopes (`beta_s`) on the scaled data.
-#'   2. It converts these coefficients back to the unscaled design using
-#'      `scale_center` and `scale_scale`.
-#'   3. It calculates the mean squared error using `sse_bridge()` with those
-#'      coefficients, `y`, and `X_mod` -- a single BLAS-3 matrix multiply across
-#'      all lambdas.
+#'   1. It extracts the scaled slopes (`beta_s`) and unscales them by
+#'      `scale_scale`.
+#'   2. It computes the un-whitened intercept `eta_hat` directly on `(y, X_mod)`
+#'      as `mean(y) - as.vector(crossprod(colMeans(X_mod), beta_hat))` (#590).
+#'   3. It calculates the mean squared error on un-whitened `(y, X_mod)` using
+#'      `sse_bridge()` -- a single BLAS-3 matrix multiply across all lambdas.
 #'   4. It computes the BIC value: `N*T*log(SSE/(N*T)) + s*log(N*T)`, where `s`
 #'      is the number of non-zero coefficients (excluding the always-present
 #'      intercept; a constant offset that does not affect which lambda minimizes BIC).
@@ -91,20 +92,23 @@
 #'   The set of coefficients corresponding to the minimum BIC is chosen. If multiple
 #'   lambdas yield the same minimum BIC, the one resulting in the smallest model
 #'   size (fewest non-zero coefficients) is selected.
-#'   The returned `theta_hat` is back-transformed to the unscaled design.
+#'   The returned `theta_hat` is back-transformed via
+#'   `.untransform_scaled_theta()` using `scale_center` and `scale_scale`.
 #' @keywords internal
 #' @noRd
 getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 	stopifnot(length(y) == N * T)
 	stopifnot(nrow(fit$beta) == p + 1)
 
-	## --- extract coefficients on the scaled data (all lambdas) -------
-	eta_s <- fit$beta[1, ] # intercepts (scaled space), one per lambda
+	## --- extract slopes on the scaled data (all lambdas) -------------
 	beta_s <- fit$beta[2:(p + 1), , drop = FALSE] # slopes (scaled), p x n_lambda
 
-	## --- convert to the unscaled design --------------------------------
+	## --- unscale slopes and compute un-whitened intercept ------------
 	beta_hat <- beta_s / scale_scale # row i divided by scale_scale[i]
-	eta_hat <- eta_s - colSums(scale_center * beta_hat)
+	# Under compound-symmetric GLS whitening (paper eq. g.def / opt.prob),
+	# Omega^{-1/2} 1 = c * 1 scales the fitted intercept by c; evaluate the
+	# un-whitened intercept directly on (y, X_mod) for BIC scoring (#590).
+	eta_hat <- mean(y) - as.vector(crossprod(colMeans(X_mod), beta_hat))
 
 	## --- residual MSE for every lambda in a single matmul ------------
 	mse_hat <- sse_bridge(
@@ -215,13 +219,8 @@ getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 #'   `lambda.min`, back-transformed to the unscaled design to match
 #'   `getBetaBIC()`'s return contract.
 #'
-#'   The CV path is the v1.13.0 default for `fetwfe()` and `betwfe()`,
-#'   replacing the BIC selection that previously was the only option. Phase B
-#'   simulation studies (see issue #164 and the `lambda-selection-investigation-164`
-#'   planning artifacts) showed that BIC selection produced systematically
-#'   biased overall-ATT estimates with CI coverage collapsing to 0.00 at
-#'   N = 2000 in the paper's second-simulation regime; CV restores
-#'   near-nominal coverage in every tested regime.
+#'   For the rationale behind `"cv"` remaining the default over `"bic"`, see
+#'   the `lambda_selection` argument documentation in [fetwfe()].
 #'
 #'   Seed handling: if `cv_seed` is `NULL`, it defaults internally to
 #'   `as.integer(N * T)` so consecutive calls on the same dataset are

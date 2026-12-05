@@ -139,8 +139,13 @@
 #'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
 #'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default changed in v1.13.0 to address a finite-sample bias issue
-#'   documented in simulation studies (see issue #164). See the inference
+#'   The default switched to `"cv"` in v1.13.0 after simulation studies
+#'   found severe finite-sample bias under the prior BIC default (#164),
+#'   which in moderate dimensions was later traced to an intercept-scaling
+#'   bug in BIC scoring (fixed in #590). With that fix, BIC performs close
+#'   to CV in moderate dimensions, while still selecting much sparser
+#'   models in high-dimensional fits (such as the divorce application), so
+#'   `"cv"` remains the default and recommended choice. See the inference
 #'   vignette section "Choosing the bridge penalty parameter" for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
@@ -571,13 +576,6 @@ betwfe <- function(
 #' the simulator's independent cohort counts (`simulated_obj$indep_counts`) to
 #' `betwfe()`, so `"conservative"` gives the same `att_se` as `"default"`.
 #' Default is `"default"`.
-#' @param lambda_selection Character; method for selecting the bridge
-#'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
-#'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
-#'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default changed in v1.13.0 to address a finite-sample bias issue
-#'   documented in simulation studies (see issue #164). See the inference
-#'   vignette section "Choosing the bridge penalty parameter" for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
 #' @inheritParams betwfe

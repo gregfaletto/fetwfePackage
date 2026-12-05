@@ -183,8 +183,13 @@ Default is \code{"default"}.}
 penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation
 on \code{cv.grpreg}; the v1.13.0+ default) or \code{"bic"} (BIC over the
 \code{grpreg} lambda grid; the prior default for v1.12.0 and earlier).
-The default changed in v1.13.0 to address a finite-sample bias issue
-documented in simulation studies (see issue #164). See the inference
+The default switched to \code{"cv"} in v1.13.0 after simulation studies
+found severe finite-sample bias under the prior BIC default (#164),
+which in moderate dimensions was later traced to an intercept-scaling
+bug in BIC scoring (fixed in #590). With that fix, BIC performs close
+to CV in moderate dimensions, while still selecting much sparser
+models in high-dimensional fits (such as the divorce application), so
+\code{"cv"} remains the default and recommended choice. See the inference
 vignette section "Choosing the bridge penalty parameter" for details.}
 
 \item{cv_folds}{Integer; number of folds for the CV path. Ignored when

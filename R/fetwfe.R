@@ -155,14 +155,14 @@
 #'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
 #'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default changed in v1.13.0 to address a finite-sample bias issue
-#'   documented in simulation studies (see issue #164): under the prior
-#'   BIC default, the overall-ATT estimator was biased toward zero at
-#'   moderate sample sizes, producing 95% confidence intervals whose
-#'   empirical coverage was as low as 0.00 in some regimes.
-#'   Cross-validation restores near-nominal coverage in every regime
-#'   tested. See the inference vignette section "Choosing the bridge
-#'   penalty parameter" for details.
+#'   The default switched to `"cv"` in v1.13.0 after simulation studies
+#'   found severe finite-sample bias under the prior BIC default (#164),
+#'   which in moderate dimensions was later traced to an intercept-scaling
+#'   bug in BIC scoring (fixed in #590). With that fix, BIC performs close
+#'   to CV in moderate dimensions, while still selecting much sparser
+#'   models in high-dimensional fits (such as the divorce application), so
+#'   `"cv"` remains the default and recommended choice. See the inference
+#'   vignette section "Choosing the bridge penalty parameter" for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
 #' @param cv_seed Integer or `NULL`; the seed passed to `set.seed()` to draw
@@ -645,18 +645,6 @@ fetwfe <- function(
 #' `"cluster"`, as in [fetwfe()]; see its `se_type` entry. This wrapper passes
 #' the simulator's independent cohort counts (`simulated_obj$indep_counts`) to
 #' `fetwfe()`, so `"conservative"` gives the same `att_se` as `"default"`.
-#' @param lambda_selection Character; method for selecting the bridge
-#'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
-#'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
-#'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The default changed in v1.13.0 to address a finite-sample bias issue
-#'   documented in simulation studies (see issue #164): under the prior
-#'   BIC default, the overall-ATT estimator was biased toward zero at
-#'   moderate sample sizes, producing 95% confidence intervals whose
-#'   empirical coverage was as low as 0.00 in some regimes.
-#'   Cross-validation restores near-nominal coverage in every regime
-#'   tested. See the inference vignette section "Choosing the bridge
-#'   penalty parameter" for details.
 #' @param cv_folds Integer; number of folds for the CV path. Ignored when
 #'   `lambda_selection = "bic"`. Default is 10.
 #' @inheritParams fetwfe

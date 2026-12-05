@@ -368,6 +368,11 @@
   `.resid` match the column-centered fit instead of shifting by
   `colMeans(X_ints) %*% beta_hat` (#591).
 
+- `fetwfe()` and `betwfe()` with `lambda_selection = "bic"` now score each
+  candidate `lambda` using the un-whitened intercept on `(y, X_mod)` instead of
+  the GLS-whitened intercept, eliminating the shrinkage bias toward zero when
+  unit-level variance is positive (#590).
+
 ### Internal
 
 - The remaining six items of the test-power audit that followed the #400/#401
