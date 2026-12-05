@@ -260,10 +260,10 @@ prep_for_etwfe_regression <- function(
 #' @description
 #' A helper that converts raw **panel data** into the core objects required by
 #' `etwfe_core()`, `twfeCovs_core()`, and related fitting routines.  The function
-#' (i) keeps only the relevant variables, (ii) one-hot-encodes or otherwise
-#' expands any *factor* covariates, (iii) builds the stacked design matrix
-#' `X_ints` and centered response `y` via \code{prepXints()}, and (iv) performs a
-#' battery of **sanity checks** on cohort counts before estimation proceeds.
+#' (i) keeps only the relevant variables, (ii) delegates cohort identification,
+#' covariate/factor processing, and design-matrix construction (`X_ints`, `y`)
+#' to \code{prepXints()}, and (iii) performs a battery of **sanity checks** on
+#' cohort counts before estimation proceeds.
 #'
 #' @param pdata A **data.frame** in long (unit x time) format containing at
 #'   least the columns named in `response`, `time_var`, `unit_var`,
@@ -272,8 +272,8 @@ prep_for_etwfe_regression <- function(
 #' @param time_var Character; name of the time variable column.
 #' @param unit_var Character; name of the unit variable column.
 #' @param treatment Character; name of the treatment indicator column.
-#' @param covs Character vector of additional covariate column names.  Factor
-#'   covariates are expanded to dummies by `processFactors()`.  May be empty.
+#' @param covs Character vector of additional covariate column names, processed
+#'   by `prepXints()`.  May be empty.
 #' @param verbose Logical; print progress/timing information?
 #' @param indep_count_data_available Logical; `TRUE` when *independent* cohort
 #'   counts are supplied in `indep_counts` and should be validated.
@@ -284,8 +284,8 @@ prep_for_etwfe_regression <- function(
 #'
 #' @return A named **list** ready to be passed into the "_core" estimators:
 #' \describe{
-#'   \item{pdata}{The (possibly modified) data frame after factor processing.}
-#'   \item{covs}{Updated character vector of covariate names after dummy-expansion.}
+#'   \item{pdata}{The processed data frame returned by `prepXints()`.}
+#'   \item{covs}{The surviving covariate names returned by `prepXints()`.}
 #'   \item{X_ints}{Design matrix with unit FE, time FE, covariates,
 #'     treatment dummies and their interactions (dimensions \(N T \times p\)).}
 #'   \item{y}{Centered response vector of length \(N T\).}
@@ -293,7 +293,7 @@ prep_for_etwfe_regression <- function(
 #'     downstream methods (`augment()`, `predict()`) can return fitted values
 #'     on the original response scale.}
 #'   \item{N, T}{Integers - number of unique units and time periods.}
-#'   \item{d}{Integer - number of *raw* covariates after processing.}
+#'   \item{d}{Integer - number of covariates (after factor dummy expansion).}
 #'   \item{p}{Integer - total number of columns in `X_ints`.}
 #'   \item{in_sample_counts}{Named integer vector of length `1 + G` with cohort
 #'     sizes in the estimation sample (first entry = never-treated).}
@@ -308,10 +308,9 @@ prep_for_etwfe_regression <- function(
 #' The routine executes the following steps:
 #' \enumerate{
 #'   \item **Column subset** - drops all variables not explicitly required.
-#'   \item **Factor processing** - calls `processFactors()` so that every
-#'     categorical covariate becomes a set of \(0/1\) dummies.
-#'   \item **Design-matrix construction** - hands the cleaned data to
-#'     `prepXints()`, which adds unit and time dummies, interactions, etc.
+#'   \item **Design-matrix construction** - hands the subsetted data to
+#'     `prepXints()` (see its documentation for cohort, covariate, factor, and
+#'     interaction processing).
 #'   \item **Cohort diagnostics** - verifies that
 #'     \eqn{G \ge 1}, at least one never-treated unit exists, cohort names are
 #'     unique, and (if provided) `indep_counts` are dimensionally consistent.
@@ -336,13 +335,6 @@ prep_for_etwfe_core <- function(
 	# Subset pdata to include only the key columns
 	pdata <- pdata[, c(response, time_var, unit_var, treatment, covs)]
 
-	# Process any factor covariates:
-	if (length(covs) > 0) {
-		pf_res <- processFactors(pdata, covs)
-		pdata <- pf_res$pdata
-		covs <- pf_res$covs
-	}
-
 	# Proceed to generate design matrix and other objects
 	res <- prepXints(
 		data = pdata,
@@ -354,6 +346,8 @@ prep_for_etwfe_core <- function(
 		verbose = verbose
 	)
 
+	pdata <- res$pdata
+	covs <- res$covs
 	X_ints <- res$X_ints
 	y <- res$y
 	y_mean <- res$y_mean

@@ -374,6 +374,20 @@
   GLS-whitened intercept; existing `lambda_selection = "bic"` estimates with
   positive unit-level variance can move (#590).
 
+- Factor covariates in `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now
+  drop unused levels after removing first-period-treated units and applying the
+  first-period covariate rules, so an unused or dropped first declared level no
+  longer produces collinear indicators that shift `fetwfe()` and `betwfe()`
+  estimates or trigger rank-deficiency errors in `etwfe()` and `twfeCovs()`;
+  existing estimates with an unused or dropped first factor level can move
+  (#589).
+
+- `NA` values in factor covariates now follow the same first-period rule as
+  numeric covariates (later-period `NA`s are ignored; a first-period `NA` drops
+  the factor with a warning) instead of stopping with a row-count mismatch
+  error, and single-level factors are now dropped with the constant-covariate
+  warning instead of stopping with a contrasts error (#589).
+
 ### Internal
 
 - The remaining six items of the test-power audit that followed the #400/#401
