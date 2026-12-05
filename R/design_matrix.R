@@ -285,9 +285,8 @@ prepXints <- function(
 	rm(ret)
 
 	# Expand surviving factor covariates after idCohorts() and processCovs() so
-	# indicator coding reflects the period-1 values of retained units (#589;
-	# paper_arxiv.tex Section 1, Eq. wooldridge.6.33.model and Notation;
-	# Section 2, Basic Setup and Assumptions).
+	# coding reflects period-1 values of retained units (#589; Faletto (2025),
+	# Section 1 Eq. wooldridge.6.33.model / Notation and Section 2 setup.sec).
 	if (length(covs) > 0) {
 		pf_res <- processFactors(data, covs)
 		data <- pf_res$pdata

@@ -170,10 +170,21 @@ test_that("unused first factor level matches droplevels() across all four estima
 		twfeCovs = twfeCovs
 	)
 
+	# Independent numeric-indicator reference (bypasses processFactors()).
+	pd_manual <- pd
+	pd_manual$region_C <- as.numeric(pd$region == "C")
+	pd_manual$region_D <- as.numeric(pd$region == "D")
+	pd_manual$region <- NULL
+
 	for (nm in names(estimators)) {
 		fn <- estimators[[nm]]
 		fit_unused <- .fit_estimator_589(fn, pd)
 		fit_clean <- .fit_estimator_589(fn, pd_clean)
+		fit_manual <- .fit_estimator_589(
+			fn,
+			pd_manual,
+			covs = c("cov1", "region_C", "region_D")
+		)
 
 		expect_identical(fit_unused$d, fit_clean$d, info = nm)
 		expect_identical(fit_unused$d, 3L, info = nm)
@@ -201,6 +212,24 @@ test_that("unused first factor level matches droplevels() across all four estima
 			fit_clean$beta_hat,
 			tolerance = 1e-8,
 			info = nm
+		)
+		expect_equal(
+			fit_unused$beta_hat,
+			fit_manual$beta_hat,
+			tolerance = 1e-8,
+			info = paste(nm, "manual")
+		)
+		expect_equal(
+			fit_unused$att_hat,
+			fit_manual$att_hat,
+			tolerance = 1e-8,
+			info = paste(nm, "manual")
+		)
+		expect_equal(
+			fit_unused$att_se,
+			fit_manual$att_se,
+			tolerance = 1e-8,
+			info = paste(nm, "manual")
 		)
 	}
 

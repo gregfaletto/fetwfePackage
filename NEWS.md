@@ -378,10 +378,15 @@
   drop unused levels after removing first-period-treated units and applying the
   first-period covariate rules, so an unused or dropped first declared level no
   longer produces collinear indicators that shift `fetwfe()` and `betwfe()`
-  estimates or trigger false rank-deficiency errors in `etwfe()` and
-  `twfeCovs()`, and `NA` values in factor covariates now follow the documented
-  first-period covariate rule instead of failing in `cbind()` (#589). Existing
-  estimates with an unused or dropped first factor level can move.
+  estimates or trigger rank-deficiency errors in `etwfe()` and `twfeCovs()`;
+  existing estimates with an unused or dropped first factor level can move
+  (#589).
+
+- `NA` values in factor covariates now follow the same first-period rule as
+  numeric covariates (later-period `NA`s are ignored; a first-period `NA` drops
+  the factor with a warning) instead of stopping with a row-count mismatch
+  error, and single-level factors are now dropped with the constant-covariate
+  warning instead of stopping with a contrasts error (#589).
 
 ### Internal
 

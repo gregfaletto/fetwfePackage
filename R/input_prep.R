@@ -293,7 +293,7 @@ prep_for_etwfe_regression <- function(
 #'     downstream methods (`augment()`, `predict()`) can return fitted values
 #'     on the original response scale.}
 #'   \item{N, T}{Integers - number of unique units and time periods.}
-#'   \item{d}{Integer - number of *raw* covariates after processing.}
+#'   \item{d}{Integer - number of covariates (after factor dummy expansion).}
 #'   \item{p}{Integer - total number of columns in `X_ints`.}
 #'   \item{in_sample_counts}{Named integer vector of length `1 + G` with cohort
 #'     sizes in the estimation sample (first entry = never-treated).}
