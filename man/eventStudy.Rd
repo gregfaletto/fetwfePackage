@@ -18,13 +18,11 @@ Defaults to \code{x$alpha} (the alpha used at fit time).}
 uniform) band or the per-event-time pointwise Wald intervals. \code{NULL}
 inherits the fit's stored \code{ci_type} (so a fit made with the default
 \code{ci_type = "simultaneous"} yields simultaneous event-study bands, which
-\code{print} / \code{summary} / \code{plot} then display); for objects fitted before
-version 1.16.0 (no \code{ci_type} slot) \code{NULL} falls back to \code{"pointwise"}. The
+\code{print} / \code{summary} / \code{plot} then display). The
 \code{se} column is the same under both settings; the interval bounds, their
 critical-value multiplier, and the \code{p_value} differ (under
-\code{"simultaneous"} the \code{p_value} is the single-step max-T multiplicity-
-adjusted dual of the band, under \code{"pointwise"} the per-effect Wald
-p-value; #200).
+\code{"simultaneous"} the \code{p_value} is the multiplicity-adjusted dual of
+the band, under \code{"pointwise"} the per-effect Wald p-value; #200).
 
 \strong{High-dimensional (\code{p >= NT}):} the \code{"simultaneous"} band here is the
 analytic post-selection band on the selected support (or \code{NA} bounds on a
@@ -46,21 +44,26 @@ fewer than \code{T - 1} rows.}
 pooled estimate at event time \code{e}.}
 \item{estimate}{Numeric; the pooled event-time ATT estimate.}
 \item{se}{Numeric; combined standard error.}
-\item{ci_low}{Numeric; lower bound of the (1 - alpha) Wald CI.}
-\item{ci_high}{Numeric; upper bound of the (1 - alpha) Wald CI.}
-\item{p_value}{Numeric; follows the fit's \code{ci_type}. Under
-\code{"pointwise"}, the two-sided Wald p-value
-(\verb{2 * pnorm(-|estimate / se|)}); under \code{"simultaneous"} (the
-default), the single-step max-T multiplicity-adjusted (family-wise)
-p-value matching the simultaneous band (#200). \code{NA} when \code{se} is \code{0}
-or \code{NA}.}
+\item{ci_low, ci_high}{Numeric; lower and upper \code{1 - alpha}
+confidence-interval bounds following \code{ci_type} (defaulting to the
+fit's \code{ci_type}): the event-study-family simultaneous (family-wise)
+band under \code{"simultaneous"} (the default), or pointwise
+\code{1 - alpha} Wald bounds under \code{"pointwise"} (or when band construction
+degrades; see \code{attr(., "band_applied")} below). \code{NA} when \code{se} is \code{NA},
+and \verb{(estimate, estimate)} when \code{se} is \code{0}.}
+\item{p_value}{Numeric; follows \code{ci_type} (defaulting to the fit's
+\code{ci_type}). Under \code{"pointwise"} (or when band construction degrades),
+the two-sided Wald p-value (\verb{2 * pnorm(-|estimate / se|)}); under
+\code{"simultaneous"} (the default), the multiplicity-adjusted
+(family-wise) p-value matching the simultaneous band (#200). \code{NA}
+when \code{se} is \code{0} or \code{NA}.}
 }
 The returned frame also carries the logical attribute
 \code{attr(., "band_applied")} (#460), \code{TRUE} when its \code{ci_low} / \code{ci_high} ARE
 the event-study-family simultaneous band and \code{FALSE} when they are the
-pointwise Wald bounds --- because the fit asked for pointwise intervals,
-because standard errors were unavailable on the selected support, or
-because the band construction degraded. It is not the same
+pointwise Wald bounds --- because the fit or the call asked for pointwise
+intervals, because standard errors were unavailable on the selected
+support, or because the band construction degraded. It is not the same
 question as the fit's \code{ci_type}, which records what was requested, nor as
 the fit's \code{catt_band_applied} slot, which answers it for the cohort family:
 the two families are built from different contrast matrices and fail

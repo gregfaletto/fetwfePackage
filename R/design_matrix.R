@@ -120,10 +120,8 @@ processFactors <- function(pdata, covs) {
 #' \enumerate{
 #'   \item Calls `idCohorts` to identify treatment cohorts, unique units, and time
 #'     periods. Units treated in the very first time period are removed.
-#'   \item Calls `processCovs` to handle covariates. Time-varying covariates are
-#'     replaced by their value in the first (pre-treatment) period. Covariates
-#'     with missing values in the first period or covariates that are constant
-#'     across all units are removed.
+#'   \item Calls `processCovs` to apply the first-period covariate rules (see
+#'     `processCovs()` and `@param covs` on [fetwfe()]).
 #'   \item Calls `processFactors` to expand surviving factor covariates into
 #'     binary indicators (see `processFactors()` for encoding rules).
 #'   \item Calls `addDummies` to create dummy variables for cohorts, time periods
@@ -401,23 +399,11 @@ prepXints <- function(
 #' @param verbose Logical. If `TRUE`, prints messages about covariate processing.
 #'
 #' @details
-#' The function performs the following steps:
-#' \enumerate{
-#'   \item If no covariates are provided (`length(covs) == 0`), it returns the
-#'     dataframe ordered by unit and time, containing only response, time, and
-#'     unit variables.
-#'   \item For each unit, it checks for missing covariate values in the first
-#'     time period (`times[1]`). Covariates with any `NA` in the first period
-#'     for any unit are removed from the `covs` list, and a warning is issued.
-#'   \item Covariates that have the same value across all unit-time observations
-#'     are removed, and a warning is issued.
-#'   \item The dataframe `df` is subsetted to keep only the response, time, unit,
-#'     and valid covariate columns.
-#'   \item For any remaining time-varying covariates, their values for all time
-#'     periods of a unit are replaced by that unit's value from the first time
-#'     period (`times[1]`).
-#'   \item Finally, `df` is sorted by unit and then by time.
-#' }
+#' Applies the covariate processing rules documented under `@param covs` on
+#' [fetwfe()] (first-period `NA` drop, first-period constancy drop, and
+#' broadcast of first-period values across all `T` rows) and sorts `df` by
+#' `(unit_var, time_var)`. See inline comments in the body for the vectorized
+#' implementation and row-ordering invariant.
 #'
 #' @return A list containing:
 #'   \item{df}{The processed `data.frame` with covariates made time-invariant

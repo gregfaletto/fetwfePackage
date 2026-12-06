@@ -46,7 +46,22 @@
 #' compute them in the data frame first and pass via the character-vector
 #' form. All of these columns are expected to contain integer, numeric, or
 #' factor values, and any categorical values will be automatically encoded
-#' as binary indicators. If no covariates are provided, the treatment effect
+#' as binary indicators.
+#'
+#' After units treated in the first period are dropped, each covariate is
+#' replaced by each retained unit's value in the first time period (later-period
+#' values are ignored). A covariate is dropped with a warning if any retained
+#' unit has a missing value in the first period, or if all retained units share
+#' the same first-period value. For factor covariates, levels unused among
+#' retained units in the first period are dropped, the first remaining level
+#' (in `levels()` order) serves as the baseline, and each other remaining
+#' level becomes a binary indicator named `factor_level`. For `fetwfe()`,
+#' `betwfe()`, and rank-deficient `etwfe(add_ridge = TRUE)` fits, estimates
+#' depend on the baseline (set it with [stats::relevel()] for unordered
+#' factors, or via `levels` in [factor()]); unpenalized `etwfe()` and
+#' `twfeCovs()` fits (`add_ridge = FALSE`) are invariant to baseline choice.
+#'
+#' If no covariates are provided, the treatment effect
 #' estimation will proceed, but it will only be valid under unconditional
 #' versions of the parallel trends and no anticipation assumptions. Default
 #' is c().

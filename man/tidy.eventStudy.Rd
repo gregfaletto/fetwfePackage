@@ -15,8 +15,8 @@
 \item{conf.level}{Numeric in (0, 1). Retained for \code{broom}-convention parity
 (default \code{0.95}) but no longer recomputes the event-study CIs: as of
 version 1.16.0 (#197) the \code{conf.low} / \code{conf.high} columns pass through the
-\code{eventStudy} object's stored \code{ci_low} / \code{ci_high} (reflecting the fit's
-\code{ci_type}). To change the confidence level, recompute \code{eventStudy(fit, alpha = ...)} at the desired alpha first.}
+\code{eventStudy} object's stored \code{ci_low} / \code{ci_high} (reflecting the
+\code{ci_type} used in \code{\link[=eventStudy]{eventStudy()}}). To change the confidence level, recompute \code{eventStudy(fit, alpha = ...)} at the desired alpha first.}
 
 \item{...}{Unused.}
 }
@@ -35,8 +35,8 @@ for downstream \code{bind_rows()} consumers.
 }
 \details{
 The \code{eventStudy()} output stores its confidence-interval bounds (\code{ci_low} /
-\code{ci_high}), which reflect the fit's \code{ci_type} (#197): simultaneous
-(family-wise, uniform) by default, or pointwise when the fit used
+\code{ci_high}), which reflect the \code{ci_type} used in \code{\link[=eventStudy]{eventStudy()}} (#197):
+simultaneous (family-wise, uniform) by default, or pointwise when
 \code{ci_type = "pointwise"}. When \code{conf.int = TRUE} (the default), \code{conf.low} /
 \code{conf.high} PASS THROUGH those stored bounds rather than recomputing from
 \verb{estimate +/- z * se} --- so the tidied event-study CIs agree with

@@ -44,13 +44,11 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   uniform) band or the per-event-time pointwise Wald intervals. `NULL`
 #'   inherits the fit's stored `ci_type` (so a fit made with the default
 #'   `ci_type = "simultaneous"` yields simultaneous event-study bands, which
-#'   `print` / `summary` / `plot` then display); for objects fitted before
-#'   version 1.16.0 (no `ci_type` slot) `NULL` falls back to `"pointwise"`. The
+#'   `print` / `summary` / `plot` then display). The
 #'   `se` column is the same under both settings; the interval bounds, their
 #'   critical-value multiplier, and the `p_value` differ (under
-#'   `"simultaneous"` the `p_value` is the single-step max-T multiplicity-
-#'   adjusted dual of the band, under `"pointwise"` the per-effect Wald
-#'   p-value; #200).
+#'   `"simultaneous"` the `p_value` is the multiplicity-adjusted dual of
+#'   the band, under `"pointwise"` the per-effect Wald p-value; #200).
 #'
 #'   **High-dimensional (`p >= NT`):** the `"simultaneous"` band here is the
 #'   analytic post-selection band on the selected support (or `NA` bounds on a
@@ -106,21 +104,26 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'       pooled estimate at event time `e`.}
 #'     \item{estimate}{Numeric; the pooled event-time ATT estimate.}
 #'     \item{se}{Numeric; combined standard error.}
-#'     \item{ci_low}{Numeric; lower bound of the (1 - alpha) Wald CI.}
-#'     \item{ci_high}{Numeric; upper bound of the (1 - alpha) Wald CI.}
-#'     \item{p_value}{Numeric; follows the fit's `ci_type`. Under
-#'       `"pointwise"`, the two-sided Wald p-value
-#'       (`2 * pnorm(-|estimate / se|)`); under `"simultaneous"` (the
-#'       default), the single-step max-T multiplicity-adjusted (family-wise)
-#'       p-value matching the simultaneous band (#200). `NA` when `se` is `0`
-#'       or `NA`.}
+#'     \item{ci_low, ci_high}{Numeric; lower and upper `1 - alpha`
+#'       confidence-interval bounds following `ci_type` (defaulting to the
+#'       fit's `ci_type`): the event-study-family simultaneous (family-wise)
+#'       band under `"simultaneous"` (the default), or pointwise
+#'       `1 - alpha` Wald bounds under `"pointwise"` (or when band construction
+#'       degrades; see `attr(., "band_applied")` below). `NA` when `se` is `NA`,
+#'       and `(estimate, estimate)` when `se` is `0`.}
+#'     \item{p_value}{Numeric; follows `ci_type` (defaulting to the fit's
+#'       `ci_type`). Under `"pointwise"` (or when band construction degrades),
+#'       the two-sided Wald p-value (`2 * pnorm(-|estimate / se|)`); under
+#'       `"simultaneous"` (the default), the multiplicity-adjusted
+#'       (family-wise) p-value matching the simultaneous band (#200). `NA`
+#'       when `se` is `0` or `NA`.}
 #'   }
 #'   The returned frame also carries the logical attribute
 #'   `attr(., "band_applied")` (#460), `TRUE` when its `ci_low` / `ci_high` ARE
 #'   the event-study-family simultaneous band and `FALSE` when they are the
-#'   pointwise Wald bounds --- because the fit asked for pointwise intervals,
-#'   because standard errors were unavailable on the selected support, or
-#'   because the band construction degraded. It is not the same
+#'   pointwise Wald bounds --- because the fit or the call asked for pointwise
+#'   intervals, because standard errors were unavailable on the selected
+#'   support, or because the band construction degraded. It is not the same
 #'   question as the fit's `ci_type`, which records what was requested, nor as
 #'   the fit's `catt_band_applied` slot, which answers it for the cohort family:
 #'   the two families are built from different contrast matrices and fail
@@ -372,8 +375,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 	.validate_alpha_arg(alpha, "eventStudy")
 	z <- stats::qnorm(1 - alpha / 2)
-	# Resolve the band type (#197): NULL inherits the fit's stored ci_type
-	# (pointwise for pre-1.16.0 objects); an explicit value overrides.
+	# Resolve the band type (#197): NULL inherits the fit's stored ci_type;
+	# an explicit value overrides.
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
 	if (is.null(x$cohort_probs_overall)) {
@@ -591,8 +594,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 	.validate_alpha_arg(alpha, "eventStudy")
 	z <- stats::qnorm(1 - alpha / 2)
-	# Resolve the band type (#197): NULL inherits the fit's stored ci_type
-	# (pointwise for pre-1.16.0 objects); an explicit value overrides.
+	# Resolve the band type (#197): NULL inherits the fit's stored ci_type;
+	# an explicit value overrides.
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
 	if (is.null(x$internal) || is.null(x$internal$theta_hat)) {
@@ -860,7 +863,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'   sibling `_with_bounds()` copy). `se` is always the same pointwise quantity;
 #'   `p_value` defaults to the pointwise Wald p but is overridden when the
 #'   `p_value` argument is supplied --- the `ci_type = "simultaneous"`
-#'   single-step max-T adjusted dual (#200).
+#'   multiplicity-adjusted dual (#200).
 #' @param event_times,n_cohorts,estimates,ses,z See the per-event-time loops.
 #' @param ci_low,ci_high Optional numeric vectors (length `length(estimates)`)
 #'   to use as the CI bounds instead of `estimate +/- z * se`. `NULL` (default)
@@ -990,8 +993,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'   `eventStudy()` loop already computed (used for the `NA`-preservation mask).
 #' @return A list with `ci_low` / `ci_high` / `adjusted_p_values` (length
 #'   `length(estimates)`), or `NULL` to fall back to pointwise. Under
-#'   `ci_type = "simultaneous"` the adjusted p-values are the single-step max-T
-#'   duals of the band (#200).
+#'   `ci_type = "simultaneous"` the adjusted p-values are the
+#'   multiplicity-adjusted duals of the band (#200).
 #' @keywords internal
 #' @noRd
 .event_study_simultaneous_bounds <- function(x, alpha, estimates, ses) {
@@ -1024,7 +1027,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	na_rows <- !is.finite(ses)
 	ci_low[na_rows] <- NA_real_
 	ci_high[na_rows] <- NA_real_
-	# Single-step max-T adjusted p-values (#200) -- the dual of the band.
+	# Multiplicity-adjusted p-values (#200) -- the dual of the band.
 	adjusted_p_values <- band$adjusted_p_values
 	adjusted_p_values[na_rows] <- NA_real_
 	list(

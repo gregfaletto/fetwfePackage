@@ -618,3 +618,49 @@ test_that("no exported help page names the withheld debiasedATT() (#495)", {
 		info = toString(exported_internal)
 	)
 })
+
+# ------------------------------------------------------------------------------
+# Test 7 (#567): every help page's @examples block (including \dontrun{} and
+# \donttest{} bodies) parses as valid R code. R CMD check leaves \dontrun{}
+# commented out and pkgdown only warns on parse failures, so without this test
+# an uncommented prose line inside @examples (like #567) passes both.
+# ------------------------------------------------------------------------------
+
+test_that("all help-page examples parse cleanly including dontrun/donttest (#567)", {
+	db <- .get_rd_db()
+	expect_true("simulateDataCore.Rd" %in% names(db))
+
+	tf <- tempfile(fileext = ".R")
+	on.exit(unlink(tf), add = TRUE)
+
+	n_with_examples <- 0L
+	bad <- character(0)
+	for (nm in sort(names(db))) {
+		if (file.exists(tf)) {
+			unlink(tf)
+		}
+		tools::Rd2ex(
+			db[[nm]],
+			out = tf,
+			commentDontrun = FALSE,
+			commentDonttest = FALSE
+		)
+		if (!file.exists(tf) || file.info(tf)$size == 0L) {
+			next
+		}
+		n_with_examples <- n_with_examples + 1L
+		err <- tryCatch(
+			{
+				parse(file = tf)
+				NULL
+			},
+			error = function(e) conditionMessage(e)
+		)
+		if (!is.null(err)) {
+			bad <- c(bad, paste0(nm, ": ", err))
+		}
+	}
+
+	expect_gt(n_with_examples, 0L)
+	expect_identical(bad, character(0), info = paste(bad, collapse = "\n"))
+})
