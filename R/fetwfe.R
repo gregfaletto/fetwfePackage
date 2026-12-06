@@ -54,13 +54,12 @@
 #' unit has a missing value in the first period, or if all retained units share
 #' the same first-period value. For factor covariates, levels unused among
 #' retained units in the first period are dropped, the first remaining level
-#' (in `levels()` order) serves as the baseline, and each remaining level
-#' becomes a binary indicator named `factor_level`. For the penalized
-#' estimators `fetwfe()` and `betwfe()` (and when `add_ridge = TRUE` is set on
-#' `etwfe()` or `twfeCovs()`), estimates depend on which level is the baseline
-#' (use [stats::relevel()] to choose it); unpenalized `etwfe()` and
-#' `twfeCovs()` fits (`add_ridge = FALSE`) are invariant to the baseline
-#' choice.
+#' (in `levels()` order) serves as the baseline, and each other remaining
+#' level becomes a binary indicator named `factor_level`. For `fetwfe()`,
+#' `betwfe()`, and rank-deficient `etwfe(add_ridge = TRUE)` fits, estimates
+#' depend on the baseline (set it with [stats::relevel()] for unordered
+#' factors, or via `levels` in [factor()]); unpenalized `etwfe()` and
+#' `twfeCovs()` fits (`add_ridge = FALSE`) are invariant to baseline choice.
 #'
 #' If no covariates are provided, the treatment effect
 #' estimation will proceed, but it will only be valid under unconditional

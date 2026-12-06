@@ -77,13 +77,12 @@ values are ignored). A covariate is dropped with a warning if any retained
 unit has a missing value in the first period, or if all retained units share
 the same first-period value. For factor covariates, levels unused among
 retained units in the first period are dropped, the first remaining level
-(in \code{levels()} order) serves as the baseline, and each remaining level
-becomes a binary indicator named \code{factor_level}. For the penalized
-estimators \code{fetwfe()} and \code{betwfe()} (and when \code{add_ridge = TRUE} is set on
-\code{etwfe()} or \code{twfeCovs()}), estimates depend on which level is the baseline
-(use \code{\link[stats:relevel]{stats::relevel()}} to choose it); unpenalized \code{etwfe()} and
-\code{twfeCovs()} fits (\code{add_ridge = FALSE}) are invariant to the baseline
-choice.
+(in \code{levels()} order) serves as the baseline, and each other remaining
+level becomes a binary indicator named \code{factor_level}. For \code{fetwfe()},
+\code{betwfe()}, and rank-deficient \code{etwfe(add_ridge = TRUE)} fits, estimates
+depend on the baseline (set it with \code{\link[stats:relevel]{stats::relevel()}} for unordered
+factors, or via \code{levels} in \code{\link[=factor]{factor()}}); unpenalized \code{etwfe()} and
+\code{twfeCovs()} fits (\code{add_ridge = FALSE}) are invariant to baseline choice.
 
 If no covariates are provided, the treatment effect
 estimation will proceed, but it will only be valid under unconditional
