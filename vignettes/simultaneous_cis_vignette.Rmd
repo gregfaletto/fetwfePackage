@@ -113,7 +113,7 @@ Pass an integer `seed` if you want reproducible draws. With `seed = NULL`, the b
 
 `method = "bootstrap"` supports every family available for the fitted object (all four for `fetwfe()`, `betwfe()`, and `etwfe()`, and `"cohort"` and `"custom"` for `twfeCovs()`). For `family = "event_study"`, the bootstrap perturbs a second, independent multiplier stream over a per-unit propensity influence function alongside the regression stream. This two-channel bootstrap reproduces the analytic variance decomposition $\Sigma = \Sigma_1 + \Sigma_2$.
 
-Event-study estimates are the family with a non-zero propensity term $\Sigma_2$, because each event-time effect pools across cohorts treated by that event time using estimated cohort weights. Without `indep_counts`, those weights are the sample proportions $\hat\pi_g = N_g / N$, whose per-unit influence function is $\xi_i = e_{W_i} - \hat\pi$ under Assumption $(\Psi\text{-IF})$. By Step 5 of the proof of Theorem C.1(i) in Appendix F of Faletto (2025), the two channels are asymptotically uncorrelated. Their variances add with no cross-term, and that's why the two multiplier streams are drawn independently.
+Event-study estimates are the family with a nonzero propensity term $\Sigma_2$, because each event-time effect pools across cohorts treated by that event time using estimated cohort weights. Without `indep_counts`, those weights are the sample proportions $\hat\pi_g = N_g / N$, whose per-unit influence function is $\xi_i = e_{W_i} - \hat\pi$ under Assumption $(\Psi\text{-IF})$. By Step 5 of the proof of Theorem C.1(i) in Appendix F of Faletto (2025), the two channels are asymptotically uncorrelated. Their variances add with no cross-term, and that's why the two multiplier streams are drawn independently.
 
 On a `se_type = "cluster"` fit, the event-study bootstrap per-effect standard errors match the analytic ones to machine precision. The analytic and bootstrap critical values still agree asymptotically and differ slightly in finite samples for the reasons above, plus an $O(1/N)$ `cadjust` weighting difference between $\Sigma_1$ and $\Sigma_2$. The chunk below runs on the non-`cluster` fit `res_default`:
 
@@ -130,7 +130,7 @@ c(pointwise  = es_boot$pointwise_critical_value,
 
 When the full design has $p \geq NT$, the analytic Gram matrix isn't invertible and there's no analytic sup-t band. For a `fetwfe()` fit, `method = "bootstrap"` switches automatically to the full-design **desparsified** construction from the high-dimensional FETWFE theory. Each effect's debiasing direction comes from a nodewise relaxed inverse of the singular Gram matrix via `riesz_lasso`, combined with residuals from a separate cross-validated `q = 1` fused-lasso nuisance fit on the same design instead of the fit's own bridge estimate.
 
-This desparsified band is uniformly valid instead of post-selection, and it's the only route to simultaneous bands when $p \geq NT$. It works for `family = "event_study"` too, adding the per-unit propensity channel for the two-channel $\Sigma_1 + \Sigma_2$ bootstrap. In the high-dimensional regime, the band is **centered on the debiased estimate** instead of the post-selection bridge estimate, which would otherwise introduce selection bias. You can generate $p > NT$ panels to experiment with using `simulateData()` (see `?simulateData`).
+This desparsified band is uniformly valid (not a post-selection band), and it's the only route to simultaneous bands when $p \geq NT$. It works for `family = "event_study"` too, adding the per-unit propensity channel for the two-channel $\Sigma_1 + \Sigma_2$ bootstrap. In the high-dimensional regime, the band is **centered on the debiased estimate** instead of the post-selection bridge estimate, which would otherwise introduce selection bias. You can generate $p > NT$ panels to experiment with using `simulateData()` (see `?simulateData`).
 
 The high-dimensional construction is backed by simulation results in Section 7.5 of Faletto (2025) for `fetwfe()` fits. Both the scalar overall-ATT interval (Theorem 6.6, coverage 0.941) and the family-wise event-study band (Theorem 6.7, coverage 0.920) achieve near-nominal coverage at the $p > NT$ design studied there. Both of those tables used `lambda_c = "cv"`, while the package default uses the fixed theory scale `lambda_c = 1.0`.
 
@@ -140,7 +140,7 @@ Notice how narrow the valid high-dimensional path is. It applies **only** to `fe
 
 Two $p \geq NT$ edge cases behave differently from that warning:
 
-* **All-zero bridge support.** If the bridge penalty zeros out every treatment effect, the analytic path and non-`fetwfe()` estimators return a degenerate all-zero band with a separate `"bridge selection is NOT consistent"` warning. A high-dimensional `fetwfe()` fit with `method = "bootstrap"` still computes the non-zero desparsified band, because the desparsified construction doesn't depend on the bridge support.
+* **All-zero bridge support.** If the bridge penalty zeros out every treatment effect, the analytic path and non-`fetwfe()` estimators return a degenerate all-zero band with a separate `"bridge selection is NOT consistent"` warning. A high-dimensional `fetwfe()` fit with `method = "bootstrap"` still computes the nonzero desparsified band, because the desparsified construction doesn't depend on the bridge support.
 * **`gls = FALSE` (`fetwfe()` only).** A `gls = FALSE` (`calc_ses = FALSE`) fit has no analytic standard errors. Calling `method = "analytic"` throws an error instead of warning. At $p \geq NT$, `method = "bootstrap"` still works because the desparsified band is built from the empirical per-unit influence function. At $p < NT$, though, `gls = FALSE` also errors under `method = "bootstrap"`.
 
 ## Simultaneous bands are the default: the `ci_type` argument
@@ -178,7 +178,7 @@ When the penalty zeros out a cohort on a fit with standard errors, `catt_df` rep
 
 ## Why this is stronger than a confidence interval on an unregularized estimator
 
-For an unregularized estimator like OLS or plain `etwfe()`, the estimate $\hat\beta$ is a continuous random variable. Observing $\hat\beta = 0$ exactly is a measure-zero event that has probability zero and wouldn't tell you anything about the truth if it did. All an unregularized estimator can say is that the confidence interval contains $0$. You fail to reject the null, and you can't accept it.
+For an unregularized estimator like OLS or plain `etwfe()`, the estimate $\hat\beta$ is a continuous random variable. Observing $\hat\beta = 0$ exactly is a measure-zero event—it almost never happens, and it wouldn't tell you anything about the truth if it did. All an unregularized estimator can say is that the confidence interval contains $0$. You fail to reject the null, and you can't accept it.
 
 Selection consistency changes that. Under Theorem 6.2, $\hat\beta_j = 0$ exactly with probability tending to $1$ when the true effect is zero, and $\hat\beta_j \neq 0$ with probability tending to $1$ when the true effect is nonzero. So seeing $\hat\beta_j = 0$ is informative. If $\tau_{\text{ATT}}(g,t) = 0$, then $\lim_{N\to\infty} P(\hat\tau_{\text{ATT}}(g,t) = 0) = 1$, which Faletto (2025) calls "stronger than convergence in probability to $0$."
 
@@ -190,7 +190,7 @@ This implicit test depends on selection consistency, which Faletto (2025) proves
 
 ## A worked example with known truth
 
-The easiest way to see the implicit test in action is on simulated data where we know the truth. We'll draw coefficients so that the middle treated cohort has a true average treatment effect of zero while its two neighbors are nonzero, then check whether `fetwfe()` zeroes out that exact cohort. `getTes()` returns the true per-cohort effects for comparison.
+The easiest way to see the implicit test in action is on simulated data where we know the truth. We'll draw coefficients so that the middle treated cohort has a true average treatment effect of zero while its two neighbors are nonzero, then check whether `fetwfe()` zeros out that exact cohort. `getTes()` returns the true per-cohort effects for comparison.
 
 ```{r implicit-test-demo, message = FALSE}
 # Known truth: cohort 3 (the middle treated cohort) has a true effect of

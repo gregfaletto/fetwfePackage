@@ -345,7 +345,7 @@ The cohort-specific effects in `actual_cohort_tes` don't change across assignmen
 
 # Targeted-sparsity coefficients for high-dimensional DGPs
 
-The `density` argument spreads nonzero coefficients uniformly across all coordinates of $\theta$. That works fine in low-dimensional designs. But in a **high-dimensional** panel ($p \geq NT$) with many covariates or few periods, the treatment-effect coordinates make up a tiny slice of the $p$ entries. A random draw controlled by `density` will rarely put nonzero signal on those treatment-effect entries, leaving the true overall ATT at or near zero—which makes the DGP degenerate for studying treatment-effect inference.
+The `density` argument spreads nonzero coefficients uniformly across all coefficient coordinates. That works fine in low-dimensional designs. But in a **high-dimensional** panel ($p \geq NT$) with many covariates or few periods, the treatment-effect coordinates make up a tiny slice of the $p$ entries. A random draw controlled by `density` will rarely put nonzero signal on those treatment-effect entries, leaving the true overall ATT at or near zero—which makes the DGP degenerate for studying treatment-effect inference.
 
 To avoid that, `genCoefs()` offers a **targeted sparsity** mode through two mutually exclusive arguments, `n_signal_cohorts` and `treat_base_levels`. Instead of drawing nonzero entries at random, it builds the coefficient vector deterministically by placing signal directly on a few cohorts' fused base levels and setting every other coordinate to zero. That guarantees a sparse, heterogeneous truth with positive cross-cohort variance $V_2 > 0$. With `n_signal_cohorts`, the true overall ATT is also guaranteed to be nonzero (a hand-specified `treat_base_levels` vector with mixed signs could still cancel to zero).
 
@@ -368,4 +368,4 @@ c(overall_ATT = te$att_true)
 te$actual_cohort_tes # per-cohort: baseline 0, then two distinct effects
 ```
 
-If you want full control, pass `treat_base_levels` as a length-`G` vector of fused base levels for each cohort. Keep in mind that these are fused base levels. Under `fusion_structure = "cohort"`, a vector `(b_1, ..., b_G)` produces cumulative cohort ATTs `cumsum(b)`. For example, `c(0, m, 0)` yields cohort ATTs `(0, m, m)`. See `?genCoefs` for all options.
+If you want full control, pass `treat_base_levels` as a length-`G` vector of fused base levels for each cohort. Keep in mind that you're passing fused base levels instead of the per-cohort ATTs directly. Under `fusion_structure = "cohort"`, a vector `(b_1, ..., b_G)` produces cumulative cohort ATTs `cumsum(b)`. For example, `c(0, m, 0)` yields cohort ATTs `(0, m, m)`. See `?genCoefs` for all options.

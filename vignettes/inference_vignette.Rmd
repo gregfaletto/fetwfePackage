@@ -39,7 +39,7 @@ $$
 
 Here $V_1$ is the regression coefficient variance contribution from Kock (2013), and $V_2$ is the propensity score variance contribution. Under Assumption $(\Psi\text{-IF})$, Theorem 6.4(c$'$) shows that the same-data confidence interval is asymptotically Gaussian with variance $V_1 + V_2$, identical to the independent-data variance in Theorem 6.4(b).
 
-One scaling detail is worth flagging up front. In Faletto (2025), $V_1$, $V_2$, and the variance estimator $\hat{v}_N$ (which converges in probability to $V_1 + V_2$) are scaled by $\sqrt{NT}$. On the fitted object, the package stores unit-scaled versions under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`. Their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
+One scaling detail is worth flagging up front. In Faletto (2025), $V_1$, $V_2$, and the variance estimator $\hat{v}_N$ (which converges in probability to $V_1 + V_2$) are scaled by $NT$ (matching the $\sqrt{NT}$-scaled asymptotic distribution). On the fitted object, the package stores unit-scaled versions under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`. Their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
 
 $$
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})
@@ -185,7 +185,7 @@ V_{\text{CR}}
 (X_{\widehat{S}}^\top X_{\widehat{S}})^{-1},
 $$
 
-clustering by unit $i = 1, \dots, N$ with an $N/(N-1)$ small-sample adjustment. Centering the columns of $X_{\widehat{S}}$ absorbs the intercept so this sandwich matches `sandwich::vcovCL(cadjust = TRUE, type = "HC0")`.
+with units $i = 1, \dots, N$ as clusters and an $N/(N-1)$ small-sample adjustment. Centering the columns of $X_{\widehat{S}}$ absorbs the intercept so this sandwich matches `sandwich::vcovCL(cadjust = TRUE, type = "HC0")`.
 
 The CATT standard error for cohort $g$ is $\sqrt{\psi_g^\top V_{\text{CR}} \psi_g}$, with $\psi_g$ zero-padded to all of $\widehat{S}$. The ATT regression coefficient variance is $\psi_{\text{att}}^\top V_{\text{CR}} \psi_{\text{att}}$, replacing $\widehat{\text{Var}}_1$ (`att_var_1`, with `V_1 = N * att_var_1`). Because the propensity score piece $\widehat{\text{Var}}_2$ depends only on empirical cohort proportions and doesn't involve regression residuals, it doesn't change.
 
