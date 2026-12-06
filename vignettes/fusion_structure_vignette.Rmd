@@ -6,7 +6,6 @@ output:
   rmarkdown::html_vignette:
     toc: true
     math_method: "mathml"
-    output_file: "FETWFE_Fusion_Structure_Vignette.html"
 vignette: >
   %\VignetteIndexEntry{Choosing a fusion structure: cohort vs. event-study penalties}
   %\VignetteEngine{knitr::rmarkdown}
@@ -24,70 +23,35 @@ library(fetwfe)
 
 # What a "fusion structure" is
 
-FETWFE estimates a separate treatment effect for every treated cohort `g` in
-every post-treatment period `t` --- written `tau_{g, t}` --- and then shrinks
-those effects toward each other with a *fusion penalty*. "Fusion" means the
-penalty acts on the *differences* between selected pairs of treatment-effect
-coefficients: pushing a difference toward zero pools the two effects, so the
-estimator borrows strength across cells instead of estimating each `tau_{g, t}`
-in isolation. Which differences the penalty acts on is the *fusion structure*,
-and it encodes the kind of similarity you expect the treatment effects to have.
+FETWFE estimates a separate treatment effect $\tau_{g, t}$ for every treated cohort $g$ in every post-treatment period $t$, and shrinks those effects toward each other with a **fusion penalty**. Instead of penalizing each coefficient on its own, a fusion penalty acts on differences between selected pairs of treatment effects. Pushing a difference toward zero pools the two effects together, allowing the estimator to borrow strength across cells. The choice of which pairs get differenced is the **fusion structure**, and it reflects the kind of similarity you expect across treatment effects.
 
-Since version 1.19.0 `fetwfe()` exposes this choice through a single argument,
-`fusion_structure`, with two options:
+In `fetwfe()`, you pick a fusion structure with the `fusion_structure` argument:
 
 ```{r, eval = FALSE}
 fetwfe(..., fusion_structure = "cohort")       # the default
-fetwfe(..., fusion_structure = "event_study")  # the alternative added for issue #40
+fetwfe(..., fusion_structure = "event_study")  # fuse across cohorts at each event time
 ```
 
-Both penalties are *data-driven*, not hard restrictions. The estimator pools
-toward the chosen structure but is free to deviate from it when the data demand
-it. So choosing a fusion structure does **not** compromise the asymptotic
-validity of the estimator (a lemma in the paper's extensions section shows the
-event-study penalty satisfies the same conditions, with the same singular-value
-constants `sigma_max <= sqrt(6)` and `sigma_min >= 1 / (T * sqrt(2 * T))`, as the
-default; every consistency, restriction-selection, and inference guarantee in the
-paper therefore holds verbatim for it). The cost of guessing "wrong" is
-*finite-sample efficiency* --- noisier estimates --- not bias or invalid
-confidence intervals.
+Both penalties are soft, data-driven shrinkage rules. The estimator pools toward the chosen structure, yet it can depart from that structure whenever the data show real heterogeneity. So your choice of fusion structure does **not** affect the asymptotic validity of the estimator. Lemma F.2 of Faletto (2025) proves that the default penalty matrix has $\sigma_{\max} \le 3$ and $\sigma_{\min} \ge 1 / (T \sqrt{2T})$. Lemma J.1 proves the tighter upper bound $\sigma_{\max} \le \sqrt{6} \le 3$ with the same lower bound for the event-study penalty. Both penalties therefore satisfy Assumption (D) with the shared constants $c_1 = 1 / (T \sqrt{2T})$ and $c_2 = 3$, and every consistency, restriction-selection, and inference result in Faletto (2025) holds for both. Picking the less well-matched structure can hurt finite-sample efficiency by making estimates noisier, while leaving consistency and confidence interval coverage intact.
 
 ## `fusion_structure = "cohort"` (the default)
 
-The default penalty fuses **adjacent cohorts at the same calendar time** and
-**adjacent time periods within the same cohort**. It pools toward the assumption
-that treatment effects vary *smoothly* across neighboring cohorts and smoothly
-over calendar time within a cohort. This is a sensible, agnostic default: it does
-not privilege any single summary of the effects.
+The default penalty fuses two kinds of differences. First, it fuses each cohort's initial (event-time 0) treatment effect to the preceding cohort's initial effect, penalizing $|\tau_{g_k, g_k} - \tau_{g_{k-1}, g_{k-1}}|^q$ for $k = 2, \ldots, G$. Second, it fuses adjacent post-treatment periods within each cohort, penalizing $|\tau_{g_k, t} - \tau_{g_k, t-1}|^q$ for $t \ge g_k + 1$. (It does **not** fuse adjacent cohorts at the same calendar period.) This is an agnostic default that smooths initial effects across neighboring cohorts and smooths post-treatment paths within each cohort, without privileging an event-time summary.
 
 ## `fusion_structure = "event_study"`
 
-The event-study penalty instead fuses, for each *event time*
-`e = 0, 1, 2, ...` (time since treatment), the effect `tau_{r, r + e}` across all
-cohorts `r`. It pools toward the assumption that treatment effects depend only on
-**time since treatment**, not on the calendar period or the cohort --- the
-identifying restriction behind the standard event-study aggregation used
-throughout applied difference-in-differences (e.g.,
-`did::aggte(type = "dynamic")`). When the data really are driven by event time
-(gradual onset, a dose-response that accumulates with exposure), this pools
-strength across cohorts at each event time and estimates the dynamic path more
-efficiently.
+The event-study penalty fuses effects at the same **event time** $e = t - g \in \{0, 1, 2, \ldots\}$ (time since treatment) across cohorts. For each later cohort $g_k$ ($k \ge 2$) and each event time $e = 0, \ldots, T - g_k$, it penalizes the difference $|\tau_{g_k, g_k + e} - \tau_{g_{k-1}, g_{k-1} + e}|^q$ against the preceding cohort. Along the earliest cohort $g_1$, it includes a within-cohort spine (penalizing $\tau_{g_1, g_1}$ and its adjacent-period differences) so the transformation matrix is invertible.
 
-# Two meanings of "event study" --- read this first
+This penalty pools toward the restriction that treatment effects depend only on time since treatment, matching the standard dynamic aggregation used across applied difference-in-differences (for example, `did::aggte(type = "dynamic")`). When treatment effects are driven mainly by exposure length, such as a gradual onset or a dose response that builds over time, pooling across cohorts at each event time lets you estimate the dynamic path more efficiently.
 
-The word "event study" appears in `fetwfe` in **two distinct, independent
-places**, and conflating them is the most common source of confusion:
+# Two meanings of "event study"
 
-- **`fusion_structure = "event_study"`** is an *estimation-time penalty*. It
-  changes the **fit** --- the coefficients you get out of `fetwfe()`.
-- **`family = "event_study"`** in `eventStudy()` and
-  `simultaneousCIs(fit, family = "event_study")` is a *reporting-time
-  aggregation*. It changes how an already-fitted set of effects is
-  **summarized** (one number per event time), and does nothing to the fit.
+The phrase "event study" shows up in `fetwfe` in two distinct places, and mixing them up is easy to do:
 
-These two choices are **orthogonal**: you can report an event-study aggregation
-of a *cohort*-penalized fit, or a cohort aggregation of an *event-study*-penalized
-fit. Every combination is valid:
+- **`fusion_structure = "event_study"`** is a penalty applied during estimation. It changes the **fit**—the coefficient estimates `fetwfe()` returns.
+- **`eventStudy(fit)`** and **`simultaneousCIs(fit, family = "event_study")`** are reporting summaries applied after fitting. `eventStudy(fit)` aggregates an existing fit to one effect per event time (it takes no `family` argument), and `simultaneousCIs(fit, family = "event_study")` builds simultaneous confidence bands for those same event-time effects. Neither alters the underlying fit.
+
+These two choices are independent. You can compute an event-time summary of a fit from the default cohort penalty, or a cohort summary of a fit from the event-study penalty:
 
 ```{r, eval = FALSE}
 # event-time SUMMARY of a default (cohort-penalized) fit:
@@ -97,24 +61,13 @@ eventStudy(fetwfe(..., fusion_structure = "cohort"))
 simultaneousCIs(fetwfe(..., fusion_structure = "event_study"), family = "cohort")
 ```
 
-The rest of this vignette uses `eventStudy()` (the reporting aggregation) to
-*display* fits made under both penalties --- a concrete illustration of the
-orthogonality.
+In the demo below, we'll call `eventStudy()` on fits from both penalties to illustrate that separation directly.
 
 # A side-by-side demo
 
-We simulate a panel whose treatment effects are **sparse in the event-study
-basis** --- effects that share the same time since treatment (event time `e`)
-are fused across cohorts, so the true effect depends mostly on `e`. We generate
-this truth natively with `genCoefs(fusion_structure = "event_study")` (the
-simulation-side companion to the estimator argument), then fit the panel with
-both fusion structures and see which recovers the truth better. Because we know
-the data-generating effects exactly, we can measure recovery error directly.
+Let's simulate a panel whose true treatment effects are sparse in the event-study basis. That means effects sharing the same event time $e$ are mostly fused across cohorts. As a result, the true effect depends mainly on time since treatment. We can generate this truth directly with `genCoefs(fusion_structure = "event_study")`, fit the simulated panel with both fusion structures, and compare how well each recovers the true effects.
 
-We use the package's simulation utilities (`genCoefs()` / `simulateData()` /
-`fetwfeWithSimulatedData()`; see the *Simulation* vignette for a full tour). The
-treatment-effect coefficients occupy a known block of the coefficient vector;
-`fetwfe()` reports their positions in its `treat_inds` slot (see `?fetwfe`):
+We'll use the package's simulation tools (`genCoefs()`, `simulateData()`, and `fetwfeWithSimulatedData()`). See `vignette("simulation_vignette", package = "fetwfe")` for a full walkthrough. The treatment effects occupy a known block of the coefficient vector, and `fetwfe()` returns their indices in `treat_inds` (see `?fetwfe`).
 
 <!-- A block in tests/testthat/test-gencoefs-fusion-structure-237.R fits this demo's draw. -->
 
@@ -152,7 +105,7 @@ true_te <- coefs$beta[treat_inds]
 sim <- simulateData(coefs, N = N, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 23)
 ```
 
-Now fit the same simulated panel under each fusion structure:
+Now let's fit the same simulated panel under each fusion structure:
 
 ```{r, message = FALSE, warning = FALSE}
 fit_cohort <- fetwfeWithSimulatedData(sim)
@@ -166,9 +119,7 @@ fit_event <- fetwfeWithSimulatedData(
 stopifnot(identical(treat_inds, fit_cohort$treat_inds))
 ```
 
-How well does each fit recover the true per-cell effects? Compare the estimated
-treatment-effect coefficients to the known truth (mean squared error over all
-`r length(true_te)` cells):
+How well does each fit recover the true effects across all `r length(true_te)` cells? Let's compute the mean squared error against the known truth:
 
 ```{r}
 mse <- function(fit) mean((fit$beta_hat[treat_inds] - true_te)^2)
@@ -180,15 +131,9 @@ round(errs, 3)
 pct <- round(100 * (1 - errs[["event_study"]] / errs[["cohort"]]))
 ```
 
-On this panel the event-study penalty cuts the per-cell recovery error by about
-`r pct`%. The advantage is exactly what we should expect: the truth *is* an
-event-study structure, so pooling effects across cohorts at each event time pools
-the right things, while the default penalty spends effort smoothing across
-cohorts and calendar time that the truth does not actually share.
+On this draw, the event-study penalty cuts cell-level recovery error by about `r pct`%. Because the true effects follow an event-study pattern, pooling cohorts at each event time aligns with the truth. The default penalty instead fuses initial effects across cohorts and smooths within each cohort over time. It doesn't pool later event times across cohorts directly.
 
-The same story is visible at the reporting level. Below we aggregate **both**
-fits to one effect per event time with `eventStudy()` (the reporting family ---
-applied here on top of both penalties) and overlay the true profile:
+We can also inspect the reporting-level summary. Below we aggregate both fits to one effect per event time with `eventStudy()` and overlay the true profile:
 
 ```{r, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("dplyr", quietly = TRUE), fig.width = 7, fig.height = 4.5}
 library(ggplot2)
@@ -226,81 +171,35 @@ ggplot(profiles, aes(event_time, estimate, color = structure, fill = structure))
   theme_minimal()
 ```
 
-The event-study-penalized profile tracks the dashed truth more closely; the
-default profile lags, because its calendar-and-cohort smoothing pulls effects
-toward neighbors the truth does not actually share. (The exact magnitude --- and,
-on any single draw, even the direction --- depends on the simulated data: across
-event-study-sparse draws at this configuration the event-study penalty wins on
-roughly four out of five seeds, and it is the per-cell coefficient recovery
-above, not the aggregated profile, that captures that most reliably. The seed
-shown here is a median draw for that cut in per-cell recovery error; the gap
-between the two profiles is wider here than on most draws.)
+The profile from the event-study fit tracks the dashed truth more closely. The default fit lags behind because its within-cohort smoothing pulls later effects toward earlier periods within the same cohort instead of pooling across cohorts at the same event time.
+
+(Keep in mind that on any single simulated draw, the size and occasionally even the direction of this gap can vary. Across draws from this event-study-sparse DGP, the event-study penalty beats the default on roughly four out of five seeds, and the cell-level MSE above captures that advantage more reliably than the aggregated profile. Seed 23 is a median draw for that reduction in cell-level MSE, though the visual gap between the two curves is wider here than on most draws.)
 
 # When to prefer each
 
-- **Prefer `fusion_structure = "event_study"`** when you believe treatment
-  effects are driven mainly by **time since treatment** --- a gradual onset, a
-  build-up or decay of the effect over exposure --- and you want to pool strength
-  across cohorts at each event time. This matches the default null of the applied
-  event-study literature, so the estimator's "shrink toward an event-study
-  structure" behavior is a familiar story to report.
+- **Prefer `fusion_structure = "event_study"`** when you expect treatment effects to depend mainly on **time since treatment** (such as a gradual onset, or an effect that builds up or decays with exposure) and you want to pool strength across cohorts at each event time. This matches the standard event-study assumption in applied DiD. Shrinking toward an event-study pattern is easy to explain to your audience.
+- **Prefer `fusion_structure = "cohort"` (the default)** when treatment effects may differ across cohorts and evolve smoothly over time within each cohort. It fuses initial effects across neighboring cohorts and fuses adjacent post-treatment periods within each cohort, making it a safe agnostic starting point when you don't have a strong prior that event time drives everything.
 
-- **Prefer `fusion_structure = "cohort"` (the default)** when treatment effects
-  plausibly **differ by cohort** --- cohort-specific responsiveness, or
-  calendar-time shocks that hit all cohorts in a given year --- and you want
-  smoothness across neighboring cohorts and within-cohort time without
-  privileging an event-time summary. It is the right agnostic choice when you do
-  not have a strong prior that event time is the only thing that matters.
-
-Either way, the penalty is data-driven and the paper's guarantees hold for both,
-so the decision affects efficiency, not validity. If you are unsure, the default
-is a safe starting point; switch to `"event_study"` when the dynamic, time-since-
-treatment path is the object of interest and you expect it to be shared across
-cohorts.
+Both penalties are data-driven and have the same asymptotic guarantees from Faletto (2025). This choice is about finite-sample efficiency. If you aren't sure, start with the default. Switch to `"event_study"` when the dynamic path over time since treatment is your main focus and you expect cohorts to share it.
 
 # Supplying your own fusion matrix `D_N` (advanced)
 
-The two built-in structures are special cases of a more general mechanism: under
-the hood, `fetwfe()` applies a **forward-differences matrix** `D_N` to the
-treatment-effect block, penalizes the differenced coordinates, and maps back via
-`solve(D_N)`. The `fusion_matrix` argument lets you supply your own
-`num_treats x num_treats` `D_N` directly --- encoding an arbitrary
-identifying-restriction structure (for example, "fuse cohorts that share an
-industry") that neither built-in expresses. When supplied, `fusion_matrix`
-**overrides** `fusion_structure` for the treatment-effect block (the fixed-effect
-blocks are unchanged).
+Both built-in options are special cases of a more general setup. Under the hood, `fetwfe()` applies a **forward-differences matrix** `D_N` to the treatment-effect block, penalizes the transformed coordinates, and maps the estimates back with `solve(D_N)`. You can pass your own `num_treats x num_treats` matrix via `fusion_matrix` to encode a custom restriction structure—for example, fusing cohorts that share an industry. When supplied, `fusion_matrix` overrides `fusion_structure` for the base treatment-effect block and, when `d > 0`, for all `d` covariate-by-treatment interaction blocks as well (the fixed-effect blocks are unchanged).
 
 ## The row/column ordering
 
-`D_N` is indexed by position, so its rows and columns must follow the same
-**cohort-major `(g, t)` order** the estimator uses for the treatment effects.
-Row/column `i` corresponds to base treatment effect `i`:
+Because `D_N` is indexed by position, its rows and columns must match the **cohort-major `(g, t)` order** that `fetwfe()` uses for treatment effects. Row and column `i` correspond to base treatment effect `i`:
 
-- The cohorts come in adoption order, and each cohort's effects come in
-  event-time order (`tau_{g, 0}, tau_{g, 1}, ...`).
-- A cohort first treated at position `k` among the `T` sorted periods has
-  `T - k + 1` effects, and `num_treats` is their total over the treated
-  cohorts. The periods and cohorts are those of the panel `fetwfe()` fits (see
-  the `treatment` and `allow_no_never_treated` entries of `?fetwfe`). The
-  simulator codes time `1, ..., T`, so on this panel the count is `sum(n_k)`,
-  with the `n_k` computed above. When the cohorts adopt in consecutive periods
-  `2, ..., G + 1`, the total is `T * G - G * (G + 1) / 2`.
-- Cohort `g` occupies rows `first_inds[g]:(first_inds[g + 1] - 1)` (the last
-  cohort runs through `num_treats`), where
-  `first_inds <- cumsum(c(1, head(n_k, -1)))`.
-- `fit$treat_inds` reports the positions of these effects in a fitted object's
-  `beta_hat`, so `length(fit$treat_inds)` is `num_treats`.
+- Cohorts appear in adoption order, and each cohort's effects run in post-treatment period order ($\tau_{g, g}, \tau_{g, g + 1}, \ldots$, corresponding to event times $e = 0, 1, \ldots$).
+- A cohort first treated at position `k` among the `T` sorted periods has `T - k + 1` effects, and `num_treats` is their sum across treated cohorts. The periods and cohorts are those in the panel `fetwfe()` actually fits (see the `treatment` and `allow_no_never_treated` arguments in `?fetwfe`). Because the simulator codes time as `1, ..., T`, the total here is `sum(n_k)` using the `n_k` computed above. When cohorts adopt in consecutive periods `2, ..., G + 1`, this equals `T * G - G * (G + 1) / 2`.
+- Cohort `g` occupies rows `first_inds[g]:(first_inds[g + 1] - 1)` (with the last cohort running through `num_treats`), where `first_inds <- cumsum(c(1, head(n_k, -1)))`.
+- `fit$treat_inds` gives the positions of these effects inside `beta_hat`. Its length, `length(fit$treat_inds)`, equals `num_treats`.
 
-Interpreting `D_N` as forward differences: `theta = D_N %*% beta` is the
-penalized (sparse) parameterization and `beta = solve(D_N) %*% theta` recovers
-the original-scale effects. You supply `D_N`; the code uses `solve(D_N)`.
+In forward-difference form, `theta = D_N %*% beta` is the penalized (sparse) vector and `beta = solve(D_N) %*% theta` maps back to the original scale. You pass `D_N`, and `fetwfe()` computes `solve(D_N)` internally.
 
 ## Worked example
 
-We build `first_inds` from the per-cohort effect counts `n_k` (already computed
-above) so the matrix's cohort-major layout is explicit, then supply a custom
-`D_N` and refit. (This reuses the `sim` panel from
-the side-by-side demo above.)
+Let's reuse the `sim` panel and `n_k` vector from the demo above, build `first_inds` explicitly, and pass a custom `D_N` to `fetwfeWithSimulatedData()`:
 
 ```{r, message = FALSE, warning = FALSE}
 # first_inds in the same cohort-major order the matrix must follow: cohort 1
@@ -334,30 +233,13 @@ fit_custom <- fetwfeWithSimulatedData(
 fit_custom$att_hat
 ```
 
-A genuinely bespoke `D_N` --- one that fuses your own set of effects (for example,
-the event-study structure, or "fuse cohorts that share an industry") --- is built
-the same way: choose which differences to penalize, assemble the corresponding
-forward-differences matrix in this cohort-major order, and pass it as
-`fusion_matrix`.
+You can build any custom `D_N` the same way. Decide which differences you want to penalize, assemble the forward-differences matrix in cohort-major order, and pass it as `fusion_matrix`.
 
 ## Staying inside the theoretical guarantees
 
-Under the paper's fixed-dimension scoping, the inferential guarantees (valid
-standard errors and confidence intervals) hold for **any** finite, invertible
-`D_N`: the theory depends on `D_N` only through its invertibility and the size of
-its singular values (Assumption (D) of Faletto 2025), and a fixed invertible
-matrix automatically has its singular values in a fixed positive range. Swapping
-one valid `D_N` for another changes only constant factors, not the guarantees
-themselves --- so you do not need to engineer your `D_N` to hit particular
-singular-value targets. Finite and invertible is enough.
+Under the fixed-dimension asymptotics of Faletto (2025), valid standard errors and confidence intervals hold for **any** finite, invertible `D_N`. By Assumption (D) of Faletto (2025), the theory depends on `D_N` only through invertibility and the bounds on its singular values, and any fixed invertible matrix has singular values in a fixed positive range. Swapping one valid `D_N` for another changes only constant factors in the proofs. You don't need to tune `D_N` to hit particular singular-value targets—finite and invertible is enough.
 
-`fetwfe()` enforces exactly that, and nothing stricter. It **stops** when
-`fusion_matrix` is not a finite, invertible numeric matrix of the exact
-`num_treats x num_treats` dimension --- a malformed restriction matrix is a usage
-error, not a modeling choice. As a numerical courtesy it also emits a `warning()`
-(not an error) when the supplied `D_N` is *near-singular*: still invertible, so
-estimation proceeds, but its inverse may be numerically unreliable, which usually
-means a better-conditioned `D_N` would serve you better.
+`fetwfe()` enforces only that requirement. It stops with an error if `fusion_matrix` isn't a finite, invertible numeric matrix of dimension `num_treats x num_treats`. If `D_N` is invertible but near-singular, `fetwfe()` emits a `warning()` and proceeds with estimation. A near-singular matrix can make `solve(D_N)` numerically unstable, so that warning is a signal to pick a better-conditioned `D_N` if you can.
 
 ```{r, warning = TRUE}
 # A near-singular (but invertible) D_N: estimation proceeds, with a heads-up.
