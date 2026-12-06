@@ -70,11 +70,11 @@ Assumption $(\Psi\text{-IF})$ requires the cohort weight estimator $\widehat{\bo
 * **Any GLM** fit by maximum likelihood on $W \mid \boldsymbol{X}$.
 * **Kernel or series regression** of $\mathbf{1}\{W = g\}$ on $\boldsymbol{X}$.
 
-When $(\Psi\text{-IF})$ holds, Theorem 6.4(c$'$) gives asymptotic Gaussianity with the tight variance $V_1 + V_2$. The condition fails for **Robins-Rotnitzky-style augmented doubly-robust estimators**, which inject outcome residuals into the propensity weights. The package doesn't ship an estimator of that kind, but if you ever plug in custom propensity weights that violate $(\Psi\text{-IF})$, you can opt into the conservative bound described next.
+When $(\Psi\text{-IF})$ holds, Theorem 6.4(c$'$) gives asymptotic Gaussianity with the tight variance $V_1 + V_2$. The condition fails for **Robins-Rotnitzky-style augmented doubly-robust estimators**, which inject outcome residuals into the propensity weights. The package doesn't ship an estimator of that kind and doesn't yet accept user-supplied propensity weights.
 
 ## The conservative fallback (`se_type = "conservative"`)
 
-When a cohort weight estimator violates $(\Psi\text{-IF})$, Theorem 6.4(c$'$) doesn't apply. You can still get a valid interval by passing `se_type = "conservative"`, which switches `att_se` to the Cauchy-Schwarz upper bound from Theorem 6.4(c):
+When a cohort weight estimator violates $(\Psi\text{-IF})$, Theorem 6.4(c$'$) doesn't apply. You can instead pass `se_type = "conservative"`, which switches `att_se` to the Cauchy-Schwarz upper bound from Theorem 6.4(c):
 
 $$
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})
@@ -82,7 +82,7 @@ $$
 \sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_2 + 2\sqrt{\widehat{\text{Var}}_1\,\widehat{\text{Var}}_2}}.
 $$
 
-Because the package's default cohort sample proportion weights $\widehat{\pi}_g = N_g / N$ already satisfy $(\Psi\text{-IF})$, you don't need `se_type = "conservative"` under normal use. It's there as an opt-in fallback if you supply custom propensity weights or want to compare against the conservative Cauchy-Schwarz bound directly (see `?fetwfe`).
+Because the package's default cohort sample proportion weights $\widehat{\pi}_g = N_g / N$ already satisfy $(\Psi\text{-IF})$, you don't need `se_type = "conservative"` under normal use. It's there as an opt-in fallback if you want to compare against the conservative Cauchy-Schwarz bound directly (see `?fetwfe`).
 
 # The two variance components
 
@@ -98,7 +98,7 @@ $$
 \frac{\sigma_\varepsilon^2}{NT}\;\psi_{\text{att}}^\top \widehat G^{-1} \psi_{\text{att}},
 $$
 
-where $\widehat G^{-1}$ is the Gram inverse on the selected support $\widehat{S}$ (defined in the cluster-robust formula section below) and $\psi_{\text{att}}$ encodes the cohort-weighted ATT contrast. The per-cohort standard errors in `catt_ses` have the same form, with a cohort selector $\psi_g$ in place of $\psi_{\text{att}}$.
+where $\widehat G = \frac{1}{NT} X_{\widehat{S}}^\top X_{\widehat{S}}$ is the scaled Gram matrix on the selected support $\widehat{S}$ and $\psi_{\text{att}}$ encodes the cohort-weighted ATT contrast. The per-cohort standard errors in `catt_ses` have the same form, with a cohort selector $\psi_g$ in place of $\psi_{\text{att}}$.
 
 The package stores $\widehat{\text{Var}}_1$ as `result$internal$variance_components$att_var_1`, and its unit-scaled counterpart ($V_1 / T$ in the paper's $\sqrt{NT}$-scaled notation) as `result$internal$variance_components$V_1`, where `V_1 = N * att_var_1`.
 
@@ -108,13 +108,7 @@ The propensity score piece captures the variability from estimating the cohort m
 
 ## Combined variance: `tilde_v_N` and the paper's catalog
 
-The unit-scaled total variance is
-
-$$
-\tilde{v}_N \;=\; N \cdot \widehat{\text{Var}}(\hat{T}_N) \;=\; V_1 + V_2,
-$$
-
-stored as `result$internal$variance_components$tilde_v_N`, where $V_1$ and $V_2$ here refer to the unit-scaled package slots above. The $\sqrt{NT}$-scaled paper quantity `hat_v_N = T * tilde_v_N` is stored alongside it.
+The unit-scaled total variance $\tilde{v}_N = N \cdot \widehat{\text{Var}}(\hat{T}_N)$ is stored as `result$internal$variance_components$tilde_v_N`. Using the unit-scaled package slots `V_1` and `V_2`, `tilde_v_N` equals `V_1 + V_2` under `se_type = "default"` and `se_type = "cluster"`, and equals `V_1 + V_2 + 2 * sqrt(V_1 * V_2)` under `se_type = "conservative"`. The $NT$-scaled paper quantity `hat_v_N = T * tilde_v_N` is stored alongside it.
 
 Faletto (2025) catalogs six variance estimators. The package exposes the four that apply to the ATT (the other two apply to the conditional ATT, $\text{CATT}(x)$):
 
@@ -158,11 +152,11 @@ res_default <- fetwfe(
 
 # Experimental cluster-robust standard errors (`se_type = "cluster"`)
 
-The default standard errors rely on the model-based covariance structure of Assumption F1 in Faletto (2025)—i.i.d. units, idiosyncratic noise, and a unit random effect. In applied DiD work, you might reasonably worry that F1 doesn't hold:
+The default standard errors rely on the model-based error structure of Assumption F1 (homoskedastic idiosyncratic noise and a unit random effect) and the i.i.d.-units condition of Assumption F2 in Faletto (2025). In applied DiD work, you might reasonably worry that those assumptions don't hold:
 
 * **Within-unit serial correlation beyond the random effect.** The unit random effect $c_i$ absorbs only a single time-constant shift per unit and doesn't model serial correlation in the idiosyncratic shocks. Bertrand, Duflo, and Mullainathan (2004) showed that ignoring within-unit serial correlation can severely understate DiD standard errors.
 * **Heteroskedasticity across units.** Assumption F1 imposes a single $\sigma_\varepsilon^2$ across all units.
-* **Higher-level clustering.** Assumption F1 treats units as i.i.d. If observations within a state-year or industry-year share unobserved shocks, the unit-level F1 variance can be too small.
+* **Higher-level clustering.** Assumption F2 treats units as i.i.d. If observations within a state-year or industry-year share unobserved shocks, a unit-level variance can be too small.
 
 All four estimators accept an experimental `se_type = "cluster"` option:
 
@@ -236,7 +230,7 @@ print(res_cluster)
 
 The CATT standard errors and confidence intervals in `catt_df` come from the same cluster-robust sandwich, and the CATT p-values update along with them.
 
-# Choosing the bridge penalty `lambda`
+# Choosing the bridge penalty parameter `lambda`
 
 By default, `fetwfe()` and `betwfe()` choose the bridge penalty `lambda` using 10-fold cross-validation via `grpreg::cv.grpreg`, matching the simulations and data applications in Faletto (2025). You can also opt into BIC selection over the same `grpreg` grid by passing `lambda_selection = "bic"`.
 

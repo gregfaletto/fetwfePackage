@@ -23,7 +23,7 @@ knitr::opts_chunk$set(
 library(fetwfe)
 ```
 
-This vignette covers the **family-wise inference** tools in `fetwfe`. First we'll look at `simultaneousCIs()`, which builds confidence bands that hold jointly across a family of effects for `fetwfe()`, `betwfe()`, `etwfe()`, and `twfeCovs()`. Then we'll explain how `fetwfe()` and `betwfe()` use **selection consistency** so the `selected` flag acts as an implicit zero-effect test.
+This vignette covers the **family-wise inference** tools in `fetwfe`: joint confidence bands via `simultaneousCIs()` (for `fetwfe()`, `betwfe()`, `etwfe()`, and `twfeCovs()`) and the implicit zero-effect test built into the `selected` flag for `fetwfe()` and `betwfe()`.
 
 For how standard errors are computed, see the companion vignette `vignette("inference_vignette", package = "fetwfe")`. We'll reuse that vignette's small simulated panel here:
 
@@ -63,14 +63,14 @@ sci <- simultaneousCIs(res_default, family = "event_study", alpha = 0.05)
 print(sci)
 ```
 
-The returned `simultaneous_cis` S3 object has four main slots:
+The returned `simultaneous_cis` S3 object has four main slots (along with per-effect standard errors in `$se`):
 
-* `$ci`: the data frame of estimates, standard errors, and simultaneous bounds.
+* `$ci`: the data frame of estimates, simultaneous bounds, and pointwise bounds.
 * `$critical_value`: the simultaneous critical value $c_{1-\alpha}$.
 * `$pointwise_critical_value`: the pointwise $z_{1-\alpha/2}$, for comparison.
 * `$bonferroni_critical_value`: the Bonferroni upper bound $z_{1-\alpha/(2K)}$.
 
-In DiD applications, event-study estimates are usually positively correlated because they share the regression coefficient variance piece. So the analytic simultaneous critical value typically lies between the pointwise and Bonferroni values, giving narrower intervals than Bonferroni while maintaining family-wise coverage.
+In DiD applications, event-study estimates are usually positively correlated because they share the regression coefficient variance piece. So the analytic simultaneous critical value lies between the pointwise and Bonferroni values, giving narrower intervals than Bonferroni while maintaining family-wise coverage.
 
 You can pick from four effect families:
 
@@ -150,7 +150,7 @@ By default, `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` return simultane
 * `ci_type = "simultaneous"` (the default) sets `catt_df$ci_low` and `catt_df$ci_high` to the simultaneous bounds over the cohort family, and sets `eventStudy()`'s `ci_low` and `ci_high` to the simultaneous bounds over the event-study family. These are the same bounds returned by `simultaneousCIs(fit, family = "cohort")` and `simultaneousCIs(fit, family = "event_study")`. `print()` and `summary()` label them `[simultaneous 95% CI]`, `broom::tidy()` passes them straight through on the fit, `eventStudy()`, and `cohortStudy()`, and `plot()` draws the simultaneous error bars under its standard title.
 * `ci_type = "pointwise"` returns standard pointwise Wald intervals (`estimate ± qnorm(1 - alpha/2) * se`) everywhere.
 
-Both the interval bounds and the per-cohort `p_value` column follow `ci_type`. Under `"simultaneous"`, `p_value` is the single-step max-T multiplicity-adjusted p-value matching the band, which is the dual of the simultaneous CI up to numerical integration error (see `?simultaneousCIs`). Under `"pointwise"`, it's the ordinary Wald p-value. The standard errors (`se`), selection flags (`selected`, on `fetwfe()` and `betwfe()` fits), and the overall ATT interval and p-value don't change between the two settings, because the overall ATT is a single scalar (`K = 1`) with no multiplicity adjustment. For the bounds, the only change is swapping `qnorm(1 - alpha/2)` for the joint critical value $c_{1-\alpha}$.
+Both the interval bounds and the per-cohort `p_value` column follow `ci_type`. Under `"simultaneous"`, `p_value` is the single-step multiplicity-adjusted p-value matching the band, which is the dual of the simultaneous CI up to numerical integration error (see `?simultaneousCIs`). Under `"pointwise"`, it's the ordinary Wald p-value. The standard errors (`se`) and selection flags (`selected`, on `fetwfe()` and `betwfe()` fits) don't depend on `ci_type`. Neither do the overall ATT interval and p-value, because the overall ATT is a single scalar (`K = 1`) with no multiplicity adjustment. For the bounds, the only change is swapping `qnorm(1 - alpha/2)` for the joint critical value $c_{1-\alpha}$.
 
 ```{r}
 fit_sim <- fetwfeWithSimulatedData(sim_data) # ci_type = "simultaneous" (default)
@@ -182,7 +182,7 @@ For an unregularized estimator like OLS or plain `etwfe()`, the estimate $\hat\b
 
 Selection consistency changes that. Under Theorem 6.2, $\hat\beta_j = 0$ exactly with probability tending to $1$ when the true effect is zero, and $\hat\beta_j \neq 0$ with probability tending to $1$ when the true effect is nonzero. So seeing $\hat\beta_j = 0$ is informative. If $\tau_{\text{ATT}}(g,t) = 0$, then $\lim_{N\to\infty} P(\hat\tau_{\text{ATT}}(g,t) = 0) = 1$, which Faletto (2025) calls "stronger than convergence in probability to $0$."
 
-It helps to be clear about which part of the theory does which job. A conventional Wald statistic **can't** test the zero null here. When the true effect is zero, the statistic isn't asymptotically normal (it converges in probability to $0$ even after scaling by $\sqrt{N}$). There's no valid Wald test of $H_0: \tau = 0$, and you use selection consistency and the `selected` flag instead. The other half of the theory handles the effects the estimator retains. When an effect is truly nonzero, FETWFE is $\sqrt{N}$-consistent and asymptotically Gaussian on the selected support (the oracle property of Theorem 6.3), giving the Wald confidence intervals and p-values of Theorem 6.4 documented in `vignette("inference_vignette", package = "fetwfe")`. So `selected = TRUE` cohorts get the usual valid CIs and finite p-values, while `selected = FALSE` cohorts carry the stronger selection-based zero-effect conclusion.
+It helps to be clear about which part of the theory does which job. A conventional Wald statistic **can't** test the zero null here. When the true effect is zero, the statistic isn't asymptotically normal (it converges in probability to $0$ even after scaling by $\sqrt{N}$). There's no valid Wald test of $H_0: \tau = 0$, and you use selection consistency and the `selected` flag instead. The other half of the theory handles the effects the estimator retains. When an effect is truly nonzero, FETWFE is $\sqrt{N}$-consistent and asymptotically Gaussian on the selected support (the oracle property of Theorem 6.3), giving the Wald confidence intervals and p-values of Theorem 6.4 documented in `vignette("inference_vignette", package = "fetwfe")`. So on a fit with standard errors, `selected = TRUE` cohorts get the usual valid CIs and finite p-values, while `selected = FALSE` cohorts carry the stronger selection-based zero-effect conclusion.
 
 ## The `q < 1` caveat
 
@@ -212,6 +212,8 @@ The true effects are $(-1.6, 0, 1.333)$, meaning cohort 3's true effect is zero.
 Right now, `fetwfe` estimates only post-treatment effects (event times $e \geq 0$). So this example is specifically a **post-treatment** zero-effect test surfaced through `catt_df`. The same selection consistency logic would extend to two further tests if the corresponding specifications were added later: selecting out pre-treatment placebo coefficients would give a **parallel trends test**, and selecting out parameters for heterogeneous trends would give a **homogeneous trends test**. The package doesn't estimate those terms today, and this vignette makes no claim to run either test. They're noted only as natural extensions of the same `selected` reasoning.
 
 # References
+
+Callaway, B., and Sant'Anna, P. H. C. (2021). "Difference-in-Differences with Multiple Time Periods." *Journal of Econometrics* 225(2), 200--230.
 
 Chernozhukov, V., Chetverikov, D., and Kato, K. (2013). "Gaussian Approximations and Multiplier Bootstrap for Maxima of Sums of High-Dimensional Random Vectors." *The Annals of Statistics* 41(6), 2786--2819.
 
