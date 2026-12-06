@@ -114,6 +114,11 @@ test_that("q <= 0 and non-finite q are rejected cleanly without the q > 1 parent
 			)
 		}
 	}
+
+	old_opts <- options(OutDec = ",")
+	on.exit(options(old_opts), add = TRUE)
+	err <- expect_error(.q606_call_door("fetwfe", q = -0.5))
+	expect_match(conditionMessage(err), "got -0.5", fixed = TRUE)
 })
 
 test_that("wrong-type and wrong-length q are rejected with type/length message (#606)", {

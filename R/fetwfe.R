@@ -638,11 +638,6 @@ fetwfe <- function(
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
-#' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
-#' fusion regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
-#' possible to get standard errors and confidence intervals. Must be in `(0, 1]`
-#' (Faletto 2025 defines `q` in `(0, 2]`, but `q > 1` is not currently
-#' supported). Default is 0.5.
 #' @param verbose Logical; if TRUE, more details on the progress of the function will
 #' be printed as the function executes. Default is FALSE.
 #' @param alpha Numeric; function will calculate (1 - `alpha`) confidence intervals
