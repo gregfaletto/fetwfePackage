@@ -150,8 +150,7 @@ number of \code{lambda} penalty parameters considered. See the description of
 \item{q}{(Optional.) Numeric; determines what \code{L_q} penalty is used for the
 regularization. \code{q} = 1 is the lasso, and for 0 < \code{q} < 1, it is
 possible to get standard errors and confidence intervals. Must be in \verb{(0, 1]}
-(Faletto 2025 defines \code{q} in \verb{(0, 2]}, but \code{q > 1} is not currently
-supported). Default is 0.5.}
+(\code{q > 1} is not currently supported). Default is 0.5.}
 
 \item{verbose}{Logical; if TRUE, more details on the progress of the function will
 be printed as the function executes. Default is FALSE.}
