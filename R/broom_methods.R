@@ -555,8 +555,7 @@ tidy.eventStudy <- function(
 	# `x$<col>` returns NULL on an absent column. Parallels the guard added
 	# to `tidy.cohortStudy()` in PR #150. The CI columns `ci_low` / `ci_high`
 	# ARE required now (#197, Option B): the method passes them through
-	# (reflecting the fit's `ci_type`) rather than recomputing from
-	# `estimate +/- z * se`.
+	# rather than recomputing from `estimate +/- z * se`.
 	required <- c(
 		"event_time",
 		"n_cohorts",
@@ -592,9 +591,8 @@ tidy.eventStudy <- function(
 		stringsAsFactors = FALSE
 	)
 	if (conf.int) {
-		# Pass through the eventStudy object's stored bounds (#197, Option B),
-		# which are simultaneous-or-pointwise per the fit's `ci_type`. This is
-		# a SIMPLIFICATION of the prior `estimate +/- z * se` recompute;
+		# Pass through the eventStudy object's stored bounds (#197, Option B).
+		# This is a SIMPLIFICATION of the prior `estimate +/- z * se` recompute;
 		# `conf.level` no longer governs these columns (see the roxygen note).
 		out$conf.low <- x$ci_low
 		out$conf.high <- x$ci_high

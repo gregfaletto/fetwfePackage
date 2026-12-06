@@ -375,8 +375,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 	.validate_alpha_arg(alpha, "eventStudy")
 	z <- stats::qnorm(1 - alpha / 2)
-	# Resolve the band type (#197): NULL inherits the fit's stored ci_type
-	# (pointwise for pre-1.16.0 objects); an explicit value overrides.
+	# Resolve the band type (#197): NULL inherits the fit's stored ci_type;
+	# an explicit value overrides.
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
 	if (is.null(x$cohort_probs_overall)) {
@@ -594,8 +594,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 	.validate_alpha_arg(alpha, "eventStudy")
 	z <- stats::qnorm(1 - alpha / 2)
-	# Resolve the band type (#197): NULL inherits the fit's stored ci_type
-	# (pointwise for pre-1.16.0 objects); an explicit value overrides.
+	# Resolve the band type (#197): NULL inherits the fit's stored ci_type;
+	# an explicit value overrides.
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
 	if (is.null(x$internal) || is.null(x$internal$theta_hat)) {
@@ -863,7 +863,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'   sibling `_with_bounds()` copy). `se` is always the same pointwise quantity;
 #'   `p_value` defaults to the pointwise Wald p but is overridden when the
 #'   `p_value` argument is supplied --- the `ci_type = "simultaneous"`
-#'   single-step max-T adjusted dual (#200).
+#'   multiplicity-adjusted dual (#200).
 #' @param event_times,n_cohorts,estimates,ses,z See the per-event-time loops.
 #' @param ci_low,ci_high Optional numeric vectors (length `length(estimates)`)
 #'   to use as the CI bounds instead of `estimate +/- z * se`. `NULL` (default)
@@ -993,8 +993,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'   `eventStudy()` loop already computed (used for the `NA`-preservation mask).
 #' @return A list with `ci_low` / `ci_high` / `adjusted_p_values` (length
 #'   `length(estimates)`), or `NULL` to fall back to pointwise. Under
-#'   `ci_type = "simultaneous"` the adjusted p-values are the single-step max-T
-#'   duals of the band (#200).
+#'   `ci_type = "simultaneous"` the adjusted p-values are the
+#'   multiplicity-adjusted duals of the band (#200).
 #' @keywords internal
 #' @noRd
 .event_study_simultaneous_bounds <- function(x, alpha, estimates, ses) {
@@ -1027,7 +1027,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	na_rows <- !is.finite(ses)
 	ci_low[na_rows] <- NA_real_
 	ci_high[na_rows] <- NA_real_
-	# Single-step max-T adjusted p-values (#200) -- the dual of the band.
+	# Multiplicity-adjusted p-values (#200) -- the dual of the band.
 	adjusted_p_values <- band$adjusted_p_values
 	adjusted_p_values[na_rows] <- NA_real_
 	list(
