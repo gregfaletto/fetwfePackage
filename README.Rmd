@@ -26,11 +26,11 @@ options(width = 100)
 [![Lifecycle: stable](https://img.shields.io/badge/lifecycle-stable-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
 <!-- badges: end -->
 
-The `{fetwfe}` package implements *fused extended two-way fixed effects* (FETWFE), a methodology for estimating treatment effects in difference-in-differences with staggered adoptions.
+The `{fetwfe}` package implements **fused extended two-way fixed effects** (FETWFE), a method for estimating treatment effects in difference-in-differences with staggered adoptions.
 
-In staggered-adoption settings — where units become treated at different times — treatment effects typically vary across adoption cohorts and over time since treatment. The conventional two-way fixed effects (TWFE) estimator is biased when effects are heterogeneous like this, because it effectively uses already-treated units as controls for newly-treated ones, contaminating the estimate.
+When units adopt treatment at different times, treatment effects usually vary across adoption cohorts and over time since treatment. The conventional two-way fixed effects (TWFE) estimator is biased under this kind of heterogeneity, because it effectively uses units that were already treated as controls for newly treated ones, contaminating the estimate.
 
-FETWFE instead fits a *fully heterogeneous* model — a separate effect for every cohort and time period — and applies a **fusion penalty** that shrinks together effects which are similar across neighboring cohorts and periods. This pools the cohort-by-time effects in a data-driven way (collapsing them where they genuinely agree, keeping them distinct where they differ) and, unlike ad hoc model selection, comes with **asymptotically valid standard errors and confidence intervals** for the resulting estimates.
+FETWFE starts from a fully heterogeneous model with a separate effect for every cohort and time period, and adds a **fusion penalty** that shrinks together similar effects across neighboring cohorts and periods. That lets the data decide which effects to pool and which to keep separate. And unlike ad hoc model selection, FETWFE still gives you **asymptotically valid standard errors and confidence intervals** for the resulting estimates.
 
 * For a brief introduction to the methodology, as well as background on difference-in-differences with staggered adoptions and motivation for FETWFE, see this [blog post](https://gregoryfaletto.com/2023/12/13/new-paper-fused-extended-two-way-fixed-effects-for-difference-in-differences-with-staggered-adoptions/).
 * For more detailed slides on the methodology (but less detailed than the paper), see [here](https://gregoryfaletto.com/2024/02/11/presentation-on-fused-extended-two-way-fixed-effects/).
@@ -54,7 +54,7 @@ remotes::install_github("gregfaletto/fetwfePackage")
 
 ## A worked example: fit, extract, plot
 
-The primary function is `fetwfe()`. Here it is applied to the `divorce` dataset from the `bacondecomp` package — the unilateral ("no-fault") divorce / female-suicide panel of Stevenson and Wolfers (2006), following the data and specification of the empirical application in Faletto (2025, Sec. 8.2):
+The main function is `fetwfe()`. Let's run it on the `divorce` dataset from the `bacondecomp` package, which tracks unilateral "no-fault" divorce laws and female suicide rates across US states. This follows the empirical application from Stevenson and Wolfers (2006) in Section 8.2 of Faletto (2025):
 
 ```{r fit, message = FALSE, warning = FALSE}
 library(fetwfe)
@@ -79,7 +79,9 @@ res <- fetwfe(
 )
 ```
 
-**1. The overall ATT.** The aggregated effect and its 95% Wald interval:
+(If you run this interactively, you'll see two expected preprocessing warnings. `fetwfe()` drops the 9 states already treated in 1964 and drops `murderrate`, which is missing for NY in 1964.)
+
+First, let's pull out the overall average treatment effect on the treated (ATT) and its 95% Wald confidence interval:
 
 ```{r overall}
 round(c(
@@ -90,15 +92,15 @@ round(c(
 ), 4)
 ```
 
-(`summary(res)` prints the full report — overall ATT, per-cohort and event-study effects, and model details.)
+(Calling `summary(res)` prints the full report, including the overall ATT, per-cohort and event-study effects, and model details.)
 
-**2. The heterogeneity underneath.** The overall ATT is an average; `cohortStudy()` and `eventStudy()` return the effects by *adoption cohort* and by *time since treatment* as tidy data frames — the effects FETWFE kept distinct rather than fusing to zero:
+Since the overall ATT is an average, you'll usually want to see the heterogeneity underneath. `cohortStudy()` and `eventStudy()` return tidy data frames covering every adoption cohort or time since treatment, including cohorts that FETWFE fused to zero (`selected = FALSE`):
 
 ```{r extract}
 cohortStudy(res)
 ```
 
-**3. Plot it.** `plot()` draws the event-study estimates with confidence intervals (or per-cohort average effects with `type = "catt"`):
+You can plot the event-study estimates and their confidence intervals directly with `plot()`, or pass `type = "catt"` for the per-cohort average effects:
 
 ```{r event-study-plot, fig.alt = "Event-study plot: estimated effect of no-fault divorce reform on the elasticity-scaled female suicide rate, by years since adoption, with confidence intervals."}
 plot(res, type = "event_study")
@@ -108,15 +110,15 @@ For the full set of vignettes and function documentation, see the [package websi
 
 ## Penalty and fusion structures
 
-A core differentiator of FETWFE is the *geometry* of its fusion penalty, chosen via the `fusion_structure` argument of `fetwfe()`:
+You can choose the geometry of the fusion penalty through the `fusion_structure` argument of `fetwfe()`:
 
-- **`"cohort"`** (the default) fuses treatment effects within and between cohorts — the two-way fusion structure of Faletto (2025).
-- **`"event_study"`** instead fuses effects at the same time since treatment (event time `e = t - g`) across cohorts — the package realization of the paper's event-study-penalty theory.
+- **`"cohort"`** is the default. It fuses treatment effects within and between cohorts—the two-way fusion structure in Faletto (2025).
+- **`"event_study"`** fuses effects across cohorts at the same time since treatment (event time `e = t - g`), implementing the event-study penalty from the paper.
 
-For full control, the `fusion_matrix` argument accepts any invertible `num_treats x num_treats` differencing matrix `D_N`, encoding an arbitrary fusion structure beyond the two built-ins. The same `fusion_structure` option is available in `genCoefs()` for simulation studies.
+If you want a custom penalty beyond those two options, pass any invertible `num_treats x num_treats` differencing matrix `D_N` to `fusion_matrix`. You can also set `fusion_structure` in `genCoefs()` for simulation studies.
 
-For guidance on which to use, see the vignette *"Choosing a fusion structure: cohort vs. event-study penalties"* — `vignette("fusion_structure_vignette", package = "fetwfe")`.
+For guidance on which option to pick, see `vignette("fusion_structure_vignette", package = "fetwfe")`.
 
 ## References
-- Faletto, G (2025). *Fused Extended Two-Way Fixed Effects for Difference-in-Differences with Staggered Adoptions*. [arXiv preprint arXiv:2312.05985](https://arxiv.org/abs/2312.05985).
+- Faletto, G. (2025). *Fused Extended Two-Way Fixed Effects for Difference-in-Differences with Staggered Adoptions*. [arXiv preprint arXiv:2312.05985](https://arxiv.org/abs/2312.05985).
 - Stevenson, B., & Wolfers, J. (2006). Bargaining in the Shadow of the Law: Divorce Laws and Family Distress. *The Quarterly Journal of Economics*, 121(1), 267-288.
