@@ -76,7 +76,8 @@ reference:
 - title: Methods
   desc: >
     broom (`tidy()`, `glance()`, `augment()`) and `plot()` methods for fitted,
-    summary, and simultaneous-CI objects, plus `print.simultaneous_cis()`.
+    effect-summary, simulation-truth, and simultaneous-CI objects, plus
+    `print.simultaneous_cis()`.
   contents:
   - starts_with("tidy.")
   - starts_with("glance.")

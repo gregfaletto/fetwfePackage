@@ -98,7 +98,7 @@ $$
 \frac{\sigma_\varepsilon^2}{NT}\;\psi_{\text{att}}^\top \widehat G^{-1} \psi_{\text{att}},
 $$
 
-where $\widehat G = \frac{1}{NT} X_{\widehat{S}}^\top X_{\widehat{S}}$ is the scaled Gram matrix on the selected support $\widehat{S}$ and $\psi_{\text{att}}$ encodes the cohort-weighted ATT contrast. The per-cohort standard errors in `catt_ses` have the same form, with a cohort selector $\psi_g$ in place of $\psi_{\text{att}}$.
+where $\widehat G = \frac{1}{NT} X_{\widehat{S}}^\top X_{\widehat{S}}$ is the scaled Gram matrix of the centered design $X_{\widehat{S}}$ (defined in the cluster-robust section below) on the selected support $\widehat{S}$, and $\psi_{\text{att}}$ encodes the cohort-weighted ATT contrast. The per-cohort standard errors in `catt_ses` have the same form, with a cohort selector $\psi_g$ in place of $\psi_{\text{att}}$.
 
 The package stores $\widehat{\text{Var}}_1$ as `result$internal$variance_components$att_var_1`, and its unit-scaled counterpart ($V_1 / T$ in the paper's $\sqrt{NT}$-scaled notation) as `result$internal$variance_components$V_1`, where `V_1 = N * att_var_1`.
 
@@ -108,7 +108,7 @@ The propensity score piece captures the variability from estimating the cohort m
 
 ## Combined variance: `tilde_v_N` and the paper's catalog
 
-The unit-scaled total variance $\tilde{v}_N = N \cdot \widehat{\text{Var}}(\hat{T}_N)$ is stored as `result$internal$variance_components$tilde_v_N`. Using the unit-scaled package slots `V_1` and `V_2`, `tilde_v_N` equals `V_1 + V_2` under `se_type = "default"` and `se_type = "cluster"`, and equals `V_1 + V_2 + 2 * sqrt(V_1 * V_2)` under `se_type = "conservative"`. The $NT$-scaled paper quantity `hat_v_N = T * tilde_v_N` is stored alongside it.
+The unit-scaled total variance $\tilde{v}_N = N \cdot \widehat{\text{Var}}(\hat{T}_N)$ is stored as `result$internal$variance_components$tilde_v_N`. Using the unit-scaled package slots `V_1` and `V_2`, `tilde_v_N` equals `V_1 + V_2` under `se_type = "default"` and `se_type = "cluster"`, and equals `V_1 + V_2 + 2 * sqrt(V_1 * V_2)` under `se_type = "conservative"` (without `indep_counts`; see below). The $NT$-scaled paper quantity `hat_v_N = T * tilde_v_N` is stored alongside it.
 
 Faletto (2025) catalogs six variance estimators. The package exposes the four that apply to the ATT (the other two apply to the conditional ATT, $\text{CATT}(x)$):
 
