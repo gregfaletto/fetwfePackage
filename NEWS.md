@@ -6,8 +6,10 @@
   `q` in `(0, 1]` instead of `(0, 2]`, reject non-finite `q` cleanly, and accept
   integer `q = 1L` without a C-level error (#606). `grpreg::gBridge()`'s
   locally-linear-approximation solver is valid only for concave penalties
-  `0 < q <= 1` and produced invalid or collapsed solutions for `q > 1`; use
-  `add_ridge = TRUE` for ridge regularization.
+  `0 < q <= 1` and could spuriously zero coefficients or collapse to zero when
+  `q > 1` (especially on larger designs or larger `lambda`); standalone `q > 1`
+  ridge fits are not currently supported (`add_ridge = TRUE` adds only a small
+  ridge stabilizer alongside the bridge penalty).
 
 - The minimum supported R version is now 4.4.0, raised from 4.1.0 (#427). The
   previous floor had never been tested. 4.4.0 is the oldest R for which CRAN

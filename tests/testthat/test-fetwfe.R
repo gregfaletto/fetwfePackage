@@ -363,7 +363,7 @@ test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 	)
 	expect_false(result2$internal$calc_ses)
 	expect_true(is.na(result2$att_se))
-	# Issue #84 item 3: q = 1 lasso contract surface — `att_se` is NA AND
+	# q = 1 contract surface: `att_se` is NA AND
 	# every dependent SE / p-value / CI is NA. Tightening the contract here
 	# locks the surface against a future regression that surfaces a stale
 	# bridge-regime SE through any of these slots.
@@ -556,7 +556,7 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 	)
 
 	expect_true(is.na(result$att_se))
-	# Issue #84 item 3: q = 1 lasso contract surface — same tightening as
+	# q = 1 contract surface: same tightening as
 	# the bridge-regime test in test 14 above.
 	expect_true(is.na(result$att_p_value))
 	expect_true(all(is.na(result$catt_ses)))
