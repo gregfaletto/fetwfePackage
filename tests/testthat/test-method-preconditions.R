@@ -2,7 +2,7 @@
 #
 # Two main goals:
 #   (1) #73 regression: eventStudy() returns all-NA SEs when the
-#       fitted object's calc_ses is FALSE (q in {1, 2} for fetwfe/betwfe).
+#       fitted object's calc_ses is FALSE (q = 1 for fetwfe/betwfe).
 #   (2) Cross-class method-entry checks: each .check_for_<method>()
 #       helper accepts well-formed input, returns the expected shape,
 #       and is wired into the corresponding method's entry point.
@@ -44,15 +44,6 @@ test_that("eventStudy(fetwfe(q=1)) returns all-NA SEs and p-values (fixes #73)",
 	expect_true(any(is.finite(es$estimate)))
 })
 
-test_that("eventStudy(fetwfe(q=2)) returns all-NA SEs (ridge, fixes #73)", {
-	fx <- .precond_fixture(q = 2)
-	expect_true(is.na(fx$fetwfe$att_se))
-	expect_false(isTRUE(fx$fetwfe$internal$calc_ses))
-	es <- eventStudy(fx$fetwfe)
-	expect_true(all(is.na(es$se)))
-	expect_true(all(is.na(es$p_value)))
-})
-
 test_that("eventStudy(betwfe(q=1)) returns all-NA SEs (fixes #73 for BETWFE)", {
 	fx <- .precond_fixture(q = 1)
 	expect_true(is.na(fx$betwfe$att_se))
@@ -60,13 +51,6 @@ test_that("eventStudy(betwfe(q=1)) returns all-NA SEs (fixes #73 for BETWFE)", {
 	es <- eventStudy(fx$betwfe)
 	expect_true(all(is.na(es$se)))
 	expect_true(all(is.na(es$p_value)))
-})
-
-test_that("eventStudy(betwfe(q=2)) returns all-NA SEs (ridge, fixes #73)", {
-	fx <- .precond_fixture(q = 2)
-	expect_true(is.na(fx$betwfe$att_se))
-	es <- eventStudy(fx$betwfe)
-	expect_true(all(is.na(es$se)))
 })
 
 test_that("eventStudy still produces finite SEs on the valid paths (regression check)", {

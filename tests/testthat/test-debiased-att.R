@@ -328,8 +328,8 @@ test_that("debiasedATT input guards", {
 	f <- .make_fit("cohort")
 
 	# q >= 1 (no valid SE / calc_ses FALSE)
-	fit_q2 <- fetwfeWithSimulatedData(f$dat, q = 2)
-	expect_error(debiasedATT(fit_q2), "q < 1")
+	fit_q1 <- fetwfeWithSimulatedData(f$dat, q = 1)
+	expect_error(debiasedATT(fit_q1), "q < 1")
 
 	# add_ridge = TRUE (ridge-augmented design) is unsupported
 	fit_ridge <- fetwfeWithSimulatedData(f$dat, q = 0.5, add_ridge = TRUE)

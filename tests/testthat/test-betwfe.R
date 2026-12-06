@@ -361,7 +361,7 @@ test_that("betwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		q = 2, # ridge-like penalty, where SE is not computed
+		q = 1, # lasso penalty, where SE is not computed
 		verbose = FALSE
 	)
 	expect_false(result2$calc_ses)
@@ -534,7 +534,7 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 test_that("Overall ATT standard error is NA for q >= 1", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 404)
 
-	# q >= 1 (ridge-like): standard error is not computed
+	# q = 1 (lasso): standard error is not computed
 	result <- betwfe(
 		pdata = df,
 		time_var = "time",
@@ -542,7 +542,7 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		q = 2,
+		q = 1,
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -1218,8 +1218,8 @@ test_that("betwfe cluster-robust SE exceeds default SE under AR(1) shocks", {
 # ------------------------------------------------------------------------------
 test_that("betwfe q >= 1 returns NA SE under both se_type values", {
 	sim <- make_se_type_panel()
-	res_def <- betwfeWithSimulatedData(sim, q = 1.5, se_type = "default")
-	res_cls <- betwfeWithSimulatedData(sim, q = 1.5, se_type = "cluster")
+	res_def <- betwfeWithSimulatedData(sim, q = 1, se_type = "default")
+	res_cls <- betwfeWithSimulatedData(sim, q = 1, se_type = "cluster")
 	expect_true(is.na(res_def$att_se))
 	expect_true(is.na(res_cls$att_se))
 })

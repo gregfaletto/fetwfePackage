@@ -64,7 +64,7 @@
 #' @param lambda.max (Optional.) Numeric. Used only on the BIC route
 #' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
 #' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
-#' provided, one will be selected automatically. When `q <= 1`, the model
+#' provided, one will be selected automatically. The model
 #' will be sparse, and ideally all of the following are true at once: the
 #' smallest model (the one corresponding to `lambda.max`) selects close to 0
 #' features, the largest model (the one corresponding to `lambda.min`) selects
@@ -85,8 +85,9 @@
 #' `lambda.max` for details. Default is 100.
 #' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
 #' regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
-#' possible to get standard errors and confidence intervals. `q` = 2 is ridge
-#' regression. See Faletto (2025) for details. Default is 0.5.
+#' possible to get standard errors and confidence intervals. Must be in `(0, 1]`
+#' (use `add_ridge = TRUE` for ridge regularization). See Faletto (2025) for
+#' details. Default is 0.5.
 #' @param verbose Logical; if TRUE, more details on the progress of the function will
 #' be printed as the function executes. Default is FALSE.
 #' @param alpha Numeric; function will calculate (1 - `alpha`) confidence intervals
@@ -183,9 +184,7 @@
 #' coefficients (rather than on the fused restrictions used by FETWFE); under
 #' the bridge oracle property of Kock (2013), `att_selected = FALSE` is an
 #' analogous asymptotic statement that the truth is zero under a sparsity
-#' assumption different from the one Theorem 6.2 establishes for FETWFE. For
-#' ridge (`q = 2`) the bridge solver does not zero coefficients, so this will
-#' typically be `TRUE`.}
+#' assumption different from the one Theorem 6.2 establishes for FETWFE.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment
 #' effects for each cohort.} \item{catt_ses}{A vector containing the
 #' (asymptotically exact, non-conservative) standard errors for the estimated
@@ -218,13 +217,13 @@
 #' is a supplied `lambda.max` only on the BIC route. (This is returned to help
 #' with getting a reasonable range of `lambda` values for grid search.)}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the
-#' always-present intercept) at `lambda.max` (for `q <= 1`, the smallest model).
-#' As mentioned above, for `q <= 1` ideally this value is close to 0.}
+#' always-present intercept) at `lambda.max` (the smallest model).
+#' As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{Either the provided `lambda.min` or the one
 #' that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
-#' `lambda.min` (for `q <= 1`, the largest model). As mentioned above, for
-#' `q <= 1` ideally this value is close to `p`.}\item{lambda_star}{The value of `lambda` chosen
+#' `lambda.min` (the largest model). As mentioned above,
+#' ideally this value is close to `p`.}\item{lambda_star}{The value of `lambda` chosen
 #' by the method recorded in `lambda_selection`. If this value is close to
 #' `lambda.min` or `lambda.max`, that could suggest that the range of
 #' `lambda` values should be expanded.}
@@ -522,7 +521,7 @@ betwfe <- function(
 #' @param lambda.max (Optional.) Numeric. Used only on the BIC route
 #' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
 #' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
-#' provided, one will be selected automatically. When `q <= 1`, the model
+#' provided, one will be selected automatically. The model
 #' will be sparse, and ideally all of the following are true at once: the
 #' smallest model (the one corresponding to `lambda.max`) selects close to 0
 #' features, the largest model (the one corresponding to `lambda.min`) selects
@@ -543,8 +542,9 @@ betwfe <- function(
 #' `lambda.max` for details. Default is 100.
 #' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
 #' regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
-#' possible to get standard errors and confidence intervals. `q` = 2 is ridge
-#' regression. See Faletto (2025) for details. Default is 0.5.
+#' possible to get standard errors and confidence intervals. Must be in `(0, 1]`
+#' (use `add_ridge = TRUE` for ridge regularization). See Faletto (2025) for
+#' details. Default is 0.5.
 #' @param verbose Logical; if TRUE, more details on the progress of the function will
 #' be printed as the function executes. Default is FALSE.
 #' @param alpha Numeric; function will calculate (1 - `alpha`) confidence intervals
@@ -604,9 +604,7 @@ betwfe <- function(
 #' coefficients (rather than on the fused restrictions used by FETWFE); under
 #' the bridge oracle property of Kock (2013), `att_selected = FALSE` is an
 #' analogous asymptotic statement that the truth is zero under a sparsity
-#' assumption different from the one Theorem 6.2 establishes for FETWFE. For
-#' ridge (`q = 2`) the bridge solver does not zero coefficients, so this will
-#' typically be `TRUE`.}
+#' assumption different from the one Theorem 6.2 establishes for FETWFE.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment
 #' effects for each cohort.} \item{catt_ses}{A vector containing the
 #' (asymptotically exact, non-conservative) standard errors for the estimated
@@ -639,13 +637,13 @@ betwfe <- function(
 #' is a supplied `lambda.max` only on the BIC route. (This is returned to help
 #' with getting a reasonable range of `lambda` values for grid search.)}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the
-#' always-present intercept) at `lambda.max` (for `q <= 1`, the smallest model).
-#' As mentioned above, for `q <= 1` ideally this value is close to 0.}
+#' always-present intercept) at `lambda.max` (the smallest model).
+#' As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{Either the provided `lambda.min` or the one
 #' that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
-#' `lambda.min` (for `q <= 1`, the largest model). As mentioned above, for
-#' `q <= 1` ideally this value is close to `p`.}\item{lambda_star}{The value of `lambda` chosen
+#' `lambda.min` (the largest model). As mentioned above,
+#' ideally this value is close to `p`.}\item{lambda_star}{The value of `lambda` chosen
 #' by the method recorded in `lambda_selection`. If this value is close to
 #' `lambda.min` or `lambda.max`, that could suggest that the range of
 #' `lambda` values should be expanded.}
@@ -843,9 +841,7 @@ betwfeWithSimulatedData <- function(
 #'   If `NA`, `grpreg` selects it. Default is `NA`.
 #' @param nlambda (Optional) Integer; the number of `lambda` values in the grid.
 #'   Default is 100.
-#' @param q (Optional) Numeric; the power of the Lq penalty for regularization
-#'   (0 < q <= 2). `q=0.5` is default, `q=1` is lasso, `q=2` is ridge.
-#'   Default is 0.5.
+#' @param q Numeric; L_q penalty exponent. See [betwfe()].
 #' @param verbose Logical; if `TRUE`, prints progress messages. Default is `FALSE`.
 #' @param alpha Numeric; significance level for confidence intervals (e.g., 0.05 for
 #'   95% CIs). Default is 0.05.

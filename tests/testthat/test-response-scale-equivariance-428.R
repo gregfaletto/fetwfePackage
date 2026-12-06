@@ -363,27 +363,21 @@ test_that("fetwfe(gls = FALSE) keeps the unstandardized grid: non-regression pin
 	)
 })
 
-# The other two penalty exponents. Standard errors and bounds are `NA` at
+# The q = 1 (lasso) penalty exponent. Standard errors and bounds are `NA` at
 # q >= 1, so neither is compared.
-for (.rse428_q_val in c(1, 2)) {
-	test_that(
-		sprintf("fetwfe(q = %g) is equivariant (#428)", .rse428_q_val),
-		{
-			skip_if_not_installed("lme4")
-			q <- .rse428_q_val
-			at <- .rse428_fits(
-				function(k) .rse428_scaled_fit(fetwfe, k, q = q),
-				.RSE428_SCALES
-			)
-			.rse428_expect_live(at(1))
-			.rse428_expect_equivariant(
-				at,
-				.rse428_fit_quantities(q = q, ses = FALSE, bounds = FALSE),
-				.RSE428_SCALES
-			)
-		}
+test_that("fetwfe(q = 1) is equivariant (#428)", {
+	skip_if_not_installed("lme4")
+	at <- .rse428_fits(
+		function(k) .rse428_scaled_fit(fetwfe, k, q = 1),
+		.RSE428_SCALES
 	)
-}
+	.rse428_expect_live(at(1))
+	.rse428_expect_equivariant(
+		at,
+		.rse428_fit_quantities(q = 1, ses = FALSE, bounds = FALSE),
+		.RSE428_SCALES
+	)
+})
 
 test_that("eventStudy(), cohortStudy() and cohortTimeATTs() are equivariant (#428)", {
 	skip_if_not_installed("lme4")

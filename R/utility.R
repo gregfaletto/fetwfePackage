@@ -2503,6 +2503,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	nlambda,
 	verbose
 ) {
+	q <- as.double(q)
 	if (verbose) {
 		message("Estimating bridge regression...")
 		t0 <- Sys.time()

@@ -44,5 +44,5 @@
       cat(msgs$fetwfe)
     Output
       Invalid inputs:
-        - q must be in (0, 2]; got -1
+        - q must be in (0, 1]; got -1
 

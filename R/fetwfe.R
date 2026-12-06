@@ -103,7 +103,7 @@
 #' @param lambda.max (Optional.) Numeric. Used only on the BIC route
 #' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
 #' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
-#' provided, one will be selected automatically. When `q <= 1`, the model
+#' provided, one will be selected automatically. The model
 #' will be sparse, and ideally all of the following are true at once: the
 #' smallest model (the one corresponding to `lambda.max`) selects close to 0
 #' features, the largest model (the one corresponding to `lambda.min`) selects
@@ -124,8 +124,9 @@
 #' `lambda.max` for details. Default is 100.
 #' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
 #' fusion regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
-#' possible to get standard errors and confidence intervals. `q` = 2 is ridge
-#' regression. See Faletto (2025) for details. Default is 0.5.
+#' possible to get standard errors and confidence intervals. Must be in `(0, 1]`
+#' (use `add_ridge = TRUE` for ridge regularization). See Faletto (2025) for
+#' details. Default is 0.5.
 #' @param verbose Logical; if TRUE, more details on the progress of the function will
 #' be printed as the function executes. Default is FALSE.
 #' @param alpha Numeric; function will calculate (1 - `alpha`) confidence intervals
@@ -265,7 +266,7 @@
 #' \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
 #' \item{att_se}{A standard error for the ATT. Under the default `se_type = "default"`, the SE is the tight Gaussian variance `sqrt(att_var_1 + att_var_2)` (Theorem 6.4(c') under Assumption (Psi-IF)). Assumption (Psi-IF) is satisfied by the package's default cohort sample-proportions estimator `hat_pi_g = N_g / N` (and by multinomial logit, any GLM on `W | X`, and kernel/series regression of `1{W = g}` on `X`), so the default SE is asymptotically exact for the package's default estimator. Under `se_type = "conservative"` (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))` from Theorem 6.4(c). When `indep_counts` is provided, `"conservative"` gives the same `att_se` as `"default"`, and `"cluster"` still uses the cluster-robust sandwich for `att_var_1`. `NA` when standard errors were not computed (`calc_ses` is `FALSE`), for example when `q >= 1` or `gls = FALSE`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
-#' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero. For ridge (`q = 2`) the bridge solver does not zero coefficients, so this will typically be `TRUE`.}
+#' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
 #' \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. `NA` when `calc_ses` is `FALSE`, for example when `q >= 1` or `gls = FALSE`.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating `att_hat`. If `indep_counts` was provided, `cohort_probs` was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in `pdata`.}
@@ -276,9 +277,9 @@
 #' \item{sig_eps_sq}{When `gls` is `TRUE`, the provided `sig_eps_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{sig_eps_c_sq}{When `gls` is `TRUE`, the provided `sig_eps_c_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{lambda.max}{The largest `lambda` of the grid used, which is a supplied `lambda.max` only on the BIC route. (This is returned to help with getting a reasonable range of `lambda` values for grid search.)}
-#' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max` (for `q <= 1`, this will be the smallest model size). As mentioned above, for `q <= 1` ideally this value is close to 0.}
+#' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max` (the smallest model size). As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{Either the provided `lambda.min` or the one that was used, if a value wasn't provided.}
-#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min` (for `q <= 1`, this will be the largest model size). As mentioned above, for `q <= 1` ideally this value is close to `p`.}
+#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min` (the largest model size). As mentioned above, ideally this value is close to `p`.}
 #' \item{lambda_star}{The value of `lambda` chosen by the selection method recorded in `lambda_selection`. If this value is close to `lambda.min` or `lambda.max`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to `lambda.max_model_size` or `lambda.min_model_size`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_selection}{Character scalar; either `"cv"` (10-fold cross-validation on `cv.grpreg`; v1.13.0+ default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior default). Mirrors the `lambda_selection` argument the user passed.}
@@ -618,7 +619,7 @@ fetwfe <- function(
 #' @param lambda.max (Optional.) Numeric. Used only on the BIC route
 #' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
 #' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
-#' provided, one will be selected automatically. When `q <= 1`, the model
+#' provided, one will be selected automatically. The model
 #' will be sparse, and ideally all of the following are true at once: the
 #' smallest model (the one corresponding to `lambda.max`) selects close to 0
 #' features, the largest model (the one corresponding to `lambda.min`) selects
@@ -639,8 +640,9 @@ fetwfe <- function(
 #' `lambda.max` for details. Default is 100.
 #' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
 #' fusion regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
-#' possible to get standard errors and confidence intervals. `q` = 2 is ridge
-#' regression. See Faletto (2025) for details. Default is 0.5.
+#' possible to get standard errors and confidence intervals. Must be in `(0, 1]`
+#' (use `add_ridge = TRUE` for ridge regularization). See Faletto (2025) for
+#' details. Default is 0.5.
 #' @param verbose Logical; if TRUE, more details on the progress of the function will
 #' be printed as the function executes. Default is FALSE.
 #' @param alpha Numeric; function will calculate (1 - `alpha`) confidence intervals
@@ -736,7 +738,7 @@ fetwfe <- function(
 #' \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
 #' \item{att_se}{A standard error for the ATT (see `se_type`). `NA` when standard errors were not computed (`calc_ses` is `FALSE`), for example when `q >= 1` or `gls = FALSE`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
-#' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero. For ridge (`q = 2`) the bridge solver does not zero coefficients, so this will typically be `TRUE`.}
+#' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
 #' \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. `NA` when `calc_ses` is `FALSE`, for example when `q >= 1` or `gls = FALSE`.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating `att_hat`. If `indep_counts` was provided, `cohort_probs` was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in `pdata`.}
@@ -747,9 +749,9 @@ fetwfe <- function(
 #' \item{sig_eps_sq}{When `gls` is `TRUE`, the provided `sig_eps_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{sig_eps_c_sq}{When `gls` is `TRUE`, the provided `sig_eps_c_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{lambda.max}{The largest `lambda` of the grid used, which is a supplied `lambda.max` only on the BIC route. (This is returned to help with getting a reasonable range of `lambda` values for grid search.)}
-#' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max` (for `q <= 1`, this will be the smallest model size). As mentioned above, for `q <= 1` ideally this value is close to 0.}
+#' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max` (the smallest model size). As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{Either the provided `lambda.min` or the one that was used, if a value wasn't provided.}
-#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min` (for `q <= 1`, this will be the largest model size). As mentioned above, for `q <= 1` ideally this value is close to `p`.}
+#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min` (the largest model size). As mentioned above, ideally this value is close to `p`.}
 #' \item{lambda_star}{The value of `lambda` chosen by the selection method recorded in `lambda_selection`. If this value is close to `lambda.min` or `lambda.max`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to `lambda.max_model_size` or `lambda.min_model_size`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_selection}{Character scalar; either `"cv"` (10-fold cross-validation on `cv.grpreg`; v1.13.0+ default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior default). Mirrors the `lambda_selection` argument the user passed.}

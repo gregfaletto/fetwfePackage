@@ -1,7 +1,7 @@
 # Tests for the constructor validators introduced in #85.
 #
 # Three sections:
-#   (a) well-formed objects pass the validator (covers q in {0.5, 1, 2}
+#   (a) well-formed objects pass the validator (covers q in {0.5, 1}
 #       and the all-zero-theta fallback);
 #   (b) each contract C1-C8 (and the FETWFE-only C11 calc_ses parity)
 #       catches its target malformation with a clear error message naming
@@ -39,7 +39,7 @@
 # (a) Well-formed objects pass
 # ------------------------------------------------------------------------------
 
-test_that("validators accept well-formed objects across q in {0.5, 1, 2}", {
+test_that("validators accept well-formed objects across q in {0.5, 1}", {
 	# q = 0.5: bridge actively selects (default case)
 	fx05 <- .validator_fixture(q = 0.5)
 	expect_silent(fetwfe:::.validate_fetwfe(fx05$fetwfe))
@@ -56,11 +56,6 @@ test_that("validators accept well-formed objects across q in {0.5, 1, 2}", {
 	# C1 contract is meaningfully exercised here).
 	expect_false(isTRUE(fx1$fetwfe$internal$calc_ses))
 	expect_false(isTRUE(fx1$betwfe$calc_ses))
-
-	# q = 2: ridge, calc_ses = FALSE
-	fx2 <- .validator_fixture(q = 2)
-	expect_silent(fetwfe:::.validate_fetwfe(fx2$fetwfe))
-	expect_silent(fetwfe:::.validate_betwfe(fx2$betwfe))
 })
 
 test_that("validators accept well-formed all-zero-theta fallback objects", {

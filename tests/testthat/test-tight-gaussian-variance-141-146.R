@@ -316,7 +316,7 @@ test_that("variance_components block: indep_counts path uses tight formula regar
 })
 
 test_that("variance_components block: q >= 1 path returns NA-filled slots", {
-	# Under ridge (q = 2), `calc_ses = FALSE` and `att_se` is NA. The
+	# Under lasso (q = 1), `calc_ses = FALSE` and `att_se` is NA. The
 	# variance-components block should be NA-filled in lockstep.
 	set.seed(141)
 	sim_coefs <- genCoefs(
@@ -335,7 +335,7 @@ test_that("variance_components block: q >= 1 path returns NA-filled slots", {
 		seed = 141
 	)
 
-	res <- fetwfeWithSimulatedData(sim, q = 2)
+	res <- fetwfeWithSimulatedData(sim, q = 1)
 	expect_true(is.na(res$att_se))
 
 	vc <- res$internal$variance_components

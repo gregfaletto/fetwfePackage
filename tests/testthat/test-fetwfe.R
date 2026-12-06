@@ -358,12 +358,12 @@ test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		q = 2, # ridge-like penalty, where SE is not computed
+		q = 1, # lasso penalty, where SE is not computed
 		verbose = FALSE
 	)
 	expect_false(result2$internal$calc_ses)
 	expect_true(is.na(result2$att_se))
-	# Issue #84 item 3: q >= 1 ridge contract surface — `att_se` is NA AND
+	# Issue #84 item 3: q = 1 lasso contract surface — `att_se` is NA AND
 	# every dependent SE / p-value / CI is NA. Tightening the contract here
 	# locks the surface against a future regression that surfaces a stale
 	# bridge-regime SE through any of these slots.
@@ -541,7 +541,7 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 test_that("Overall ATT standard error is NA for q >= 1", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 404)
 
-	# q >= 1 (ridge-like): standard error is not computed
+	# q = 1 (lasso): standard error is not computed
 	result <- fetwfe(
 		pdata = df,
 		time_var = "time",
@@ -549,14 +549,14 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		q = 2,
+		q = 1,
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
 	)
 
 	expect_true(is.na(result$att_se))
-	# Issue #84 item 3: q >= 1 ridge contract surface — same tightening as
+	# Issue #84 item 3: q = 1 lasso contract surface — same tightening as
 	# the bridge-regime test in test 14 above.
 	expect_true(is.na(result$att_p_value))
 	expect_true(all(is.na(result$catt_ses)))
@@ -1225,8 +1225,8 @@ test_that("fetwfe runs end-to-end with REML estimation + cluster SE", {
 # ------------------------------------------------------------------------------
 test_that("fetwfe q >= 1 returns NA SE under both se_type values", {
 	sim <- make_se_type_panel()
-	res_def <- fetwfeWithSimulatedData(sim, q = 1.5, se_type = "default")
-	res_cls <- fetwfeWithSimulatedData(sim, q = 1.5, se_type = "cluster")
+	res_def <- fetwfeWithSimulatedData(sim, q = 1, se_type = "default")
+	res_cls <- fetwfeWithSimulatedData(sim, q = 1, se_type = "cluster")
 	expect_true(is.na(res_def$att_se))
 	expect_true(is.na(res_cls$att_se))
 })

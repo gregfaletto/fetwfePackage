@@ -197,11 +197,11 @@ test_that("selected column equals (estimate != 0) for bridge estimators", {
 test_that("no-SE fit (q >= 1) yields all-NA SE/CI/p but keeps estimates", {
 	# Bridge SEs are undefined for q >= 1 (the fit sets calc_ses = FALSE), the
 	# contract-valid way the NA-SE path actually arises.
-	res_q2 <- fetwfeWithSimulatedData(.cta_dat, q = 2)
-	expect_false(isTRUE(res_q2$internal$calc_ses))
-	cta <- cohortTimeATTs(res_q2)
+	res_q1 <- fetwfeWithSimulatedData(.cta_dat, q = 1)
+	expect_false(isTRUE(res_q1$internal$calc_ses))
+	cta <- cohortTimeATTs(res_q1)
 	# Estimates are unaffected by the SE gate.
-	expect_equal(cta$estimate, unname(res_q2$beta_hat[res_q2$treat_inds]))
+	expect_equal(cta$estimate, unname(res_q1$beta_hat[res_q1$treat_inds]))
 	expect_true(all(is.na(cta$se)))
 	expect_true(all(is.na(cta$ci_low)))
 	expect_true(all(is.na(cta$ci_high)))

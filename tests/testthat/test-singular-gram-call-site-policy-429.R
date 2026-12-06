@@ -27,7 +27,7 @@
 	simulateData(cf, N = 80, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 429)
 })
 
-# q = 0.5 is load-bearing on the two fetwfe cases: at q = 1 (and q = 2) the
+# q = 0.5 is load-bearing on the two fetwfe cases: at q = 1 the
 # UNMODIFIED fit already has calc_ses = FALSE, and then every degrade assertion
 # below would pass while measuring nothing. That is what the PRECOND blocks
 # exist to catch.

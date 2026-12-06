@@ -31,7 +31,7 @@ data and design matrix.}
 \item{lambda.max}{(Optional.) Numeric. Used only on the BIC route
 (\code{lambda_selection = "bic"}), which selects \code{lambda} by BIC over a grid. The
 largest \code{lambda} in the grid will be \code{lambda.max}. If no \code{lambda.max} is
-provided, one will be selected automatically. When \code{q <= 1}, the model
+provided, one will be selected automatically. The model
 will be sparse, and ideally all of the following are true at once: the
 smallest model (the one corresponding to \code{lambda.max}) selects close to 0
 features, the largest model (the one corresponding to \code{lambda.min}) selects
@@ -55,8 +55,9 @@ number of \code{lambda} penalty parameters considered. See the description of
 
 \item{q}{(Optional.) Numeric; determines what \code{L_q} penalty is used for the
 fusion regularization. \code{q} = 1 is the lasso, and for 0 < \code{q} < 1, it is
-possible to get standard errors and confidence intervals. \code{q} = 2 is ridge
-regression. See Faletto (2025) for details. Default is 0.5.}
+possible to get standard errors and confidence intervals. Must be in \verb{(0, 1]}
+(use \code{add_ridge = TRUE} for ridge regularization). See Faletto (2025) for
+details. Default is 0.5.}
 
 \item{verbose}{Logical; if TRUE, more details on the progress of the function will
 be printed as the function executes. Default is FALSE.}
@@ -189,7 +190,7 @@ An object of class \code{fetwfe} containing the following elements:
 \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
 \item{att_se}{A standard error for the ATT (see \code{se_type}). \code{NA} when standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when \code{q >= 1} or \code{gls = FALSE}.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if \code{att_se} is zero or \code{NA} (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
-\item{att_selected}{Logical scalar; \code{TRUE} if \code{att_hat} is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), \code{FALSE} otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), \code{att_selected = FALSE} is the asymptotic statement that the truth is zero. For ridge (\code{q = 2}) the bridge solver does not zero coefficients, so this will typically be \code{TRUE}.}
+\item{att_selected}{Logical scalar; \code{TRUE} if \code{att_hat} is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), \code{FALSE} otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), \code{att_selected = FALSE} is the asymptotic statement that the truth is zero.}
 \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
 \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. \code{NA} when \code{calc_ses} is \code{FALSE}, for example when \code{q >= 1} or \code{gls = FALSE}.}
 \item{cohort_probs}{A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating \code{att_hat}. If \code{indep_counts} was provided, \code{cohort_probs} was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in \code{pdata}.}
@@ -200,9 +201,9 @@ An object of class \code{fetwfe} containing the following elements:
 \item{sig_eps_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
 \item{sig_eps_c_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_c_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
 \item{lambda.max}{The largest \code{lambda} of the grid used, which is a supplied \code{lambda.max} only on the BIC route. (This is returned to help with getting a reasonable range of \code{lambda} values for grid search.)}
-\item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max} (for \code{q <= 1}, this will be the smallest model size). As mentioned above, for \code{q <= 1} ideally this value is close to 0.}
+\item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max} (the smallest model size). As mentioned above, ideally this value is close to 0.}
 \item{lambda.min}{Either the provided \code{lambda.min} or the one that was used, if a value wasn't provided.}
-\item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min} (for \code{q <= 1}, this will be the largest model size). As mentioned above, for \code{q <= 1} ideally this value is close to \code{p}.}
+\item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min} (the largest model size). As mentioned above, ideally this value is close to \code{p}.}
 \item{lambda_star}{The value of \code{lambda} chosen by the selection method recorded in \code{lambda_selection}. If this value is close to \code{lambda.min} or \code{lambda.max}, that could suggest that the range of \code{lambda} values should be expanded.}
 \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to \code{lambda.max_model_size} or \code{lambda.min_model_size}, that could suggest that the range of \code{lambda} values should be expanded.}
 \item{lambda_selection}{Character scalar; either \code{"cv"} (10-fold cross-validation on \code{cv.grpreg}; v1.13.0+ default) or \code{"bic"} (BIC over the \code{grpreg} lambda grid; the prior default). Mirrors the \code{lambda_selection} argument the user passed.}
