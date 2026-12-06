@@ -34,7 +34,7 @@ We'll run both on simulated data so we can check each estimator against the know
 
 If you're looking for background on staggered adoption and a real-data example of `fetwfe()`, see `vignette("fetwfe", package = "fetwfe")`. For details on the simulation functions used below, see `vignette("simulation_vignette", package = "fetwfe")`. For full methodological details, see [Faletto (2025)](https://arxiv.org/abs/2312.05985).
 
-All three estimators (`fetwfe()`, `etwfe()`, and `betwfe()`) share the same data and inference arguments. Once you know `fetwfe()`, switching to another estimator is mostly a matter of changing the function name. `etwfe()` drops the regularization and fusion arguments (`q`, `lambda.max`, `lambda.min`, `nlambda`, `lambda_selection`, `cv_folds`, `cv_seed`, `fusion_structure`, `fusion_matrix`, and `gls`), and `betwfe()` drops `fusion_structure`, `fusion_matrix`, and `gls`. Below we'll use the `*WithSimulatedData()` wrappers to keep the code short.
+All three estimators (`fetwfe()`, `etwfe()`, and `betwfe()`) share the same data and inference arguments. Once you know `fetwfe()`, switching to another estimator is mostly a matter of changing the function name. `etwfe()` drops the regularization, fusion, and GLS arguments (`q`, `lambda.max`, `lambda.min`, `nlambda`, `lambda_selection`, `cv_folds`, `cv_seed`, `fusion_structure`, `fusion_matrix`, and `gls`), and `betwfe()` drops `fusion_structure`, `fusion_matrix`, and `gls`. Below we'll use the `*WithSimulatedData()` wrappers to keep the code short.
 
 # Simulating panel data
 
@@ -157,7 +157,7 @@ cat("fetwfe sq. error:", (res_fetwfe_d0$att_hat - true_tes_d0$att_true)^2, "\n")
 Two practical differences are worth pointing out here:
 
 - **Smaller design matrix.** Dropping covariates removes all covariate main effects and covariate interactions from the regression. Both estimators run faster, and under `add_ridge = FALSE`, `etwfe()` only needs at least one unit per cohort instead of `d + 1`.
-- **Why overall `att_se` changes here vs. in real data.** Both simulated demos pass the same known noise variances, `sig_eps_sq = 1` and `sig_eps_c_sq = 1`, and the cohort-specific CATT standard errors are nearly identical (in fact slightly smaller at `d = 0`). The overall `att_se` is larger in the `d = 0` demo only because this `genCoefs()` draw has wider dispersion across the cohort ATTs, which increases the cross-cohort variance term `att_var_2`. In real observational data, dropping predictive covariates is a different story. It can inflate the estimated residual variance and put conditional parallel trends at risk.
+- **Why overall `att_se` changes here vs. in real data.** Both simulated demos pass the same known noise variances, `sig_eps_sq = 1` and `sig_eps_c_sq = 1`, and the cohort-specific CATT standard errors are nearly identical. The overall `att_se` is larger in the `d = 0` demo only because this `genCoefs()` draw has wider dispersion across the cohort ATTs, which increases the cohort-weight (propensity-score) variance term `att_var_2`. In real observational data, dropping predictive covariates is a different story. It can inflate the estimated residual variance and put conditional parallel trends at risk.
 
 You don't need any special preprocessing when `covs = c()` (or `NULL`). The data-prep pipeline skips the covariate-interaction columns automatically across `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()`.
 
