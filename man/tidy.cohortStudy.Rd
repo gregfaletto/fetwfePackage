@@ -29,7 +29,7 @@ final column.
 }
 \details{
 Confidence intervals come from the cohort fit's stored bounds (which
-encode the alpha passed at fit time); unlike \code{\link[=tidy.eventStudy]{tidy.eventStudy()}}, this
+encode the alpha passed at fit time); like \code{\link[=tidy.eventStudy]{tidy.eventStudy()}}, this
 method does not recompute the CIs at a custom \code{conf.level} because the
 standard errors in \code{catt_df} are already paired with the fit-time
 bounds (\code{ci_low} / \code{ci_high}), so re-emitting those is the

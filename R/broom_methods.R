@@ -512,8 +512,8 @@ tidy.betwfe <- function(
 #' for downstream `bind_rows()` consumers.
 #'
 #' The `eventStudy()` output stores its confidence-interval bounds (`ci_low` /
-#' `ci_high`), which reflect the fit's `ci_type` (#197): simultaneous
-#' (family-wise, uniform) by default, or pointwise when the fit used
+#' `ci_high`), which reflect the `ci_type` used in [eventStudy()] (#197):
+#' simultaneous (family-wise, uniform) by default, or pointwise when
 #' `ci_type = "pointwise"`. When `conf.int = TRUE` (the default), `conf.low` /
 #' `conf.high` PASS THROUGH those stored bounds rather than recomputing from
 #' `estimate +/- z * se` --- so the tidied event-study CIs agree with
@@ -526,8 +526,8 @@ tidy.betwfe <- function(
 #' @param conf.level Numeric in (0, 1). Retained for `broom`-convention parity
 #'   (default `0.95`) but no longer recomputes the event-study CIs: as of
 #'   version 1.16.0 (#197) the `conf.low` / `conf.high` columns pass through the
-#'   `eventStudy` object's stored `ci_low` / `ci_high` (reflecting the fit's
-#'   `ci_type`). To change the confidence level, recompute `eventStudy(fit,
+#'   `eventStudy` object's stored `ci_low` / `ci_high` (reflecting the
+#'   `ci_type` used in [eventStudy()]). To change the confidence level, recompute `eventStudy(fit,
 #'   alpha = ...)` at the desired alpha first.
 #' @param ... Unused.
 #' @return A data frame with one row per event-time and columns `term`,
@@ -615,7 +615,7 @@ tidy.eventStudy <- function(
 #' final column.
 #'
 #' Confidence intervals come from the cohort fit's stored bounds (which
-#' encode the alpha passed at fit time); unlike [tidy.eventStudy()], this
+#' encode the alpha passed at fit time); like [tidy.eventStudy()], this
 #' method does not recompute the CIs at a custom `conf.level` because the
 #' standard errors in `catt_df` are already paired with the fit-time
 #' bounds (`ci_low` / `ci_high`), so re-emitting those is the

@@ -44,13 +44,11 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   uniform) band or the per-event-time pointwise Wald intervals. `NULL`
 #'   inherits the fit's stored `ci_type` (so a fit made with the default
 #'   `ci_type = "simultaneous"` yields simultaneous event-study bands, which
-#'   `print` / `summary` / `plot` then display); for objects fitted before
-#'   version 1.16.0 (no `ci_type` slot) `NULL` falls back to `"pointwise"`. The
+#'   `print` / `summary` / `plot` then display). The
 #'   `se` column is the same under both settings; the interval bounds, their
 #'   critical-value multiplier, and the `p_value` differ (under
-#'   `"simultaneous"` the `p_value` is the single-step max-T multiplicity-
-#'   adjusted dual of the band, under `"pointwise"` the per-effect Wald
-#'   p-value; #200).
+#'   `"simultaneous"` the `p_value` is the multiplicity-adjusted dual of
+#'   the band, under `"pointwise"` the per-effect Wald p-value; #200).
 #'
 #'   **High-dimensional (`p >= NT`):** the `"simultaneous"` band here is the
 #'   analytic post-selection band on the selected support (or `NA` bounds on a
@@ -109,16 +107,16 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'     \item{ci_low, ci_high}{Numeric; lower and upper `1 - alpha`
 #'       confidence-interval bounds following `ci_type` (defaulting to the
 #'       fit's `ci_type`): the event-study-family simultaneous (family-wise)
-#'       band under `"simultaneous"` (the default for new fits), or pointwise
-#'       `1 - alpha` Wald bounds under `"pointwise"` (or when the band falls
-#'       back; see `attr(., "band_applied")` below). `NA` when `se` is `NA`,
+#'       band under `"simultaneous"` (the default), or pointwise
+#'       `1 - alpha` Wald bounds under `"pointwise"` (or when band construction
+#'       degrades; see `attr(., "band_applied")` below). `NA` when `se` is `NA`,
 #'       and `(estimate, estimate)` when `se` is `0`.}
 #'     \item{p_value}{Numeric; follows `ci_type` (defaulting to the fit's
-#'       `ci_type`). Under `"pointwise"` (or when the band falls back), the
-#'       two-sided Wald p-value (`2 * pnorm(-|estimate / se|)`); under
-#'       `"simultaneous"` (the default for new fits), the single-step max-T
-#'       multiplicity-adjusted (family-wise) p-value matching the simultaneous
-#'       band (#200). `NA` when `se` is `0` or `NA`.}
+#'       `ci_type`). Under `"pointwise"` (or when band construction degrades),
+#'       the two-sided Wald p-value (`2 * pnorm(-|estimate / se|)`); under
+#'       `"simultaneous"` (the default), the multiplicity-adjusted
+#'       (family-wise) p-value matching the simultaneous band (#200). `NA`
+#'       when `se` is `0` or `NA`.}
 #'   }
 #'   The returned frame also carries the logical attribute
 #'   `attr(., "band_applied")` (#460), `TRUE` when its `ci_low` / `ci_high` ARE
