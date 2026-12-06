@@ -2,6 +2,13 @@
 
 ### Breaking changes
 
+- `fetwfe()`, `betwfe()`, and their `*WithSimulatedData()` wrappers now require
+  finite `q` in `(0, 1]` (instead of `(0, 2]`) and accept integer `q = 1L`
+  without a C-level error, leaving fits for double `q` in `(0, 1]` unchanged;
+  `q > 1` is no longer accepted because `grpreg::gBridge()`'s
+  locally-linear-approximation solver can spuriously zero coefficients or
+  collapse to zero when `q > 1` (#606).
+
 - The minimum supported R version is now 4.4.0, raised from 4.1.0 (#427). The
   previous floor had never been tested. 4.4.0 is the oldest R for which CRAN
   offers an installable `Matrix`, a hard dependency of `fetwfe`. Users on R
@@ -59,7 +66,7 @@
   response** (#428). Both fit the bridge penalty with `grpreg`, whose lambda
   grid and absolute threshold `delta` together made the estimate depend on the
   response's units; either can return the null model for a response whose
-  values are very small, and at `q > 1` the grid can for very large ones. Both
+  values are very small. Both
   estimators now divide the GLS-transformed response by the noise standard
   deviation, the square root of `sig_eps_sq` (estimated or supplied), before
   the fit and scale the coefficients back, on both the cross-validation and

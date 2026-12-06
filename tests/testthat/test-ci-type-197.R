@@ -581,7 +581,7 @@ test_that("ci_type honors a non-default alpha and suppresses the conservative me
 # New-option interaction matrix (#197 post-review R1; PLAN.md Validation
 # "New-option interaction matrix"). ci_type (default "simultaneous", plus a
 # "pointwise" revert check) crossed with each fit-time option that can
-# interact: q in {1, 2}, add_ridge, se_type = "cluster", indep_counts,
+# interact: q = 1, add_ridge, se_type = "cluster", indep_counts,
 # allow_no_never_treated. The q = 0.5 default + alpha are already covered by
 # Tests 1-13. Each cell asserts (per expect_simultaneous_matrix_cell):
 # (1) the fit runs under the simultaneous default; (2) ci_type slot set +
@@ -592,33 +592,29 @@ test_that("ci_type honors a non-default alpha and suppresses the conservative me
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
-# Test 14: ci_type x q in {1, 2} (fetwfe + betwfe; lasso q = 1 and ridge q = 2).
-# Both q >= 1 force calc_ses = FALSE (the oracle-property gate; SEs require
+# Test 14: ci_type x q = 1 (fetwfe + betwfe; lasso).
+# q = 1 forces calc_ses = FALSE (the oracle-property gate; SEs require
 # q < 1 -- cf. test-fetwfe.R "q >= 1 returns NA SE"), so the simultaneous path
-# degrades to NA bounds with NO stop() at fit time. NOTE: the plan's
-# parenthetical "q = 2 -> all cohorts selected so the band spans all R cohorts"
-# refers to ridge SELECTION; the BAND still degrades to NA because calc_ses is
-# FALSE for any q >= 1. The substantive q-interaction lock is therefore the
-# graceful-degradation NA path (the wider-band q-cell is q = 0.5, Tests 1/3).
+# degrades to NA bounds with NO stop() at fit time. The substantive q-interaction
+# lock is therefore the graceful-degradation NA path (the wider-band q-cell is
+# q = 0.5, Tests 1/3).
 # ------------------------------------------------------------------------------
-test_that("ci_type x q in {1, 2}: q >= 1 (calc_ses FALSE) degrades to NA bounds (fetwfe/betwfe)", {
+test_that("ci_type x q = 1: q >= 1 (calc_ses FALSE) degrades to NA bounds (fetwfe/betwfe)", {
 	sim <- make_ci_panel()
-	for (qv in c(1, 2)) {
-		for (est in c("fetwfe", "betwfe")) {
-			fn <- get(paste0(est, "WithSimulatedData"))
-			fit <- expect_no_error(fn(sim, q = qv))
-			expect_identical(fit$ci_type, "simultaneous")
-			expect_false(isTRUE(fit$calc_ses))
-			# Pointwise NA path is unchanged: bounds NA (not 0, not widened).
-			expect_true(all(is.na(fit$catt_df$ci_low)))
-			expect_true(all(is.na(fit$catt_df$ci_high)))
-			# Validator accepts the degraded simultaneous object.
-			validator <- get(
-				paste0(".validate_", est),
-				envir = asNamespace("fetwfe")
-			)
-			expect_silent(validator(fit))
-		}
+	for (est in c("fetwfe", "betwfe")) {
+		fn <- get(paste0(est, "WithSimulatedData"))
+		fit <- expect_no_error(fn(sim, q = 1))
+		expect_identical(fit$ci_type, "simultaneous")
+		expect_false(isTRUE(fit$calc_ses))
+		# Pointwise NA path is unchanged: bounds NA (not 0, not widened).
+		expect_true(all(is.na(fit$catt_df$ci_low)))
+		expect_true(all(is.na(fit$catt_df$ci_high)))
+		# Validator accepts the degraded simultaneous object.
+		validator <- get(
+			paste0(".validate_", est),
+			envir = asNamespace("fetwfe")
+		)
+		expect_silent(validator(fit))
 	}
 	# fetwfe q >= 1 has an event-study surface; it also degrades to NA.
 	es <- expect_no_error(eventStudy(fetwfeWithSimulatedData(sim, q = 1)))

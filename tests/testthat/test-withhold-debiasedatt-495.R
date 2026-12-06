@@ -61,7 +61,7 @@ test_that("the REML and a fixed-p calc_ses stop name neither debiasedATT() nor #
 	expect_no_match(reml_msg, "debiasedATT", fixed = TRUE)
 	expect_no_match(reml_msg, "#312", fixed = TRUE)
 
-	fixed_p <- fetwfeWithSimulatedData(.sim_panel_495(30), q = 2)
+	fixed_p <- fetwfeWithSimulatedData(.sim_panel_495(30), q = 1)
 	expect_false(isTRUE(fixed_p$internal$calc_ses))
 	expect_lt(ncol(fixed_p$internal$X_final), nrow(fixed_p$internal$X_final))
 	calc_ses_msg <- msg_of(tryCatch(
@@ -82,7 +82,7 @@ test_that("the REML and a fixed-p calc_ses stop name neither debiasedATT() nor #
 test_that("a high-dimensional fit's calc_ses stop gives its estimator's band remedy and names neither debiasedATT() nor #312 (#495)", {
 	s9 <- .sim_panel_495(9)
 
-	hd_fetwfe <- fetwfeWithSimulatedData(s9, q = 2)
+	hd_fetwfe <- fetwfeWithSimulatedData(s9, q = 1)
 	expect_false(isTRUE(hd_fetwfe$internal$calc_ses))
 	expect_gte(
 		ncol(hd_fetwfe$internal$X_final),

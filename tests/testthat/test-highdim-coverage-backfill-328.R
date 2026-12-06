@@ -39,32 +39,32 @@
 }
 
 # ------------------------------------------------------------------------------
-# Gap 2: q in {1, 2} through the high-dim debiased / bootstrap paths. The high-dim
-# regime accepts ANY q (the gate is regime-aware, R/debiased_att.R ~338) because
-# it re-fits its OWN q=1 fused-lasso nuisance from the FULL design (#303), so the
-# debiased POINT estimate and the regression variance channel are INVARIANT to the
-# input fit's q. (The SE's cohort-weight channel `var_weight` is q-dependent -- the
-# fit's stored `att_var_2` when present (q < 1) else the `.plugin_v2()` recompute
-# (q >= 1, where `att_var_2` is NA); R/debiased_att.R:386-395 -- so the SE itself
-# varies with q, pinned below.)
+# Gap 2: q in {0.25, 0.5, 1} through the high-dim debiased / bootstrap paths.
+# The high-dim regime accepts any valid q (the gate is regime-aware,
+# R/debiased_att.R) because it re-fits its own q=1 fused-lasso nuisance from
+# the full design (#303), so the debiased point estimate and the regression
+# variance channel are invariant to the input fit's q. (The SE's cohort-weight
+# channel `var_weight` is q-dependent -- the fit's stored `att_var_2` when
+# present (q < 1) else the `.plugin_v2()` recompute (q >= 1, where `att_var_2`
+# is NA) -- so the SE itself varies with q.)
 # ------------------------------------------------------------------------------
-test_that("high-dim debiasedATT() accepts q in {0.5,1,2} and the point estimate is q-invariant (#328)", {
+test_that("high-dim debiasedATT() accepts q in {0.25,0.5,1} and the point estimate is q-invariant (#328)", {
 	skip_on_cran()
+	f025 <- .hd_fit_328(0.25)
 	f05 <- .hd_fit_328(0.5)
 	expect_gte(ncol(f05$internal$X_final), nrow(f05$internal$X_final)) # p >= NT
 	f1 <- .hd_fit_328(1)
-	f2 <- .hd_fit_328(2)
 
 	# the bridge fits genuinely differ across q (so invariance below is non-trivial)
 	expect_false(isTRUE(all.equal(f05$att_hat, f1$att_hat)))
-	expect_false(isTRUE(all.equal(f05$att_hat, f2$att_hat)))
+	expect_false(isTRUE(all.equal(f05$att_hat, f025$att_hat)))
 
+	d025 <- debiasedATT(f025)
 	d05 <- debiasedATT(f05)
 	d1 <- debiasedATT(f1)
-	d2 <- debiasedATT(f2)
 
 	# every q is accepted in the high-dim regime, with a finite positive SE.
-	for (d in list(d05, d1, d2)) {
+	for (d in list(d025, d05, d1)) {
 		expect_s3_class(d, "debiased_att")
 		expect_true(is.finite(d$att) && is.finite(d$se) && d$se > 0)
 		expect_false(is.null(d$lambda_node)) # high-dim diagnostics present
@@ -74,16 +74,16 @@ test_that("high-dim debiasedATT() accepts q in {0.5,1,2} and the point estimate 
 	# are invariant to the input q (they depend only on the full design and
 	# the internal q=1 nuisance, not the bridge `theta_hat`).
 	expect_equal(d1$att, d05$att, tolerance = 1e-9)
-	expect_equal(d2$att, d05$att, tolerance = 1e-9)
+	expect_equal(d025$att, d05$att, tolerance = 1e-9)
 	expect_equal(d1$var_reg, d05$var_reg, tolerance = 1e-9)
-	expect_equal(d2$var_reg, d05$var_reg, tolerance = 1e-9)
+	expect_equal(d025$var_reg, d05$var_reg, tolerance = 1e-9)
 	# the SE's cohort-weight channel `var_weight` is q-dependent (att_var_2 for
 	# q < 1, the .plugin_v2() recompute for q >= 1), so the SE legitimately varies
 	# with q -- confirm it actually moves (not q-invariant).
 	expect_false(isTRUE(all.equal(d05$se, d1$se)))
 })
 
-test_that("high-dim simultaneousCIs(bootstrap) accepts q in {0.5,1,2}; band center is q-invariant (#328)", {
+test_that("high-dim simultaneousCIs(bootstrap) accepts q in {0.25,0.5,1}; band center is q-invariant (#328)", {
 	skip_on_cran()
 	mkband <- function(q) {
 		suppressWarnings(simultaneousCIs(
@@ -94,17 +94,17 @@ test_that("high-dim simultaneousCIs(bootstrap) accepts q in {0.5,1,2}; band cent
 			seed = 1
 		))
 	}
+	b025 <- mkband(0.25)
 	b05 <- mkband(0.5)
 	b1 <- mkband(1)
-	b2 <- mkband(2)
-	for (b in list(b05, b1, b2)) {
+	for (b in list(b025, b05, b1)) {
 		expect_identical(b$regime, "high-dimensional")
 		expect_true(all(is.finite(b$ci$simultaneous_ci_low)))
 		expect_true(all(is.finite(b$ci$simultaneous_ci_high)))
 	}
 	# the desparsified band center is the debiased estimate -> q-invariant.
 	expect_equal(b1$ci$estimate, b05$ci$estimate, tolerance = 1e-9)
-	expect_equal(b2$ci$estimate, b05$ci$estimate, tolerance = 1e-9)
+	expect_equal(b025$ci$estimate, b05$ci$estimate, tolerance = 1e-9)
 })
 
 # ------------------------------------------------------------------------------

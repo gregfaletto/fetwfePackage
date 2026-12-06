@@ -101,15 +101,16 @@ test_that("gls = FALSE and gls = TRUE fixed-p fits give the same point estimate 
 	expect_equal(d0$att, d1$att, tolerance = 1e-4)
 })
 
-test_that("the fixed-p estimate does not depend on the nuisance: gls = FALSE fits at q = 0.5, 1 and 2 agree (#507)", {
+test_that("the fixed-p estimate does not depend on the nuisance: gls = FALSE fits at q = 0.25, 0.5 and 1 agree (#507)", {
+	f_025 <- .mk_fixedp_fit_312(gls = FALSE, q = 0.25)
 	f_05 <- .mk_fixedp_fit_312(gls = FALSE, q = 0.5)
 	f_1 <- .mk_fixedp_fit_312(gls = FALSE, q = 1)
-	f_2 <- .mk_fixedp_fit_312(gls = FALSE, q = 2)
 	# The nuisances differ, so the comparison is not vacuous.
-	expect_false(isTRUE(all.equal(f_05$att_hat, f_2$att_hat)))
+	expect_false(isTRUE(all.equal(f_05$att_hat, f_025$att_hat)))
+	expect_false(isTRUE(all.equal(f_05$att_hat, f_1$att_hat)))
 	att_05 <- debiasedATT(f_05)$att
+	expect_equal(debiasedATT(f_025)$att, att_05, tolerance = 1e-4)
 	expect_equal(debiasedATT(f_1)$att, att_05, tolerance = 1e-4)
-	expect_equal(debiasedATT(f_2)$att, att_05, tolerance = 1e-4)
 })
 
 test_that("a gls = FALSE fixed-p fit with q >= 1 is accepted (#312)", {
@@ -124,7 +125,7 @@ test_that("a gls = FALSE fixed-p fit with q >= 1 is accepted (#312)", {
 })
 
 test_that("a WHITENED (gls = TRUE) q >= 1 fixed-p fit still errors (the kept boundary)", {
-	f <- .mk_fixedp_fit_312(gls = TRUE, q = 2)
+	f <- .mk_fixedp_fit_312(gls = TRUE, q = 1)
 	expect_false(isTRUE(f$internal$calc_ses))
 	expect_false(is.na(f$sig_eps_sq)) # REML estimated it even at q >= 1
 	expect_error(debiasedATT(f), "q < 1")

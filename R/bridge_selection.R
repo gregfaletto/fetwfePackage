@@ -434,6 +434,7 @@ getBetaCV <- function(
 #' @keywords internal
 #' @noRd
 .cv_grpreg_label_free <- function(X, y, N, T, gamma, cv_folds, cv_seed) {
+	gamma <- as.double(gamma)
 	ord <- .cv_unit_order(X, N, T, y)
 	.with_preserved_rng(cv_seed, {
 		fold <- .cv_row_folds(

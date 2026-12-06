@@ -28,7 +28,7 @@ data and design matrix.}
 \item{lambda.max}{(Optional.) Numeric. Used only on the BIC route
 (\code{lambda_selection = "bic"}), which selects \code{lambda} by BIC over a grid. The
 largest \code{lambda} in the grid will be \code{lambda.max}. If no \code{lambda.max} is
-provided, one will be selected automatically. When \code{q <= 1}, the model
+provided, one will be selected automatically. The model
 will be sparse, and ideally all of the following are true at once: the
 smallest model (the one corresponding to \code{lambda.max}) selects close to 0
 features, the largest model (the one corresponding to \code{lambda.min}) selects
@@ -52,8 +52,8 @@ number of \code{lambda} penalty parameters considered. See the description of
 
 \item{q}{(Optional.) Numeric; determines what \code{L_q} penalty is used for the
 regularization. \code{q} = 1 is the lasso, and for 0 < \code{q} < 1, it is
-possible to get standard errors and confidence intervals. \code{q} = 2 is ridge
-regression. See Faletto (2025) for details. Default is 0.5.}
+possible to get standard errors and confidence intervals. Must be in \verb{(0, 1]}
+(\code{q > 1} is not currently supported). Default is 0.5.}
 
 \item{verbose}{Logical; if TRUE, more details on the progress of the function will
 be printed as the function executes. Default is FALSE.}
@@ -144,9 +144,7 @@ fallback).}
 coefficients (rather than on the fused restrictions used by FETWFE); under
 the bridge oracle property of Kock (2013), \code{att_selected = FALSE} is an
 analogous asymptotic statement that the truth is zero under a sparsity
-assumption different from the one Theorem 6.2 establishes for FETWFE. For
-ridge (\code{q = 2}) the bridge solver does not zero coefficients, so this will
-typically be \code{TRUE}.}
+assumption different from the one Theorem 6.2 establishes for FETWFE.}
 \item{catt_hats}{A named vector containing the estimated average treatment
 effects for each cohort.} \item{catt_ses}{A vector containing the
 (asymptotically exact, non-conservative) standard errors for the estimated
@@ -179,13 +177,13 @@ provided, and otherwise the REML estimate.}
 is a supplied \code{lambda.max} only on the BIC route. (This is returned to help
 with getting a reasonable range of \code{lambda} values for grid search.)}
 \item{lambda.max_model_size}{The number of selected features (excluding the
-always-present intercept) at \code{lambda.max} (for \code{q <= 1}, the smallest model).
-As mentioned above, for \code{q <= 1} ideally this value is close to 0.}
+always-present intercept) at \code{lambda.max} (the smallest model).
+As mentioned above, ideally this value is close to 0.}
 \item{lambda.min}{Either the provided \code{lambda.min} or the one
 that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
 number of selected features (excluding the always-present intercept) at
-\code{lambda.min} (for \code{q <= 1}, the largest model). As mentioned above, for
-\code{q <= 1} ideally this value is close to \code{p}.}\item{lambda_star}{The value of \code{lambda} chosen
+\code{lambda.min} (the largest model). As mentioned above,
+ideally this value is close to \code{p}.}\item{lambda_star}{The value of \code{lambda} chosen
 by the method recorded in \code{lambda_selection}. If this value is close to
 \code{lambda.min} or \code{lambda.max}, that could suggest that the range of
 \code{lambda} values should be expanded.}

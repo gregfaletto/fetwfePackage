@@ -173,12 +173,25 @@ checkFetwfeInputs <- function(
 				length(q)
 			)
 		)
-	} else if (!(q > 0 && q <= 2)) {
+	} else if (!is.finite(q) || q <= 0) {
 		violations <- c(
 			violations,
 			sprintf(
-				"q must be in (0, 2]; got %s",
-				format(q)
+				"q must be in (0, 1]; got %s",
+				sprintf("%.15g", as.double(q))
+			)
+		)
+	} else if (q > 1) {
+		q_dbl <- as.double(q)
+		q_str <- sprintf("%.15g", q_dbl)
+		if (q_str == "1") {
+			q_str <- sprintf("%.17g", q_dbl)
+		}
+		violations <- c(
+			violations,
+			sprintf(
+				"q must be in (0, 1]; got %s (q > 1 is not currently supported)",
+				q_str
 			)
 		)
 	}
@@ -306,9 +319,7 @@ checkFetwfeInputs <- function(
 #'   If `NA`, `grpreg` selects it. Default is `NA`.
 #' @param nlambda (Optional) Integer; the number of `lambda` values in the grid.
 #'   Default is 100.
-#' @param q (Optional) Numeric; the power of the Lq penalty for fusion regularization
-#'   (0 < q <= 2). `q=0.5` is default, `q=1` is lasso, `q=2` is ridge.
-#'   Default is 0.5.
+#' @param q Numeric; L_q penalty exponent. See [fetwfe()].
 #' @param verbose Logical; if `TRUE`, prints progress messages. Default is `FALSE`.
 #' @param alpha Numeric; significance level for confidence intervals (e.g., 0.05 for
 #'   95% CIs). Default is 0.05.
