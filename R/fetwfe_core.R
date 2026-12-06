@@ -174,15 +174,16 @@ checkFetwfeInputs <- function(
 			)
 		)
 	} else if (!is.finite(q) || q <= 0) {
+		q_str <- if (is.na(q) && !is.nan(q)) format(q) else sprintf("%.15g", q)
 		violations <- c(
 			violations,
 			sprintf(
 				"q must be in (0, 1]; got %s",
-				format(q, digits = 15)
+				q_str
 			)
 		)
 	} else if (q > 1) {
-		q_str <- format(q, digits = 15)
+		q_str <- sprintf("%.15g", q)
 		if (q_str == "1") {
 			q_str <- sprintf("%.17g", q)
 		}

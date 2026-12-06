@@ -78,6 +78,16 @@ test_that("finite q > 1 is rejected cleanly without printing 'got 1' across all 
 			}
 		}
 	}
+
+	old_opts <- options(scipen = -9)
+	on.exit(options(old_opts), add = TRUE)
+	for (qv in list(q_eps, 1 + 1e-15)) {
+		err <- expect_error(.q606_call_door("fetwfe", q = qv))
+		msg <- conditionMessage(err)
+		expect_no_match(msg, "got 1e+00 (", fixed = TRUE)
+		expect_no_match(msg, "got 1 (", fixed = TRUE)
+		expect_match(msg, "got 1.00000000000000", fixed = TRUE)
+	}
 })
 
 test_that("q <= 0 and non-finite q are rejected cleanly without the q > 1 parenthetical (#606)", {
