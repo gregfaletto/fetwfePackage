@@ -39,7 +39,7 @@ $$
 
 Here $V_1$ is the regression coefficient variance contribution from Kock (2013), and $V_2$ is the propensity score variance contribution. Under Assumption $(\Psi\text{-IF})$, Theorem 6.4(c$'$) shows that the same-data confidence interval is asymptotically Gaussian with variance $V_1 + V_2$, identical to the independent-data variance in Theorem 6.4(b).
 
-One scaling detail is worth flagging up front. In Faletto (2025), $V_1$, $V_2$, and the estimator $\hat{v}_N \xrightarrow{p} V_1 + V_2$ are scaled by $\sqrt{NT}$. On the fitted object, the package stores unit-scaled versions under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`. Their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
+One scaling detail is worth flagging up front. In Faletto (2025), $V_1$, $V_2$, and the variance estimator $\hat{v}_N$ (which converges in probability to $V_1 + V_2$) are scaled by $\sqrt{NT}$. On the fitted object, the package stores unit-scaled versions under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`. Their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
 
 $$
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})

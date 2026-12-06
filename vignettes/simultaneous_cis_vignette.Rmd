@@ -87,7 +87,7 @@ Calls to `simultaneousCIs()` are deterministic. Passing the same fit, family, `a
 
 Because simultaneous bands are computed by default at fit time, `mvtnorm` is an `Imports` dependency and installs automatically with `fetwfe`. The `plot.simultaneous_cis` method also needs `ggplot2`, which is in `Suggests`. Install it with `install.packages("ggplot2")` if you haven't already.
 
-The default analytic path targets the same simultaneous band as `did::aggte(cband = TRUE)` from Callaway and Sant'Anna's `did` package, which uses the multiplier bootstrap of Chernozhukov, Chetverikov, and Kato (2013). Asymptotically, the two critical values match under fixed-dimensional Gaussianity. The difference is that `simultaneousCIs()`'s analytic path is deterministic, whereas a multiplier bootstrap is stochastic.
+The default analytic path targets the same simultaneous band as `did::aggte(cband = TRUE)` from the `did` package (Callaway and Sant'Anna, 2021), which uses the multiplier bootstrap of Chernozhukov, Chetverikov, and Kato (2013). Asymptotically, the two critical values match under fixed-dimensional Gaussianity. The difference is that `simultaneousCIs()`'s analytic path is deterministic, whereas a multiplier bootstrap is stochastic.
 
 ## The multiplier bootstrap (`method = "bootstrap"`)
 
