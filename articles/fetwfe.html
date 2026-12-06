@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-05</h4>
+            <h4 data-toc-skip class="date">2026-12-06</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/fetwfe.Rmd" class="external-link"><code>vignettes/fetwfe.Rmd</code></a></small>
       <div class="d-none name"><code>fetwfe.Rmd</code></div>
@@ -176,8 +176,15 @@ binary indicator).</li>
 specifying the response (outcome) variable.</li>
 <li>
 <strong><code>covs</code></strong>: A character vector of covariate
-names (typically time-invariant or the pre-treatment values), if
-applicable.</li>
+names or a one-sided formula (e.g., <code>~ x1 + x2</code>), if
+applicable. After units treated in period 1 are dropped, each covariate
+is evaluated at the remaining units’ first-period values (later-period
+values are ignored, and covariates missing or constant in period 1
+across those units are dropped with a warning); factor covariates drop
+unused levels and use the first remaining level as baseline, which
+affects <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, <code><a href="../reference/betwfe.html">betwfe()</a></code>, and rank-deficient
+<code>etwfe(add_ridge = TRUE)</code> estimates (see
+<code><a href="../reference/fetwfe.html">?fetwfe</a></code>).</li>
 <li>
 <strong><code>add_ridge</code></strong>: if <code>TRUE</code>, adds
 a small ridge

@@ -57,13 +57,11 @@ eventStudy(x, alpha = NULL, ci_type = NULL)
   the per-event-time pointwise Wald intervals. `NULL` inherits the fit's
   stored `ci_type` (so a fit made with the default
   `ci_type = "simultaneous"` yields simultaneous event-study bands,
-  which `print` / `summary` / `plot` then display); for objects fitted
-  before version 1.16.0 (no `ci_type` slot) `NULL` falls back to
-  `"pointwise"`. The `se` column is the same under both settings; the
-  interval bounds, their critical-value multiplier, and the `p_value`
-  differ (under `"simultaneous"` the `p_value` is the single-step max-T
-  multiplicity- adjusted dual of the band, under `"pointwise"` the
-  per-effect Wald p-value; \#200).
+  which `print` / `summary` / `plot` then display). The `se` column is
+  the same under both settings; the interval bounds, their
+  critical-value multiplier, and the `p_value` differ (under
+  `"simultaneous"` the `p_value` is the multiplicity-adjusted dual of
+  the band, under `"pointwise"` the per-effect Wald p-value; \#200).
 
   **High-dimensional (`p >= NT`):** the `"simultaneous"` band here is
   the analytic post-selection band on the selected support (or `NA`
@@ -98,37 +96,39 @@ A data frame with class `c("eventStudy", "data.frame")` and columns:
 
   Numeric; combined standard error.
 
-- ci_low:
+- ci_low, ci_high:
 
-  Numeric; lower bound of the (1 - alpha) Wald CI.
-
-- ci_high:
-
-  Numeric; upper bound of the (1 - alpha) Wald CI.
+  Numeric; lower and upper `1 - alpha` confidence-interval bounds
+  following `ci_type` (defaulting to the fit's `ci_type`): the
+  event-study-family simultaneous (family-wise) band under
+  `"simultaneous"` (the default), or pointwise `1 - alpha` Wald bounds
+  under `"pointwise"` (or when band construction degrades; see
+  `attr(., "band_applied")` below). `NA` when `se` is `NA`, and
+  `(estimate, estimate)` when `se` is `0`.
 
 - p_value:
 
-  Numeric; follows the fit's `ci_type`. Under `"pointwise"`, the
-  two-sided Wald p-value (`2 * pnorm(-|estimate / se|)`); under
-  `"simultaneous"` (the default), the single-step max-T
-  multiplicity-adjusted (family-wise) p-value matching the simultaneous
-  band (#200). `NA` when `se` is `0` or `NA`.
+  Numeric; follows `ci_type` (defaulting to the fit's `ci_type`). Under
+  `"pointwise"` (or when band construction degrades), the two-sided Wald
+  p-value (`2 * pnorm(-|estimate / se|)`); under `"simultaneous"` (the
+  default), the multiplicity-adjusted (family-wise) p-value matching the
+  simultaneous band (#200). `NA` when `se` is `0` or `NA`.
 
 The returned frame also carries the logical attribute
 `attr(., "band_applied")` (#460), `TRUE` when its `ci_low` / `ci_high`
 ARE the event-study-family simultaneous band and `FALSE` when they are
-the pointwise Wald bounds — because the fit asked for pointwise
-intervals, because standard errors were unavailable on the selected
-support, or because the band construction degraded. It is not the same
-question as the fit's `ci_type`, which records what was requested, nor
-as the fit's `catt_band_applied` slot, which answers it for the cohort
-family: the two families are built from different contrast matrices and
-fail independently, so one can be applied while the other is not. **It
-is an attribute rather than a slot because no slot could hold it.** This
-band is recomputed per call with that call's arguments, so one fit
-answers differently for different calls: on a fit carrying
-`catt_band_applied = TRUE`, `attr(eventStudy(fit), "band_applied")` is
-`TRUE` while
+the pointwise Wald bounds — because the fit or the call asked for
+pointwise intervals, because standard errors were unavailable on the
+selected support, or because the band construction degraded. It is not
+the same question as the fit's `ci_type`, which records what was
+requested, nor as the fit's `catt_band_applied` slot, which answers it
+for the cohort family: the two families are built from different
+contrast matrices and fail independently, so one can be applied while
+the other is not. **It is an attribute rather than a slot because no
+slot could hold it.** This band is recomputed per call with that call's
+arguments, so one fit answers differently for different calls: on a fit
+carrying `catt_band_applied = TRUE`,
+`attr(eventStudy(fit), "band_applied")` is `TRUE` while
 `attr(eventStudy(fit, ci_type = "pointwise"), "band_applied")` is
 `FALSE`. Like the slot, it records only that the band was applied:
 `TRUE` does not imply the bounds are wider than the pointwise ones. Only

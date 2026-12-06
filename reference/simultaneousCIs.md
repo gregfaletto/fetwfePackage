@@ -445,8 +445,9 @@ General Parametric Models. *Biometrical Journal* 50(3), 346-363.
 ## See also
 
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-for the per-point event-study estimates and Wald intervals that
-`family = "event_study"` provides simultaneous bands over.
+for the event-study accessor (which reports the `family = "event_study"`
+simultaneous band by default, or pointwise Wald intervals when
+`ci_type = "pointwise"`).
 
 ## Examples
 

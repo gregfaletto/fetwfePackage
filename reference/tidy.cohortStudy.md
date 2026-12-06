@@ -39,7 +39,7 @@ A data frame with one row per treated cohort and columns `term`,
 ## Details
 
 Confidence intervals come from the cohort fit's stored bounds (which
-encode the alpha passed at fit time); unlike
+encode the alpha passed at fit time); like
 [`tidy.eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.eventStudy.md),
 this method does not recompute the CIs at a custom `conf.level` because
 the standard errors in `catt_df` are already paired with the fit-time

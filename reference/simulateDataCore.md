@@ -260,3 +260,37 @@ Difference-in-Differences with Staggered Adoptions. *arXiv preprint
 arXiv:2312.05985*. <https://arxiv.org/abs/2312.05985>.
 
 ## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+  # Set simulation parameters
+  N <- 100           # Number of units in the panel
+  T <- 5             # Number of time periods
+  G <- 3             # Number of treated cohorts
+  d <- 2             # Number of time-invariant covariates
+  sig_eps_sq <- 1    # Variance of observation-level noise
+  sig_eps_c_sq <- 0.5  # Variance of unit-level random effects
+
+  # Generate coefficient vector using genCoefsCore()
+  # (Here, density controls sparsity and eff_size scales nonzero entries)
+  coefs_core <- genCoefsCore(G = G, T = T, d = d, density = 0.2, eff_size = 2, seed = 123)
+
+  # Now simulate the data. Setting gen_ints = TRUE generates the full design
+  # matrix with interactions.
+  sim_data <- simulateDataCore(
+    N = N,
+    T = T,
+    G = G,
+    d = d,
+    sig_eps_sq = sig_eps_sq,
+    sig_eps_c_sq = sig_eps_c_sq,
+    beta = coefs_core$beta,
+    seed = 456,
+    gen_ints = TRUE,
+    distribution = "gaussian"
+  )
+
+  # Examine the returned list:
+  str(sim_data)
+} # }
+```

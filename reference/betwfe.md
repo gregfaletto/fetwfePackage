@@ -85,10 +85,32 @@ betwfe(
   variables, compute them in the data frame first and pass via the
   character-vector form. All of these columns are expected to contain
   integer, numeric, or factor values, and any categorical values will be
-  automatically encoded as binary indicators. If no covariates are
-  provided, the treatment effect estimation will proceed, but it will
-  only be valid under unconditional versions of the parallel trends and
-  no anticipation assumptions. Default is c().
+  automatically encoded as binary indicators.
+
+  After units treated in the first period are dropped, each covariate is
+  replaced by each retained unit's value in the first time period
+  (later-period values are ignored). A covariate is dropped with a
+  warning if any retained unit has a missing value in the first period,
+  or if all retained units share the same first-period value. For factor
+  covariates, levels unused among retained units in the first period are
+  dropped, the first remaining level (in
+  [`levels()`](https://rdrr.io/r/base/levels.html) order) serves as the
+  baseline, and each other remaining level becomes a binary indicator
+  named `factor_level`. For
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  `betwfe()`, and rank-deficient `etwfe(add_ridge = TRUE)` fits,
+  estimates depend on the baseline (set it with
+  [`stats::relevel()`](https://rdrr.io/r/stats/relevel.html) for
+  unordered factors, or via `levels` in
+  [`factor()`](https://rdrr.io/r/base/factor.html)); unpenalized
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  fits (`add_ridge = FALSE`) are invariant to baseline choice.
+
+  If no covariates are provided, the treatment effect estimation will
+  proceed, but it will only be valid under unconditional versions of the
+  parallel trends and no anticipation assumptions. Default is c().
 
 - indep_counts:
 
@@ -688,12 +710,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0579624176025391
+#> 0.0476129055023193
 #> Time to get sqrt inverse matrix:
-#> 0.000310420989990234
+#> 0.000219106674194336
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.0842354297637939
+#> 0.0726540088653564
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

@@ -78,8 +78,8 @@ for downstream <code>bind_rows()</code> consumers.</p>
 <dd><p>Numeric in (0, 1). Retained for <code>broom</code>-convention parity
 (default <code>0.95</code>) but no longer recomputes the event-study CIs: as of
 version 1.16.0 (#197) the <code>conf.low</code> / <code>conf.high</code> columns pass through the
-<code>eventStudy</code> object's stored <code>ci_low</code> / <code>ci_high</code> (reflecting the fit's
-<code>ci_type</code>). To change the confidence level, recompute <code>eventStudy(fit, alpha = ...)</code> at the desired alpha first.</p></dd>
+<code>eventStudy</code> object's stored <code>ci_low</code> / <code>ci_high</code> (reflecting the
+<code>ci_type</code> used in <code><a href="eventStudy.html">eventStudy()</a></code>). To change the confidence level, recompute <code>eventStudy(fit, alpha = ...)</code> at the desired alpha first.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -95,8 +95,8 @@ version 1.16.0 (#197) the <code>conf.low</code> / <code>conf.high</code> columns
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The <code><a href="eventStudy.html">eventStudy()</a></code> output stores its confidence-interval bounds (<code>ci_low</code> /
-<code>ci_high</code>), which reflect the fit's <code>ci_type</code> (#197): simultaneous
-(family-wise, uniform) by default, or pointwise when the fit used
+<code>ci_high</code>), which reflect the <code>ci_type</code> used in <code><a href="eventStudy.html">eventStudy()</a></code> (#197):
+simultaneous (family-wise, uniform) by default, or pointwise when
 <code>ci_type = "pointwise"</code>. When <code>conf.int = TRUE</code> (the default), <code>conf.low</code> /
 <code>conf.high</code> PASS THROUGH those stored bounds rather than recomputing from
 <code>estimate +/- z * se</code> — so the tidied event-study CIs agree with

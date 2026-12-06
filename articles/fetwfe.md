@@ -108,8 +108,17 @@ which implements the FETWFE estimator. Its primary arguments include:
   variable (which must be an absorbing binary indicator).
 - **`response`**: A character string specifying the response (outcome)
   variable.
-- **`covs`**: A character vector of covariate names (typically
-  time-invariant or the pre-treatment values), if applicable.
+- **`covs`**: A character vector of covariate names or a one-sided
+  formula (e.g., `~ x1 + x2`), if applicable. After units treated in
+  period 1 are dropped, each covariate is evaluated at the remaining
+  units’ first-period values (later-period values are ignored, and
+  covariates missing or constant in period 1 across those units are
+  dropped with a warning); factor covariates drop unused levels and use
+  the first remaining level as baseline, which affects
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and rank-deficient `etwfe(add_ridge = TRUE)` estimates (see
+  [`?fetwfe`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
 - **`add_ridge`**: if `TRUE`, adds a small ridge ($`\ell_2`$) penalty on
   the untransformed coefficients (default `FALSE`), the paper’s optional
   extension for settings where $`p`$ is comparable to $`N`$ (Faletto

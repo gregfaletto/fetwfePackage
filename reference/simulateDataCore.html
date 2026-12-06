@@ -288,7 +288,39 @@ Difference-in-Differences with Staggered Adoptions.
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span>  <span class="co"># Set simulation parameters</span></span></span>
+<span class="r-in"><span>  <span class="va">N</span> <span class="op">&lt;-</span> <span class="fl">100</span>           <span class="co"># Number of units in the panel</span></span></span>
+<span class="r-in"><span>  <span class="cn">T</span> <span class="op">&lt;-</span> <span class="fl">5</span>             <span class="co"># Number of time periods</span></span></span>
+<span class="r-in"><span>  <span class="va">G</span> <span class="op">&lt;-</span> <span class="fl">3</span>             <span class="co"># Number of treated cohorts</span></span></span>
+<span class="r-in"><span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fl">2</span>             <span class="co"># Number of time-invariant covariates</span></span></span>
+<span class="r-in"><span>  <span class="va">sig_eps_sq</span> <span class="op">&lt;-</span> <span class="fl">1</span>    <span class="co"># Variance of observation-level noise</span></span></span>
+<span class="r-in"><span>  <span class="va">sig_eps_c_sq</span> <span class="op">&lt;-</span> <span class="fl">0.5</span>  <span class="co"># Variance of unit-level random effects</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="co"># Generate coefficient vector using genCoefsCore()</span></span></span>
+<span class="r-in"><span>  <span class="co"># (Here, density controls sparsity and eff_size scales nonzero entries)</span></span></span>
+<span class="r-in"><span>  <span class="va">coefs_core</span> <span class="op">&lt;-</span> <span class="fu"><a href="genCoefsCore.html">genCoefsCore</a></span><span class="op">(</span>G <span class="op">=</span> <span class="va">G</span>, T <span class="op">=</span> <span class="cn">T</span>, d <span class="op">=</span> <span class="va">d</span>, density <span class="op">=</span> <span class="fl">0.2</span>, eff_size <span class="op">=</span> <span class="fl">2</span>, seed <span class="op">=</span> <span class="fl">123</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="co"># Now simulate the data. Setting gen_ints = TRUE generates the full design</span></span></span>
+<span class="r-in"><span>  <span class="co"># matrix with interactions.</span></span></span>
+<span class="r-in"><span>  <span class="va">sim_data</span> <span class="op">&lt;-</span> <span class="fu">simulateDataCore</span><span class="op">(</span></span></span>
+<span class="r-in"><span>    N <span class="op">=</span> <span class="va">N</span>,</span></span>
+<span class="r-in"><span>    T <span class="op">=</span> <span class="cn">T</span>,</span></span>
+<span class="r-in"><span>    G <span class="op">=</span> <span class="va">G</span>,</span></span>
+<span class="r-in"><span>    d <span class="op">=</span> <span class="va">d</span>,</span></span>
+<span class="r-in"><span>    sig_eps_sq <span class="op">=</span> <span class="va">sig_eps_sq</span>,</span></span>
+<span class="r-in"><span>    sig_eps_c_sq <span class="op">=</span> <span class="va">sig_eps_c_sq</span>,</span></span>
+<span class="r-in"><span>    beta <span class="op">=</span> <span class="va">coefs_core</span><span class="op">$</span><span class="va">beta</span>,</span></span>
+<span class="r-in"><span>    seed <span class="op">=</span> <span class="fl">456</span>,</span></span>
+<span class="r-in"><span>    gen_ints <span class="op">=</span> <span class="cn">TRUE</span>,</span></span>
+<span class="r-in"><span>    distribution <span class="op">=</span> <span class="st">"gaussian"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="co"># Examine the returned list:</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">sim_data</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span></span></span>
+</code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

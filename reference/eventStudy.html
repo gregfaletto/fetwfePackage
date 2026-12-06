@@ -131,13 +131,11 @@ Defaults to <code>x$alpha</code> (the alpha used at fit time).</p></dd>
 uniform) band or the per-event-time pointwise Wald intervals. <code>NULL</code>
 inherits the fit's stored <code>ci_type</code> (so a fit made with the default
 <code>ci_type = "simultaneous"</code> yields simultaneous event-study bands, which
-<code>print</code> / <code>summary</code> / <code>plot</code> then display); for objects fitted before
-version 1.16.0 (no <code>ci_type</code> slot) <code>NULL</code> falls back to <code>"pointwise"</code>. The
+<code>print</code> / <code>summary</code> / <code>plot</code> then display). The
 <code>se</code> column is the same under both settings; the interval bounds, their
 critical-value multiplier, and the <code>p_value</code> differ (under
-<code>"simultaneous"</code> the <code>p_value</code> is the single-step max-T multiplicity-
-adjusted dual of the band, under <code>"pointwise"</code> the per-effect Wald
-p-value; #200).</p>
+<code>"simultaneous"</code> the <code>p_value</code> is the multiplicity-adjusted dual of
+the band, under <code>"pointwise"</code> the per-effect Wald p-value; #200).</p>
 <p><strong>High-dimensional (<code>p &gt;= NT</code>):</strong> the <code>"simultaneous"</code> band here is the
 analytic post-selection band on the selected support (or <code>NA</code> bounds on a
 <code>gls = FALSE</code> fit), <em>not</em> the uniformly-valid desparsified band. For the
@@ -166,27 +164,30 @@ pooled estimate at event time <code>e</code>.</p></dd>
 <dt>se</dt>
 <dd><p>Numeric; combined standard error.</p></dd>
 
-<dt>ci_low</dt>
-<dd><p>Numeric; lower bound of the (1 - alpha) Wald CI.</p></dd>
-
-<dt>ci_high</dt>
-<dd><p>Numeric; upper bound of the (1 - alpha) Wald CI.</p></dd>
+<dt>ci_low, ci_high</dt>
+<dd><p>Numeric; lower and upper <code>1 - alpha</code>
+confidence-interval bounds following <code>ci_type</code> (defaulting to the
+fit's <code>ci_type</code>): the event-study-family simultaneous (family-wise)
+band under <code>"simultaneous"</code> (the default), or pointwise
+<code>1 - alpha</code> Wald bounds under <code>"pointwise"</code> (or when band construction
+degrades; see <code>attr(., "band_applied")</code> below). <code>NA</code> when <code>se</code> is <code>NA</code>,
+and <code>(estimate, estimate)</code> when <code>se</code> is <code>0</code>.</p></dd>
 
 <dt>p_value</dt>
-<dd><p>Numeric; follows the fit's <code>ci_type</code>. Under
-<code>"pointwise"</code>, the two-sided Wald p-value
-(<code>2 * pnorm(-|estimate / se|)</code>); under <code>"simultaneous"</code> (the
-default), the single-step max-T multiplicity-adjusted (family-wise)
-p-value matching the simultaneous band (#200). <code>NA</code> when <code>se</code> is <code>0</code>
-or <code>NA</code>.</p></dd>
+<dd><p>Numeric; follows <code>ci_type</code> (defaulting to the fit's
+<code>ci_type</code>). Under <code>"pointwise"</code> (or when band construction degrades),
+the two-sided Wald p-value (<code>2 * pnorm(-|estimate / se|)</code>); under
+<code>"simultaneous"</code> (the default), the multiplicity-adjusted
+(family-wise) p-value matching the simultaneous band (#200). <code>NA</code>
+when <code>se</code> is <code>0</code> or <code>NA</code>.</p></dd>
 
 
 </dl><p>The returned frame also carries the logical attribute
 <code>attr(., "band_applied")</code> (#460), <code>TRUE</code> when its <code>ci_low</code> / <code>ci_high</code> ARE
 the event-study-family simultaneous band and <code>FALSE</code> when they are the
-pointwise Wald bounds — because the fit asked for pointwise intervals,
-because standard errors were unavailable on the selected support, or
-because the band construction degraded. It is not the same
+pointwise Wald bounds — because the fit or the call asked for pointwise
+intervals, because standard errors were unavailable on the selected
+support, or because the band construction degraded. It is not the same
 question as the fit's <code>ci_type</code>, which records what was requested, nor as
 the fit's <code>catt_band_applied</code> slot, which answers it for the cohort family:
 the two families are built from different contrast matrices and fail
