@@ -51,30 +51,36 @@
 	)
 }
 
-test_that("finite q > 1 is rejected with add_ridge hint across all four exported doors (#606)", {
+test_that("finite q > 1 is rejected cleanly without printing 'got 1' across all four exported doors (#606)", {
 	doors <- c(
 		"fetwfe",
 		"fetwfeWithSimulatedData",
 		"betwfe",
 		"betwfeWithSimulatedData"
 	)
-	bad_q_gt1 <- list(2, 2L, 1.5, 1 + 1e-8)
+	q_eps <- (0.1 + 0.2) / 0.3
+	bad_q_gt1 <- list(2, 2L, 1.5, 1 + 1e-8, q_eps)
 
 	for (door in doors) {
 		for (qv in bad_q_gt1) {
 			err <- expect_error(.q606_call_door(door, q = qv))
 			msg <- conditionMessage(err)
 			expect_match(msg, "q must be in (0, 1]", fixed = TRUE)
-			expect_match(msg, "add_ridge = TRUE", fixed = TRUE)
+			expect_match(msg, "q > 1 is not currently supported", fixed = TRUE)
+			expect_no_match(msg, "add_ridge", fixed = TRUE)
 			if (identical(qv, 1 + 1e-8)) {
 				expect_match(msg, "got 1.00000001 (", fixed = TRUE)
 				expect_no_match(msg, "got 1 (", fixed = TRUE)
+			}
+			if (identical(qv, q_eps)) {
+				expect_no_match(msg, "got 1 (", fixed = TRUE)
+				expect_match(msg, "got 1.0000000000000002 (", fixed = TRUE)
 			}
 		}
 	}
 })
 
-test_that("q <= 0 and non-finite q are rejected cleanly without the add_ridge hint (#606)", {
+test_that("q <= 0 and non-finite q are rejected cleanly without the q > 1 parenthetical (#606)", {
 	bad_q_nonpos_nonfinite <- list(
 		0,
 		-0.5,
@@ -90,7 +96,7 @@ test_that("q <= 0 and non-finite q are rejected cleanly without the add_ridge hi
 			err <- expect_error(.q606_call_door(door, q = qv))
 			msg <- conditionMessage(err)
 			expect_match(msg, "q must be in (0, 1]", fixed = TRUE)
-			expect_no_match(msg, "add_ridge", fixed = TRUE)
+			expect_no_match(msg, "not currently supported", fixed = TRUE)
 			expect_no_match(
 				msg,
 				"missing value where TRUE/FALSE needed",
@@ -162,6 +168,6 @@ test_that("checkFetwfeInputs collects q > 1 alongside other violations in one er
 	err <- expect_error(.q606_call_door("fetwfe", q = 2, alpha = 2))
 	msg <- conditionMessage(err)
 	expect_match(msg, "q must be in (0, 1]", fixed = TRUE)
-	expect_match(msg, "add_ridge = TRUE", fixed = TRUE)
+	expect_match(msg, "q > 1 is not currently supported", fixed = TRUE)
 	expect_match(msg, "alpha must be in (0, 1)", fixed = TRUE)
 })

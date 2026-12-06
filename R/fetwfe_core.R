@@ -182,11 +182,15 @@ checkFetwfeInputs <- function(
 			)
 		)
 	} else if (q > 1) {
+		q_str <- format(q, digits = 15)
+		if (q_str == "1") {
+			q_str <- sprintf("%.17g", q)
+		}
 		violations <- c(
 			violations,
 			sprintf(
-				"q must be in (0, 1]; got %s (the grpreg bridge solver supports 0 < q <= 1; use add_ridge = TRUE for ridge regularization)",
-				format(q, digits = 15)
+				"q must be in (0, 1]; got %s (q > 1 is not currently supported)",
+				q_str
 			)
 		)
 	}
