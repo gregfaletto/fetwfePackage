@@ -75,8 +75,8 @@ reference:
   - etwfeToFetwfeDf
 - title: Methods
   desc: >
-    broom (`tidy()`, `glance()`, `augment()`) and `plot()` methods for fitted
-    objects, plus `print.simultaneous_cis()`.
+    broom (`tidy()`, `glance()`, `augment()`) and `plot()` methods for fitted,
+    summary, and simultaneous-CI objects, plus `print.simultaneous_cis()`.
   contents:
   - starts_with("tidy.")
   - starts_with("glance.")
