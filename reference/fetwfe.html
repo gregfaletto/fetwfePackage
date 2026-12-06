@@ -216,7 +216,7 @@ Patterson &amp; Thompson 1971). Default is NA.</p></dd>
 <dd><p>(Optional.) Numeric. Used only on the BIC route
 (<code>lambda_selection = "bic"</code>), which selects <code>lambda</code> by BIC over a grid. The
 largest <code>lambda</code> in the grid will be <code>lambda.max</code>. If no <code>lambda.max</code> is
-provided, one will be selected automatically. When <code>q &lt;= 1</code>, the model
+provided, one will be selected automatically. The model
 will be sparse, and ideally all of the following are true at once: the
 smallest model (the one corresponding to <code>lambda.max</code>) selects close to 0
 features, the largest model (the one corresponding to <code>lambda.min</code>) selects
@@ -246,8 +246,9 @@ number of <code>lambda</code> penalty parameters considered. See the description
 <dt id="arg-q">q<a class="anchor" aria-label="anchor" href="#arg-q"></a></dt>
 <dd><p>(Optional.) Numeric; determines what <code>L_q</code> penalty is used for the
 fusion regularization. <code>q</code> = 1 is the lasso, and for 0 &lt; <code>q</code> &lt; 1, it is
-possible to get standard errors and confidence intervals. <code>q</code> = 2 is ridge
-regression. See Faletto (2025) for details. Default is 0.5.</p></dd>
+possible to get standard errors and confidence intervals. Must be in <code>(0, 1]</code>
+(Faletto 2025 defines <code>q</code> in <code>(0, 2]</code>, but <code>q &gt; 1</code> is not currently
+supported). Default is 0.5.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -434,7 +435,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>A two-sided p-value for the overall ATT against the null <code>H_0: tau = 0</code>, computed as <code>2 * pnorm(-|att_hat / att_se|)</code>. <code>NA</code> if <code>att_se</code> is zero or <code>NA</code> (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.</p></dd>
 
 <dt>att_selected</dt>
-<dd><p>Logical scalar; <code>TRUE</code> if <code>att_hat</code> is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), <code>FALSE</code> otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), <code>att_selected = FALSE</code> is the asymptotic statement that the truth is zero. For ridge (<code>q = 2</code>) the bridge solver does not zero coefficients, so this will typically be <code>TRUE</code>.</p></dd>
+<dd><p>Logical scalar; <code>TRUE</code> if <code>att_hat</code> is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), <code>FALSE</code> otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), <code>att_selected = FALSE</code> is the asymptotic statement that the truth is zero.</p></dd>
 
 <dt>catt_hats</dt>
 <dd><p>A named vector containing the estimated average treatment effects for each cohort.</p></dd>
@@ -467,13 +468,13 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The largest <code>lambda</code> of the grid used, which is a supplied <code>lambda.max</code> only on the BIC route. (This is returned to help with getting a reasonable range of <code>lambda</code> values for grid search.)</p></dd>
 
 <dt>lambda.max_model_size</dt>
-<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.max</code> (for <code>q &lt;= 1</code>, this will be the smallest model size). As mentioned above, for <code>q &lt;= 1</code> ideally this value is close to 0.</p></dd>
+<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.max</code> (the smallest model size). As mentioned above, ideally this value is close to 0.</p></dd>
 
 <dt>lambda.min</dt>
 <dd><p>Either the provided <code>lambda.min</code> or the one that was used, if a value wasn't provided.</p></dd>
 
 <dt>lambda.min_model_size</dt>
-<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.min</code> (for <code>q &lt;= 1</code>, this will be the largest model size). As mentioned above, for <code>q &lt;= 1</code> ideally this value is close to <code>p</code>.</p></dd>
+<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.min</code> (the largest model size). As mentioned above, ideally this value is close to <code>p</code>.</p></dd>
 
 <dt>lambda_star</dt>
 <dd><p>The value of <code>lambda</code> chosen by the selection method recorded in <code>lambda_selection</code>. If this value is close to <code>lambda.min</code> or <code>lambda.max</code>, that could suggest that the range of <code>lambda</code> values should be expanded.</p></dd>

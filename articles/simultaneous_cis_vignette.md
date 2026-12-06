@@ -454,10 +454,8 @@ This interpretation rests on selection consistency, which the paper
 proves **only for the bridge exponent $`q \in (0, 1)`$**. The package
 default $`q = 0.5`$ satisfies it. For $`q = 1`$ (the lasso) selection
 consistency of FETWFE is *not* proven, so the implicit-test framing does
-not apply; for $`q = 2`$ (ridge) the solver never zeros coefficients at
-all, so `selected` is trivially `TRUE` everywhere and conveys nothing.
-Read the `selected` flag as a zero-effect test only under the default
-(or any $`q < 1`$) bridge penalty.
+not apply. Read the `selected` flag as a zero-effect test only under the
+default (or any $`q < 1`$) bridge penalty.
 
 ### A controlled-truth worked example
 

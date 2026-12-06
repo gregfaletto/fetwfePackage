@@ -156,8 +156,7 @@ cat("Squared error:", (res_etwfe$att_hat - true_tes$att_true)^2, "\n")
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
 extends
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-by adding a bridge (`L_q`, `0 < q < 1`) regularization penalty. Compared
-to
+by adding a bridge (`L_q`) regularization penalty. Compared to
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
 this trades a small amount of bias for lower variance — the same idea as
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),

@@ -4,6 +4,17 @@
 
 ### Breaking changes
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and their `*WithSimulatedData()` wrappers now require finite `q` in
+  `(0, 1]` (instead of `(0, 2]`) and accept integer `q = 1L` without a
+  C-level error, leaving fits for double `q` in `(0, 1]` unchanged;
+  `q > 1` is no longer accepted because
+  [`grpreg::gBridge()`](https://pbreheny.github.io/grpreg/reference/gBridge.html)’s
+  locally-linear-approximation solver can spuriously zero coefficients
+  or collapse to zero when `q > 1`
+  ([\#606](https://github.com/gregfaletto/fetwfePackage/issues/606)).
+
 - The minimum supported R version is now 4.4.0, raised from 4.1.0
   ([\#427](https://github.com/gregfaletto/fetwfePackage/issues/427)).
   The previous floor had never been tested. 4.4.0 is the oldest R for
@@ -98,16 +109,15 @@
   Both fit the bridge penalty with `grpreg`, whose lambda grid and
   absolute threshold `delta` together made the estimate depend on the
   response’s units; either can return the null model for a response
-  whose values are very small, and at `q > 1` the grid can for very
-  large ones. Both estimators now divide the GLS-transformed response by
-  the noise standard deviation, the square root of `sig_eps_sq`
-  (estimated or supplied), before the fit and scale the coefficients
-  back, on both the cross-validation and BIC routes. Multiplying the
-  response by any `c > 0`, and a supplied variance by `c^2`, now
-  multiplies every estimate, standard error and interval bound by `c`.
-  The reported lambda values stay in the response’s units, and on the
-  BIC route a supplied `lambda.max` without `add_ridge` keeps its scale
-  in the response’s units (the BIC scoring fix in
+  whose values are very small. Both estimators now divide the
+  GLS-transformed response by the noise standard deviation, the square
+  root of `sig_eps_sq` (estimated or supplied), before the fit and scale
+  the coefficients back, on both the cross-validation and BIC routes.
+  Multiplying the response by any `c > 0`, and a supplied variance by
+  `c^2`, now multiplies every estimate, standard error and interval
+  bound by `c`. The reported lambda values stay in the response’s units,
+  and on the BIC route a supplied `lambda.max` without `add_ridge` keeps
+  its scale in the response’s units (the BIC scoring fix in
   [\#590](https://github.com/gregfaletto/fetwfePackage/issues/590) below
   can change which lambda is selected when unit-level variance is
   positive). Because a `sig_eps_sq` supplied together with
