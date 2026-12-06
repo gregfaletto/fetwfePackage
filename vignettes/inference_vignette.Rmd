@@ -220,7 +220,7 @@ c(
 stopifnot(isTRUE(all.equal(res_default$att_hat, res_cluster$att_hat)))
 ```
 
-On this simulated panel, the two standard errors are close by construction. Because the data-generating process satisfies Assumption F1, the model-based SE is already valid and the cluster-robust SE estimates the same underlying variance. Under a serially correlated DGP, heteroskedasticity, or higher-level clustering, the cluster-robust SE will typically be larger.
+On this simulated panel, the two standard errors are close by construction. Because the data-generating process satisfies Assumptions F1 and F2, the model-based SE is already valid and the cluster-robust SE estimates the same underlying variance. Under a serially correlated DGP, heteroskedasticity, or higher-level clustering, the cluster-robust SE will typically be larger.
 
 The `print()` and `summary()` methods label the standard error so you can tell which option produced it:
 

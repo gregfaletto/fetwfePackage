@@ -63,7 +63,7 @@ sci <- simultaneousCIs(res_default, family = "event_study", alpha = 0.05)
 print(sci)
 ```
 
-The returned `simultaneous_cis` S3 object has four main slots (along with per-effect standard errors in `$se`):
+The returned `simultaneous_cis` S3 object has four main slots:
 
 * `$ci`: the data frame of estimates, simultaneous bounds, and pointwise bounds.
 * `$critical_value`: the simultaneous critical value $c_{1-\alpha}$.

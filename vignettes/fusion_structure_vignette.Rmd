@@ -192,7 +192,7 @@ Because `D_N` is indexed by position, its rows and columns must match the **coho
 
 - Cohorts appear in adoption order, and each cohort's effects run in post-treatment period order ($\tau_{g, g}, \tau_{g, g + 1}, \ldots$, corresponding to event times $e = 0, 1, \ldots$).
 - A cohort first treated at position `k` among the `T` sorted periods has `T - k + 1` effects, and `num_treats` is their sum across treated cohorts. The periods and cohorts are those in the panel `fetwfe()` actually fits (see the `treatment` and `allow_no_never_treated` arguments in `?fetwfe`). Because the simulator codes time as `1, ..., T`, the total here is `sum(n_k)` using the `n_k` computed above. When cohorts adopt in consecutive periods `2, ..., G + 1`, this equals `T * G - G * (G + 1) / 2`.
-- Treated cohort `k` (in adoption order) occupies rows `first_inds[k]:(first_inds[k + 1] - 1)` (with the last cohort running through `num_treats`), where `first_inds <- cumsum(c(1, head(n_k, -1)))`.
+- Treated cohort `j` (in adoption order) occupies rows `first_inds[j]:(first_inds[j + 1] - 1)` (with the last cohort running through `num_treats`), where `first_inds <- cumsum(c(1, head(n_k, -1)))`.
 - `fit$treat_inds` gives the positions of these effects inside `beta_hat`. Its length, `length(fit$treat_inds)`, equals `num_treats`.
 
 In forward-difference form, `theta = D_N %*% beta` is the penalized (sparse) vector and `beta = solve(D_N) %*% theta` maps back to the original scale. You pass `D_N`, and `fetwfe()` computes `solve(D_N)` internally.
