@@ -48,7 +48,8 @@
 #'       (`2 * pnorm(-|estimate / se|)`); under `"simultaneous"` (the
 #'       default), the single-step multiplicity-adjusted (family-wise)
 #'       p-value matching the simultaneous band (Bonferroni under
-#'       `se_type = "conservative"`; #200). `NA` when `se` is `0`
+#'       `se_type = "conservative"` without `indep_counts`; #200). `NA` when
+#'       `se` is `0`
 #'       or `NA`.}
 #'     \item{selected}{(`fetwfe()` / `betwfe()` only.) Logical; `TRUE` when
 #'       the bridge penalty left the cohort's ATT nonzero. Absent for

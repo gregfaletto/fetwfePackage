@@ -332,14 +332,21 @@ utils::globalVariables(c(
 #' dependency), and retains a defensive `stop()` with an actionable message if
 #' it is somehow unavailable (e.g., a corrupted install).
 #'
-#' **Determinism contract.** The function is deterministic in its inputs: the
+#' **Determinism contract.** Under `method = "analytic"` (and under
+#' `method = "bootstrap"` when an explicit `seed` is passed), the function is
+#' deterministic in its inputs: the
 #' same fit plus the same `family`, `alpha`, and `contrasts` always produces
-#' the same critical value and adjusted p-values across calls. This is achieved
+#' the same critical value and adjusted p-values across calls. (Under
+#' `method = "bootstrap"` with the default `seed = NULL`, each call draws from
+#' and advances the caller's RNG; see `seed` above.) For `method = "analytic"`,
+#' determinism is achieved
 #' by wrapping the internal `mvtnorm` calls with a save/restore of the caller's
 #' `.Random.seed` and applying a fixed internal `set.seed(1L)` before the
 #' critical-value integration and again before each adjusted-p-value
 #' integration (so adjusted p-values do not vary with `alpha`, and tied
-#' standardized statistics receive identical adjusted p-values). The function
+#' standardized statistics receive identical adjusted p-values). On both
+#' deterministic paths (`method = "analytic"`, or `method = "bootstrap"` with a
+#' non-`NULL` `seed`), the function
 #' does NOT mutate the caller's `.Random.seed` (the save/restore via
 #' `on.exit()` leaves the caller's RNG state identical pre- and post-call),
 #' matching `fetwfe()`'s internal cross-validation helper. Users do not need to

@@ -332,14 +332,21 @@ fallback does not apply (the \code{K = 1} and fallback paths bypass the
 dependency), and retains a defensive \code{stop()} with an actionable message if
 it is somehow unavailable (e.g., a corrupted install).
 
-\strong{Determinism contract.} The function is deterministic in its inputs: the
+\strong{Determinism contract.} Under \code{method = "analytic"} (and under
+\code{method = "bootstrap"} when an explicit \code{seed} is passed), the function is
+deterministic in its inputs: the
 same fit plus the same \code{family}, \code{alpha}, and \code{contrasts} always produces
-the same critical value and adjusted p-values across calls. This is achieved
+the same critical value and adjusted p-values across calls. (Under
+\code{method = "bootstrap"} with the default \code{seed = NULL}, each call draws from
+and advances the caller's RNG; see \code{seed} above.) For \code{method = "analytic"},
+determinism is achieved
 by wrapping the internal \code{mvtnorm} calls with a save/restore of the caller's
 \code{.Random.seed} and applying a fixed internal \code{set.seed(1L)} before the
 critical-value integration and again before each adjusted-p-value
 integration (so adjusted p-values do not vary with \code{alpha}, and tied
-standardized statistics receive identical adjusted p-values). The function
+standardized statistics receive identical adjusted p-values). On both
+deterministic paths (\code{method = "analytic"}, or \code{method = "bootstrap"} with a
+non-\code{NULL} \code{seed}), the function
 does NOT mutate the caller's \code{.Random.seed} (the save/restore via
 \code{on.exit()} leaves the caller's RNG state identical pre- and post-call),
 matching \code{fetwfe()}'s internal cross-validation helper. Users do not need to

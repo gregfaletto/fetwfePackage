@@ -45,8 +45,9 @@ time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit \code{i} is treated at time \code{t}, then it must also be treated at all times
 \code{t} + 1, ..., \code{T}. Any units treated in the first time period will be removed
 automatically. Under the default \code{allow_no_never_treated = TRUE}, a panel
-with no never-treated units is automatically truncated with a warning;
-never-treated units are required only when \code{allow_no_never_treated = FALSE}.}
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+\code{allow_no_never_treated = FALSE} it is an error.}
 
 \item{response}{Character; the name of a single column containing the
 response for each unit at each time. The response must be an integer or
@@ -168,8 +169,8 @@ family's band covers all of its effects jointly with probability
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
 bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}
 (single-step multiplicity-adjusted under \code{"simultaneous"} --- Bonferroni
-under \code{se_type = "conservative"} --- and per-cohort Wald under
-\code{"pointwise"}; #200); the standard errors (\code{se}) and the overall-ATT
+under \code{se_type = "conservative"} without \code{indep_counts} --- and per-cohort
+Wald under \code{"pointwise"}; #200); the standard errors (\code{se}) and the overall-ATT
 confidence interval (a single scalar) are the same under both settings.
 When standard errors are unavailable
 (e.g., a rank-deficient design) the bounds are \code{NA} under both settings.
@@ -228,8 +229,8 @@ value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
 number of covariate columns used in estimation, counting expanded factor
 indicators (for example, a numeric covariate plus a three-level factor
 contributes \code{d = 3}), after dropping any covariate column that has a missing
-value in the first time period for at least one unit or takes the same
-first-period value for every unit.} \item{p}{The final number of columns in the full
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -254,7 +255,7 @@ Consumed by \verb{augment.<class>()} when auto-aligning a user-supplied
 panel to the fitted design.}
 \item{covs}{Character vector; the original \code{covs} argument the user
 passed (before any factor expansion the estimator performed
-internally). Consumed by \verb{augment.<class>()}.}
+internally).}
 \item{internal}{A list containing internal outputs that are typically
 not needed for interpretation, packaged here for parity with
 \code{fetwfe()} so downstream consumers can use a single canonical

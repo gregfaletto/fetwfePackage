@@ -126,8 +126,9 @@ family's band covers all of its effects jointly with probability
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
 bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}: under
 \code{"simultaneous"} the \code{p_value} is the single-step multiplicity-adjusted
-p-value matching the band (Bonferroni under \code{se_type = "conservative"}),
-under \code{"pointwise"} the per-cohort Wald p-value (#200). The standard errors
+p-value matching the band (this wrapper passes \code{indep_counts}, so
+\code{"conservative"} gives the same p-values as \code{"default"}), under
+\code{"pointwise"} the per-cohort Wald p-value (#200). The standard errors
 (\code{se}) and selection flags (\code{selected}) are the same under both settings,
 and the overall-ATT confidence interval (a single scalar) is unaffected.
 When standard errors are unavailable (\code{calc_ses} is \code{FALSE}; for example
@@ -218,7 +219,7 @@ An object of class \code{fetwfe} containing the following elements:
 \item{T}{The number of time periods in the final data set.}
 \item{G}{The final number of treated cohorts that appear in the final data set.}
 \item{R}{Deprecated alias for \code{G}, retained for backward compatibility; populated with the same value. Use \code{G}. Will be removed in a future release.}
-\item{d}{The final number of covariate columns used in estimation, counting expanded factor indicators (for example, a numeric covariate plus a three-level factor contributes \code{d = 3}), after dropping any covariate column that has a missing value in the first time period for at least one unit or takes the same first-period value for every unit.}
+\item{d}{The final number of covariate columns used in estimation, counting expanded factor indicators (for example, a numeric covariate plus a three-level factor contributes \code{d = 3}), after dropping any covariate column that has a missing value in the first time period for at least one retained unit or takes the same first-period value for every retained unit.}
 \item{p}{The final number of columns in the full set of covariates used to estimate the model.}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated. Same as \verb{$internal$calc_ses}; duplicated at top level for parity with \code{etwfe()}, \code{betwfe()}, and \code{twfeCovs()} (#180).}
@@ -245,7 +246,7 @@ units the estimator removed internally, and sorting rows to match
 the design matrix's internal \verb{(unit, time)} order).}
 \item{covs}{Character vector; the original \code{covs} argument the user
 passed (before any factor expansion the estimator performed
-internally). Consumed by \verb{augment.<class>()}.}
+internally).}
 \item{internal}{A list containing internal outputs that are typically not needed for interpretation:
 \describe{
 \item{X_ints}{The design matrix created containing all interactions, time and cohort dummies, etc.}

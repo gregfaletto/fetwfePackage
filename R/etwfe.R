@@ -23,8 +23,9 @@
 #' unit `i` is treated at time `t`, then it must also be treated at all times
 #' `t` + 1, ..., `T`. Any units treated in the first time period will be removed
 #' automatically. Under the default `allow_no_never_treated = TRUE`, a panel
-#' with no never-treated units is automatically truncated with a warning;
-#' never-treated units are required only when `allow_no_never_treated = FALSE`.
+#' with no never-treated units is truncated with a warning, provided at least
+#' one treated cohort and two periods remain; with
+#' `allow_no_never_treated = FALSE` it is an error.
 #' @param response Character; the name of a single column containing the
 #' response for each unit at each time. The response must be an integer or
 #' numeric value.
@@ -109,8 +110,8 @@
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
 #'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`
 #'   (single-step multiplicity-adjusted under `"simultaneous"` --- Bonferroni
-#'   under `se_type = "conservative"` --- and per-cohort Wald under
-#'   `"pointwise"`; #200); the standard errors (`se`) and the overall-ATT
+#'   under `se_type = "conservative"` without `indep_counts` --- and per-cohort
+#'   Wald under `"pointwise"`; #200); the standard errors (`se`) and the overall-ATT
 #'   confidence interval (a single scalar) are the same under both settings.
 #'   When standard errors are unavailable
 #'   (e.g., a rank-deficient design) the bounds are `NA` under both settings.
@@ -167,8 +168,8 @@
 #' number of covariate columns used in estimation, counting expanded factor
 #' indicators (for example, a numeric covariate plus a three-level factor
 #' contributes `d = 3`), after dropping any covariate column that has a missing
-#' value in the first time period for at least one unit or takes the same
-#' first-period value for every unit.} \item{p}{The final number of columns in the full
+#' value in the first time period for at least one retained unit or takes the
+#' same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -193,7 +194,7 @@
 #'   panel to the fitted design.}
 #' \item{covs}{Character vector; the original `covs` argument the user
 #'   passed (before any factor expansion the estimator performed
-#'   internally). Consumed by `augment.<class>()`.}
+#'   internally).}
 #' \item{internal}{A list containing internal outputs that are typically
 #'   not needed for interpretation, packaged here for parity with
 #'   `fetwfe()` so downstream consumers can use a single canonical
@@ -382,9 +383,9 @@ etwfe <- function(
 #'   (each covers its own effect with probability `1 - alpha`, no joint
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
 #'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`
-#'   (single-step multiplicity-adjusted under `"simultaneous"` --- Bonferroni
-#'   under `se_type = "conservative"` --- and per-cohort Wald under
-#'   `"pointwise"`; #200); the standard errors (`se`) and the overall-ATT
+#'   (single-step multiplicity-adjusted under `"simultaneous"` --- this wrapper
+#'   passes `indep_counts`, so `"conservative"` gives the same p-values as
+#'   `"default"` --- and per-cohort Wald under `"pointwise"`; #200); the standard errors (`se`) and the overall-ATT
 #'   confidence interval (a single scalar) are the same under both settings.
 #'   When standard errors are unavailable
 #'   (e.g., a rank-deficient design) the bounds are `NA` under both settings.
@@ -441,8 +442,8 @@ etwfe <- function(
 #' number of covariate columns used in estimation, counting expanded factor
 #' indicators (for example, a numeric covariate plus a three-level factor
 #' contributes `d = 3`), after dropping any covariate column that has a missing
-#' value in the first time period for at least one unit or takes the same
-#' first-period value for every unit.} \item{p}{The final number of columns in the full
+#' value in the first time period for at least one retained unit or takes the
+#' same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}

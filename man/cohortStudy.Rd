@@ -35,7 +35,8 @@ the value passed at fit time). \code{NA} when \code{se} is \code{NA}; otherwise
 (\verb{2 * pnorm(-|estimate / se|)}); under \code{"simultaneous"} (the
 default), the single-step multiplicity-adjusted (family-wise)
 p-value matching the simultaneous band (Bonferroni under
-\code{se_type = "conservative"}; #200). \code{NA} when \code{se} is \code{0}
+\code{se_type = "conservative"} without \code{indep_counts}; #200). \code{NA} when
+\code{se} is \code{0}
 or \code{NA}.}
 \item{selected}{(\code{fetwfe()} / \code{betwfe()} only.) Logical; \code{TRUE} when
 the bridge penalty left the cohort's ATT nonzero. Absent for

@@ -23,8 +23,9 @@
 #' unit `i` is treated at time `t`, then it must also be treated at all times
 #' `t` + 1, ..., `T`. Any units treated in the first time period will be removed
 #' automatically. Under the default `allow_no_never_treated = TRUE`, a panel
-#' with no never-treated units is automatically truncated with a warning;
-#' never-treated units are required only when `allow_no_never_treated = FALSE`.
+#' with no never-treated units is truncated with a warning, provided at least
+#' one treated cohort and two periods remain; with
+#' `allow_no_never_treated = FALSE` it is an error.
 #' @param response Character; the name of a single column containing the
 #' response for each unit at each time. The response must be an integer or
 #' numeric value.
@@ -162,8 +163,9 @@
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
 #'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`: under
 #'   `"simultaneous"` the `p_value` is the single-step multiplicity-adjusted
-#'   p-value matching the band (Bonferroni under `se_type = "conservative"`),
-#'   under `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
+#'   p-value matching the band (Bonferroni under `se_type = "conservative"`
+#'   without `indep_counts`), under `"pointwise"` the per-cohort Wald p-value
+#'   (#200). The standard errors
 #'   (`se`) and selection flags (`selected`) are the same under both settings,
 #'   and the overall-ATT confidence interval (a single scalar) is unaffected.
 #'   When standard errors are unavailable (`q = 1`, or a rank-deficient design)
@@ -256,8 +258,8 @@
 #' number of covariate columns used in estimation, counting expanded factor
 #' indicators (for example, a numeric covariate plus a three-level factor
 #' contributes `d = 3`), after dropping any covariate column that has a missing
-#' value in the first time period for at least one unit or takes the same
-#' first-period value for every unit.} \item{p}{The final number of columns in the full
+#' value in the first time period for at least one retained unit or takes the
+#' same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
 #' Stored so `augment()` can return fitted values on the original-response
@@ -268,7 +270,7 @@
 #' arguments the user passed. Consumed by `augment.betwfe()` when auto-aligning
 #' a user-supplied panel to the fitted design.}
 #' \item{covs}{Character vector; the original `covs` argument (before factor
-#' expansion). Consumed by `augment.betwfe()`.}
+#' expansion).}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}
 #' \item{cohort_probs_overall}{A vector of the estimated cohort probabilities
@@ -357,20 +359,19 @@
 #'       response = "l_homicide",
 #'       verbose = TRUE)
 #'
-#'   # Average treatment effect on the treated units (in log-point units,
-#'   # scaled by 100, approx. percent)
+#'   # Average treatment effect on the treated units (x 100: log points,
+#'   # approx. percent)
 #'   print(100 * res$att_hat)
 #'
-#'   # 95% confidence interval for ATT (in log-point units, scaled by 100,
-#'   # approx. percent)
+#'   # 95% confidence interval for ATT (x 100: log points, approx. percent)
 #'
 #'   low_att <- 100 * (res$att_hat - qnorm(1 - 0.05 / 2) * res$att_se)
 #'   high_att <- 100 * (res$att_hat + qnorm(1 - 0.05 / 2) * res$att_se)
 #'
 #'   print(c(low_att, high_att))
 #'
-#'   # Cohort average treatment effects and confidence intervals (in log-point
-#'   # units, scaled by 100, approx. percent)
+#'   # Cohort average treatment effects and confidence intervals (x 100: log
+#'   # points, approx. percent)
 #'
 #'   catt_df_pct <- res$catt_df
 #'   catt_df_pct[["estimate"]] <- 100 * catt_df_pct[["estimate"]]
@@ -578,8 +579,9 @@ betwfe <- function(
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
 #'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`: under
 #'   `"simultaneous"` the `p_value` is the single-step multiplicity-adjusted
-#'   p-value matching the band (Bonferroni under `se_type = "conservative"`),
-#'   under `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
+#'   p-value matching the band (this wrapper passes `indep_counts`, so
+#'   `"conservative"` gives the same p-values as `"default"`), under
+#'   `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
 #'   (`se`) and selection flags (`selected`) are the same under both settings,
 #'   and the overall-ATT confidence interval (a single scalar) is unaffected.
 #'   When standard errors are unavailable (`q = 1`, or a rank-deficient design)
@@ -672,8 +674,8 @@ betwfe <- function(
 #' number of covariate columns used in estimation, counting expanded factor
 #' indicators (for example, a numeric covariate plus a three-level factor
 #' contributes `d = 3`), after dropping any covariate column that has a missing
-#' value in the first time period for at least one unit or takes the same
-#' first-period value for every unit.} \item{p}{The final number of columns in the full
+#' value in the first time period for at least one retained unit or takes the
+#' same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}

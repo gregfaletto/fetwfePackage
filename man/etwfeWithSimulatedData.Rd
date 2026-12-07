@@ -55,9 +55,9 @@ family's band covers all of its effects jointly with probability
 (each covers its own effect with probability \code{1 - alpha}, no joint
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
 bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}
-(single-step multiplicity-adjusted under \code{"simultaneous"} --- Bonferroni
-under \code{se_type = "conservative"} --- and per-cohort Wald under
-\code{"pointwise"}; #200); the standard errors (\code{se}) and the overall-ATT
+(single-step multiplicity-adjusted under \code{"simultaneous"} --- this wrapper
+passes \code{indep_counts}, so \code{"conservative"} gives the same p-values as
+\code{"default"} --- and per-cohort Wald under \code{"pointwise"}; #200); the standard errors (\code{se}) and the overall-ATT
 confidence interval (a single scalar) are the same under both settings.
 When standard errors are unavailable
 (e.g., a rank-deficient design) the bounds are \code{NA} under both settings.
@@ -116,8 +116,8 @@ value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
 number of covariate columns used in estimation, counting expanded factor
 indicators (for example, a numeric covariate plus a three-level factor
 contributes \code{d = 3}), after dropping any covariate column that has a missing
-value in the first time period for at least one unit or takes the same
-first-period value for every unit.} \item{p}{The final number of columns in the full
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}

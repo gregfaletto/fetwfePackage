@@ -52,8 +52,9 @@ time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit \code{i} is treated at time \code{t}, then it must also be treated at all times
 \code{t} + 1, ..., \code{T}. Any units treated in the first time period will be removed
 automatically. Under the default \code{allow_no_never_treated = TRUE}, a panel
-with no never-treated units is automatically truncated with a warning;
-never-treated units are required only when \code{allow_no_never_treated = FALSE}.}
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+\code{allow_no_never_treated = FALSE} it is an error.}
 
 \item{response}{Character; the name of a single column containing the
 response for each unit at each time. The response must be an integer or
@@ -235,8 +236,9 @@ family's band covers all of its effects jointly with probability
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
 bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}: under
 \code{"simultaneous"} the \code{p_value} is the single-step multiplicity-adjusted
-p-value matching the band (Bonferroni under \code{se_type = "conservative"}),
-under \code{"pointwise"} the per-cohort Wald p-value (#200). The standard errors
+p-value matching the band (Bonferroni under \code{se_type = "conservative"}
+without \code{indep_counts}), under \code{"pointwise"} the per-cohort Wald p-value
+(#200). The standard errors
 (\code{se}) and selection flags (\code{selected}) are the same under both settings,
 and the overall-ATT confidence interval (a single scalar) is unaffected.
 When standard errors are unavailable (\code{q = 1}, or a rank-deficient design)
@@ -331,8 +333,8 @@ value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
 number of covariate columns used in estimation, counting expanded factor
 indicators (for example, a numeric covariate plus a three-level factor
 contributes \code{d = 3}), after dropping any covariate column that has a missing
-value in the first time period for at least one unit or takes the same
-first-period value for every unit.} \item{p}{The final number of columns in the full
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
 Stored so \code{augment()} can return fitted values on the original-response
@@ -343,7 +345,7 @@ the original \code{pdata}. Consumed by \code{augment.betwfe()}.}
 arguments the user passed. Consumed by \code{augment.betwfe()} when auto-aligning
 a user-supplied panel to the fitted design.}
 \item{covs}{Character vector; the original \code{covs} argument (before factor
-expansion). Consumed by \code{augment.betwfe()}.}
+expansion).}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
 \item{cohort_probs_overall}{A vector of the estimated cohort probabilities
@@ -417,20 +419,19 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
       response = "l_homicide",
       verbose = TRUE)
 
-  # Average treatment effect on the treated units (in log-point units,
-  # scaled by 100, approx. percent)
+  # Average treatment effect on the treated units (x 100: log points,
+  # approx. percent)
   print(100 * res$att_hat)
 
-  # 95\% confidence interval for ATT (in log-point units, scaled by 100,
-  # approx. percent)
+  # 95\% confidence interval for ATT (x 100: log points, approx. percent)
 
   low_att <- 100 * (res$att_hat - qnorm(1 - 0.05 / 2) * res$att_se)
   high_att <- 100 * (res$att_hat + qnorm(1 - 0.05 / 2) * res$att_se)
 
   print(c(low_att, high_att))
 
-  # Cohort average treatment effects and confidence intervals (in log-point
-  # units, scaled by 100, approx. percent)
+  # Cohort average treatment effects and confidence intervals (x 100: log
+  # points, approx. percent)
 
   catt_df_pct <- res$catt_df
   catt_df_pct[["estimate"]] <- 100 * catt_df_pct[["estimate"]]

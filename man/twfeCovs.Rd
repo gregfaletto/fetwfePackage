@@ -46,8 +46,9 @@ time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit \code{i} is treated at time \code{t}, then it must also be treated at all times
 \code{t} + 1, ..., \code{T}. Any units treated in the first time period will be removed
 automatically. Under the default \code{allow_no_never_treated = TRUE}, a panel
-with no never-treated units is automatically truncated with a warning;
-never-treated units are required only when \code{allow_no_never_treated = FALSE}.}
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+\code{allow_no_never_treated = FALSE} it is an error.}
 
 \item{response}{Character; the name of a single column containing the
 response for each unit at each time. The response must be an integer or
@@ -160,10 +161,10 @@ effect with probability \code{1 - alpha}, no joint guarantee --- the behavior
 of versions <= 1.15.1). Both the interval bounds and the
 per-cohort p-values (\code{p_value}) follow \code{ci_type} (single-step
 multiplicity-adjusted under \code{"simultaneous"} --- Bonferroni under
-\code{se_type = "conservative"} --- and per-cohort Wald under \code{"pointwise"};
-#200); the standard errors (\code{se}) are the same under both
-settings. \code{twfeCovs} estimates a single pooled effect per cohort, so only
-the cohort family is affected (it has no event-study surface). When
+\code{se_type = "conservative"} without \code{indep_counts} --- and per-cohort Wald
+under \code{"pointwise"}; #200); the standard errors (\code{se}) are the same under
+both settings. \code{twfeCovs} estimates a single pooled effect per cohort, so
+only the cohort family is affected (it has no event-study surface). When
 standard errors are unavailable (e.g., a rank-deficient design) the bounds
 are \code{NA} under both settings. Default is \code{"simultaneous"}.}
 }
@@ -221,8 +222,8 @@ value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
 number of covariate columns used in estimation, counting expanded factor
 indicators (for example, a numeric covariate plus a three-level factor
 contributes \code{d = 3}), after dropping any covariate column that has a missing
-value in the first time period for at least one unit or takes the same
-first-period value for every unit.} \item{p}{The final number of columns in the full
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{y_mean}{Numeric scalar; mean of the original (pre-centering) response,
 retained for slot parity with the sibling estimator classes (\code{augment()} is
@@ -272,9 +273,9 @@ calculated. Same as top-level \code{calc_ses}.}
 \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (paper Eq.
 \code{conf.int.form}). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest)
-\code{time_var} value in the panel after \code{idCohorts()} processing,
-retained under \verb{$internal} for parity with the sibling estimator
-classes (\code{eventStudy()} does not accept \code{twfeCovs} objects).}
+\code{time_var} value in the panel after \code{idCohorts()} processing. Read by
+\code{simultaneousCIs()} to map cohort labels to panel-time offsets
+(\code{eventStudy()} does not accept \code{twfeCovs} objects).}
 }
 }
 }
