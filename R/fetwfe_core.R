@@ -887,7 +887,7 @@ fetwfe_core <- function(
 		indep_att_se = indep_att_se,
 		indep_att_var_1 = indep_att_var_1,
 		indep_att_var_2 = indep_att_var_2,
-		catt_hats = cohort_tes, # Already named if applicable from getCohortATTsFinal
+		catt_hats = cohort_tes, # Already named by getCohortATTsFinal
 		catt_ses = cohort_te_ses, # Already named if applicable
 		catt_df = cohort_te_df,
 		theta_hat = theta_hat, # Full theta_hat (with intercept)

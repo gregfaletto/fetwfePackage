@@ -1847,7 +1847,8 @@ getSecondVarTermDataApp <- function(
 #'     pre-1.11.0 Title-Case column names `stop()` with a migration message
 #'     pointing to the new name.}
 #'   \item{cohort_tes}{Named numeric vector of estimated ATTs for each cohort.}
-#'   \item{cohort_te_ses}{Named numeric vector of standard errors for cohort ATTs.}
+#'   \item{cohort_te_ses}{Numeric vector of standard errors for cohort ATTs
+#'     (named when standard errors are computed, `NA` otherwise).}
 #'   \item{psi_mat}{Matrix used in SE calculation for overall ATT.}
 #'   \item{gram_inv}{(Potentially NA) Inverse of the Gram matrix for selected
 #'     features, used in SE calculation.}
@@ -2173,7 +2174,6 @@ getCohortATTsFinal <- function(
 		)
 
 		names(cohort_te_ses) <- c_names
-		names(cohort_tes) <- c_names
 	} else {
 		# NA_real_, not NA: same column types as the SE branch above (#505).
 		cohort_te_df <- data.frame(
@@ -2185,6 +2185,8 @@ getCohortATTsFinal <- function(
 			rep(NA_real_, G)
 		)
 	}
+
+	names(cohort_tes) <- c_names
 
 	colnames(cohort_te_df) <- c(
 		"cohort",

@@ -250,6 +250,11 @@
 
 ### Bug fixes
 
+- `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, and their
+  `*WithSimulatedData()` wrappers now always return a named `catt_hats` vector
+  even when `calc_ses` is `FALSE` (such as `q = 1`, `gls = FALSE`, or a
+  singular Gram matrix) (#571).
+
 - `print()` and `summary()` no longer label a confidence-interval preview
   `simultaneous` when no simultaneous band was applied (#460). Both preview
   headers were labeled from the fit's `ci_type` slot, which records the
