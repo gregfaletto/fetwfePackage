@@ -86,8 +86,11 @@ Convert data frames from other DiD packages into the FETWFE format.
 
 ## Methods
 
-broom (tidy / glance / augment) and base S3 methods (plot, print) for
-the fitted objects.
+broom (`tidy()`, `glance()`, `augment()`) and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods for
+fitted, effect-summary, simulation-truth, and simultaneous-CI objects,
+plus
+[`print.simultaneous_cis()`](https://gregfaletto.github.io/fetwfePackage/reference/print.simultaneous_cis.md).
 
 - [`tidy(`*`<FETWFE_tes>`*`)`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.FETWFE_tes.md)
   :

@@ -7,64 +7,63 @@ library(fetwfe)
 
 ## Introduction
 
-The [fetwfe](https://gregfaletto.github.io/fetwfePackage/) package
-implements
+[fetwfe](https://gregfaletto.github.io/fetwfePackage/) exports
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-as its recommended estimator for difference-in-differences with
-staggered adoptions. It also exports related estimators that serve as
-comparison baselines, among them the two this vignette covers:
+as its main estimator for difference-in-differences with staggered
+adoption. It also includes comparison baselines, including the two we’ll
+walk through here:
 
-- [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-  — Wooldridge-style extended two-way fixed effects.
-- [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-  — bridge-penalized ETWFE; like
+- **[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)**—Wooldridge-style
+  extended two-way fixed effects estimated by unpenalized OLS.
+- **[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)**—ETWFE
+  with a bridge penalty, like
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-  but without the fusion transformation.
+  without the fusion transformation.
 
-This vignette demonstrates both, on simulated data so we can compare
-each estimator against the known true treatment effects.
+We’ll run both on simulated data so we can check each estimator against
+the known true treatment effects.
 
-For background on staggered-adoption DiD and a real-data application of
-the recommended
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-estimator, see [the main
-vignette](https://CRAN.R-project.org/package=fetwfe). For the underlying
-simulation pipeline used here, see [the simulation
-vignette](https://CRAN.R-project.org/package=fetwfe). For methodological
-details, see [Faletto (2025)](https://arxiv.org/abs/2312.05985).
+If you’re looking for background on staggered adoption and a real-data
+example of
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+see
+[`vignette("fetwfe", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/fetwfe.md).
+For details on the simulation functions used below, see
+[`vignette("simulation_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/simulation_vignette.md).
+For full methodological details, see [Faletto
+(2025)](https://arxiv.org/abs/2312.05985).
 
 All three estimators
 ([`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md))
-share their data and inference arguments, so a user familiar with
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-can switch estimators mostly by changing the function name.
-[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-has none of `q`, `lambda.max`, `lambda.min`, `nlambda`,
-`lambda_selection`, `cv_folds`, `cv_seed`, `fusion_structure`,
-`fusion_matrix` or `gls`, and
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-has none of `fusion_structure`, `fusion_matrix` or `gls`. Below we use
-the `*WithSimulatedData()` wrappers to keep the simulation flow concise.
-
-## Setup: simulating panel data
-
-We use the
-[`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md) +
-[`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
-pipeline (the same approach as the simulation vignette). The parameters
-below are chosen so that both
-[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
 and
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-are well-conditioned: enough cohorts and units that
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md))
+share the same data and inference arguments. Once you know
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+switching to another estimator is mostly a matter of changing the
+function name.
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-doesn’t run into rank-deficiency, and enough density in the true
-coefficient vector that
+drops the regularization, fusion, and GLS arguments (`q`, `lambda.max`,
+`lambda.min`, `nlambda`, `lambda_selection`, `cv_folds`, `cv_seed`,
+`fusion_structure`, `fusion_matrix`, and `gls`), and
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+drops `fusion_structure`, `fusion_matrix`, and `gls`. Below we’ll use
+the `*WithSimulatedData()` wrappers to keep the code short.
+
+## Simulating panel data
+
+We’ll generate a panel with
+[`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
+and
+[`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md),
+just as in
+[`vignette("simulation_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/simulation_vignette.md).
+We pick enough units per cohort that
+[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+won’t hit rank deficiency, and enough density in the true coefficients
+that
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)’s
-bridge regularization shrinks toward zero without zeroing everything
-out.
+bridge penalty shrinks estimates without zeroing everything out:
 
 ``` r
 
@@ -93,19 +92,21 @@ print(true_tes$actual_cohort_tes)
 #> [1] 4.800000 3.500000 3.333333
 ```
 
-## `etwfe()`: extended TWFE without penalty
+## `etwfe()`: extended TWFE without a penalty
 
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-implements the Wooldridge-style extended two-way fixed effects
-estimator: cohort-time dummy interactions estimated by OLS, with no
-regularization. Under the model’s assumptions it produces unbiased point
-estimates and asymptotically exact standard errors. The trade-off
+implements the Wooldridge-style extended two-way fixed effects estimator
+using cohort-by-time dummy interactions fit by OLS with no
+regularization. Under the model’s assumptions, it gives unbiased point
+estimates and asymptotically valid standard errors. The downside
 compared to
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-is variance: with no fusion penalty, the estimator can be high-variance
-in over-parameterized regimes, and it errors out entirely when cohorts
-are small relative to the number of covariates (`(d + 1)` units per
-cohort is the floor).
+is variance. Without a fusion penalty, estimates can be noisy when there
+are many parameters. Under the default `add_ridge = FALSE`,
+[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+also errors out if any cohort has fewer than `d + 1` units. (If you set
+`add_ridge = TRUE`, it warns instead of erroring and returns point
+estimates with `NA` standard errors.)
 
 ``` r
 
@@ -139,7 +140,7 @@ summary(res_etwfe)
 #>   Features (p)        : 62
 ```
 
-We can compare the estimated overall ATT to the truth:
+Let’s compare the estimated overall ATT to the truth:
 
 ``` r
 
@@ -151,20 +152,19 @@ cat("Squared error:", (res_etwfe$att_hat - true_tes$att_true)^2, "\n")
 #> Squared error: 0.0001479292
 ```
 
-## `betwfe()`: bridge-penalized ETWFE
+## `betwfe()`: ETWFE with a bridge penalty
 
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-extends
-[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-by adding a bridge (`L_q`) regularization penalty. Compared to
-[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
-this trades a small amount of bias for lower variance — the same idea as
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
-but without the fusion transformation that
+adds an $`L_q`$ bridge penalty on top of
+[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md).
+That trades a bit of bias for lower variance, using the same
+regularization idea as
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-applies. So
+without the fusion transformation—so you can think of
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-is essentially “fetwfe minus the fusion.”
+as
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+minus fusion.
 
 ``` r
 
@@ -201,7 +201,9 @@ summary(res_betwfe)
 #>   Lambda*             : 0.0080
 ```
 
-Comparing against the truth and against
+Let’s compare
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+against both the truth and
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md):
 
 ``` r
@@ -218,29 +220,26 @@ cat("betwfe sq. error:", (res_betwfe$att_hat - true_tes$att_true)^2, "\n")
 #> betwfe sq. error: 0.006552738
 ```
 
-The bridge penalty in
+Here the bridge penalty shrinks the estimate toward zero relative to
+[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+adding noticeable bias—a textbook example of the bias-variance
+trade-off. In sparser or noisier settings, the variance reduction can
+outweigh that shrinkage bias and let
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-shrinks the estimate toward zero relative to
-[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md).
-On this regime, that produces a noticeable bias — the textbook
-bias-variance trade-off in action. In other regimes (sparser true
-effects, or noisier data), the bias from regularization is more than
-offset by reduced variance, and
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-outperforms
+beat
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md).
 
-## No-covariate setting
+## Fitting without covariates
 
-The examples above use a panel with `d = 2` time-invariant covariates.
-The package equally supports the no-covariate case by passing
-`covs = c()` to any estimator (or by generating data with
-`genCoefs(d = 0, ...)`). This section runs the same simulated regime
-with no covariates, side-by-side, so a user can see what
+The examples above include `d = 2` time-invariant covariates. Every
+estimator in [fetwfe](https://gregfaletto.github.io/fetwfePackage/) also
+works without covariates if you pass `covs = c()` (or `NULL`), or if you
+simulate with `genCoefs(d = 0, ...)`. Let’s run the same simulation
+setup with `d = 0` so you can see how
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
 and
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-look like in the simpler setting.
+behave in that simpler setting:
 
 ``` r
 
@@ -266,8 +265,9 @@ cat("True overall ATT (no covariates):", true_tes_d0$att_true, "\n")
 #> True overall ATT (no covariates): 2.866667
 ```
 
+First,
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-in the no-covariate setting:
+without covariates:
 
 ``` r
 
@@ -300,8 +300,9 @@ summary(res_etwfe_d0)
 #>   Features (p)        : 20
 ```
 
+Next,
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-in the no-covariate setting:
+without covariates:
 
 ``` r
 
@@ -337,7 +338,7 @@ summary(res_fetwfe_d0)
 #>   Lambda*             : 0.0078
 ```
 
-Side-by-side overall ATT estimates against the truth:
+Let’s compare both overall ATT estimates to the truth:
 
 ``` r
 
@@ -353,48 +354,50 @@ cat("fetwfe sq. error:", (res_fetwfe_d0$att_hat - true_tes_d0$att_true)^2, "\n")
 #> fetwfe sq. error: 0.0128947
 ```
 
-Two qualitative differences to note in the no-covariate regime:
+Two practical differences are worth pointing out here:
 
-- **Smaller design matrix.** Without covariates and their
-  cohort/time/treatment interactions, the underlying regression has many
-  fewer columns, so both estimators converge faster and
+- **Smaller design matrix.** Dropping covariates removes all covariate
+  main effects and covariate interactions from the regression. Both
+  estimators run faster, and under `add_ridge = FALSE`,
   [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-  becomes rank-stable at smaller cohort sizes (the
-  `(d + 1)`-units-per-cohort floor that
-  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-  enforces drops to just one unit per cohort).
-- **Standard errors typically widen.** Covariates that explain residual
-  variance are absent, so the idiosyncratic-noise variance `sig_eps_sq`
-  enters the SEs without that explanatory cushion. The signal-to-noise
-  ratio on the treatment-effect coefficients drops, which is the
-  trade-off for the simpler model.
+  only needs at least one unit per cohort instead of `d + 1`.
+- **Why overall `att_se` changes here vs. in real data.** Both simulated
+  demos pass the same known noise variances, `sig_eps_sq = 1` and
+  `sig_eps_c_sq = 1`, and the cohort-specific CATT standard errors are
+  nearly identical. The overall `att_se` is larger in the `d = 0` demo
+  only because this
+  [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
+  draw has wider dispersion across the cohort ATTs, which increases the
+  cohort-weight (propensity-score) variance term `att_var_2`. In real
+  observational data, dropping predictive covariates is a different
+  story. It can inflate the estimated residual variance and put
+  conditional parallel trends at risk.
 
-The package handles `covs = c()` end-to-end without any special-casing
-on the user’s side: the data-prep pipeline (`prep_for_etwfe_core` in
-`R/input_prep.R`) dispatches on `d == 0` and skips the
-covariate-interaction columns automatically. The same applies to
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+You don’t need any special preprocessing when `covs = c()` (or `NULL`).
+The data-prep pipeline skips the covariate-interaction columns
+automatically across
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
 and
 [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md).
 
 ## Visualizing event-time effects
 
-Each of the three estimator outputs supports
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) (which
-dispatches to a method) and a companion
-[`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-helper that returns a tidy data frame of pooled-event-time
-treatment-effect estimates. The plot is an event study: x-axis is event
-time `e = t - r` (the number of periods since the cohort’s first treated
-period), y-axis is the cohort-weighted average of cell-level
-treatment-effect estimates at each event time, with confidence
-intervals. Pooling weights are cohort-size weights, which
-[`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-describes. The variance combines a regression-coefficient term and a
-cohort-probability term, mirroring the package’s existing overall-ATT SE
-machinery.
+All three estimators support
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) along with
+[`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+which returns a tidy data frame of treatment-effect estimates pooled by
+event time. The plot shows event time `e = t - g` (periods since a
+cohort’s first treated period) on the x-axis and the cohort-weighted
+average treatment effect at each event time on the y-axis, complete with
+confidence intervals. Event-time weights are proportional to cohort
+sizes (see
+[`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)),
+and the variance combines a regression coefficient term and a cohort
+probability term just like the overall ATT standard error.
 
-Event-time estimates from
+Here are the event-time estimates and plot for
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md):
 
 ``` r
@@ -415,9 +418,9 @@ plot(res_etwfe)
 
 ![](etwfe_betwfe_vignette_files/figure-html/unnamed-chunk-12-1.png)
 
-Event-time estimates from
+And here are the corresponding event-time estimates and plot for
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-on the same simulated panel:
+on the same panel:
 
 ``` r
 
@@ -438,18 +441,17 @@ plot(res_betwfe)
 ![](etwfe_betwfe_vignette_files/figure-html/unnamed-chunk-14-1.png)
 
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-returns the underlying data;
+gives you the underlying data frame, and
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-ggplot2 object you can further customize. `ggplot2` is in `Suggests:`,
-so it must be installed to use the
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods; the
-estimators themselves work without it.
+`ggplot2` object you can customize further. Because `ggplot2` is in
+`Suggests:`, you need it installed for
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html), while the
+estimators work without it.
 
-A parallel
+There’s also a parallel
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)
-accessor returns per-cohort ATT estimates as a tidy data frame (the same
-information available in `res$catt_df`, surfaced through a discoverable
-function with its own help page):
+accessor that returns per-cohort ATT estimates as a tidy data frame (the
+same information stored in `res$catt_df`):
 
 ``` r
 
@@ -464,47 +466,36 @@ Both
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
 and
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)
-support
-[`broom::tidy()`](https://generics.r-lib.org/reference/tidy.html) via
-dedicated S3 methods; see the main
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-vignette for the broom workflow.
+have [`broom::tidy()`](https://generics.r-lib.org/reference/tidy.html)
+methods. See
+[`vignette("fetwfe", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/fetwfe.md)
+for examples of the `broom` workflow.
 
 ## When to use which
 
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-is the recommended estimator for production use;
-[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-and
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-are useful as comparisons or as building blocks for understanding what
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-is doing.
+If you aren’t sure which estimator to fit on a given panel, here’s a
+simple rule of thumb:
 
-- **[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)**
-  — default choice. Combines bridge regularization with the fusion
-  transformation for both bias and variance reduction. See the main
+- **Use
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-  vignette for a real-data application and the simulation vignette for
-  the simulation workflow.
-- **[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)**
-  — alternative when you want regularization but not the fusion
-  transformation. Useful for inspecting the effect of fusion alone —
-  compare
+  by default** for applied work, especially when you have many cohorts,
+  many time periods, or covariates where pooling across cells reduces
+  variance.
+- **Use
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-  vs. [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-  on the same data and the difference is what fusion adds.
-- **[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)**
-  — useful as a baseline. On well-conditioned data it produces unbiased
-  point estimates with valid standard errors. On small or
-  over-parameterized data it can fail with rank-deficient cohort errors,
-  which
-  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)’s
-  regularization avoids.
-
-For a real-data application of the recommended estimator, see the main
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-vignette.
+  as an ablation** when you want to see how much the fusion
+  transformation adds on top of plain bridge shrinkage. Comparing
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  and
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  on the same panel isolates the effect of fusion.
+- **Use
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  as an unpenalized benchmark** when your cohorts are large enough
+  relative to `d` that OLS is well-conditioned and you want to check how
+  much shrinkage
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  is applying.
 
 ## References
 

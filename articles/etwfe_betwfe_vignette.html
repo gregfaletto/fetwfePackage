@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-06</h4>
+            <h4 data-toc-skip class="date">2026-12-07</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/etwfe_betwfe_vignette.Rmd" class="external-link"><code>vignettes/etwfe_betwfe_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>etwfe_betwfe_vignette.Rmd</code></div>
@@ -69,48 +69,49 @@ Faletto</h4>
 <div class="section level2">
 <h2 id="introduction">Introduction<a class="anchor" aria-label="anchor" href="#introduction"></a>
 </h2>
-<p>The <a href="https://gregfaletto.github.io/fetwfePackage/">fetwfe</a> package implements <code><a href="../reference/fetwfe.html">fetwfe()</a></code> as
-its recommended estimator for difference-in-differences with staggered
-adoptions. It also exports related estimators that serve as comparison
-baselines, among them the two this vignette covers:</p>
+<p><a href="https://gregfaletto.github.io/fetwfePackage/">fetwfe</a> exports <code><a href="../reference/fetwfe.html">fetwfe()</a></code> as its main
+estimator for difference-in-differences with staggered adoption. It also
+includes comparison baselines, including the two we’ll walk through
+here:</p>
 <ul>
 <li>
-<code><a href="../reference/etwfe.html">etwfe()</a></code> — Wooldridge-style extended two-way fixed
-effects.</li>
+<strong><code><a href="../reference/etwfe.html">etwfe()</a></code></strong>—Wooldridge-style extended
+two-way fixed effects estimated by unpenalized OLS.</li>
 <li>
-<code><a href="../reference/betwfe.html">betwfe()</a></code> — bridge-penalized ETWFE; like
-<code><a href="../reference/fetwfe.html">fetwfe()</a></code> but without the fusion transformation.</li>
+<strong><code><a href="../reference/betwfe.html">betwfe()</a></code></strong>—ETWFE with a bridge penalty,
+like <code><a href="../reference/fetwfe.html">fetwfe()</a></code> without the fusion transformation.</li>
 </ul>
-<p>This vignette demonstrates both, on simulated data so we can compare
-each estimator against the known true treatment effects.</p>
-<p>For background on staggered-adoption DiD and a real-data application
-of the recommended <code><a href="../reference/fetwfe.html">fetwfe()</a></code> estimator, see <a href="https://CRAN.R-project.org/package=fetwfe" class="external-link">the main vignette</a>.
-For the underlying simulation pipeline used here, see <a href="https://CRAN.R-project.org/package=fetwfe" class="external-link">the simulation
-vignette</a>. For methodological details, see <a href="https://arxiv.org/abs/2312.05985" class="external-link">Faletto (2025)</a>.</p>
+<p>We’ll run both on simulated data so we can check each estimator
+against the known true treatment effects.</p>
+<p>If you’re looking for background on staggered adoption and a
+real-data example of <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, see
+<code><a href="../articles/fetwfe.html">vignette("fetwfe", package = "fetwfe")</a></code>. For details on the
+simulation functions used below, see
+<code><a href="../articles/simulation_vignette.html">vignette("simulation_vignette", package = "fetwfe")</a></code>. For
+full methodological details, see <a href="https://arxiv.org/abs/2312.05985" class="external-link">Faletto (2025)</a>.</p>
 <p>All three estimators (<code><a href="../reference/fetwfe.html">fetwfe()</a></code>, <code><a href="../reference/etwfe.html">etwfe()</a></code>,
-<code><a href="../reference/betwfe.html">betwfe()</a></code>) share their data and inference arguments, so a
-user familiar with <code><a href="../reference/fetwfe.html">fetwfe()</a></code> can switch estimators mostly by
-changing the function name. <code><a href="../reference/etwfe.html">etwfe()</a></code> has none of
-<code>q</code>, <code>lambda.max</code>, <code>lambda.min</code>,
-<code>nlambda</code>, <code>lambda_selection</code>,
-<code>cv_folds</code>, <code>cv_seed</code>,
-<code>fusion_structure</code>, <code>fusion_matrix</code> or
-<code>gls</code>, and <code><a href="../reference/betwfe.html">betwfe()</a></code> has none of
-<code>fusion_structure</code>, <code>fusion_matrix</code> or
-<code>gls</code>. Below we use the <code>*WithSimulatedData()</code>
-wrappers to keep the simulation flow concise.</p>
+and <code><a href="../reference/betwfe.html">betwfe()</a></code>) share the same data and inference arguments.
+Once you know <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, switching to another estimator is
+mostly a matter of changing the function name. <code><a href="../reference/etwfe.html">etwfe()</a></code>
+drops the regularization, fusion, and GLS arguments (<code>q</code>,
+<code>lambda.max</code>, <code>lambda.min</code>, <code>nlambda</code>,
+<code>lambda_selection</code>, <code>cv_folds</code>,
+<code>cv_seed</code>, <code>fusion_structure</code>,
+<code>fusion_matrix</code>, and <code>gls</code>), and
+<code><a href="../reference/betwfe.html">betwfe()</a></code> drops <code>fusion_structure</code>,
+<code>fusion_matrix</code>, and <code>gls</code>. Below we’ll use the
+<code>*WithSimulatedData()</code> wrappers to keep the code short.</p>
 </div>
 <div class="section level2">
-<h2 id="setup-simulating-panel-data">Setup: simulating panel data<a class="anchor" aria-label="anchor" href="#setup-simulating-panel-data"></a>
+<h2 id="simulating-panel-data">Simulating panel data<a class="anchor" aria-label="anchor" href="#simulating-panel-data"></a>
 </h2>
-<p>We use the <code><a href="../reference/genCoefs.html">genCoefs()</a></code> + <code><a href="../reference/simulateData.html">simulateData()</a></code>
-pipeline (the same approach as the simulation vignette). The parameters
-below are chosen so that both <code><a href="../reference/etwfe.html">etwfe()</a></code> and
-<code><a href="../reference/betwfe.html">betwfe()</a></code> are well-conditioned: enough cohorts and units
-that <code><a href="../reference/etwfe.html">etwfe()</a></code> doesn’t run into rank-deficiency, and enough
-density in the true coefficient vector that <code><a href="../reference/betwfe.html">betwfe()</a></code>’s
-bridge regularization shrinks toward zero without zeroing everything
-out.</p>
+<p>We’ll generate a panel with <code><a href="../reference/genCoefs.html">genCoefs()</a></code> and
+<code><a href="../reference/simulateData.html">simulateData()</a></code>, just as in
+<code><a href="../articles/simulation_vignette.html">vignette("simulation_vignette", package = "fetwfe")</a></code>. We
+pick enough units per cohort that <code><a href="../reference/etwfe.html">etwfe()</a></code> won’t hit rank
+deficiency, and enough density in the true coefficients that
+<code><a href="../reference/betwfe.html">betwfe()</a></code>’s bridge penalty shrinks estimates without zeroing
+everything out:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim_coefs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/genCoefs.html">genCoefs</a></span><span class="op">(</span></span>
 <span>  G         <span class="op">=</span> <span class="fl">3</span>,</span>
@@ -137,18 +138,19 @@ out.</p>
 <span><span class="co">#&gt; [1] 4.800000 3.500000 3.333333</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="etwfe-extended-twfe-without-penalty">
-<code>etwfe()</code>: extended TWFE without penalty<a class="anchor" aria-label="anchor" href="#etwfe-extended-twfe-without-penalty"></a>
+<h2 id="etwfe-extended-twfe-without-a-penalty">
+<code>etwfe()</code>: extended TWFE without a penalty<a class="anchor" aria-label="anchor" href="#etwfe-extended-twfe-without-a-penalty"></a>
 </h2>
 <p><code><a href="../reference/etwfe.html">etwfe()</a></code> implements the Wooldridge-style extended two-way
-fixed effects estimator: cohort-time dummy interactions estimated by
-OLS, with no regularization. Under the model’s assumptions it produces
-unbiased point estimates and asymptotically exact standard errors. The
-trade-off compared to <code><a href="../reference/fetwfe.html">fetwfe()</a></code> is variance: with no fusion
-penalty, the estimator can be high-variance in over-parameterized
-regimes, and it errors out entirely when cohorts are small relative to
-the number of covariates (<code>(d + 1)</code> units per cohort is the
-floor).</p>
+fixed effects estimator using cohort-by-time dummy interactions fit by
+OLS with no regularization. Under the model’s assumptions, it gives
+unbiased point estimates and asymptotically valid standard errors. The
+downside compared to <code><a href="../reference/fetwfe.html">fetwfe()</a></code> is variance. Without a fusion
+penalty, estimates can be noisy when there are many parameters. Under
+the default <code>add_ridge = FALSE</code>, <code><a href="../reference/etwfe.html">etwfe()</a></code> also
+errors out if any cohort has fewer than <code>d + 1</code> units. (If
+you set <code>add_ridge = TRUE</code>, it warns instead of erroring and
+returns point estimates with <code>NA</code> standard errors.)</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_etwfe</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/etwfeWithSimulatedData.html">etwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">sim_data</span><span class="op">)</span></span>
 <span></span>
@@ -178,7 +180,7 @@ floor).</p>
 <span><span class="co">#&gt;   Treated cohorts (G) : 3</span></span>
 <span><span class="co">#&gt;   Covariates (d)      : 2</span></span>
 <span><span class="co">#&gt;   Features (p)        : 62</span></span></code></pre></div>
-<p>We can compare the estimated overall ATT to the truth:</p>
+<p>Let’s compare the estimated overall ATT to the truth:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"True ATT:     "</span>, <span class="va">true_tes</span><span class="op">$</span><span class="va">att_true</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; True ATT:      3.877778</span></span>
@@ -188,15 +190,15 @@ floor).</p>
 <span><span class="co">#&gt; Squared error: 0.0001479292</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="betwfe-bridge-penalized-etwfe">
-<code>betwfe()</code>: bridge-penalized ETWFE<a class="anchor" aria-label="anchor" href="#betwfe-bridge-penalized-etwfe"></a>
+<h2 id="betwfe-etwfe-with-a-bridge-penalty">
+<code>betwfe()</code>: ETWFE with a bridge penalty<a class="anchor" aria-label="anchor" href="#betwfe-etwfe-with-a-bridge-penalty"></a>
 </h2>
-<p><code><a href="../reference/betwfe.html">betwfe()</a></code> extends <code><a href="../reference/etwfe.html">etwfe()</a></code> by adding a bridge
-(<code>L_q</code>) regularization penalty. Compared to
-<code><a href="../reference/etwfe.html">etwfe()</a></code>, this trades a small amount of bias for lower
-variance — the same idea as <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, but without the
-fusion transformation that <code><a href="../reference/fetwfe.html">fetwfe()</a></code> applies. So
-<code><a href="../reference/betwfe.html">betwfe()</a></code> is essentially “fetwfe minus the fusion.”</p>
+<p><code><a href="../reference/betwfe.html">betwfe()</a></code> adds an
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>L</mi><mi>q</mi></msub><annotation encoding="application/x-tex">L_q</annotation></semantics></math>
+bridge penalty on top of <code><a href="../reference/etwfe.html">etwfe()</a></code>. That trades a bit of bias
+for lower variance, using the same regularization idea as
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> without the fusion transformation—so you can think
+of <code><a href="../reference/betwfe.html">betwfe()</a></code> as <code><a href="../reference/fetwfe.html">fetwfe()</a></code> minus fusion.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_betwfe</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/betwfeWithSimulatedData.html">betwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">sim_data</span><span class="op">)</span></span>
 <span></span>
@@ -229,7 +231,8 @@ fusion transformation that <code><a href="../reference/fetwfe.html">fetwfe()</a>
 <span><span class="co">#&gt;   Features (p)        : 62</span></span>
 <span><span class="co">#&gt;   Selected size       : 44</span></span>
 <span><span class="co">#&gt;   Lambda*             : 0.0080</span></span></code></pre></div>
-<p>Comparing against the truth and against <code><a href="../reference/etwfe.html">etwfe()</a></code>:</p>
+<p>Let’s compare <code><a href="../reference/betwfe.html">betwfe()</a></code> against both the truth and
+<code><a href="../reference/etwfe.html">etwfe()</a></code>:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"True ATT:        "</span>, <span class="va">true_tes</span><span class="op">$</span><span class="va">att_true</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; True ATT:         3.877778</span></span>
@@ -241,23 +244,22 @@ fusion transformation that <code><a href="../reference/fetwfe.html">fetwfe()</a>
 <span><span class="co">#&gt; etwfe sq. error:  0.0001479292</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"betwfe sq. error:"</span>, <span class="op">(</span><span class="va">res_betwfe</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">-</span> <span class="va">true_tes</span><span class="op">$</span><span class="va">att_true</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; betwfe sq. error: 0.006552738</span></span></code></pre></div>
-<p>The bridge penalty in <code><a href="../reference/betwfe.html">betwfe()</a></code> shrinks the estimate
-toward zero relative to <code><a href="../reference/etwfe.html">etwfe()</a></code>. On this regime, that
-produces a noticeable bias — the textbook bias-variance trade-off in
-action. In other regimes (sparser true effects, or noisier data), the
-bias from regularization is more than offset by reduced variance, and
-<code><a href="../reference/betwfe.html">betwfe()</a></code> outperforms <code><a href="../reference/etwfe.html">etwfe()</a></code>.</p>
+<p>Here the bridge penalty shrinks the estimate toward zero relative to
+<code><a href="../reference/etwfe.html">etwfe()</a></code>, adding noticeable bias—a textbook example of the
+bias-variance trade-off. In sparser or noisier settings, the variance
+reduction can outweigh that shrinkage bias and let <code><a href="../reference/betwfe.html">betwfe()</a></code>
+beat <code><a href="../reference/etwfe.html">etwfe()</a></code>.</p>
 </div>
 <div class="section level2">
-<h2 id="no-covariate-setting">No-covariate setting<a class="anchor" aria-label="anchor" href="#no-covariate-setting"></a>
+<h2 id="fitting-without-covariates">Fitting without covariates<a class="anchor" aria-label="anchor" href="#fitting-without-covariates"></a>
 </h2>
-<p>The examples above use a panel with <code>d = 2</code> time-invariant
-covariates. The package equally supports the no-covariate case by
-passing <code>covs = c()</code> to any estimator (or by generating data
-with <code>genCoefs(d = 0, ...)</code>). This section runs the same
-simulated regime with no covariates, side-by-side, so a user can see
-what <code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/fetwfe.html">fetwfe()</a></code> look like in the
-simpler setting.</p>
+<p>The examples above include <code>d = 2</code> time-invariant
+covariates. Every estimator in <a href="https://gregfaletto.github.io/fetwfePackage/">fetwfe</a> also works without
+covariates if you pass <code>covs = c()</code> (or <code>NULL</code>),
+or if you simulate with <code>genCoefs(d = 0, ...)</code>. Let’s run the
+same simulation setup with <code>d = 0</code> so you can see how
+<code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/fetwfe.html">fetwfe()</a></code> behave in that simpler
+setting:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim_coefs_d0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/genCoefs.html">genCoefs</a></span><span class="op">(</span></span>
 <span>  G         <span class="op">=</span> <span class="fl">3</span>,</span>
@@ -279,7 +281,7 @@ simpler setting.</p>
 <span><span class="va">true_tes_d0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/getTes.html">getTes</a></span><span class="op">(</span><span class="va">sim_coefs_d0</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"True overall ATT (no covariates):"</span>, <span class="va">true_tes_d0</span><span class="op">$</span><span class="va">att_true</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; True overall ATT (no covariates): 2.866667</span></span></code></pre></div>
-<p><code><a href="../reference/etwfe.html">etwfe()</a></code> in the no-covariate setting:</p>
+<p>First, <code><a href="../reference/etwfe.html">etwfe()</a></code> without covariates:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_etwfe_d0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/etwfeWithSimulatedData.html">etwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">sim_data_d0</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">res_etwfe_d0</span><span class="op">)</span></span>
@@ -308,7 +310,7 @@ simpler setting.</p>
 <span><span class="co">#&gt;   Treated cohorts (G) : 3</span></span>
 <span><span class="co">#&gt;   Covariates (d)      : 0</span></span>
 <span><span class="co">#&gt;   Features (p)        : 20</span></span></code></pre></div>
-<p><code><a href="../reference/fetwfe.html">fetwfe()</a></code> in the no-covariate setting:</p>
+<p>Next, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> without covariates:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_fetwfe_d0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">sim_data_d0</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">res_fetwfe_d0</span><span class="op">)</span></span>
@@ -340,7 +342,7 @@ simpler setting.</p>
 <span><span class="co">#&gt;   Features (p)        : 20</span></span>
 <span><span class="co">#&gt;   Selected size       : 12</span></span>
 <span><span class="co">#&gt;   Lambda*             : 0.0078</span></span></code></pre></div>
-<p>Side-by-side overall ATT estimates against the truth:</p>
+<p>Let’s compare both overall ATT estimates to the truth:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"True ATT:        "</span>, <span class="va">true_tes_d0</span><span class="op">$</span><span class="va">att_true</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; True ATT:         2.866667</span></span>
@@ -352,44 +354,48 @@ simpler setting.</p>
 <span><span class="co">#&gt; etwfe sq. error:  0.003146414</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"fetwfe sq. error:"</span>, <span class="op">(</span><span class="va">res_fetwfe_d0</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">-</span> <span class="va">true_tes_d0</span><span class="op">$</span><span class="va">att_true</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; fetwfe sq. error: 0.0128947</span></span></code></pre></div>
-<p>Two qualitative differences to note in the no-covariate regime:</p>
+<p>Two practical differences are worth pointing out here:</p>
 <ul>
 <li>
-<strong>Smaller design matrix.</strong> Without covariates and their
-cohort/time/treatment interactions, the underlying regression has many
-fewer columns, so both estimators converge faster and
-<code><a href="../reference/etwfe.html">etwfe()</a></code> becomes rank-stable at smaller cohort sizes (the
-<code>(d + 1)</code>-units-per-cohort floor that <code><a href="../reference/etwfe.html">etwfe()</a></code>
-enforces drops to just one unit per cohort).</li>
+<strong>Smaller design matrix.</strong> Dropping covariates removes
+all covariate main effects and covariate interactions from the
+regression. Both estimators run faster, and under
+<code>add_ridge = FALSE</code>, <code><a href="../reference/etwfe.html">etwfe()</a></code> only needs at least
+one unit per cohort instead of <code>d + 1</code>.</li>
 <li>
-<strong>Standard errors typically widen.</strong> Covariates that
-explain residual variance are absent, so the idiosyncratic-noise
-variance <code>sig_eps_sq</code> enters the SEs without that explanatory
-cushion. The signal-to-noise ratio on the treatment-effect coefficients
-drops, which is the trade-off for the simpler model.</li>
+<strong>Why overall <code>att_se</code> changes here vs. in real
+data.</strong> Both simulated demos pass the same known noise variances,
+<code>sig_eps_sq = 1</code> and <code>sig_eps_c_sq = 1</code>, and the
+cohort-specific CATT standard errors are nearly identical. The overall
+<code>att_se</code> is larger in the <code>d = 0</code> demo only
+because this <code><a href="../reference/genCoefs.html">genCoefs()</a></code> draw has wider dispersion across
+the cohort ATTs, which increases the cohort-weight (propensity-score)
+variance term <code>att_var_2</code>. In real observational data,
+dropping predictive covariates is a different story. It can inflate the
+estimated residual variance and put conditional parallel trends at
+risk.</li>
 </ul>
-<p>The package handles <code>covs = c()</code> end-to-end without any
-special-casing on the user’s side: the data-prep pipeline
-(<code>prep_for_etwfe_core</code> in <code>R/input_prep.R</code>)
-dispatches on <code>d == 0</code> and skips the covariate-interaction
-columns automatically. The same applies to <code><a href="../reference/betwfe.html">betwfe()</a></code> and
+<p>You don’t need any special preprocessing when <code>covs = c()</code>
+(or <code>NULL</code>). The data-prep pipeline skips the
+covariate-interaction columns automatically across
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code>, <code><a href="../reference/etwfe.html">etwfe()</a></code>, <code><a href="../reference/betwfe.html">betwfe()</a></code>, and
 <code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="visualizing-event-time-effects">Visualizing event-time effects<a class="anchor" aria-label="anchor" href="#visualizing-event-time-effects"></a>
 </h2>
-<p>Each of the three estimator outputs supports <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>
-(which dispatches to a method) and a companion <code><a href="../reference/eventStudy.html">eventStudy()</a></code>
-helper that returns a tidy data frame of pooled-event-time
-treatment-effect estimates. The plot is an event study: x-axis is event
-time <code>e = t - r</code> (the number of periods since the cohort’s
-first treated period), y-axis is the cohort-weighted average of
-cell-level treatment-effect estimates at each event time, with
-confidence intervals. Pooling weights are cohort-size weights, which
-<code><a href="../reference/eventStudy.html">?eventStudy</a></code> describes. The variance combines a
-regression-coefficient term and a cohort-probability term, mirroring the
-package’s existing overall-ATT SE machinery.</p>
-<p>Event-time estimates from <code><a href="../reference/etwfe.html">etwfe()</a></code>:</p>
+<p>All three estimators support <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> along with
+<code><a href="../reference/eventStudy.html">eventStudy()</a></code>, which returns a tidy data frame of
+treatment-effect estimates pooled by event time. The plot shows event
+time <code>e = t - g</code> (periods since a cohort’s first treated
+period) on the x-axis and the cohort-weighted average treatment effect
+at each event time on the y-axis, complete with confidence intervals.
+Event-time weights are proportional to cohort sizes (see
+<code><a href="../reference/eventStudy.html">?eventStudy</a></code>), and the variance combines a regression
+coefficient term and a cohort probability term just like the overall ATT
+standard error.</p>
+<p>Here are the event-time estimates and plot for
+<code><a href="../reference/etwfe.html">etwfe()</a></code>:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/eventStudy.html">eventStudy</a></span><span class="op">(</span><span class="va">res_etwfe</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   event_time n_cohorts estimate        se   ci_low  ci_high      p_value</span></span>
@@ -401,8 +407,8 @@ package’s existing overall-ATT SE machinery.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">res_etwfe</span><span class="op">)</span></span></code></pre></div>
 <p><img src="etwfe_betwfe_vignette_files/figure-html/unnamed-chunk-12-1.png" class="r-plt" alt="" width="700"></p>
-<p>Event-time estimates from <code><a href="../reference/betwfe.html">betwfe()</a></code> on the same simulated
-panel:</p>
+<p>And here are the corresponding event-time estimates and plot for
+<code><a href="../reference/betwfe.html">betwfe()</a></code> on the same panel:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/eventStudy.html">eventStudy</a></span><span class="op">(</span><span class="va">res_betwfe</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   event_time n_cohorts estimate        se   ci_low  ci_high       p_value</span></span>
@@ -414,54 +420,47 @@ panel:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">res_betwfe</span><span class="op">)</span></span></code></pre></div>
 <p><img src="etwfe_betwfe_vignette_files/figure-html/unnamed-chunk-14-1.png" class="r-plt" alt="" width="700"></p>
-<p><code><a href="../reference/eventStudy.html">eventStudy()</a></code> returns the underlying data;
-<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a ggplot2 object you can further customize.
-<code>ggplot2</code> is in <code>Suggests:</code>, so it must be
-installed to use the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods; the estimators
-themselves work without it.</p>
-<p>A parallel <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> accessor returns per-cohort ATT
-estimates as a tidy data frame (the same information available in
-<code>res$catt_df</code>, surfaced through a discoverable function with
-its own help page):</p>
+<p><code><a href="../reference/eventStudy.html">eventStudy()</a></code> gives you the underlying data frame, and
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a <code>ggplot2</code> object you can
+customize further. Because <code>ggplot2</code> is in
+<code>Suggests:</code>, you need it installed for <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>,
+while the estimators work without it.</p>
+<p>There’s also a parallel <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> accessor that
+returns per-cohort ATT estimates as a tidy data frame (the same
+information stored in <code>res$catt_df</code>):</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cohortStudy.html">cohortStudy</a></span><span class="op">(</span><span class="va">res_etwfe</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   cohort estimate        se   ci_low  ci_high      p_value</span></span>
 <span><span class="co">#&gt; 1      2 4.658986 0.2422635 4.083908 5.234063 2.034096e-82</span></span>
 <span><span class="co">#&gt; 2      3 3.773047 0.2080983 3.279070 4.267023 1.811603e-73</span></span>
 <span><span class="co">#&gt; 3      4 3.104032 0.2240861 2.572104 3.635960 1.237808e-43</span></span></code></pre></div>
-<p>Both <code><a href="../reference/eventStudy.html">eventStudy()</a></code> and <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> support
-<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">broom::tidy()</a></code> via dedicated S3 methods; see the main
-<code><a href="../reference/fetwfe.html">fetwfe()</a></code> vignette for the broom workflow.</p>
+<p>Both <code><a href="../reference/eventStudy.html">eventStudy()</a></code> and <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> have
+<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">broom::tidy()</a></code> methods. See
+<code><a href="../articles/fetwfe.html">vignette("fetwfe", package = "fetwfe")</a></code> for examples of the
+<code>broom</code> workflow.</p>
 </div>
 <div class="section level2">
 <h2 id="when-to-use-which">When to use which<a class="anchor" aria-label="anchor" href="#when-to-use-which"></a>
 </h2>
-<p><code><a href="../reference/fetwfe.html">fetwfe()</a></code> is the recommended estimator for production
-use; <code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> are useful as
-comparisons or as building blocks for understanding what
-<code><a href="../reference/fetwfe.html">fetwfe()</a></code> is doing.</p>
+<p>If you aren’t sure which estimator to fit on a given panel, here’s a
+simple rule of thumb:</p>
 <ul>
 <li>
-<strong><code><a href="../reference/fetwfe.html">fetwfe()</a></code></strong> — default choice. Combines
-bridge regularization with the fusion transformation for both bias and
-variance reduction. See the main <code><a href="../reference/fetwfe.html">fetwfe()</a></code> vignette for a
-real-data application and the simulation vignette for the simulation
-workflow.</li>
+<strong>Use <code><a href="../reference/fetwfe.html">fetwfe()</a></code> by default</strong> for applied
+work, especially when you have many cohorts, many time periods, or
+covariates where pooling across cells reduces variance.</li>
 <li>
-<strong><code><a href="../reference/betwfe.html">betwfe()</a></code></strong> — alternative when you want
-regularization but not the fusion transformation. Useful for inspecting
-the effect of fusion alone — compare <code><a href="../reference/betwfe.html">betwfe()</a></code>
-vs. <code><a href="../reference/fetwfe.html">fetwfe()</a></code> on the same data and the difference is what
-fusion adds.</li>
+<strong>Use <code><a href="../reference/betwfe.html">betwfe()</a></code> as an ablation</strong> when you
+want to see how much the fusion transformation adds on top of plain
+bridge shrinkage. Comparing <code><a href="../reference/betwfe.html">betwfe()</a></code> and
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> on the same panel isolates the effect of
+fusion.</li>
 <li>
-<strong><code><a href="../reference/etwfe.html">etwfe()</a></code></strong> — useful as a baseline. On
-well-conditioned data it produces unbiased point estimates with valid
-standard errors. On small or over-parameterized data it can fail with
-rank-deficient cohort errors, which <code><a href="../reference/fetwfe.html">fetwfe()</a></code>’s
-regularization avoids.</li>
+<strong>Use <code><a href="../reference/etwfe.html">etwfe()</a></code> as an unpenalized
+benchmark</strong> when your cohorts are large enough relative to
+<code>d</code> that OLS is well-conditioned and you want to check how
+much shrinkage <code><a href="../reference/fetwfe.html">fetwfe()</a></code> is applying.</li>
 </ul>
-<p>For a real-data application of the recommended estimator, see the
-main <code><a href="../reference/fetwfe.html">fetwfe()</a></code> vignette.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>

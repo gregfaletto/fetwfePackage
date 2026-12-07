@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-06</h4>
+            <h4 data-toc-skip class="date">2026-12-07</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/fetwfe.Rmd" class="external-link"><code>vignettes/fetwfe.Rmd</code></a></small>
       <div class="d-none name"><code>fetwfe.Rmd</code></div>
@@ -166,7 +166,7 @@ format.</li>
 specifying the name of the time period variable.</li>
 <li>
 <strong><code>unit_var</code></strong>: A character string
-specifying the unit (e.g. state, firm) variable.</li>
+specifying the unit (like state or firm) variable.</li>
 <li>
 <strong><code>treatment</code></strong>: A character string
 specifying the treatment indicator variable (which must be an absorbing
@@ -176,73 +176,71 @@ binary indicator).</li>
 specifying the response (outcome) variable.</li>
 <li>
 <strong><code>covs</code></strong>: A character vector of covariate
-names or a one-sided formula (e.g., <code>~ x1 + x2</code>), if
-applicable. After units treated in period 1 are dropped, each covariate
-is evaluated at the remaining units’ first-period values (later-period
-values are ignored, and covariates missing or constant in period 1
-across those units are dropped with a warning); factor covariates drop
-unused levels and use the first remaining level as baseline, which
-affects <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, <code><a href="../reference/betwfe.html">betwfe()</a></code>, and rank-deficient
-<code>etwfe(add_ridge = TRUE)</code> estimates (see
+names or a one-sided formula (like <code>~ x1 + x2</code>), if
+applicable. After units treated in period 1 are dropped,
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> evaluates each covariate at the remaining units’
+period-1 values and ignores later periods. Any covariate that is missing
+or constant in period 1 across those units is dropped with a warning.
+Factor covariates drop unused levels and use the first remaining level
+as baseline, which affects <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, <code><a href="../reference/betwfe.html">betwfe()</a></code>,
+and rank-deficient <code>etwfe(add_ridge = TRUE)</code> estimates (see
 <code><a href="../reference/fetwfe.html">?fetwfe</a></code>).</li>
 <li>
-<strong><code>add_ridge</code></strong>: if <code>TRUE</code>, adds
+<strong><code>add_ridge</code></strong>: If <code>TRUE</code>, adds
 a small ridge
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ℓ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\ell_2</annotation></semantics></math>)
-penalty on the untransformed coefficients (default <code>FALSE</code>),
-the paper’s optional extension for settings where
+penalty on the untransformed coefficients. The default is
+<code>FALSE</code>, and this option implements the extension for
+settings where
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
 is comparable to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
-(Faletto 2025, “Incorporating Direct Ridge Regularization into FETWFE”).
-On <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> it is optional: their
-bridge penalty already handles rank-deficient designs. On the
-unpenalized <code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>, it lets a
-rank-deficient design (collinear covariates, or, for
-<code><a href="../reference/etwfe.html">etwfe()</a></code>, a cohort with fewer than <code>d + 1</code> units)
-return point estimates, without standard errors, instead of
-stopping.</li>
+in Faletto (2025, “Incorporating Direct Ridge Regularization into
+FETWFE”). You don’t need it for <code><a href="../reference/fetwfe.html">fetwfe()</a></code> or
+<code><a href="../reference/betwfe.html">betwfe()</a></code> when the design is rank-deficient, because their
+bridge penalty already handles that. On the unpenalized
+<code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>, setting
+<code>add_ridge = TRUE</code> lets a rank-deficient design return point
+estimates without standard errors instead of stopping—for example, when
+covariates are collinear or, for <code><a href="../reference/etwfe.html">etwfe()</a></code>, when a cohort has
+fewer than <code>d + 1</code> units.</li>
 <li>
-<strong>Additional tuning parameters:</strong> such as the tuning
-parameter for the bridge penalty (controlled via argument
-<code>q</code>), the geometry of the fusion penalty
-(<code>fusion_structure</code>, either the default <code>"cohort"</code>
-or <code>"event_study"</code>, or a fully custom
-<code>fusion_matrix</code>), and options for verbosity, standard error
-calculation, and so on.</li>
+<strong>Additional tuning parameters:</strong> Options such as the
+bridge penalty exponent <code>q</code>, the fusion penalty geometry
+(<code>fusion_structure</code>, which defaults to <code>"cohort"</code>
+and also supports <code>"event_study"</code>, or a custom
+<code>fusion_matrix</code>), verbosity, and standard error
+calculation.</li>
 </ul>
 <p>The function returns a list containing, for example, the estimated
 overall average treatment effect, cohort-specific treatment effects,
 standard errors (when available), and various diagnostic quantities.</p>
 <p>You can get the full documentation details by using
 <code><a href="../reference/fetwfe.html">?fetwfe</a></code> in R when you have the package loaded.</p>
-<p><strong>The workflow in three moves.</strong> Working with a fit
-comes down to:</p>
+<p>In practice, working with a fit comes down to three steps:</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Fit</strong> — call <code><a href="../reference/fetwfe.html">fetwfe()</a></code> on your
-panel.</li>
+<strong>Fit:</strong> call <code><a href="../reference/fetwfe.html">fetwfe()</a></code> on your panel.</li>
 <li>
-<strong>Extract</strong> — pull out the treatment effects by the
-view you want: <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> (per adoption cohort),
-<code><a href="../reference/eventStudy.html">eventStudy()</a></code> (per time since treatment), or
-<code><a href="../reference/cohortTimeATTs.html">cohortTimeATTs()</a></code> (the fully disaggregated cohort-by-time
-cells); the overall ATT is on the fit as <code>att_hat</code> /
+<strong>Extract:</strong> pull out the treatment effects at the
+granularity you want with <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> for adoption
+cohorts, <code><a href="../reference/eventStudy.html">eventStudy()</a></code> for time since treatment, or
+<code><a href="../reference/cohortTimeATTs.html">cohortTimeATTs()</a></code> for individual cohort-by-time cells. The
+overall ATT is on the fit as <code>att_hat</code> and
 <code>att_se</code>.</li>
 <li>
-<strong>Plot</strong> — visualize them with
+<strong>Plot:</strong> visualize the estimates with
 <code>plot(fit, type = "event_study")</code> or
 <code>plot(fit, type = "catt")</code>.</li>
 </ol>
-<p>The rest of this vignette expands on each of these.</p>
-<p>For a detailed discussion of how the package’s standard errors are
-computed, the assumptions they rely on, and an experimental
-cluster-robust option (<code>se_type = "cluster"</code>) suitable as a
-sensitivity check, see the companion vignette
-<code>inference_vignette</code>. A further companion vignette covers
+<p>For details on how the package computes standard errors, the
+assumptions behind them, and an experimental cluster-robust sensitivity
+check (<code>se_type = "cluster"</code>), see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette", package = "fetwfe")</a></code>. For
 family-wise simultaneous confidence bands
-(<code><a href="../reference/simultaneousCIs.html">simultaneousCIs()</a></code>) and the selection-consistency
-zero-effect test (<code>simultaneous_cis_vignette</code>).</p>
+(<code><a href="../reference/simultaneousCIs.html">simultaneousCIs()</a></code>) and the zero-effect test based on
+selection consistency, see
+<code><a href="../articles/simultaneous_cis_vignette.html">vignette("simultaneous_cis_vignette", package = "fetwfe")</a></code>.</p>
 <p>In the next sections, we’ll walk through examples of how
 <code><a href="../reference/fetwfe.html">fetwfe()</a></code> is used.</p>
 <div class="section level3">
@@ -408,13 +406,12 @@ necessary data preparation, applies the fusion penalty via a bridge
 regression (using the <code>grpreg</code> package), and returns a list
 with overall and cohort-specific treatment effect estimates, standard
 errors (if available), and additional diagnostics.</p>
-<p>By default the fusion penalty uses the within-/between-cohort
-structure, but you can instead fuse treatment effects by event time
-(time since treatment) with
-<code>fusion_structure = "event_study"</code>, or supply a fully custom
-fusion matrix. For when to prefer each, see the vignette <a href="fusion_structure_vignette.html">“Choosing a fusion structure:
-cohort vs. event-study penalties”</a>
-(<code><a href="../articles/fusion_structure_vignette.html">vignette("fusion_structure_vignette", package = "fetwfe")</a></code>).</p>
+<p>By default, the fusion penalty uses the within- and between-cohort
+structure. You can also fuse treatment effects across cohorts by event
+time (time since treatment) with
+<code>fusion_structure = "event_study"</code>, or pass a custom fusion
+matrix. For guidance on when to prefer each option, see
+<code><a href="../articles/fusion_structure_vignette.html">vignette("fusion_structure_vignette", package = "fetwfe")</a></code>.</p>
 </div>
 <div class="section level3">
 <h3 id="a-real-data-example">A “Real Data” Example<a class="anchor" aria-label="anchor" href="#a-real-data-example"></a>
@@ -530,11 +527,11 @@ empirical application in Section 8.2 of Faletto (2025).</p>
 <span><span class="co">##   Selected size       : 36</span></span>
 <span><span class="co">##   Lambda*             : 0.0006</span></span></code></pre>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Average treatment effect on the treated units (in percentage point units)</span></span>
+<code class="sourceCode R"><span><span class="co"># Average treatment effect on the treated units (% change on the elasticity-scaled female suicide rate)</span></span>
 <span><span class="fl">100</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_hat</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] -5.948263</span></span></code></pre>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># 95% confidence interval for ATT (in percentage point units)</span></span>
+<code class="sourceCode R"><span><span class="co"># 95% confidence interval for ATT (% change on the elasticity-scaled female suicide rate)</span></span>
 <span></span>
 <span><span class="va">low_att</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">qnorm</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_se</span><span class="op">)</span></span>
 <span><span class="va">high_att</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">qnorm</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_se</span><span class="op">)</span></span>
@@ -542,8 +539,8 @@ empirical application in Section 8.2 of Faletto (2025).</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">low_att</span>, <span class="va">high_att</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] -9.580284 -2.316242</span></span></code></pre>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Cohort average treatment effects and confidence intervals (in percentage</span></span>
-<span><span class="co"># point units). Several cohorts are pruned to exactly zero by the selection.</span></span>
+<code class="sourceCode R"><span><span class="co"># Cohort average treatment effects and confidence intervals (% change on the</span></span>
+<span><span class="co"># elasticity-scaled female suicide rate). Several cohorts are pruned to exactly zero by the selection.</span></span>
 <span></span>
 <span><span class="va">catt_df_pct</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">catt_df</span></span>
 <span><span class="va">catt_df_pct</span><span class="op">[[</span><span class="st">"estimate"</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="va">catt_df_pct</span><span class="op">[[</span><span class="st">"estimate"</span><span class="op">]</span><span class="op">]</span></span>
@@ -570,48 +567,52 @@ with a decline in the elasticity-scaled female suicide rate, with a 95%
 confidence interval that excludes zero. The sign and order of magnitude
 match Stevenson and Wolfers (2006), who found that these reforms reduced
 female suicide. Unlike a fully fused fit, FETWFE’s selection step
-retains <em>heterogeneous</em> cohort effects here: several adoption
-cohorts are pruned to exactly zero while the rest carry nonzero, varying
-estimates, so the rows of <code>res$catt_df</code> are no longer all
-identical.</p>
+retains heterogeneous cohort effects here: several adoption cohorts are
+pruned to exactly zero while the rest carry nonzero, varying estimates,
+so the rows of <code>res$catt_df</code> are no longer all identical.</p>
 <p>Like the simulated example above, this fit includes covariates (the
 <code>covs</code> argument). Because FETWFE regularizes the
 cohort-interacted design through its bridge penalty, it accommodates
-covariates even on this panel’s scattered, single-state adoption cohorts
-– a setting in which the unpenalized extended two-way fixed effects fit,
-<code><a href="../reference/etwfe.html">etwfe()</a></code>, is rank-deficient.</p>
+covariates even on this panel’s scattered, single-state adoption
+cohorts—a setting in which the unpenalized extended two-way fixed
+effects fit, <code><a href="../reference/etwfe.html">etwfe()</a></code>, is rank-deficient.</p>
 </div>
 <div class="section level3">
 <h3 id="testing-the-zero-effect-null">Testing the zero-effect null<a class="anchor" aria-label="anchor" href="#testing-the-zero-effect-null"></a>
 </h3>
-<p>Empirical users of difference-in-differences routinely want to ask
-“is this treatment effect statistically distinguishable from zero?”. The
-confidence intervals in <code>catt_df</code> answer that implicitly — a
-CI that excludes 0 corresponds to rejecting <code>H_0: tau = 0</code> at
-level <code>alpha</code> (family-wise across cohorts under the default
-simultaneous bands). The package also surfaces a per-cohort
-<code>p_value</code> that matches whichever interval is displayed: under
-the default <code>ci_type = "simultaneous"</code> it is the single-step
-max-T multiplicity-adjusted p-value (the dual of the simultaneous band,
-up to numerical integration error; see <code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code>,
-version 1.18.0), and under <code>ci_type = "pointwise"</code> the
-two-sided Wald <code>2 * pnorm(-|estimate / se|)</code>. The overall-ATT
-<code>att_p_value</code> is the scalar Wald p-value (a single effect, no
-multiplicity). For <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> there
-is also a <code>selected</code> logical flag, both at the overall ATT
-level and per-cohort.</p>
-<p>For <code><a href="../reference/fetwfe.html">fetwfe()</a></code>, the <code>selected</code> flag carries
-something stronger than the usual CI test. Under the restriction
-selection consistency theorem (Theorem 6.2 in the paper), when the true
-<code>tau_ATT(g, t) = 0</code>, the estimator returns <em>exactly</em> 0
-with probability tending to 1. The package’s interpretation: when
-<code>selected = FALSE</code> for a cohort, the asymptotic conclusion is
-that the truth is zero — a strictly stronger statement than what a
-standard CI provides. The package surfaces this as an <em>asymptotic
-100% confidence interval of <code>{0}</code></em> for selected-out
-cohorts. For selected-out cohorts, <code>p_value</code> is reported as
-<code>NA</code> — the inferential content lives in
-<code>selected</code>.</p>
+<p>In applied work, you usually want to know whether a treatment effect
+is statistically distinguishable from zero. The confidence intervals in
+<code>catt_df</code> answer that implicitly. Any interval that excludes
+0 rejects <code>H_0: tau = 0</code> at level <code>alpha</code>, and
+under the default simultaneous bands that error rate is controlled
+family-wise across cohorts. The package also returns a per-cohort
+<code>p_value</code> matching whichever interval you requested. Under
+the default <code>ci_type = "simultaneous"</code>, <code>p_value</code>
+is the single-step p-value adjusted for multiplicity across cohorts,
+matching the simultaneous band up to numerical integration error (see
+<code><a href="../reference/simultaneousCIs.html">?simultaneousCIs</a></code> and
+<code><a href="../articles/simultaneous_cis_vignette.html">vignette("simultaneous_cis_vignette", package = "fetwfe")</a></code>).
+Under <code>ci_type = "pointwise"</code>, it’s the two-sided Wald
+p-value <code>2 * pnorm(-|estimate / se|)</code>. For the overall ATT,
+<code>att_p_value</code> is a scalar Wald p-value, since there’s only
+one parameter and no multiplicity. On <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and
+<code><a href="../reference/betwfe.html">betwfe()</a></code> fits, you also get a logical <code>selected</code>
+flag for both the overall ATT and each cohort.</p>
+<p>For <code><a href="../reference/fetwfe.html">fetwfe()</a></code> with <code>0 &lt; q &lt; 1</code>, the
+<code>selected</code> flag gives you something stronger than a standard
+confidence interval test. Under the restriction selection consistency
+theorem (Theorem 6.2 of Faletto 2025), whenever the true
+<code>tau_ATT(g, t) = 0</code>, the estimator returns exactly 0 with
+probability tending to 1. (Theorem 6.2 requires
+<code>0 &lt; q &lt; 1</code>. It doesn’t apply to the <code>q = 1</code>
+lasso, even though the package still returns a <code>selected</code>
+column.) When <code>selected = FALSE</code> for a cohort under
+<code>0 &lt; q &lt; 1</code>, the asymptotic conclusion is that the true
+effect is zero—a stronger statement than what a standard CI gives you.
+The package reports this as an asymptotic 100% confidence interval of
+<code>{0}</code> and sets <code>p_value</code> to <code>NA</code>,
+because <code>selected</code> already gives you the zero-effect
+conclusion.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/genCoefs.html">genCoefs</a></span><span class="op">(</span>G <span class="op">=</span> <span class="fl">3</span>, T <span class="op">=</span> <span class="fl">6</span>, d <span class="op">=</span> <span class="fl">2</span>, density <span class="op">=</span> <span class="fl">0.5</span>, eff_size <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
@@ -624,35 +625,34 @@ cohorts. For selected-out cohorts, <code>p_value</code> is reported as
 <span><span class="co">## 1      2 -0.4115949 0.07754859 -0.5847582 -0.2384316 2.221867e-07     TRUE</span></span>
 <span><span class="co">## 2      3 -1.6779650 0.12781952 -1.9633816 -1.3925484 2.287582e-39     TRUE</span></span>
 <span><span class="co">## 3      4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE</span></span></code></pre>
-<p><code><a href="../reference/betwfe.html">betwfe()</a></code> uses bridge regression directly on the
-coefficients (rather than on the fused restrictions used by
-<code><a href="../reference/fetwfe.html">fetwfe()</a></code>). Under the bridge oracle property of Kock (2013),
-<code>selected = FALSE</code> for <code><a href="../reference/betwfe.html">betwfe()</a></code> is an analogous
-asymptotic statement that the truth is zero, under a sparsity assumption
-different from the one Theorem 6.2 establishes for
-<code><a href="../reference/fetwfe.html">fetwfe()</a></code>. For <code><a href="../reference/etwfe.html">etwfe()</a></code> and
-<code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>, neither has a selection step, so the
-<code>selected</code> column is omitted; their <code>p_value</code>
-column follows the same <code>ci_type</code> convention described at the
-start of this section.</p>
-<p>It is worth keeping in mind that the asymptotic 100% CI of
-<code>{0}</code> interpretation is an <code>N -&gt; infinity</code>
-statement. In small samples, it may be wise to read
-<code>selected</code> and <code>p_value</code> together rather than
-relying on either alone. In particular, even when
-<code>selected = TRUE</code>, the standard CI may cover zero — the
-selection step says “the truth is nonzero” but the magnitude CI says
-“could be zero”.</p>
+<p><code><a href="../reference/betwfe.html">betwfe()</a></code> applies bridge regression directly to the
+coefficients instead of the fused restrictions used by
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code>. Under the bridge oracle property of Kock (2013),
+<code>selected = FALSE</code> for <code><a href="../reference/betwfe.html">betwfe()</a></code> with
+<code>0 &lt; q &lt; 1</code> gives an analogous asymptotic zero-effect
+conclusion, though under a different sparsity assumption than Theorem
+6.2 uses for <code><a href="../reference/fetwfe.html">fetwfe()</a></code> (and again without applying at
+<code>q = 1</code>). Because neither <code><a href="../reference/etwfe.html">etwfe()</a></code> nor
+<code><a href="../reference/twfeCovs.html">twfeCovs()</a></code> has a selection step, they omit the
+<code>selected</code> column. Their <code>p_value</code> column still
+follows the same <code>ci_type</code> convention described above.</p>
+<p>Keep in mind that the asymptotic 100% CI of <code>{0}</code> is an
+<code>N -&gt; infinity</code> result. In small samples, it’s better to
+read <code>selected</code> and <code>p_value</code> together instead of
+relying on either one alone. Even when <code>selected = TRUE</code>, the
+standard CI can still cover zero—the selection step didn’t prune the
+cohort, while the interval reflects estimation uncertainty around the
+magnitude.</p>
 </div>
 <div class="section level3">
 <h3 id="per-cohort-per-event-time-and-per-cohort-time-accessors">Per-cohort, per-event-time, and per-(cohort, time) accessors<a class="anchor" aria-label="anchor" href="#per-cohort-per-event-time-and-per-cohort-time-accessors"></a>
 </h3>
-<p>The per-cohort estimates in <code>res$catt_df</code> are also
-reachable through <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code>, a function-style accessor
-parallel to <code><a href="../reference/eventStudy.html">eventStudy()</a></code> for event-time effects. The two
-are documented and discoverable in the same way
-(<code><a href="../reference/cohortStudy.html">?cohortStudy</a></code>, <code><a href="../reference/eventStudy.html">?eventStudy</a></code>), and both return a
-data frame that plays nicely with <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">broom::tidy()</a></code>:</p>
+<p>You can also pull out the per-cohort estimates from
+<code>res$catt_df</code> with <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code>, which mirrors
+<code><a href="../reference/eventStudy.html">eventStudy()</a></code> for event-time effects. Both functions share
+the same documentation style (<code><a href="../reference/cohortStudy.html">?cohortStudy</a></code>,
+<code><a href="../reference/eventStudy.html">?eventStudy</a></code>) and return data frames that work with
+<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">broom::tidy()</a></code>:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cohortStudy.html">cohortStudy</a></span><span class="op">(</span><span class="va">res_demo</span><span class="op">)</span></span>
 <span><span class="va">cs</span></span></code></pre></div>
@@ -670,18 +670,18 @@ data frame that plays nicely with <code><a href="https://generics.r-lib.org/refe
 <span><span class="co">## 1     TRUE</span></span>
 <span><span class="co">## 2     TRUE</span></span>
 <span><span class="co">## 3    FALSE</span></span></code></pre>
-<p><code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> is a pass-through on
-<code>res$catt_df</code> — same rows, same columns — with one extra S3
-class on top (<code>"cohortStudy"</code>) that dispatches
-<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> to a broom-shape translator. The
-<code>catt_df</code> class underneath is preserved, so the helpful-error
-layer on the old Title-Case column names still fires.</p>
-<p>For the <em>fully disaggregated</em> effects — one row per
-<code>(cohort, time)</code> cell, with no averaging over either axis —
-use <code><a href="../reference/cohortTimeATTs.html">cohortTimeATTs()</a></code>. This is the finest-grained view,
-sitting below <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> (which averages each cohort’s
-cells over time) and <code><a href="../reference/eventStudy.html">eventStudy()</a></code> (which averages over
-cohorts at each event time):</p>
+<p><code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> returns the same rows and columns as
+<code>res$catt_df</code>, adding an extra <code>"cohortStudy"</code> S3
+class on top so <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> can convert it into standard
+<code>broom</code> columns. Because the underlying <code>catt_df</code>
+class is still there, the error messages that catch the older Title-Case
+column names still fire.</p>
+<p>If you want the fully disaggregated effects with one row per
+<code>(cohort, time)</code> cell, use <code><a href="../reference/cohortTimeATTs.html">cohortTimeATTs()</a></code>.
+That’s the finest-grained view. <code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> averages each
+cohort’s cells over time, and <code><a href="../reference/eventStudy.html">eventStudy()</a></code> averages over
+cohorts at each event time, whereas <code><a href="../reference/cohortTimeATTs.html">cohortTimeATTs()</a></code>
+doesn’t average across either axis:</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cta</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cohortTimeATTs.html">cohortTimeATTs</a></span><span class="op">(</span><span class="va">res_demo</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">cta</span><span class="op">)</span></span></code></pre></div>
@@ -693,15 +693,15 @@ cohorts at each event time):</p>
 <span><span class="co">## 5      2    6  0.1683984 0.2435678 -0.3089857  0.6457825 4.893255e-01     TRUE</span></span>
 <span><span class="co">## 6      3    3  0.0000000 0.0000000  0.0000000  0.0000000           NA    FALSE</span></span></code></pre>
 <p>Its standard errors are the per-cell regression standard errors,
-recomputed from the fit exactly as <code><a href="../reference/eventStudy.html">eventStudy()</a></code> does (each
-cell is a single coefficient, so the cohort-probability sampling
-variance that contributes to <code><a href="../reference/eventStudy.html">eventStudy()</a></code>’s pooled SEs is
-identically zero here). Confidence intervals and p-values are pointwise;
-a cell the fusion penalty zeroed out has <code>estimate = 0</code> and
-<code>selected = FALSE</code>. <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">broom::tidy()</a></code> works here too
-(<code>term = "cohort_&lt;g&gt;_time_&lt;t&gt;"</code>). For
-simultaneous (family-wise) bands over the <code>(cohort, time)</code>
-cell family, use
+recomputed from the fit the same way <code><a href="../reference/eventStudy.html">eventStudy()</a></code> computes
+them. Since each cell is a single coefficient, the cohort-probability
+sampling variance that enters <code><a href="../reference/eventStudy.html">eventStudy()</a></code>’s pooled SEs is
+identically zero here. Confidence intervals and p-values are pointwise,
+and any cell the fusion penalty zeroed out has <code>estimate = 0</code>
+and <code>selected = FALSE</code>. <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">broom::tidy()</a></code> works here
+too (<code>term = "cohort_&lt;g&gt;_time_&lt;t&gt;"</code>). If you want
+simultaneous (family-wise) bands over all post-treatment
+<code>(cohort, time)</code> cells, call
 <code>simultaneousCIs(res_demo, family = "all_post_treatment")</code>.</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu">broom</span><span class="fu">::</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">cta</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -723,35 +723,32 @@ cell family, use
 <div class="section level3">
 <h3 id="plotting-the-effects">Plotting the effects<a class="anchor" aria-label="anchor" href="#plotting-the-effects"></a>
 </h3>
-<p>The built-in <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method draws the effects directly —
-the event-study view (<code>type = "event_study"</code>, the default) or
-the per-cohort view (<code>type = "catt"</code>), each with confidence
-intervals:</p>
+<p>The built-in <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method draws the effects and their
+confidence intervals directly. By default it shows the event-study view
+(<code>type = "event_study"</code>), and you can pass
+<code>type = "catt"</code> for the per-cohort view:</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">res_demo</span>, type <span class="op">=</span> <span class="st">"event_study"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="fetwfe_files/figure-html/plot-event-study-1.png" class="r-plt" alt="" width="672"></p>
-<p>Reading it: each point is the average treatment effect at a given
-number of periods since adoption (the <em>event time</em>), with its
-confidence interval. The plot begins at event time 0 (treatment onset)
-and traces how the effect evolves over the post-treatment periods —
-FETWFE does not estimate pre-treatment placebo coefficients (they are
-out of scope; see <code><a href="../reference/eventStudy.html">?eventStudy</a></code>), so there is no pre-trends
-panel here. Swap in <code>type = "catt"</code> for the
-per-adoption-cohort effects, where any cohort the fusion penalty pooled
-to zero appears pinned exactly at zero — a visual signature of the
-fusion. (The <code>broom</code> route in the next section is the
-do-it-yourself alternative when you want full <code>ggplot2</code>
-control.)</p>
+<p>Each point is the average treatment effect at a given number of
+periods since adoption (the <strong>event time</strong>), along with its
+confidence interval. The plot starts at event time 0 (treatment onset)
+and tracks how the effect changes over the post-treatment periods.
+Because FETWFE doesn’t estimate pre-treatment placebo coefficients (see
+<code><a href="../reference/eventStudy.html">?eventStudy</a></code>), there’s no pre-trends panel here. If you
+switch to <code>type = "catt"</code>, you get the per-cohort effects,
+where any cohort the fusion penalty pooled to zero appears pinned at
+zero. (When you want full <code>ggplot2</code> control, you can use the
+<code>broom</code> workflow in the next section instead.)</p>
 </div>
 <div class="section level3">
 <h3 id="tidy-outputs-with-broom">Tidy outputs with broom<a class="anchor" aria-label="anchor" href="#tidy-outputs-with-broom"></a>
 </h3>
-<p>If you use the tidyverse, the fitted object also plays nicely with
-the <a href="https://broom.tidymodels.org/" class="external-link">broom</a> package.
+<p>If you use the tidyverse, the fitted object also works with the <a href="https://broom.tidymodels.org/" class="external-link">broom</a> package.
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> reshapes the overall ATT and per-cohort CATTs into a
-long data frame with the standard <code>term</code> /
-<code>estimate</code> / <code>std.error</code> / <code>statistic</code>
-/ <code>p.value</code> / <code>conf.low</code> / <code>conf.high</code>
+long data frame with the standard <code>term</code>,
+<code>estimate</code>, <code>std.error</code>, <code>statistic</code>,
+<code>p.value</code>, <code>conf.low</code>, and <code>conf.high</code>
 columns, plus a <code>selected</code> flag (see “Testing the zero-effect
 null” above):</p>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
@@ -769,9 +766,9 @@ null” above):</p>
 <span><span class="co">## 2     TRUE</span></span>
 <span><span class="co">## 3     TRUE</span></span>
 <span><span class="co">## 4     TRUE</span></span></code></pre>
-<p><code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> returns a one-row model-level summary —
-panel-shape counts, the bridge-regression tuning, the variance
-components, and the inference settings:</p>
+<p><code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> returns a one-row model summary with panel
+counts, bridge-regression tuning, variance components, and inference
+settings:</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">result</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   nobs n_units n_periods n_cohorts n_covs n_features lambda_star</span></span>
@@ -781,9 +778,9 @@ components, and the inference settings:</p>
 <span><span class="co">##   sig_eps_c_sq alpha se_type indep_counts_used</span></span>
 <span><span class="co">## 1     90.72021  0.05 default             FALSE</span></span></code></pre>
 <p><code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code> appends <code>.fitted</code> and
-<code>.resid</code> columns to your panel (auto-aligned to the design
-the estimator actually fit on, so the same raw <code>pdata</code> you
-handed to <code><a href="../reference/fetwfe.html">fetwfe()</a></code> works):</p>
+<code>.resid</code> columns to your panel. It aligns rows automatically
+to the design the estimator actually fit on, so you can pass the same
+raw <code>pdata</code> you handed to <code><a href="../reference/fetwfe.html">fetwfe()</a></code>:</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment</a></span><span class="op">(</span><span class="va">result</span>, data <span class="op">=</span> <span class="va">pdata</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   time unit treated  response       cov1      cov2       cov3  .fitted</span></span>
@@ -800,9 +797,9 @@ handed to <code><a href="../reference/fetwfe.html">fetwfe()</a></code> works):</
 <span><span class="co">## 4 -15.69280</span></span>
 <span><span class="co">## 5 -13.68360</span></span>
 <span><span class="co">## 6 -15.64239</span></span></code></pre>
-<p>From there, the tidied output goes straight into <code>ggplot2</code>
-or <code>modelsummary</code> without needing to read the package’s class
-documentation:</p>
+<p>From there, you can send the tidied output straight into
+<code>ggplot2</code> or <code>modelsummary</code> without looking up the
+package’s class documentation:</p>
 <div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="va">tidy_res</span> <span class="op">|&gt;</span> </span>
@@ -814,8 +811,9 @@ documentation:</p>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_hline</a></span><span class="op">(</span>yintercept <span class="op">=</span> <span class="fl">0</span>, linetype <span class="op">=</span> <span class="st">"dashed"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="cn">NULL</span>, y <span class="op">=</span> <span class="st">"Cohort treatment effect"</span>, title <span class="op">=</span> <span class="st">"Cohort ATTs"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="fetwfe_files/figure-html/tidy-plot-1.png" class="r-plt" alt="" width="700"></p>
-<p>See the simulation vignette for an example of how you can use
-functions in the FETWFE package to simulate panel data.</p>
+<p>To see how to simulate panel data with <a href="https://gregfaletto.github.io/fetwfePackage/">fetwfe</a>, check
+out
+<code><a href="../articles/simulation_vignette.html">vignette("simulation_vignette", package = "fetwfe")</a></code>.</p>
 </div>
 </div>
 <div class="section level2">

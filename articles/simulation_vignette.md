@@ -3,63 +3,49 @@
 ``` r
 
 # Load necessary libraries
-library(dplyr)
-#> 
-#> Attaching package: 'dplyr'
-#> The following objects are masked from 'package:stats':
-#> 
-#>     filter, lag
-#> The following objects are masked from 'package:base':
-#> 
-#>     intersect, setdiff, setequal, union
 library(fetwfe)
 ```
 
 ## Introduction
 
-This vignette demonstrates how to conduct simulation studies with the
-[fetwfe](https://gregfaletto.github.io/fetwfePackage/) package. In
-particular, we will:
+This vignette walks through how to run simulation studies with
+[fetwfe](https://gregfaletto.github.io/fetwfePackage/). Using
+[`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md),
+[`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md),
+[`fetwfeWithSimulatedData()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfeWithSimulatedData.md),
+and
+[`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md),
+you can generate coefficient vectors that satisfy
+difference-in-differences assumptions (such as conditional parallel
+trends) and FETWFE’s sparsity structure, simulate panel data, fit the
+estimator, and compare your estimates against the known truth.
 
-- **Generate a vector of coefficients** with
-  [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md).
-  These coefficients produce unit‐and‐time specific responses that
-  respect difference‐in‐differences assumptions (e.g., conditional
-  parallel trends) and the sparsity assumptions behind FETWFE.
-- **Simulate a panel data set** with
-  [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md).
-- **Estimate treatment effects** via the FETWFE estimator with
-  [`fetwfeWithSimulatedData()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfeWithSimulatedData.md).
-- **Extract the true treatment effects** using
-  [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md).
+The setup follows the simulation study design in [Faletto
+(2025)](https://arxiv.org/abs/2312.05985). You can skim Section 7 of the
+paper if you want more background on the data-generating process.
 
-The workflow here follows the simulation‐study design outlined in [the
-paper](https://arxiv.org/abs/2312.05985), so you may wish to skim its
-setup section for additional context.
+## Basic simulation workflow
 
-## Simulation Workflow Using Piping
+Let’s walk through a complete simulation pipeline piece by piece.
 
-Below is a complete simulation pipeline, step by step.
+### Generate simulation coefficients
 
-### Step 1: Generate Simulation Coefficients
-
-The
 [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
-function returns an object of class `"FETWFE_coefs"`, containing both
-the coefficient vector and its simulation parameters. The
-`fusion_structure` argument (mirroring
+returns an object of class `"FETWFE_coefs"` containing the coefficient
+vector and its simulation settings. You can also pass `fusion_structure`
+(either `"cohort"`, the default, or `"event_study"`, mirroring
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md))
-additionally controls the *basis* in which the true treatment effects
-are sparse — `"cohort"` (the default) or `"event_study"`; see the
-vignette
-[`vignette("fusion_structure_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/fusion_structure_vignette.md).
-In this example we set:
+to control the basis in which the true treatment effects are sparse. See
+[`vignette("fusion_structure_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/fusion_structure_vignette.md)
+for details on both structures.
 
-- **G** (number of treated cohorts) = 3
-- **T** (number of time periods) = 4
-- **d** (number of covariates) = 2  
-- **density** (sparsity level) = 0.1  
-- **eff_size** (effect‐size multiplier) = 2
+Here we’ll set:
+
+- **`G`** (number of treated cohorts) = 3
+- **`T`** (number of time periods) = 4
+- **`d`** (number of covariates) = 2
+- **`density`** (sparsity level) = 0.1
+- **`eff_size`** (effect size multiplier) = 2
 
 ``` r
 
@@ -74,29 +60,23 @@ sim_coefs <- genCoefs(
 )
 ```
 
-(Again, for more details on the meaning of these parameters, see the
-simulation study section of [the
-paper](https://arxiv.org/abs/2312.05985).)
+For more on what these parameters control, see Section 7 of [Faletto
+(2025)](https://arxiv.org/abs/2312.05985).
 
-### Step 2: Simulate Panel Data
+### Simulate panel data
 
-Next, we simulate a panel data set using the generated coefficient
-object with the
+Next, we pass the coefficient object to
 [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
-function. With
-[`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md),
-we generate:
+to generate a panel data set with:
 
-- `N` units, each assigned to one of the cohorts
-- Time‐invariant covariates drawn from a specified distribution
-- Outcomes at times 1 through T, using our simulated coefficients
+- `N` units, each assigned to a cohort
+- Time-invariant covariates drawn from a chosen distribution
+- Outcomes across periods 1 through `T`, generated from our simulated
+  coefficients
 
-Here we choose:
-
-- `N` (number of units) as 60,
-- `sig_eps_sq` (observation-level noise variance) as 1,
-- `sig_eps_c_sq` (unit-level noise variance) as 1, and
-- use the default `"gaussian"` distribution for the covariates.
+Here we’ll use `N = 60` units, observation noise variance
+`sig_eps_sq = 1`, unit random-effect variance `sig_eps_c_sq = 1`, and
+the default `"gaussian"` covariate distribution:
 
 ``` r
 
@@ -111,8 +91,8 @@ sim_data <- simulateData(
   )
 ```
 
-The dataframe is stored in `sim_data$pdata`, so we can take a quick look
-at the results:
+The simulated panel data frame is stored in `sim_data$pdata`. Let’s take
+a quick look:
 
 ``` r
 
@@ -126,25 +106,23 @@ head(sim_data$pdata)
 #> 6    2 unit02         0  0.213280262 -0.5242428 0.8761651
 ```
 
-### Step 3: Run the FETWFE Estimator on Simulated Data
+### Run the FETWFE estimator on simulated data
 
-We then run the estimator on the simulated data using
+Now we can fit the estimator with
 [`fetwfeWithSimulatedData()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfeWithSimulatedData.md).
-(We could get the same results by manually unpacking `sim_data` and
-passing the arguments appropriately to
+(You’d get the exact same result by unpacking `sim_data` and passing its
+pieces to
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md).
 [`fetwfeWithSimulatedData()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfeWithSimulatedData.md)
-is just a wrapper function that takes care of this for us.)
+is just a convenience wrapper that handles that wiring for you.)
 
 ``` r
 
 result <- fetwfeWithSimulatedData(sim_data)
 ```
 
-We can now extract the results from `result` in the same way that we can
-with the standard
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-function.
+You can inspect `result` the same way you inspect an object returned by
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md):
 
 ``` r
 
@@ -177,13 +155,12 @@ summary(result)
 #>   Lambda*             : 0.0647
 ```
 
-### Step 4: Extract True Treatment Effects
+### Extract true treatment effects
 
-To evaluate the estimated ATT, we can compute the true treatment effects
-using the original coefficient object. The
+To evaluate the estimate, call
 [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
-function extracts both the overall average treatment effect and the
-cohort-specific effects.
+on the original coefficient object. It returns both the true overall ATT
+and the true cohort-specific effects:
 
 ``` r
 
@@ -199,8 +176,7 @@ print(true_tes$actual_cohort_tes)
 #> [1] -1.333333  1.000000  0.000000
 ```
 
-We can use this to calculate metrics to evaluate our estimated treatment
-effect, like squared error:
+From there, it’s easy to compute evaluation metrics like squared error:
 
 ``` r
 
@@ -210,11 +186,10 @@ cat("Squared error of ATT estimate:", squared_error, "\n")
 #> Squared error of ATT estimate: 0.03883114
 ```
 
-### Combining the Workflow in One Pipeline
+### Combining the workflow in one pipeline
 
-You can also chain the simulation functions together with the pipe
-operator. The following code generates the coefficients, simulates the
-data, and runs the estimator all in one pipeline:
+You can also chain these steps together with the base pipe `|>`. Here we
+generate coefficients, simulate a panel, and fit FETWFE in one pipeline:
 
 ``` r
 
@@ -242,62 +217,58 @@ cat("Squared estimation error:", squared_error_piped, "\n")
 
 ## Covariate-dependent cohort assignment
 
-The simulator workflow above generates panels in which cohort assignment
-is independent of the covariates. Each unit is assigned to one of the
-$`G + 1`$ cohorts with uniform probability $`1/(G + 1)`$, regardless of
-its covariate values. This is the simplest data-generating process (DGP)
-for cohort assignment, but in many realistic settings, cohort membership
-is correlated with observable characteristics — adoption decisions
-depend on firm size, industry, region, and so on.
+In the workflow above, cohort assignment is independent of the
+covariates. Each unit is assigned to one of the $`G + 1`$ cohorts with
+uniform probability $`1/(G + 1)`$, regardless of its covariate values.
+That’s the simplest **data-generating process** (DGP) for cohort
+assignment, but in practice cohort membership often depends on
+observable traits—firm size, industry, region, and so on.
 
-Version 1.14.0 of [fetwfe](https://gregfaletto.github.io/fetwfePackage/)
-introduces two covariate-dependent DGPs to
+To simulate confounded assignment,
 [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
-via the new `assignment_type` and `assignment_strength` arguments:
+supports three options for `assignment_type` along with a scaling
+parameter `assignment_strength`:
 
-- `assignment_type = "marginal"` (default): the original uniform
-  marginal DGP. Preserves pre-1.14.0 behavior exactly.
-- `assignment_type = "multinomial"`: a multinomial-logit
+- **`assignment_type = "marginal"` (default):** uniform marginal
+  assignment, independent of covariates.
+- **`assignment_type = "multinomial"`:** a multinomial logit
   propensity-score model. Each unit’s cohort probability is
   ``` math
   \pi_g(x) = \frac{\exp(\gamma_g^\top x)}{\sum_{g' = 0}^{G} \exp(\gamma_{g'}^\top x)}, \quad g = 0, 1, \ldots, G,
   ```
-  with $`\gamma_0 \equiv 0`$ for the never-treated reference cohort and
-  $`\gamma_g`$ drawn from a Gaussian (scaled by `assignment_strength`)
-  for each treated cohort $`g`$.
-- `assignment_type = "ordered"`: an ordered-logit (proportional-odds)
-  model that exploits the natural ordering of the adoption times. The
-  ordinal scale runs through treated cohorts in temporal-adoption order
-  with never-treated at the top: slot 1 is cohort 1 (the
-  earliest-adopting cohort), slot 2 is cohort 2, …, slot $`G`$ is cohort
-  $`G`$ (the latest-adopting cohort), and slot $`G + 1`$ is
-  never-treated. Cumulative probabilities follow the standard McCullagh
-  proportional-odds parameterization with the subtraction convention,
+  where $`\gamma_0 \equiv 0`$ for the never-treated reference cohort and
+  each $`\gamma_g`$ is drawn from a Gaussian distribution scaled by
+  `assignment_strength`.
+- **`assignment_type = "ordered"`:** an ordered logit (proportional
+  odds) model that uses the natural ordering of adoption times. The
+  ordinal scale runs through the treated cohorts in adoption order,
+  placing the never-treated cohort at the top: slot 1 is the
+  earliest-adopting cohort 1, …, slot $`G`$ is the latest-adopting
+  cohort $`G`$, and slot $`G + 1`$ is never-treated. Cumulative
+  probabilities follow the standard McCullagh proportional-odds
+  parameterization with subtraction,
   ``` math
   P(W' \le g \mid x) = \mathrm{plogis}(\alpha_g - \gamma^\top x), \quad g = 1, \ldots, G,
   ```
-  with a single shared $`\gamma`$ vector and cutpoints $`\alpha_g`$
-  chosen so the marginal cohort probabilities are approximately uniform
-  $`1/(G + 1)`$. As $`\gamma^\top x`$ increases monotonically, the modal
-  cohort traverses the ordinal scale in order: cohort 1 $`\to`$ cohort 2
-  $`\to \ldots \to`$ cohort $`G`$$`\to`$ never-treated. Low
-  $`\gamma^\top x`$ concentrates mass at the *bottom* of the scale
-  (earliest-adopting cohorts); high $`\gamma^\top x`$ concentrates mass
-  at the *top* (never-treated, with later cohorts at intermediate
-  values). $`\gamma`$ is the propensity for being *later* on the
-  treatment-timing scale.
+  using one shared $`\gamma`$ vector and cutpoints $`\alpha_g`$ chosen
+  so marginal cohort probabilities are close to uniform $`1/(G + 1)`$.
+  As $`\gamma^\top x`$ increases, the modal cohort moves up the scale
+  from cohort 1 through cohort $`G`$ toward never-treated. Low values of
+  $`\gamma^\top x`$ put more probability on early adopters, and high
+  values put more probability on the never-treated group. So $`\gamma`$
+  measures the propensity to be treated later (or not at all).
 
-Both DGPs are the canonical reference models named in the FETWFE paper
-(Faletto 2025).
+Section 6 of Faletto (2025) names both multinomial logit and
+proportional odds as propensity-score models, and Section 7 uses
+multinomial logit in its confounded-assignment simulation study.
 
-### Multinomial-logit DGP
+### Multinomial logit DGP
 
-We generate a panel where adoption probabilities depend on the
-covariates via a multinomial-logit model. The `assignment_strength`
-parameter scales the logit coefficients: at `assignment_strength = 0`,
-the DGP collapses to the marginal case (uniform $`1/(G + 1)`$
-probabilities, regardless of $`X`$); larger values produce stronger
-covariate-cohort coupling.
+Let’s generate a panel where cohort probabilities follow a multinomial
+logit model. The `assignment_strength` argument scales the logit
+coefficients. When `assignment_strength = 0`, the DGP reduces to uniform
+$`1/(G + 1)`$ assignment regardless of $`X`$, and larger values create
+stronger dependence between covariates and cohorts:
 
 ``` r
 
@@ -313,7 +284,10 @@ sim_coefs_mn <- genCoefs(
 )
 ```
 
-The returned `FETWFE_coefs` object now carries three new slots:
+The returned `FETWFE_coefs` object stores four assignment slots
+(`assignment_type`, `assignment_strength`,
+`assignment_interaction_strength`, and `assignment_coefs`), along with
+`fusion_structure`:
 
 ``` r
 
@@ -331,11 +305,10 @@ str(sim_coefs_mn$assignment_coefs)
 #>  $ interaction_strength: NULL
 ```
 
-`assignment_coefs$coefs` is the $`d \times G`$ matrix of $`\gamma_g`$
-vectors; column $`g`$ holds the propensity coefficients for treated
-cohort $`g`$. We can simulate a panel and verify that the empirical
-cohort proportions reflect covariate-cohort coupling rather than uniform
-marginal assignment:
+Here `assignment_coefs$coefs` is the $`d \times G`$ matrix of
+$`\gamma_g`$ vectors, where column $`g`$ holds the propensity
+coefficients for treated cohort $`g`$. Let’s simulate a panel and
+inspect the resulting cohort shares:
 
 ``` r
 
@@ -352,7 +325,7 @@ print(round(sim_mn$assignments / sum(sim_mn$assignments), 3))
 #> [1] 0.285 0.180 0.285 0.250
 ```
 
-We can fit FETWFE on this panel exactly as before:
+Fitting FETWFE works the exact same way as before:
 
 ``` r
 
@@ -361,16 +334,15 @@ cat("Estimated overall ATT:", fit_mn$att_hat, "\n")
 #> Estimated overall ATT: 0.1821797
 ```
 
-### Ordered-logit DGP
+### Ordered logit DGP
 
-The proportional-odds variant uses a single shared $`\gamma`$ vector and
-$`G`$ cutpoints. It is appropriate when the cohorts have a natural
-ordering — earlier adopters being “more like” later adopters than
-never-treated units, for instance. The ordinal scale runs in temporal
-order with never-treated at the top: slot 1 = cohort 1 (first treated),
-…, slot $`G`$ = cohort $`G`$ (last treated), slot $`G + 1`$ =
-never-treated. As $`\gamma^\top x`$ increases, the modal cohort moves up
-the scale from cohort 1 toward never-treated.
+The proportional-odds model uses a single shared $`\gamma`$ vector and
+$`G`$ cutpoints. It makes sense when cohorts follow a natural
+ordering—for example, when earlier adopters look more like later
+adopters than like never-treated units. As noted above, slots 1 through
+$`G`$ run from earliest to latest treated cohort, with slot $`G + 1`$ as
+never-treated. Larger values of $`\gamma^\top x`$ shift units toward
+later adoption or no treatment.
 
 ``` r
 
@@ -399,16 +371,15 @@ str(sim_coefs_ord$assignment_coefs)
 #>  $ interaction_strength: NULL
 ```
 
-Here `assignment_coefs$coefs` is a length-$`d`$ vector (the shared
-$`\gamma`$) and `cutpoints` is the length-$`G`$ vector of cutpoints
-$`\alpha_g`$. The cutpoints are chosen by root-finding on the
-marginal-uniform condition: for each $`g \in 1, \ldots, G`$, the package
-solves for $`\alpha_g`$ such that
-$`E_X[\mathrm{plogis}(\alpha_g - \gamma^\top X)] = g / (G + 1)`$. This
-guarantees that the marginal cohort proportions are approximately
-uniform $`1/(G + 1)`$ for any choice of `assignment_strength` — the
-strength controls the *conditional* coupling between $`X`$ and $`W`$,
-not the marginal cohort proportions.
+For the `"ordered"` DGP, `assignment_coefs$coefs` is the length-$`d`$
+vector $`\gamma`$ and `assignment_coefs$cutpoints` (present only for
+`"ordered"`) is the length-$`G`$ vector of cutpoints $`\alpha_g`$. The
+package chooses each $`\alpha_g`$ by solving
+$`E_X[\mathrm{plogis}(\alpha_g - \gamma^\top X)] = g / (G + 1)`$ via
+root-finding. That ensures marginal cohort shares are close to
+$`1/(G + 1)`$ for any `assignment_strength`. So `assignment_strength`
+changes how strongly $`X`$ predicts $`W`$ without skewing the marginal
+cohort sizes.
 
 ``` r
 
@@ -427,9 +398,8 @@ print(round(sim_ord$assignments / sum(sim_ord$assignments), 3))
 
 ### Effect of assignment strength
 
-The `assignment_strength` parameter controls how strongly the covariates
-predict cohort membership. Below is a side-by-side comparison of the
-cohort distribution at three strength levels:
+Here’s how the simulated cohort proportions change across three values
+of `assignment_strength` under the multinomial logit DGP:
 
 ``` r
 
@@ -465,20 +435,18 @@ for (s in c(0.0, 1.0, 5.0)) {
 #> strength = 5.0 -> proportions: 0.3, 0.04, 0.36, 0.3
 ```
 
-At `assignment_strength = 0` the cohort proportions are approximately
-uniform $`1/(G + 1) = 0.25`$. At higher strength, the proportions
-deviate from uniform because the covariate distribution drives the
-assignment.
+At `assignment_strength = 0`, the cohort shares are close to the uniform
+$`1/(G + 1) = 0.25`$. As strength grows, the covariates pull the cohort
+proportions away from uniform.
 
 ### Nonlinear propensity via interactions
 
-Sometimes the propensity model needs to be nonlinear in the covariates —
-for example, to stress-test estimators that assume a linear propensity.
-The `assignment_interactions` argument injects multiplicative
-interaction terms into the propensity model only; the outcome model
-continues to use the original covariates. The argument accepts a list of
-integer pairs naming the columns of $`X`$ whose product enters the
-propensity:
+Sometimes you want a nonlinear propensity model—for example, to
+stress-test estimators that assume a linear propensity score. The
+`assignment_interactions` argument adds multiplicative interaction terms
+to the propensity model while leaving the outcome model on the original
+covariates. Pass a list of integer pairs naming the columns of $`X`$
+whose product enters the propensity:
 
 ``` r
 
@@ -501,7 +469,7 @@ str(sim_coefs_int$assignment_coefs$delta)
 #>  num [1, 1:3] 0.896 0.254 0.55
 ```
 
-Self-interactions are allowed and produce quadratic terms $`x_j^2`$:
+Self-interactions are allowed too and add quadratic terms $`x_j^2`$:
 
 ``` r
 
@@ -517,26 +485,27 @@ sim_coefs_quad <- genCoefs(
 )
 ```
 
-The interaction columns are constructed internally inside the propensity
-model each time it is evaluated; the simulated `pdata` keeps just the
-original $`d`$ covariate columns (the outcome design matrix is
-unchanged). Pairs are canonicalized to `c(min, max)` and duplicates are
-silently deduplicated.
+The interaction columns are built internally whenever the propensity
+model is evaluated, while the simulated `pdata` retains only the
+original $`d`$ covariate columns so the outcome design matrix is
+unchanged. Pairs are sorted to `c(min, max)` and duplicates are removed
+automatically.
 
 ### Truth derivation under non-marginal DGPs
 
-Under the default marginal DGP, the overall true ATT is the
+Under the default marginal DGP, the true overall ATT is simply the
 equal-weighted average of the cohort-specific effects:
 ``` math
 \tau_\mathrm{ATT} = \frac{1}{G} \sum_{g = 1}^{G} \tau_\mathrm{ATT}(g).
 ```
 
-Under covariate-dependent DGPs this aggregation must use cohort-share
-weights instead, matching Faletto (2025) Eq. `att.estimator.weighted`.
+Under covariate-dependent DGPs, that average has to use cohort-share
+weights instead, matching the population weighted ATT estimand in
+Section 4.2 of Faletto (2025). When
+[`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
+uses a non-marginal `assignment_type`,
 [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
-automatically computes the propensity-weighted aggregation when the
-input `FETWFE_coefs` object was built with a non-marginal
-`assignment_type`:
+computes this propensity-weighted aggregation automatically:
 
 ``` r
 
@@ -552,41 +521,41 @@ cat("(Uniform-weighted ATT for comparison:",
 #> (Uniform-weighted ATT for comparison: -0.1111 )
 ```
 
-The `cohort_weights` slot is new in 1.14.0. Under the marginal DGP it is
-exactly uniform $`1/G`$; under the multinomial or ordered DGPs it
-reflects $`E[\pi_g(X)] / \sum_{g' \text{ treated}} E[\pi_{g'}(X)]`$,
-estimated by Monte Carlo integration over the covariate distribution.
+The `cohort_weights` slot equals $`1/G`$ under the marginal DGP. Under
+the multinomial or ordered DGPs, it equals
+$`E[\pi_g(X)] / \sum_{g' \text{ treated}} E[\pi_{g'}(X)]`$, estimated by
+Monte Carlo integration over the covariate distribution.
 
-The per-cohort CATT vector `actual_cohort_tes` is unchanged across DGPs
-— it is intrinsic to the coefficient vector $`\beta`$ and does not
-depend on how cohorts are assigned.
+The cohort-specific effects in `actual_cohort_tes` don’t change across
+assignment DGPs, because they depend only on the coefficient vector
+$`\beta`$ and not on how units are assigned to cohorts.
 
 ## Targeted-sparsity coefficients for high-dimensional DGPs
 
-The `density` argument spreads the true signal uniformly across *all*
-coefficient coordinates. That is fine for low-dimensional designs, but
-when the design is **high-dimensional** ($`p \geq NT`$) — many
-covariates and/or short panels — the treatment-effect coordinates are a
-tiny fraction of the $`p`$ entries, so a density-based draw almost never
-lands signal there: the overall ATT comes out (near) zero and the
-data-generating process is *degenerate* for studying treatment-effect
-inference.
+The `density` argument spreads nonzero coefficients uniformly across all
+coefficient coordinates. That works fine in low-dimensional designs. But
+in a **high-dimensional** panel ($`p \geq NT`$) with many covariates or
+few periods, the treatment-effect coordinates make up a tiny slice of
+the $`p`$ entries. A random draw controlled by `density` will rarely put
+nonzero signal on those treatment-effect entries, leaving the true
+overall ATT at or near zero—which makes the DGP degenerate for studying
+treatment-effect inference.
 
-Version 1.48.0 added a **targeted-sparsity** mode to
+To avoid that,
 [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
-(the mutually-exclusive arguments `n_signal_cohorts` and
-`treat_base_levels`) that builds the coefficient vector
-*deterministically*, placing the treatment signal directly on a few
-cohorts’ fused base levels and leaving every other coordinate at zero.
-This builds a sparse, **non-degenerate, heterogeneous** truth with
-positive cohort-weight variance $`V_2 > 0`$ (and, for the
-`n_signal_cohorts` form, a guaranteed non-zero overall ATT — a free-form
-`treat_base_levels` with mixed-sign levels could cancel to a zero ATT).
+offers a **targeted sparsity** mode through two mutually exclusive
+arguments, `n_signal_cohorts` and `treat_base_levels`. Instead of
+drawing nonzero entries at random, it builds the coefficient vector
+deterministically by placing signal directly on a few cohorts’ fused
+base levels and setting every other coordinate to zero. That guarantees
+a sparse, heterogeneous truth with positive cohort-weight
+(propensity-score) variance $`V_2 > 0`$. With `n_signal_cohorts`, the
+true overall ATT is also guaranteed to be nonzero (a hand-specified
+`treat_base_levels` vector with mixed signs could still cancel to zero).
 
-`n_signal_cohorts = k` is the quick form: it places a heterogeneous
-signal on `k` cohorts (cohort 1 stays at the baseline; cohorts
-`2..(k + 1)` receive the fused base levels `eff_size * (1, 2, ..., k)`),
-giving exactly `k` non-zero coordinates.
+`n_signal_cohorts = k` is the quick option. Cohort 1 gets a base level
+of 0, and cohorts `2..(k + 1)` get the fused base levels
+`eff_size * (1, 2, ..., k)`, giving `k` nonzero coordinates:
 
 ``` r
 
@@ -609,27 +578,11 @@ te$actual_cohort_tes # per-cohort: baseline 0, then two distinct effects
 #> [1] 0 2 6
 ```
 
-For full control, `treat_base_levels` takes an explicit length-`G`
-vector of per-cohort *fused base levels* — not the per-cohort ATTs:
-under `fusion_structure = "cohort"` a vector `(b_1, ..., b_G)` maps to
-the cumulative cohort effects `cumsum(b)`, so `c(0, m, 0)` yields cohort
-ATTs `(0, m, m)`. See
-[`?genCoefs`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md).
-
-## Conclusion
-
-In this vignette, we walked through how to use the simulation functions
-in the [fetwfe](https://gregfaletto.github.io/fetwfePackage/) package to
-simulate data and run simulations similar to the ones in the simulation
-studies section of [the FETWFE paper](https://arxiv.org/abs/2312.05985).
-Version 1.14.0 adds covariate-dependent cohort-assignment DGPs
-(multinomial-logit and ordered-logit) so Monte Carlo studies can
-stress-test FETWFE against the realistic regime where cohort selection
-depends on observable characteristics, and version 1.48.0 adds a
-targeted-sparsity coefficient mode (`n_signal_cohorts` /
-`treat_base_levels`) for controlled, non-degenerate high-dimensional
-data-generating processes.
-
-This pipeline streamlines simulation experiments so you can rapidly
-evaluate FETWFE’s performance under varying scenarios. For more details,
-consult the package documentation or reach out to the author.
+If you want full control, pass `treat_base_levels` as a length-`G`
+vector of fused base levels for each cohort. Keep in mind that you’re
+passing fused base levels instead of the per-cohort ATTs directly. Under
+`fusion_structure = "cohort"`, a vector `(b_1, ..., b_G)` produces
+cumulative cohort ATTs `cumsum(b)`. For example, `c(0, m, 0)` yields
+cohort ATTs `(0, m, m)`. See
+[`?genCoefs`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
+for all options.

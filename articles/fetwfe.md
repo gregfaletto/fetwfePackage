@@ -102,44 +102,47 @@ which implements the FETWFE estimator. Its primary arguments include:
 - **`pdata`**: A data frame in panel (long) format.
 - **`time_var`**: A character string specifying the name of the time
   period variable.
-- **`unit_var`**: A character string specifying the unit (e.g. state,
+- **`unit_var`**: A character string specifying the unit (like state or
   firm) variable.
 - **`treatment`**: A character string specifying the treatment indicator
   variable (which must be an absorbing binary indicator).
 - **`response`**: A character string specifying the response (outcome)
   variable.
 - **`covs`**: A character vector of covariate names or a one-sided
-  formula (e.g., `~ x1 + x2`), if applicable. After units treated in
-  period 1 are dropped, each covariate is evaluated at the remaining
-  units’ first-period values (later-period values are ignored, and
-  covariates missing or constant in period 1 across those units are
-  dropped with a warning); factor covariates drop unused levels and use
-  the first remaining level as baseline, which affects
+  formula (like `~ x1 + x2`), if applicable. After units treated in
+  period 1 are dropped,
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  evaluates each covariate at the remaining units’ period-1 values and
+  ignores later periods. Any covariate that is missing or constant in
+  period 1 across those units is dropped with a warning. Factor
+  covariates drop unused levels and use the first remaining level as
+  baseline, which affects
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
   and rank-deficient `etwfe(add_ridge = TRUE)` estimates (see
   [`?fetwfe`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
-- **`add_ridge`**: if `TRUE`, adds a small ridge ($`\ell_2`$) penalty on
-  the untransformed coefficients (default `FALSE`), the paper’s optional
-  extension for settings where $`p`$ is comparable to $`N`$ (Faletto
-  2025, “Incorporating Direct Ridge Regularization into FETWFE”). On
+- **`add_ridge`**: If `TRUE`, adds a small ridge ($`\ell_2`$) penalty on
+  the untransformed coefficients. The default is `FALSE`, and this
+  option implements the extension for settings where $`p`$ is comparable
+  to $`N`$ in Faletto (2025, “Incorporating Direct Ridge Regularization
+  into FETWFE”). You don’t need it for
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-  and
+  or
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-  it is optional: their bridge penalty already handles rank-deficient
-  designs. On the unpenalized
+  when the design is rank-deficient, because their bridge penalty
+  already handles that. On the unpenalized
   [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
   and
   [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
-  it lets a rank-deficient design (collinear covariates, or, for
+  setting `add_ridge = TRUE` lets a rank-deficient design return point
+  estimates without standard errors instead of stopping—for example,
+  when covariates are collinear or, for
   [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
-  a cohort with fewer than `d + 1` units) return point estimates,
-  without standard errors, instead of stopping.
-- **Additional tuning parameters:** such as the tuning parameter for the
-  bridge penalty (controlled via argument `q`), the geometry of the
-  fusion penalty (`fusion_structure`, either the default `"cohort"` or
-  `"event_study"`, or a fully custom `fusion_matrix`), and options for
-  verbosity, standard error calculation, and so on.
+  when a cohort has fewer than `d + 1` units.
+- **Additional tuning parameters:** Options such as the bridge penalty
+  exponent `q`, the fusion penalty geometry (`fusion_structure`, which
+  defaults to `"cohort"` and also supports `"event_study"`, or a custom
+  `fusion_matrix`), verbosity, and standard error calculation.
 
 The function returns a list containing, for example, the estimated
 overall average treatment effect, cohort-specific treatment effects,
@@ -149,32 +152,31 @@ You can get the full documentation details by using
 [`?fetwfe`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 in R when you have the package loaded.
 
-**The workflow in three moves.** Working with a fit comes down to:
+In practice, working with a fit comes down to three steps:
 
-1.  **Fit** — call
+1.  **Fit:** call
     [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
     on your panel.
-2.  **Extract** — pull out the treatment effects by the view you want:
+2.  **Extract:** pull out the treatment effects at the granularity you
+    want with
     [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)
-    (per adoption cohort),
+    for adoption cohorts,
     [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-    (per time since treatment), or
+    for time since treatment, or
     [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md)
-    (the fully disaggregated cohort-by-time cells); the overall ATT is
-    on the fit as `att_hat` / `att_se`.
-3.  **Plot** — visualize them with `plot(fit, type = "event_study")` or
-    `plot(fit, type = "catt")`.
+    for individual cohort-by-time cells. The overall ATT is on the fit
+    as `att_hat` and `att_se`.
+3.  **Plot:** visualize the estimates with
+    `plot(fit, type = "event_study")` or `plot(fit, type = "catt")`.
 
-The rest of this vignette expands on each of these.
-
-For a detailed discussion of how the package’s standard errors are
-computed, the assumptions they rely on, and an experimental
-cluster-robust option (`se_type = "cluster"`) suitable as a sensitivity
-check, see the companion vignette `inference_vignette`. A further
-companion vignette covers family-wise simultaneous confidence bands
+For details on how the package computes standard errors, the assumptions
+behind them, and an experimental cluster-robust sensitivity check
+(`se_type = "cluster"`), see
+[`vignette("inference_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md).
+For family-wise simultaneous confidence bands
 ([`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md))
-and the selection-consistency zero-effect test
-(`simultaneous_cis_vignette`).
+and the zero-effect test based on selection consistency, see
+[`vignette("simultaneous_cis_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/simultaneous_cis_vignette.md).
 
 In the next sections, we’ll walk through examples of how
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
@@ -364,13 +366,12 @@ regression (using the `grpreg` package), and returns a list with overall
 and cohort-specific treatment effect estimates, standard errors (if
 available), and additional diagnostics.
 
-By default the fusion penalty uses the within-/between-cohort structure,
-but you can instead fuse treatment effects by event time (time since
-treatment) with `fusion_structure = "event_study"`, or supply a fully
-custom fusion matrix. For when to prefer each, see the vignette
-[“Choosing a fusion structure: cohort vs. event-study
-penalties”](https://gregfaletto.github.io/fetwfePackage/articles/fusion_structure_vignette.md)
-([`vignette("fusion_structure_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/fusion_structure_vignette.md)).
+By default, the fusion penalty uses the within- and between-cohort
+structure. You can also fuse treatment effects across cohorts by event
+time (time since treatment) with `fusion_structure = "event_study"`, or
+pass a custom fusion matrix. For guidance on when to prefer each option,
+see
+[`vignette("fusion_structure_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/fusion_structure_vignette.md).
 
 ### A “Real Data” Example
 
@@ -491,7 +492,7 @@ summary(res)
 
 ``` r
 
-# Average treatment effect on the treated units (in percentage point units)
+# Average treatment effect on the treated units (% change on the elasticity-scaled female suicide rate)
 100 * res$att_hat
 ```
 
@@ -499,7 +500,7 @@ summary(res)
 
 ``` r
 
-# 95% confidence interval for ATT (in percentage point units)
+# 95% confidence interval for ATT (% change on the elasticity-scaled female suicide rate)
 
 low_att <- 100 * (res$att_hat - qnorm(1 - 0.05 / 2) * res$att_se)
 high_att <- 100 * (res$att_hat + qnorm(1 - 0.05 / 2) * res$att_se)
@@ -511,8 +512,8 @@ c(low_att, high_att)
 
 ``` r
 
-# Cohort average treatment effects and confidence intervals (in percentage
-# point units). Several cohorts are pruned to exactly zero by the selection.
+# Cohort average treatment effects and confidence intervals (% change on the
+# elasticity-scaled female suicide rate). Several cohorts are pruned to exactly zero by the selection.
 
 catt_df_pct <- res$catt_df
 catt_df_pct[["estimate"]] <- 100 * catt_df_pct[["estimate"]]
@@ -542,51 +543,55 @@ with a decline in the elasticity-scaled female suicide rate, with a 95%
 confidence interval that excludes zero. The sign and order of magnitude
 match Stevenson and Wolfers (2006), who found that these reforms reduced
 female suicide. Unlike a fully fused fit, FETWFE’s selection step
-retains *heterogeneous* cohort effects here: several adoption cohorts
-are pruned to exactly zero while the rest carry nonzero, varying
-estimates, so the rows of `res$catt_df` are no longer all identical.
+retains heterogeneous cohort effects here: several adoption cohorts are
+pruned to exactly zero while the rest carry nonzero, varying estimates,
+so the rows of `res$catt_df` are no longer all identical.
 
 Like the simulated example above, this fit includes covariates (the
 `covs` argument). Because FETWFE regularizes the cohort-interacted
 design through its bridge penalty, it accommodates covariates even on
-this panel’s scattered, single-state adoption cohorts – a setting in
-which the unpenalized extended two-way fixed effects fit,
+this panel’s scattered, single-state adoption cohorts—a setting in which
+the unpenalized extended two-way fixed effects fit,
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
 is rank-deficient.
 
 ### Testing the zero-effect null
 
-Empirical users of difference-in-differences routinely want to ask “is
-this treatment effect statistically distinguishable from zero?”. The
-confidence intervals in `catt_df` answer that implicitly — a CI that
-excludes 0 corresponds to rejecting `H_0: tau = 0` at level `alpha`
-(family-wise across cohorts under the default simultaneous bands). The
-package also surfaces a per-cohort `p_value` that matches whichever
-interval is displayed: under the default `ci_type = "simultaneous"` it
-is the single-step max-T multiplicity-adjusted p-value (the dual of the
-simultaneous band, up to numerical integration error; see
-[`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md),
-version 1.18.0), and under `ci_type = "pointwise"` the two-sided Wald
-`2 * pnorm(-|estimate / se|)`. The overall-ATT `att_p_value` is the
-scalar Wald p-value (a single effect, no multiplicity). For
+In applied work, you usually want to know whether a treatment effect is
+statistically distinguishable from zero. The confidence intervals in
+`catt_df` answer that implicitly. Any interval that excludes 0 rejects
+`H_0: tau = 0` at level `alpha`, and under the default simultaneous
+bands that error rate is controlled family-wise across cohorts. The
+package also returns a per-cohort `p_value` matching whichever interval
+you requested. Under the default `ci_type = "simultaneous"`, `p_value`
+is the single-step p-value adjusted for multiplicity across cohorts,
+matching the simultaneous band up to numerical integration error (see
+[`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+and
+[`vignette("simultaneous_cis_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/simultaneous_cis_vignette.md)).
+Under `ci_type = "pointwise"`, it’s the two-sided Wald p-value
+`2 * pnorm(-|estimate / se|)`. For the overall ATT, `att_p_value` is a
+scalar Wald p-value, since there’s only one parameter and no
+multiplicity. On
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 and
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-there is also a `selected` logical flag, both at the overall ATT level
-and per-cohort.
+fits, you also get a logical `selected` flag for both the overall ATT
+and each cohort.
 
 For
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
-the `selected` flag carries something stronger than the usual CI test.
-Under the restriction selection consistency theorem (Theorem 6.2 in the
-paper), when the true `tau_ATT(g, t) = 0`, the estimator returns
-*exactly* 0 with probability tending to 1. The package’s interpretation:
-when `selected = FALSE` for a cohort, the asymptotic conclusion is that
-the truth is zero — a strictly stronger statement than what a standard
-CI provides. The package surfaces this as an *asymptotic 100% confidence
-interval of `{0}`* for selected-out cohorts. For selected-out cohorts,
-`p_value` is reported as `NA` — the inferential content lives in
-`selected`.
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+with `0 < q < 1`, the `selected` flag gives you something stronger than
+a standard confidence interval test. Under the restriction selection
+consistency theorem (Theorem 6.2 of Faletto 2025), whenever the true
+`tau_ATT(g, t) = 0`, the estimator returns exactly 0 with probability
+tending to 1. (Theorem 6.2 requires `0 < q < 1`. It doesn’t apply to the
+`q = 1` lasso, even though the package still returns a `selected`
+column.) When `selected = FALSE` for a cohort under `0 < q < 1`, the
+asymptotic conclusion is that the true effect is zero—a stronger
+statement than what a standard CI gives you. The package reports this as
+an asymptotic 100% confidence interval of `{0}` and sets `p_value` to
+`NA`, because `selected` already gives you the zero-effect conclusion.
 
 ``` r
 
@@ -605,40 +610,39 @@ res_demo$catt_df
     ## 3      4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE
 
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-uses bridge regression directly on the coefficients (rather than on the
+applies bridge regression directly to the coefficients instead of the
 fused restrictions used by
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md).
 Under the bridge oracle property of Kock (2013), `selected = FALSE` for
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-is an analogous asymptotic statement that the truth is zero, under a
-sparsity assumption different from the one Theorem 6.2 establishes for
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md).
-For
+with `0 < q < 1` gives an analogous asymptotic zero-effect conclusion,
+though under a different sparsity assumption than Theorem 6.2 uses for
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+(and again without applying at `q = 1`). Because neither
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-and
-[`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
-neither has a selection step, so the `selected` column is omitted; their
-`p_value` column follows the same `ci_type` convention described at the
-start of this section.
+nor
+[`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+has a selection step, they omit the `selected` column. Their `p_value`
+column still follows the same `ci_type` convention described above.
 
-It is worth keeping in mind that the asymptotic 100% CI of `{0}`
-interpretation is an `N -> infinity` statement. In small samples, it may
-be wise to read `selected` and `p_value` together rather than relying on
-either alone. In particular, even when `selected = TRUE`, the standard
-CI may cover zero — the selection step says “the truth is nonzero” but
-the magnitude CI says “could be zero”.
+Keep in mind that the asymptotic 100% CI of `{0}` is an `N -> infinity`
+result. In small samples, it’s better to read `selected` and `p_value`
+together instead of relying on either one alone. Even when
+`selected = TRUE`, the standard CI can still cover zero—the selection
+step didn’t prune the cohort, while the interval reflects estimation
+uncertainty around the magnitude.
 
 ### Per-cohort, per-event-time, and per-(cohort, time) accessors
 
-The per-cohort estimates in `res$catt_df` are also reachable through
+You can also pull out the per-cohort estimates from `res$catt_df` with
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md),
-a function-style accessor parallel to
+which mirrors
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-for event-time effects. The two are documented and discoverable in the
-same way
+for event-time effects. Both functions share the same documentation
+style
 ([`?cohortStudy`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md),
-[`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)),
-and both return a data frame that plays nicely with
+[`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md))
+and return data frames that work with
 [`broom::tidy()`](https://generics.r-lib.org/reference/tidy.html):
 
 ``` r
@@ -667,20 +671,23 @@ broom::tidy(cs)
     ## 3    FALSE
 
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)
-is a pass-through on `res$catt_df` — same rows, same columns — with one
-extra S3 class on top (`"cohortStudy"`) that dispatches
-[`tidy()`](https://generics.r-lib.org/reference/tidy.html) to a
-broom-shape translator. The `catt_df` class underneath is preserved, so
-the helpful-error layer on the old Title-Case column names still fires.
+returns the same rows and columns as `res$catt_df`, adding an extra
+`"cohortStudy"` S3 class on top so
+[`tidy()`](https://generics.r-lib.org/reference/tidy.html) can convert
+it into standard `broom` columns. Because the underlying `catt_df` class
+is still there, the error messages that catch the older Title-Case
+column names still fire.
 
-For the *fully disaggregated* effects — one row per `(cohort, time)`
-cell, with no averaging over either axis — use
+If you want the fully disaggregated effects with one row per
+`(cohort, time)` cell, use
 [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md).
-This is the finest-grained view, sitting below
+That’s the finest-grained view.
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)
-(which averages each cohort’s cells over time) and
+averages each cohort’s cells over time, and
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-(which averages over cohorts at each event time):
+averages over cohorts at each event time, whereas
+[`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md)
+doesn’t average across either axis:
 
 ``` r
 
@@ -697,17 +704,17 @@ head(cta)
     ## 6      3    3  0.0000000 0.0000000  0.0000000  0.0000000           NA    FALSE
 
 Its standard errors are the per-cell regression standard errors,
-recomputed from the fit exactly as
+recomputed from the fit the same way
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-does (each cell is a single coefficient, so the cohort-probability
-sampling variance that contributes to
+computes them. Since each cell is a single coefficient, the
+cohort-probability sampling variance that enters
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)’s
-pooled SEs is identically zero here). Confidence intervals and p-values
-are pointwise; a cell the fusion penalty zeroed out has `estimate = 0`
-and `selected = FALSE`.
+pooled SEs is identically zero here. Confidence intervals and p-values
+are pointwise, and any cell the fusion penalty zeroed out has
+`estimate = 0` and `selected = FALSE`.
 [`broom::tidy()`](https://generics.r-lib.org/reference/tidy.html) works
-here too (`term = "cohort_<g>_time_<t>"`). For simultaneous
-(family-wise) bands over the `(cohort, time)` cell family, use
+here too (`term = "cohort_<g>_time_<t>"`). If you want simultaneous
+(family-wise) bands over all post-treatment `(cohort, time)` cells, call
 `simultaneousCIs(res_demo, family = "all_post_treatment")`.
 
 ``` r
@@ -733,9 +740,9 @@ head(broom::tidy(cta))
 ### Plotting the effects
 
 The built-in [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-method draws the effects directly — the event-study view
-(`type = "event_study"`, the default) or the per-cohort view
-(`type = "catt"`), each with confidence intervals:
+method draws the effects and their confidence intervals directly. By
+default it shows the event-study view (`type = "event_study"`), and you
+can pass `type = "catt"` for the per-cohort view:
 
 ``` r
 
@@ -744,27 +751,26 @@ plot(res_demo, type = "event_study")
 
 ![](fetwfe_files/figure-html/plot-event-study-1.png)
 
-Reading it: each point is the average treatment effect at a given number
-of periods since adoption (the *event time*), with its confidence
-interval. The plot begins at event time 0 (treatment onset) and traces
-how the effect evolves over the post-treatment periods — FETWFE does not
-estimate pre-treatment placebo coefficients (they are out of scope; see
+Each point is the average treatment effect at a given number of periods
+since adoption (the **event time**), along with its confidence interval.
+The plot starts at event time 0 (treatment onset) and tracks how the
+effect changes over the post-treatment periods. Because FETWFE doesn’t
+estimate pre-treatment placebo coefficients (see
 [`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)),
-so there is no pre-trends panel here. Swap in `type = "catt"` for the
-per-adoption-cohort effects, where any cohort the fusion penalty pooled
-to zero appears pinned exactly at zero — a visual signature of the
-fusion. (The `broom` route in the next section is the do-it-yourself
-alternative when you want full `ggplot2` control.)
+there’s no pre-trends panel here. If you switch to `type = "catt"`, you
+get the per-cohort effects, where any cohort the fusion penalty pooled
+to zero appears pinned at zero. (When you want full `ggplot2` control,
+you can use the `broom` workflow in the next section instead.)
 
 ### Tidy outputs with broom
 
-If you use the tidyverse, the fitted object also plays nicely with the
+If you use the tidyverse, the fitted object also works with the
 [broom](https://broom.tidymodels.org/) package.
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) reshapes the
 overall ATT and per-cohort CATTs into a long data frame with the
-standard `term` / `estimate` / `std.error` / `statistic` / `p.value` /
-`conf.low` / `conf.high` columns, plus a `selected` flag (see “Testing
-the zero-effect null” above):
+standard `term`, `estimate`, `std.error`, `statistic`, `p.value`,
+`conf.low`, and `conf.high` columns, plus a `selected` flag (see
+“Testing the zero-effect null” above):
 
 ``` r
 
@@ -786,8 +792,8 @@ tidy_res
     ## 4     TRUE
 
 [`glance()`](https://generics.r-lib.org/reference/glance.html) returns a
-one-row model-level summary — panel-shape counts, the bridge-regression
-tuning, the variance components, and the inference settings:
+one-row model summary with panel counts, bridge-regression tuning,
+variance components, and inference settings:
 
 ``` r
 
@@ -802,10 +808,10 @@ glance(result)
     ## 1     90.72021  0.05 default             FALSE
 
 [`augment()`](https://generics.r-lib.org/reference/augment.html) appends
-`.fitted` and `.resid` columns to your panel (auto-aligned to the design
-the estimator actually fit on, so the same raw `pdata` you handed to
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-works):
+`.fitted` and `.resid` columns to your panel. It aligns rows
+automatically to the design the estimator actually fit on, so you can
+pass the same raw `pdata` you handed to
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md):
 
 ``` r
 
@@ -827,9 +833,8 @@ head(augment(result, data = pdata))
     ## 5 -13.68360
     ## 6 -15.64239
 
-From there, the tidied output goes straight into `ggplot2` or
-`modelsummary` without needing to read the package’s class
-documentation:
+From there, you can send the tidied output straight into `ggplot2` or
+`modelsummary` without looking up the package’s class documentation:
 
 ``` r
 
@@ -846,8 +851,9 @@ tidy_res |>
 
 ![](fetwfe_files/figure-html/tidy-plot-1.png)
 
-See the simulation vignette for an example of how you can use functions
-in the FETWFE package to simulate panel data.
+To see how to simulate panel data with
+[fetwfe](https://gregfaletto.github.io/fetwfePackage/), check out
+[`vignette("simulation_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/simulation_vignette.md).
 
 ## Conclusion
 

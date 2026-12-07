@@ -62,37 +62,37 @@
     
     
 <p>The two most widely used R packages for difference-in-differences
-with staggered adoptions are <a href="https://bcallaway11.github.io/did/" class="external-link"><strong><code>did</code></strong></a>
-(Callaway and Sant’Anna 2021) and <a href="https://grantmcdermott.com/etwfe/" class="external-link"><strong><code>etwfe</code></strong></a>
-(Wooldridge 2021; implemented by Grant McDermott). If your panel is
-already set up for either, <code>fetwfe</code> ships one-line
-converters, so you can try the fused estimator without re-shaping your
+with staggered adoptions are <a href="https://bcallaway11.github.io/did/" class="external-link"><strong><code>did</code></strong></a>,
+implementing Callaway and Sant’Anna (2021), and <a href="https://grantmcdermott.com/etwfe/" class="external-link"><strong><code>etwfe</code></strong></a>,
+implemented by Grant McDermott from Wooldridge (2021). If your panel is
+already set up for either package, <code>fetwfe</code> ships one-line
+converters so you can try the fused estimator without reshaping your
 data:</p>
 <ul>
 <li>
-<code><a href="../reference/attgtToFetwfeDf.html">attgtToFetwfeDf()</a></code> — for a panel formatted for
-<code><a href="https://bcallaway11.github.io/did/reference/att_gt.html" class="external-link">did::att_gt()</a></code>,</li>
+<code><a href="../reference/attgtToFetwfeDf.html">attgtToFetwfeDf()</a></code> for a panel formatted for
+<code><a href="https://bcallaway11.github.io/did/reference/att_gt.html" class="external-link">did::att_gt()</a></code>.</li>
 <li>
-<code><a href="../reference/etwfeToFetwfeDf.html">etwfeToFetwfeDf()</a></code> — for a panel formatted for
+<code><a href="../reference/etwfeToFetwfeDf.html">etwfeToFetwfeDf()</a></code> for a panel formatted for
 <code><a href="https://grantmcdermott.com/etwfe/reference/etwfe.html" class="external-link">etwfe::etwfe()</a></code>.</li>
 </ul>
-<p>Both take a long panel plus the column names you already use; each
-returns a data frame with the <code>time_var</code> /
-<code>unit_var</code> / <code>treatment</code> / <code>response</code>
-columns that <code><a href="../reference/fetwfe.html">fetwfe()</a></code> expects (building the absorbing-state
-treatment indicator, dropping any units already treated in the first
-period, and renaming the columns for you).</p>
-<p><em>(The runnable examples below use the <code>did</code> package’s
-<code>mpdta</code> dataset; install <code>did</code> to reproduce
-them.)</em></p>
+<p>Both functions take a long panel along with the column names you
+already use. Each returns a data frame with the <code>time_var</code>,
+<code>unit_var</code>, <code>treatment</code>, and <code>response</code>
+columns that <code><a href="../reference/fetwfe.html">fetwfe()</a></code> expects. Under the hood, they build
+the absorbing treatment indicator, drop units already treated in the
+first period, and rename the columns for you.</p>
+<p>(The runnable examples below use the <code>did</code> package’s
+<code>mpdta</code> dataset. Install <code>did</code> if you’d like to
+reproduce them.)</p>
 <div class="section level2">
 <h2 id="from-did">From <code>did</code><a class="anchor" aria-label="anchor" href="#from-did"></a>
 </h2>
-<p><code><a href="https://bcallaway11.github.io/did/reference/att_gt.html" class="external-link">did::att_gt()</a></code> identifies a panel by outcome
-(<code>yname</code>), time (<code>tname</code>), unit
-(<code>idname</code>), and the <strong>first-treated cohort</strong>
-(<code>gname</code>, <code>0</code> for never-treated units). The
-canonical example is <code>mpdta</code> — county-level teen employment
+<p><code><a href="https://bcallaway11.github.io/did/reference/att_gt.html" class="external-link">did::att_gt()</a></code> identifies a panel by its outcome
+<code>yname</code>, time <code>tname</code>, unit <code>idname</code>,
+and <strong>first-treated cohort</strong> <code>gname</code>, using
+<code>0</code> for never-treated units. Let’s look at the classic
+<code>mpdta</code> dataset, which tracks county-level teen employment
 and the minimum wage:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bcallaway11.github.io/did/" class="external-link">did</a></span><span class="op">)</span></span>
@@ -119,7 +119,7 @@ usual:</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfe.html">fetwfe</a></span><span class="op">(</span></span>
-<span>    pdata <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">fdf</span><span class="op">)</span>,</span>
+<span>    pdata <span class="op">=</span> <span class="va">fdf</span>,</span>
 <span>    time_var <span class="op">=</span> <span class="st">"time_var"</span>,</span>
 <span>    unit_var <span class="op">=</span> <span class="st">"unit_var"</span>,</span>
 <span>    treatment <span class="op">=</span> <span class="st">"treatment"</span>,</span>
@@ -133,13 +133,16 @@ usual:</p>
 <div class="section level2">
 <h2 id="from-etwfe">From <code>etwfe</code><a class="anchor" aria-label="anchor" href="#from-etwfe"></a>
 </h2>
-<p><code><a href="https://grantmcdermott.com/etwfe/reference/etwfe.html" class="external-link">etwfe::etwfe()</a></code> uses the same long-panel shape,
-identified by <code>yvar</code> / <code>tvar</code> / <code>idvar</code>
-/ <code>gvar</code> — where <code>gvar</code> is again the first-treated
-period (<code>0</code> for never-treated).
-<code><a href="../reference/etwfeToFetwfeDf.html">etwfeToFetwfeDf()</a></code> is the parallel converter. Since
-<code>mpdta</code> is already in that shape (<code>first.treat</code> is
-the cohort variable), it converts identically:</p>
+<p><code><a href="https://grantmcdermott.com/etwfe/reference/etwfe.html" class="external-link">etwfe::etwfe()</a></code> works on the same long-panel shape, where
+you specify the outcome on the left-hand side of <code>fml</code>, the
+time column in <code>tvar</code>, the first-treated cohort in
+<code>gvar</code> (again <code>0</code> for never-treated units), and an
+optional unit identifier in <code>ivar</code> for unit fixed effects.
+The parallel converter <code><a href="../reference/etwfeToFetwfeDf.html">etwfeToFetwfeDf()</a></code> takes those four
+column names directly as <code>yvar</code>, <code>tvar</code>,
+<code>idvar</code>, and <code>gvar</code>. Since <code>mpdta</code> is
+already in that shape (<code>first.treat</code> is the cohort variable),
+it converts identically:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/etwfeToFetwfeDf.html">etwfeToFetwfeDf</a></span><span class="op">(</span></span>
 <span>    <span class="va">mpdta</span>,</span>
@@ -156,29 +159,28 @@ the cohort variable), it converts identically:</p>
 <div class="section level2">
 <h2 id="what-fetwfe-adds">What <code>fetwfe</code> adds<a class="anchor" aria-label="anchor" href="#what-fetwfe-adds"></a>
 </h2>
-<p><code>did</code> and <code>etwfe</code> both return the full set of
+<p>Both <code>did</code> and <code>etwfe</code> return the full set of
 cohort-by-time (group-time) treatment effects. FETWFE starts from that
-<em>same</em> saturated extended-two-way-fixed-effects model, and
-then:</p>
+same saturated extended two-way fixed effects model and adds two
+things:</p>
 <ul>
-<li>
-<strong>fuses</strong> effects that are statistically similar across
-neighboring cohorts and time periods — a data-driven bias–variance
-trade-off that spends fewer effective parameters when the data support
-pooling, and retains heterogeneity when they don’t; and</li>
-<li>returns an <strong>overall ATT with asymptotically valid standard
-errors and confidence intervals <em>after</em> that selection</strong>,
-along with per-cohort and event-study breakdowns
-(<code><a href="../reference/cohortStudy.html">cohortStudy()</a></code>, <code><a href="../reference/eventStudy.html">eventStudy()</a></code>) and family-wise
-simultaneous confidence bands (<code><a href="../reference/simultaneousCIs.html">simultaneousCIs()</a></code>).</li>
+<li>It <strong>fuses</strong> effects that are statistically similar
+across neighboring cohorts and time periods. That gives you a
+data-driven bias-variance trade-off—using fewer effective parameters
+when the data support pooling, while keeping heterogeneity when they
+don’t.</li>
+<li>It returns an <strong>overall ATT with asymptotically valid standard
+errors and confidence intervals after that selection</strong>, along
+with per-cohort and event-study breakdowns via
+<code><a href="../reference/cohortStudy.html">cohortStudy()</a></code> and <code><a href="../reference/eventStudy.html">eventStudy()</a></code> and family-wise
+simultaneous confidence bands via <code><a href="../reference/simultaneousCIs.html">simultaneousCIs()</a></code>.</li>
 </ul>
-<p>So the converters let you keep your existing data pipeline and add
-the fused estimate alongside your <code>did</code> / <code>etwfe</code>
-results. For the full workflow see the introductory vignette
-(<code><a href="../articles/fetwfe.html">vignette("fetwfe")</a></code>), and for the choice of fusion geometry
-see <em>“Choosing a fusion structure: cohort vs. event-study
-penalties”</em>
-(<code><a href="../articles/fusion_structure_vignette.html">vignette("fusion_structure_vignette")</a></code>).</p>
+<p>So the converters let you keep your existing data pipeline and run
+the fused estimator alongside your <code>did</code> or
+<code>etwfe</code> results. For the full workflow, see
+<code><a href="../articles/fetwfe.html">vignette("fetwfe", package = "fetwfe")</a></code>. To read about
+choosing a fusion penalty, see
+<code><a href="../articles/fusion_structure_vignette.html">vignette("fusion_structure_vignette", package = "fetwfe")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
