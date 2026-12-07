@@ -3,6 +3,13 @@ url: https://gregfaletto.github.io/fetwfePackage/
 template:
   bootstrap: 5
 
+search:
+  exclude:
+    - reference/debiasedATT.html
+    - reference/debiasedATTWithSimulatedData.html
+    - reference/print.debiased_att.html
+    - reference/tidy.debiased_att.html
+
 navbar:
   structure:
     left: [intro, reference, articles, news]
@@ -68,8 +75,9 @@ reference:
   - etwfeToFetwfeDf
 - title: Methods
   desc: >
-    broom (tidy / glance / augment) and base S3 methods (plot, print) for the
-    fitted objects.
+    broom (`tidy()`, `glance()`, `augment()`) and `plot()` methods for fitted,
+    effect-summary, simulation-truth, and simultaneous-CI objects, plus
+    `print.simultaneous_cis()`.
   contents:
   - starts_with("tidy.")
   - starts_with("glance.")

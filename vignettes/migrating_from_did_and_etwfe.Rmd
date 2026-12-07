@@ -19,18 +19,18 @@ knitr::opts_chunk$set(
 )
 ```
 
-The two most widely used R packages for difference-in-differences with staggered adoptions are [**`did`**](https://bcallaway11.github.io/did/) (Callaway and Sant'Anna 2021) and [**`etwfe`**](https://grantmcdermott.com/etwfe/) (Wooldridge 2021; implemented by Grant McDermott). If your panel is already set up for either, `fetwfe` ships one-line converters, so you can try the fused estimator without re-shaping your data:
+The two most widely used R packages for difference-in-differences with staggered adoptions are [**`did`**](https://bcallaway11.github.io/did/), implementing Callaway and Sant'Anna (2021), and [**`etwfe`**](https://grantmcdermott.com/etwfe/), implemented by Grant McDermott from Wooldridge (2021). If your panel is already set up for either package, `fetwfe` ships one-line converters so you can try the fused estimator without reshaping your data:
 
-- `attgtToFetwfeDf()` — for a panel formatted for `did::att_gt()`,
-- `etwfeToFetwfeDf()` — for a panel formatted for `etwfe::etwfe()`.
+- `attgtToFetwfeDf()` for a panel formatted for `did::att_gt()`.
+- `etwfeToFetwfeDf()` for a panel formatted for `etwfe::etwfe()`.
 
-Both take a long panel plus the column names you already use; each returns a data frame with the `time_var` / `unit_var` / `treatment` / `response` columns that `fetwfe()` expects (building the absorbing-state treatment indicator, dropping any units already treated in the first period, and renaming the columns for you).
+Both functions take a long panel along with the column names you already use. Each returns a data frame with the `time_var`, `unit_var`, `treatment`, and `response` columns that `fetwfe()` expects. Under the hood, they build the absorbing treatment indicator, drop units already treated in the first period, and rename the columns for you.
 
-*(The runnable examples below use the `did` package's `mpdta` dataset; install `did` to reproduce them.)*
+(The runnable examples below use the `did` package's `mpdta` dataset. Install `did` if you'd like to reproduce them.)
 
 ## From `did`
 
-`did::att_gt()` identifies a panel by outcome (`yname`), time (`tname`), unit (`idname`), and the **first-treated cohort** (`gname`, `0` for never-treated units). The canonical example is `mpdta` — county-level teen employment and the minimum wage:
+`did::att_gt()` identifies a panel by its outcome `yname`, time `tname`, unit `idname`, and **first-treated cohort** `gname`, using `0` for never-treated units. Let's look at the classic `mpdta` dataset, which tracks county-level teen employment and the minimum wage:
 
 ```{r did-data}
 library(did)
@@ -52,7 +52,7 @@ fdf <- attgtToFetwfeDf(
 )
 
 res <- fetwfe(
-	pdata = as.data.frame(fdf),
+	pdata = fdf,
 	time_var = "time_var",
 	unit_var = "unit_var",
 	treatment = "treatment",
@@ -64,7 +64,7 @@ round(c(ATT = res$att_hat, SE = res$att_se), 4)
 
 ## From `etwfe`
 
-`etwfe::etwfe()` uses the same long-panel shape, identified by `yvar` / `tvar` / `idvar` / `gvar` — where `gvar` is again the first-treated period (`0` for never-treated). `etwfeToFetwfeDf()` is the parallel converter. Since `mpdta` is already in that shape (`first.treat` is the cohort variable), it converts identically:
+`etwfe::etwfe()` works on the same long-panel shape, where you specify the outcome on the left-hand side of `fml`, the time column in `tvar`, the first-treated cohort in `gvar` (again `0` for never-treated units), and an optional unit identifier in `ivar` for unit fixed effects. The parallel converter `etwfeToFetwfeDf()` takes those four column names directly as `yvar`, `tvar`, `idvar`, and `gvar`. Since `mpdta` is already in that shape (`first.treat` is the cohort variable), it converts identically:
 
 ```{r etwfe-convert}
 edf <- etwfeToFetwfeDf(
@@ -81,12 +81,12 @@ identical(edf, fdf)
 
 ## What `fetwfe` adds
 
-`did` and `etwfe` both return the full set of cohort-by-time (group-time) treatment effects. FETWFE starts from that *same* saturated extended-two-way-fixed-effects model, and then:
+Both `did` and `etwfe` return the full set of cohort-by-time (group-time) treatment effects. FETWFE starts from that same saturated extended two-way fixed effects model and adds two things:
 
-- **fuses** effects that are statistically similar across neighboring cohorts and time periods — a data-driven bias–variance trade-off that spends fewer effective parameters when the data support pooling, and retains heterogeneity when they don't; and
-- returns an **overall ATT with asymptotically valid standard errors and confidence intervals *after* that selection**, along with per-cohort and event-study breakdowns (`cohortStudy()`, `eventStudy()`) and family-wise simultaneous confidence bands (`simultaneousCIs()`).
+- It **fuses** effects that are statistically similar across neighboring cohorts and time periods. That gives you a data-driven bias-variance trade-off—using fewer effective parameters when the data support pooling, while keeping heterogeneity when they don't.
+- It returns an **overall ATT with asymptotically valid standard errors and confidence intervals after that selection**, along with per-cohort and event-study breakdowns via `cohortStudy()` and `eventStudy()` and family-wise simultaneous confidence bands via `simultaneousCIs()`.
 
-So the converters let you keep your existing data pipeline and add the fused estimate alongside your `did` / `etwfe` results. For the full workflow see the introductory vignette (`vignette("fetwfe")`), and for the choice of fusion geometry see *"Choosing a fusion structure: cohort vs. event-study penalties"* (`vignette("fusion_structure_vignette")`).
+So the converters let you keep your existing data pipeline and run the fused estimator alongside your `did` or `etwfe` results. For the full workflow, see `vignette("fetwfe", package = "fetwfe")`. To read about choosing a fusion penalty, see `vignette("fusion_structure_vignette", package = "fetwfe")`.
 
 ## References
 
