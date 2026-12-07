@@ -290,8 +290,7 @@ prep_for_etwfe_regression <- function(
 #'     treatment dummies and their interactions (dimensions \(N T \times p\)).}
 #'   \item{y}{Centered response vector of length \(N T\).}
 #'   \item{y_mean}{Mean of the original (pre-centering) response. Preserved so
-#'     downstream methods (`augment()`, `predict()`) can return fitted values
-#'     on the original response scale.}
+#'     `augment()` can return fitted values on the original response scale.}
 #'   \item{N, T}{Integers - number of unique units and time periods.}
 #'   \item{d}{Integer - number of covariates (after factor dummy expansion).}
 #'   \item{p}{Integer - total number of columns in `X_ints`.}

@@ -22,8 +22,9 @@
 #' time and 1 otherwise. Treatment should be an absorbing state; that is, if
 #' unit `i` is treated at time `t`, then it must also be treated at all times
 #' `t` + 1, ..., `T`. Any units treated in the first time period will be removed
-#' automatically. Please make sure yourself that at least some units remain
-#' untreated at the final time period ("never-treated units").
+#' automatically. Under the default `allow_no_never_treated = TRUE`, a panel
+#' with no never-treated units is automatically truncated with a warning;
+#' never-treated units are required only when `allow_no_never_treated = FALSE`.
 #' @param response Character; the name of a single column containing the
 #' response for each unit at each time. The response must be an integer or
 #' numeric value.
@@ -160,20 +161,19 @@
 #'   (each covers its own effect with probability `1 - alpha`, no joint
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
 #'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`: under
-#'   `"simultaneous"` the `p_value` is the single-step max-T multiplicity-
-#'   adjusted p-value matching the band, under `"pointwise"` the per-cohort
-#'   Wald p-value (#200). The standard errors (`se`) and selection flags
-#'   (`selected`) are the same under both settings, and the overall-ATT
-#'   confidence interval (a single scalar) is
-#'   unaffected. When standard errors are unavailable (`q >= 1`, or a
-#'   rank-deficient design) the bounds are `NA` under both settings. Default
-#'   is `"simultaneous"`.
+#'   `"simultaneous"` the `p_value` is the single-step multiplicity-adjusted
+#'   p-value matching the band (Bonferroni under `se_type = "conservative"`),
+#'   under `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
+#'   (`se`) and selection flags (`selected`) are the same under both settings,
+#'   and the overall-ATT confidence interval (a single scalar) is unaffected.
+#'   When standard errors are unavailable (`q = 1`, or a rank-deficient design)
+#'   the bounds are `NA` under both settings. Default is `"simultaneous"`.
 #' @return An object of class \code{betwfe} containing the following elements:
 #' \item{att_hat}{The
 #' estimated overall average treatment effect for a randomly selected treated
 #' unit.} \item{att_se}{A standard error for the ATT (see `se_type`). `NA` when
 #' standard errors were not computed (`calc_ses` is `FALSE`), for example when
-#' `q >= 1`.}
+#' `q = 1`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the
 #' null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if
 #' `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out
@@ -188,7 +188,7 @@
 #' effects for each cohort.} \item{catt_ses}{A vector containing the
 #' (asymptotically exact, non-conservative) standard errors for the estimated
 #' average treatment effects within each cohort, named by cohort when they were
-#' computed. `NA` when `calc_ses` is `FALSE`, for example when `q >= 1`.}
+#' computed. `NA` when `calc_ses` is `FALSE`, for example when `q = 1`.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each
 #' cohort conditional on being treated, which was used in calculating `att_hat`.
 #' If `indep_counts` was provided, `cohort_probs` was calculated from that;
@@ -253,20 +253,21 @@
 #' treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 #' for \code{G}, retained for backward compatibility; populated with the same
 #' value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-#' number
-#' of covariates that appear in the final data set (after any covariates may
-#' have been removed because they contained missing values or all contained the
-#' same value for every unit).} \item{p}{The final number of columns in the full
+#' number of covariate columns used in estimation, counting expanded factor
+#' indicators (for example, a numeric covariate plus a three-level factor
+#' contributes `d = 3`), after dropping any covariate column that has a missing
+#' value in the first time period for at least one unit or takes the same
+#' first-period value for every unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
-#' Stored so downstream methods (`augment()`, `predict()`) can return fitted
-#' values on the original-response scale.}
+#' Stored so `augment()` can return fitted values on the original-response
+#' scale.}
 #' \item{response_col_name}{Character scalar; the response column name in
 #' the original `pdata`. Consumed by `augment.betwfe()`.}
 #' \item{time_var, unit_var, treatment}{Character scalars; the corresponding
 #' arguments the user passed. Consumed by `augment.betwfe()` when auto-aligning
 #' a user-supplied panel to the fitted design.}
-#' \item{covs}{Character vector; the original `covs` argument (pre-factor-
+#' \item{covs}{Character vector; the original `covs` argument (before factor
 #' expansion). Consumed by `augment.betwfe()`.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -356,19 +357,20 @@
 #'       response = "l_homicide",
 #'       verbose = TRUE)
 #'
-#'   # Average treatment effect on the treated units (in percentage point
-#'   # units)
+#'   # Average treatment effect on the treated units (in log-point units,
+#'   # scaled by 100, approx. percent)
 #'   print(100 * res$att_hat)
 #'
-#'   # 95% confidence interval for ATT (in percentage point units)
+#'   # 95% confidence interval for ATT (in log-point units, scaled by 100,
+#'   # approx. percent)
 #'
 #'   low_att <- 100 * (res$att_hat - qnorm(1 - 0.05 / 2) * res$att_se)
 #'   high_att <- 100 * (res$att_hat + qnorm(1 - 0.05 / 2) * res$att_se)
 #'
 #'   print(c(low_att, high_att))
 #'
-#'   # Cohort average treatment effects and confidence intervals (in percentage
-#'   # point units)
+#'   # Cohort average treatment effects and confidence intervals (in log-point
+#'   # units, scaled by 100, approx. percent)
 #'
 #'   catt_df_pct <- res$catt_df
 #'   catt_df_pct[["estimate"]] <- 100 * catt_df_pct[["estimate"]]
@@ -575,20 +577,19 @@ betwfe <- function(
 #'   (each covers its own effect with probability `1 - alpha`, no joint
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
 #'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`: under
-#'   `"simultaneous"` the `p_value` is the single-step max-T multiplicity-
-#'   adjusted p-value matching the band, under `"pointwise"` the per-cohort
-#'   Wald p-value (#200). The standard errors (`se`) and selection flags
-#'   (`selected`) are the same under both settings, and the overall-ATT
-#'   confidence interval (a single scalar) is
-#'   unaffected. When standard errors are unavailable (`q >= 1`, or a
-#'   rank-deficient design) the bounds are `NA` under both settings. Default
-#'   is `"simultaneous"`.
+#'   `"simultaneous"` the `p_value` is the single-step multiplicity-adjusted
+#'   p-value matching the band (Bonferroni under `se_type = "conservative"`),
+#'   under `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
+#'   (`se`) and selection flags (`selected`) are the same under both settings,
+#'   and the overall-ATT confidence interval (a single scalar) is unaffected.
+#'   When standard errors are unavailable (`q = 1`, or a rank-deficient design)
+#'   the bounds are `NA` under both settings. Default is `"simultaneous"`.
 #' @return An object of class \code{betwfe} containing the following elements:
 #' \item{att_hat}{The
 #' estimated overall average treatment effect for a randomly selected treated
 #' unit.} \item{att_se}{A standard error for the ATT (see `se_type`). `NA` when
 #' standard errors were not computed (`calc_ses` is `FALSE`), for example when
-#' `q >= 1`.}
+#' `q = 1`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the
 #' null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if
 #' `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out
@@ -603,7 +604,7 @@ betwfe <- function(
 #' effects for each cohort.} \item{catt_ses}{A vector containing the
 #' (asymptotically exact, non-conservative) standard errors for the estimated
 #' average treatment effects within each cohort, named by cohort when they were
-#' computed. `NA` when `calc_ses` is `FALSE`, for example when `q >= 1`.}
+#' computed. `NA` when `calc_ses` is `FALSE`, for example when `q = 1`.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each
 #' cohort conditional on being treated, which was used in calculating `att_hat`.
 #' If `indep_counts` was provided, `cohort_probs` was calculated from that;
@@ -668,10 +669,11 @@ betwfe <- function(
 #' treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 #' for \code{G}, retained for backward compatibility; populated with the same
 #' value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-#' number
-#' of covariates that appear in the final data set (after any covariates may
-#' have been removed because they contained missing values or all contained the
-#' same value for every unit).} \item{p}{The final number of columns in the full
+#' number of covariate columns used in estimation, counting expanded factor
+#' indicators (for example, a numeric covariate plus a three-level factor
+#' contributes `d = 3`), after dropping any covariate column that has a missing
+#' value in the first time period for at least one unit or takes the same
+#' first-period value for every unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -684,13 +686,13 @@ betwfe <- function(
 #' \item{se_type}{Character scalar; the `se_type` argument the user passed
 #' (`"default"`, `"conservative"`, or `"cluster"`).}
 #' \item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
-#' Stored so downstream methods (`augment()`, `predict()`) can return fitted
-#' values on the original-response scale.}
+#' Stored so `augment()` can return fitted values on the original-response
+#' scale.}
 #' \item{response_col_name}{Character scalar; the response column name in
 #' the original `pdata`. Consumed by `augment.betwfe()`.}
 #' \item{time_var, unit_var, treatment}{Character scalars; the corresponding
 #' arguments the user passed.}
-#' \item{covs}{Character vector; the original `covs` argument (pre-factor-
+#' \item{covs}{Character vector; the original `covs` argument (before factor
 #' expansion).}
 #' \item{internal}{A list containing internal outputs that are typically
 #'   not needed for interpretation, packaged here for parity with

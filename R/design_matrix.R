@@ -934,8 +934,8 @@ addDummies <- function(
 
 	stopifnot(length(cohort_vars) == n_cohorts)
 
-	# Center response (and retain the mean so augment() / predict() can
-	# return fitted values on the original-response scale).
+	# Center response (and retain the mean so augment() can return fitted
+	# values on the original-response scale).
 	y_mean <- mean(df[, resp_var])
 	y <- df[, resp_var] - y_mean
 

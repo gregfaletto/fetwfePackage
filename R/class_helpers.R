@@ -571,7 +571,7 @@
 		"C8 treat_inds is non-empty numeric/integer",
 		cls
 	)
-	# treat_int_inds is NULL when d == 0.
+	# treat_int_inds is NULL when d == 0 or for twfeCovs.
 	.assert_contract(
 		is.null(x$treat_int_inds) || is.numeric(x$treat_int_inds),
 		"C8 treat_int_inds is NULL or numeric/integer",

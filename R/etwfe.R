@@ -22,8 +22,9 @@
 #' time and 1 otherwise. Treatment should be an absorbing state; that is, if
 #' unit `i` is treated at time `t`, then it must also be treated at all times
 #' `t` + 1, ..., `T`. Any units treated in the first time period will be removed
-#' automatically. Please make sure yourself that at least some units remain
-#' untreated at the final time period ("never-treated units").
+#' automatically. Under the default `allow_no_never_treated = TRUE`, a panel
+#' with no never-treated units is automatically truncated with a warning;
+#' never-treated units are required only when `allow_no_never_treated = FALSE`.
 #' @param response Character; the name of a single column containing the
 #' response for each unit at each time. The response must be an integer or
 #' numeric value.
@@ -106,8 +107,9 @@
 #'   `did::aggte(cband = TRUE)`. `"pointwise"` reports per-effect Wald intervals
 #'   (each covers its own effect with probability `1 - alpha`, no joint
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
-#'   bounds and the per-cohort p-values (`p_value`) follow `ci_type` (max-T
-#'   multiplicity-adjusted under `"simultaneous"`, per-cohort Wald under
+#'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`
+#'   (single-step multiplicity-adjusted under `"simultaneous"` --- Bonferroni
+#'   under `se_type = "conservative"` --- and per-cohort Wald under
 #'   `"pointwise"`; #200); the standard errors (`se`) and the overall-ATT
 #'   confidence interval (a single scalar) are the same under both settings.
 #'   When standard errors are unavailable
@@ -162,10 +164,11 @@
 #' treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 #' for \code{G}, retained for backward compatibility; populated with the same
 #' value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-#' number
-#' of covariates that appear in the final data set (after any covariates may
-#' have been removed because they contained missing values or all contained the
-#' same value for every unit).} \item{p}{The final number of columns in the full
+#' number of covariate columns used in estimation, counting expanded factor
+#' indicators (for example, a numeric covariate plus a three-level factor
+#' contributes `d = 3`), after dropping any covariate column that has a missing
+#' value in the first time period for at least one unit or takes the same
+#' first-period value for every unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -180,8 +183,8 @@
 #' \item{ci_type}{Character scalar; the `ci_type` argument the user passed (`"simultaneous"` or `"pointwise"`), controlling whether the reported `catt_df` / `eventStudy()` confidence-interval bounds are simultaneous (family-wise) or pointwise.}
 #' \item{catt_band_applied}{Logical scalar; `TRUE` when the fit-time cohort-family simultaneous band was computed and written into `catt_df`, and `FALSE` otherwise --- including when `ci_type = "pointwise"`, when standard errors were unavailable, and when the band construction degraded. It records only whether the band was applied: it does not imply the band is wider than the pointwise interval (they coincide when fewer than two effects have positive variance) and does not imply the band is informative (a degenerate fit can carry an all-zero band with `TRUE`).}
 #' \item{y_mean}{Numeric scalar; the mean of the original (pre-centering)
-#'   response. Stored so downstream methods (`augment()`, `predict()`)
-#'   can return fitted values on the original-response scale.}
+#'   response. Stored so `augment()` can return fitted values on the
+#'   original-response scale.}
 #' \item{response_col_name}{Character scalar; the name of the response
 #'   column in the original `pdata`. Consumed by `augment.<class>()`.}
 #' \item{time_var, unit_var, treatment}{Character scalars; the
@@ -378,8 +381,9 @@ etwfe <- function(
 #'   `did::aggte(cband = TRUE)`. `"pointwise"` reports per-effect Wald intervals
 #'   (each covers its own effect with probability `1 - alpha`, no joint
 #'   guarantee --- the behavior of versions <= 1.15.1). Both the interval
-#'   bounds and the per-cohort p-values (`p_value`) follow `ci_type` (max-T
-#'   multiplicity-adjusted under `"simultaneous"`, per-cohort Wald under
+#'   bounds and the per-cohort p-values (`p_value`) follow `ci_type`
+#'   (single-step multiplicity-adjusted under `"simultaneous"` --- Bonferroni
+#'   under `se_type = "conservative"` --- and per-cohort Wald under
 #'   `"pointwise"`; #200); the standard errors (`se`) and the overall-ATT
 #'   confidence interval (a single scalar) are the same under both settings.
 #'   When standard errors are unavailable
@@ -434,10 +438,11 @@ etwfe <- function(
 #' treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 #' for \code{G}, retained for backward compatibility; populated with the same
 #' value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-#' number
-#' of covariates that appear in the final data set (after any covariates may
-#' have been removed because they contained missing values or all contained the
-#' same value for every unit).} \item{p}{The final number of columns in the full
+#' number of covariate columns used in estimation, counting expanded factor
+#' indicators (for example, a numeric covariate plus a three-level factor
+#' contributes `d = 3`), after dropping any covariate column that has a missing
+#' value in the first time period for at least one unit or takes the same
+#' first-period value for every unit.} \item{p}{The final number of columns in the full
 #' set of covariates used to estimate the model.}
 #' \item{alpha}{The alpha level used for confidence intervals.}
 #' \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -452,8 +457,8 @@ etwfe <- function(
 #' \item{ci_type}{Character scalar; the `ci_type` argument the user passed (`"simultaneous"` or `"pointwise"`), controlling whether the reported `catt_df` / `eventStudy()` confidence-interval bounds are simultaneous (family-wise) or pointwise.}
 #' \item{catt_band_applied}{Logical scalar; `TRUE` when the fit-time cohort-family simultaneous band was computed and written into `catt_df`, and `FALSE` otherwise --- including when `ci_type = "pointwise"`, when standard errors were unavailable, and when the band construction degraded. It records only whether the band was applied: it does not imply the band is wider than the pointwise interval (they coincide when fewer than two effects have positive variance) and does not imply the band is informative (a degenerate fit can carry an all-zero band with `TRUE`).}
 #' \item{y_mean}{Numeric scalar; the mean of the original (pre-centering)
-#'   response. Stored so downstream methods (`augment()`, `predict()`) can
-#'   return fitted values on the original-response scale.}
+#'   response. Stored so `augment()` can return fitted values on the
+#'   original-response scale.}
 #' \item{response_col_name}{Character scalar; the name of the response
 #'   column in the original `pdata`. Consumed by `augment.<class>()`.}
 #' \item{time_var, unit_var, treatment}{Character scalars; the
