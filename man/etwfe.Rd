@@ -44,8 +44,10 @@ values, and in particular, should equal 0 if the unit was untreated at that
 time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit \code{i} is treated at time \code{t}, then it must also be treated at all times
 \code{t} + 1, ..., \code{T}. Any units treated in the first time period will be removed
-automatically. Please make sure yourself that at least some units remain
-untreated at the final time period ("never-treated units").}
+automatically. Under the default \code{allow_no_never_treated = TRUE}, a panel
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+\code{allow_no_never_treated = FALSE} it is an error.}
 
 \item{response}{Character; the name of a single column containing the
 response for each unit at each time. The response must be an integer or
@@ -165,9 +167,10 @@ family's band covers all of its effects jointly with probability
 \code{did::aggte(cband = TRUE)}. \code{"pointwise"} reports per-effect Wald intervals
 (each covers its own effect with probability \code{1 - alpha}, no joint
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
-bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type} (max-T
-multiplicity-adjusted under \code{"simultaneous"}, per-cohort Wald under
-\code{"pointwise"}; #200); the standard errors (\code{se}) and the overall-ATT
+bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}
+(single-step multiplicity-adjusted under \code{"simultaneous"} --- Bonferroni
+under \code{se_type = "conservative"} without \code{indep_counts} --- and per-cohort
+Wald under \code{"pointwise"}; #200); the standard errors (\code{se}) and the overall-ATT
 confidence interval (a single scalar) are the same under both settings.
 When standard errors are unavailable
 (e.g., a rank-deficient design) the bounds are \code{NA} under both settings.
@@ -223,10 +226,11 @@ number of time periods in the final data set.} \item{G}{The final number of
 treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 for \code{G}, retained for backward compatibility; populated with the same
 value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).} \item{p}{The final number of columns in the full
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes \code{d = 3}), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -241,8 +245,8 @@ argument was provided, so the cohort probabilities came from it, and
 \item{ci_type}{Character scalar; the \code{ci_type} argument the user passed (\code{"simultaneous"} or \code{"pointwise"}), controlling whether the reported \code{catt_df} / \code{eventStudy()} confidence-interval bounds are simultaneous (family-wise) or pointwise.}
 \item{catt_band_applied}{Logical scalar; \code{TRUE} when the fit-time cohort-family simultaneous band was computed and written into \code{catt_df}, and \code{FALSE} otherwise --- including when \code{ci_type = "pointwise"}, when standard errors were unavailable, and when the band construction degraded. It records only whether the band was applied: it does not imply the band is wider than the pointwise interval (they coincide when fewer than two effects have positive variance) and does not imply the band is informative (a degenerate fit can carry an all-zero band with \code{TRUE}).}
 \item{y_mean}{Numeric scalar; the mean of the original (pre-centering)
-response. Stored so downstream methods (\code{augment()}, \code{predict()})
-can return fitted values on the original-response scale.}
+response. Stored so \code{augment()} can return fitted values on the
+original-response scale.}
 \item{response_col_name}{Character scalar; the name of the response
 column in the original \code{pdata}. Consumed by \verb{augment.<class>()}.}
 \item{time_var, unit_var, treatment}{Character scalars; the
@@ -251,7 +255,7 @@ Consumed by \verb{augment.<class>()} when auto-aligning a user-supplied
 panel to the fitted design.}
 \item{covs}{Character vector; the original \code{covs} argument the user
 passed (before any factor expansion the estimator performed
-internally). Consumed by \verb{augment.<class>()}.}
+internally).}
 \item{internal}{A list containing internal outputs that are typically
 not needed for interpretation, packaged here for parity with
 \code{fetwfe()} so downstream consumers can use a single canonical

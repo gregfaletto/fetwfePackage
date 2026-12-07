@@ -215,7 +215,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' Resolve the effective `ci_type` for an `eventStudy()` call
 #'
 #' @description `NULL` inherits the fit's stored `ci_type` slot (or
-#'   `"pointwise"` for pre-1.16.0 objects with no slot); a non-`NULL` value is
+#'   `"pointwise"` for older serialized objects with no `ci_type` slot); a non-`NULL` value is
 #'   `match.arg`-validated and overrides for that call. Factored so both
 #'   `.event_study_*` dispatchers resolve it identically (#197).
 #' @keywords internal

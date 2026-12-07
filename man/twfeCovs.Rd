@@ -45,8 +45,10 @@ values, and in particular, should equal 0 if the unit was untreated at that
 time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit \code{i} is treated at time \code{t}, then it must also be treated at all times
 \code{t} + 1, ..., \code{T}. Any units treated in the first time period will be removed
-automatically. Please make sure yourself that at least some units remain
-untreated at the final time period ("never-treated units").}
+automatically. Under the default \code{allow_no_never_treated = TRUE}, a panel
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+\code{allow_no_never_treated = FALSE} it is an error.}
 
 \item{response}{Character; the name of a single column containing the
 response for each unit at each time. The response must be an integer or
@@ -157,11 +159,12 @@ matching the default presentation of \code{did::aggte(cband = TRUE)}.
 \code{"pointwise"} reports per-effect Wald intervals (each covers its own
 effect with probability \code{1 - alpha}, no joint guarantee --- the behavior
 of versions <= 1.15.1). Both the interval bounds and the
-per-cohort p-values (\code{p_value}) follow \code{ci_type} (single-step max-T
-multiplicity-adjusted under \code{"simultaneous"}, per-cohort Wald under
-\code{"pointwise"}; #200); the standard errors (\code{se}) are the same under both
-settings. \code{twfeCovs} estimates a single pooled effect per cohort, so only
-the cohort family is affected (it has no event-study surface). When
+per-cohort p-values (\code{p_value}) follow \code{ci_type} (single-step
+multiplicity-adjusted under \code{"simultaneous"} --- Bonferroni under
+\code{se_type = "conservative"} without \code{indep_counts} --- and per-cohort Wald
+under \code{"pointwise"}; #200); the standard errors (\code{se}) are the same under
+both settings. \code{twfeCovs} estimates a single pooled effect per cohort, so
+only the cohort family is affected (it has no event-study surface). When
 standard errors are unavailable (e.g., a rank-deficient design) the bounds
 are \code{NA} under both settings. Default is \code{"simultaneous"}.}
 }
@@ -196,9 +199,9 @@ rename table.}
 \item{beta_hat}{The full vector of estimated coefficients.}
 \item{treat_inds}{The indices of \code{beta_hat} corresponding to
 the treatment effects for each cohort.}
-\item{treat_int_inds}{The indices of \code{beta_hat} corresponding to the
-interactions between the treatment effects for each cohort and
-the covariates.} \item{sig_eps_sq}{The provided \code{sig_eps_sq} if both
+\item{treat_int_inds}{Always \code{NULL} for \code{twfeCovs()}, which fits one pooled
+effect per cohort with no covariate-by-treatment interactions (retained as a
+slot for parity with the sibling estimator classes).} \item{sig_eps_sq}{The provided \code{sig_eps_sq} if both
 variances were provided, and otherwise the REML estimate.}
 \item{sig_eps_c_sq}{The provided \code{sig_eps_c_sq} if both variances were
 provided, and otherwise the REML estimate.}
@@ -216,19 +219,22 @@ number of time periods in the final data set.} \item{G}{The final number of
 treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 for \code{G}, retained for backward compatibility; populated with the same
 value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).} \item{p}{The final number of columns in the full
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes \code{d = 3}), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
-\item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
-Stored so downstream methods (\code{augment()}, \code{predict()}) can return fitted
-values on the original-response scale.}
-\item{response_col_name}{Character scalar; the response column name in
-the original \code{pdata}. Reserved for future \code{augment()} / \code{predict()} methods.}
+\item{y_mean}{Numeric scalar; mean of the original (pre-centering) response,
+retained for slot parity with the sibling estimator classes (\code{augment()} is
+intentionally not defined for \code{twfeCovs} objects).}
+\item{response_col_name}{Character scalar; the response column name in the
+original \code{pdata}, retained for slot parity with the sibling estimator classes
+(\code{augment()} is intentionally not defined for \code{twfeCovs} objects and raises
+an error).}
 \item{time_var, unit_var, treatment}{Character scalars; the corresponding
 arguments the user passed.}
-\item{covs}{Character vector; the original \code{covs} argument (pre-factor-
+\item{covs}{Character vector; the original \code{covs} argument (before factor
 expansion).}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
 \item{cohort_probs_overall}{A vector of the estimated cohort probabilities
@@ -267,10 +273,9 @@ calculated. Same as top-level \code{calc_ses}.}
 \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (paper Eq.
 \code{conf.int.form}). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest)
-\code{time_var} value in the panel after \code{idCohorts()} processing.
-Consumed by \code{eventStudy()} to map \code{cohort_probs}' cohort labels
-(treatment-start years) to 1-based panel-time-index offsets when
-the labels are integer-coercible. New in v1.13.3 (issue #174).}
+\code{time_var} value in the panel after \code{idCohorts()} processing. Read by
+\code{simultaneousCIs()} to map cohort labels to panel-time offsets
+(\code{eventStudy()} does not accept \code{twfeCovs} objects).}
 }
 }
 }

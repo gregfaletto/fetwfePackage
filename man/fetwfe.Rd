@@ -54,8 +54,10 @@ values, and in particular, should equal 0 if the unit was untreated at that
 time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit \code{i} is treated at time \code{t}, then it must also be treated at all times
 \code{t} + 1, ..., \code{T}. Any units treated in the first time period will be removed
-automatically. Please make sure yourself that at least some units remain
-untreated at the final time period ("never-treated units").}
+automatically. Under the default \code{allow_no_never_treated = TRUE}, a panel
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+\code{allow_no_never_treated = FALSE} it is an error.}
 
 \item{response}{Character; the name of a single column containing the
 response for each unit at each time. The response must be an integer or
@@ -245,27 +247,31 @@ family's band covers all of its effects jointly with probability
 (each covers its own effect with probability \code{1 - alpha}, no joint
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
 bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}: under
-\code{"simultaneous"} the \code{p_value} is the single-step max-T multiplicity-
-adjusted p-value matching the band, under \code{"pointwise"} the per-cohort
-Wald p-value (#200). The standard errors (\code{se}) and selection flags
-(\code{selected}) are the same under both settings, and the overall-ATT
-confidence interval (a single scalar) is
-unaffected. When standard errors are unavailable (\code{calc_ses} is \code{FALSE};
-for example \code{q >= 1}, \code{gls = FALSE}, or a rank-deficient design) the
-bounds are \code{NA} under both settings. Default is \code{"simultaneous"}.}
+\code{"simultaneous"} the \code{p_value} is the single-step multiplicity-adjusted
+p-value matching the band (Bonferroni under \code{se_type = "conservative"}
+without \code{indep_counts}), under \code{"pointwise"} the per-cohort Wald p-value
+(#200). The standard errors
+(\code{se}) and selection flags (\code{selected}) are the same under both settings,
+and the overall-ATT confidence interval (a single scalar) is unaffected.
+When standard errors are unavailable (\code{calc_ses} is \code{FALSE}; for example
+\code{q = 1}, \code{gls = FALSE}, or a rank-deficient design) the bounds are \code{NA}
+under both settings. Default is \code{"simultaneous"}.}
 
 \item{fusion_structure}{Character; one of \code{"cohort"} or \code{"event_study"}.
 \code{"cohort"} (the default) uses the within-cohort / between-cohort two-way
 fusion penalty. \code{"event_study"} instead fuses treatment effects at the same
 time since treatment (event time \code{e = t - g}) across cohorts. The
 event-study penalty carries the same theoretical guarantees as the default
-(Faletto 2025); only the treatment-effect fusion structure changes.}
+(Faletto 2025); the same fusion structure applies to the base
+treatment-effect block and, when \code{d > 0}, to each covariate-by-treatment
+interaction block (the fixed-effect blocks are unchanged).}
 
 \item{fusion_matrix}{(Optional.) Numeric matrix or \code{NULL} (the default). An
 advanced-use override: a user-supplied \verb{num_treats x num_treats} forward
 differences matrix \code{D_N} for the treatment-effect block, encoding an
 arbitrary fusion structure beyond the two built-ins. When non-\code{NULL} it
-overrides \code{fusion_structure} for the treatment-effect block only (the
+overrides \code{fusion_structure} for the base treatment-effect block and, when
+\code{d > 0}, for all \code{d} covariate-by-treatment interaction blocks (the
 fixed-effect blocks are unchanged); the estimator uses \code{solve(fusion_matrix)}
 internally. The rows/columns are interpreted in the cohort-major \verb{(g, t)}
 order used internally for the treatment effects: row/column \code{i}
@@ -308,11 +314,11 @@ its estimates depend on the units of the response (#490).}
 \value{
 An object of class \code{fetwfe} containing the following elements:
 \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
-\item{att_se}{A standard error for the ATT. Under the default \code{se_type = "default"}, the SE is the tight Gaussian variance \code{sqrt(att_var_1 + att_var_2)} (Theorem 6.4(c') under Assumption (Psi-IF)). Assumption (Psi-IF) is satisfied by the package's default cohort sample-proportions estimator \code{hat_pi_g = N_g / N} (and by multinomial logit, any GLM on \code{W | X}, and kernel/series regression of \verb{1\{W = g\}} on \code{X}), so the default SE is asymptotically exact for the package's default estimator. Under \code{se_type = "conservative"} (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound \code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))} from Theorem 6.4(c). When \code{indep_counts} is provided, \code{"conservative"} gives the same \code{att_se} as \code{"default"}, and \code{"cluster"} still uses the cluster-robust sandwich for \code{att_var_1}. \code{NA} when standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when \code{q >= 1} or \code{gls = FALSE}.}
+\item{att_se}{A standard error for the ATT. Under the default \code{se_type = "default"}, the SE is the tight Gaussian variance \code{sqrt(att_var_1 + att_var_2)} (Theorem 6.4(c') under Assumption (Psi-IF)). Assumption (Psi-IF) is satisfied by the package's default cohort sample-proportions estimator \code{hat_pi_g = N_g / N} (and by multinomial logit, any GLM on \code{W | X}, and kernel/series regression of \verb{1\{W = g\}} on \code{X}), so the default SE is asymptotically exact for the package's default estimator. Under \code{se_type = "conservative"} (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound \code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))} from Theorem 6.4(c). When \code{indep_counts} is provided, \code{"conservative"} gives the same \code{att_se} as \code{"default"}, and \code{"cluster"} still uses the cluster-robust sandwich for \code{att_var_1}. \code{NA} when standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when \code{q = 1} or \code{gls = FALSE}.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if \code{att_se} is zero or \code{NA} (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
 \item{att_selected}{Logical scalar; \code{TRUE} if \code{att_hat} is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), \code{FALSE} otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), \code{att_selected = FALSE} is the asymptotic statement that the truth is zero.}
 \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
-\item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. \code{NA} when \code{calc_ses} is \code{FALSE}, for example when \code{q >= 1} or \code{gls = FALSE}.}
+\item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. \code{NA} when \code{calc_ses} is \code{FALSE}, for example when \code{q = 1} or \code{gls = FALSE}.}
 \item{cohort_probs}{A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating \code{att_hat}. If \code{indep_counts} was provided, \code{cohort_probs} was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in \code{pdata}.}
 \item{catt_df}{A data frame (with S3 class \code{c("catt_df", "data.frame")}) displaying the cohort names (\code{cohort}), average treatment effects (\code{estimate}), standard errors (\code{se}), \code{1 - alpha} confidence interval bounds (\code{ci_low}, \code{ci_high}), per-cohort p-values (\code{p_value}), and a \code{selected} logical flag (\code{TRUE} when the bridge penalty left the cohort's CATT nonzero). For selected-out cohorts (\code{selected = FALSE}), \code{p_value} is \code{NA} --- the inferential content lives in \code{selected}. The \code{catt_df} S3 class makes \code{[[} / \code{$} / \code{[} access on the pre-1.11.0 Title-Case column names (\code{Cohort}, \verb{Estimated TE}, \code{SE}, \code{ConfIntLow}, \code{ConfIntHigh}, \code{P_value}) \code{stop()} with a migration message pointing to the new name. See \code{NEWS.md} for the rename table.}
 \item{beta_hat}{The full vector of estimated coefficients.}
@@ -330,12 +336,12 @@ An object of class \code{fetwfe} containing the following elements:
 \item{cv_folds}{Integer scalar; the \code{cv_folds} value used when \code{lambda_selection = "cv"}, \code{NA_integer_} when \code{lambda_selection = "bic"}.}
 \item{cv_seed}{Integer scalar; the seed actually fed to \code{set.seed()} to draw the cross-validation folds. Defaults to \code{as.integer(N * T)} when the user did not pass a seed. \code{NA_integer_} when \code{lambda_selection = "bic"}.}
 \item{fusion_structure}{Character scalar; the \code{fusion_structure} argument the user passed (\code{"cohort"} or \code{"event_study"}), recording which fusion-penalty differences matrix was used for the treatment effects.}
-\item{fusion_matrix}{The user-supplied custom forward differences matrix \code{D_N} (a \verb{num_treats x num_treats} numeric matrix), or \code{NULL} if none was supplied. When non-\code{NULL} it overrode \code{fusion_structure} for the treatment-effect block; the estimator used \code{solve(fusion_matrix)} internally. See the \code{fusion_matrix} argument.}
+\item{fusion_matrix}{The user-supplied custom forward differences matrix \code{D_N} (a \verb{num_treats x num_treats} numeric matrix), or \code{NULL} if none was supplied. When non-\code{NULL} it overrode \code{fusion_structure} for the base treatment-effect block and, when \code{d > 0}, for all \code{d} covariate-by-treatment interaction blocks (the fixed-effect blocks are unchanged); the estimator used \code{solve(fusion_matrix)} internally. See the \code{fusion_matrix} argument.}
 \item{N}{The final number of units that were in the data set used for estimation (after any units may have been removed because they were treated in the first time period).}
 \item{T}{The number of time periods in the final data set.}
 \item{G}{The final number of treated cohorts that appear in the final data set.}
 \item{R}{Deprecated alias for \code{G}, retained for backward compatibility; populated with the same value. Use \code{G}. Will be removed in a future release.}
-\item{d}{The final number of covariates that appear in the final data set (after any covariates may have been removed because they contained missing values or all contained the same value for every unit).}
+\item{d}{The final number of covariate columns used in estimation, counting expanded factor indicators (for example, a numeric covariate plus a three-level factor contributes \code{d = 3}), after dropping any covariate column that has a missing value in the first time period for at least one retained unit or takes the same first-period value for every retained unit.}
 \item{p}{The final number of columns in the full set of covariates used to estimate the model.}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated. Same as \verb{$internal$calc_ses}; duplicated at top level for parity with \code{etwfe()}, \code{betwfe()}, and \code{twfeCovs()} (#180).}
@@ -350,8 +356,8 @@ argument was provided, so the cohort probabilities came from it, and
 \item{ci_type}{Character scalar; the \code{ci_type} argument the user passed (\code{"simultaneous"} or \code{"pointwise"}), controlling whether the reported \code{catt_df} / \code{eventStudy()} confidence-interval bounds are simultaneous (family-wise) or pointwise.}
 \item{catt_band_applied}{Logical scalar; \code{TRUE} when the fit-time cohort-family simultaneous band was computed and written into \code{catt_df}, and \code{FALSE} otherwise --- including when \code{ci_type = "pointwise"}, when standard errors were unavailable, and when the band construction degraded. It records only whether the band was applied: it does not imply the band is wider than the pointwise interval (they coincide when fewer than two effects have positive variance) and does not imply the band is informative (a degenerate fit can carry an all-zero band with \code{TRUE}).}
 \item{y_mean}{Numeric scalar; the mean of the original (pre-centering)
-response. Stored so downstream methods (\code{augment()}, \code{predict()})
-can return fitted values on the original-response scale.}
+response. Stored so \code{augment()} can return fitted values on the
+original-response scale.}
 \item{response_col_name}{Character scalar; the name of the response
 column in the original \code{pdata}. Consumed by \verb{augment.<class>()}.}
 \item{time_var, unit_var, treatment}{Character scalars; the
@@ -362,7 +368,7 @@ units the estimator removed internally, and sorting rows to match
 the design matrix's internal \verb{(unit, time)} order).}
 \item{covs}{Character vector; the original \code{covs} argument the user
 passed (before any factor expansion the estimator performed
-internally). Consumed by \verb{augment.<class>()}.}
+internally).}
 \item{internal}{A list containing internal outputs that are typically not needed for interpretation:
 \describe{
 \item{X_ints}{The design matrix created containing all interactions, time and cohort dummies, etc.}

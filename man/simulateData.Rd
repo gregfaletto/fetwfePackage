@@ -33,7 +33,7 @@ random effects).}
 
 \item{distribution}{Character. Distribution to generate covariates.
 Defaults to \code{"gaussian"}. If set to \code{"uniform"}, covariates are drawn uniformly
-from \eqn{[-\sqrt{3}, \sqrt{3}]}. To obtain a matching ground truth from
+from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. To obtain a matching ground truth from
 \code{\link{getTes}}, pass the same \code{distribution} value there.}
 
 \item{guarantee_rank_condition}{(Optional). Logical. If TRUE, the returned
@@ -57,7 +57,7 @@ An object of class \code{"FETWFE_simulated"}, which is a list containing:
 \describe{
 \item{pdata}{A dataframe containing generated data that can be passed to \code{fetwfe()}.}
 \item{X}{The design matrix \eqn{X}, with \eqn{p} columns with interactions.}
-\item{y}{A numeric vector of length \eqn{N \times T} containing the generated responses.}
+\item{y}{A numeric vector of length \eqn{N \times T}{N * T} containing the generated responses.}
 \item{covs}{A character vector containing the names of the generated features (if \eqn{d > 0}),
 or simply an empty vector (if \eqn{d = 0})}
 \item{time_var}{The name of the time variable in pdata}
@@ -92,13 +92,13 @@ treated cohorts (with equal marginal probabilities for treatment and non-treatme
 constructs a design matrix along with the corresponding outcome. The covariates are
 generated according to the specified \code{distribution}: by default, covariates are drawn
 from a normal distribution; if \code{distribution = "uniform"}, they are drawn uniformly
-from \eqn{[-\sqrt{3}, \sqrt{3}]}. When \eqn{d = 0} (i.e. no covariates), no
+from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. When \eqn{d = 0} (i.e. no covariates), no
 covariate-related columns or interactions are generated. See the simulation studies section of
 Faletto (2025) for details.
 }
 \details{
 This function extracts simulation parameters from the \code{FETWFE_coefs} object and passes them,
-along with additional simulation parameters, to the internal function \code{simulateDataCore()}.
+along with additional simulation parameters, to \code{\link{simulateDataCore}()}.
 It validates that all necessary components are returned and assigns the S3 class
 \code{"FETWFE_simulated"} to the output.
 
@@ -122,7 +122,7 @@ calling \code{set.seed()}.
 
 The argument \code{distribution} controls the generation of covariates. For
 \code{"gaussian"}, covariates are drawn from \code{rnorm}; for \code{"uniform"},
-they are drawn from \code{runif} on the interval \eqn{[-\sqrt{3}, \sqrt{3}]} (which ensures that
+they are drawn from \code{runif} on the interval \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]} (which ensures that
 the covariates have unit variance regardless of which distribution is chosen).
 
 When \eqn{d = 0} (i.e. no covariates), the function omits any covariate-related columns

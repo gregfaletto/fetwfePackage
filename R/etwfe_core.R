@@ -170,7 +170,7 @@ checkEtwfeInputs <- function(
 #'   \item{beta_hat}{The vector of estimated coefficients in the *original*
 #'     space (no bridge fusion transformation; the OLS path is pure OLS).}
 #'   \item{treat_inds}{Indices in `beta_hat` corresponding to base treatment effects.}
-#'   \item{treat_int_inds}{Indices in `beta_hat` corresponding to treatment-covariate interactions.}
+#'   \item{treat_int_inds}{Indices in `beta_hat` corresponding to treatment-covariate interactions (`NULL` when `d == 0` or for `twfeCovs`).}
 #'   \item{cohort_probs}{Estimated cohort probabilities conditional on being treated, from `in_sample_counts`.}
 #'   \item{indep_cohort_probs}{Estimated cohort probabilities from `indep_counts` (NA if not provided).}
 #'   \item{sig_eps_sq}{The (possibly estimated) variance of observation-level noise.}
@@ -467,7 +467,7 @@ checkEtwfeInputs <- function(
 		indep_att_se = indep_att_se,
 		indep_att_var_1 = indep_att_var_1,
 		indep_att_var_2 = indep_att_var_2,
-		catt_hats = cohort_tes, # Already named if applicable from getCohortATTsFinal
+		catt_hats = cohort_tes, # Already named by getCohortATTsFinal
 		catt_ses = cohort_te_ses, # Already named if applicable
 		catt_df = cohort_te_df,
 		beta_hat = beta_hat_slopes, # Untransformed slopes

@@ -52,7 +52,7 @@ NULL
 #' is appended carrying the per-row selection status. The cohort-row CI
 #' columns pass through the fit's `catt_df` bounds (reflecting `ci_type`,
 #' #197); the overall-ATT row's CI is the scalar Wald interval at `conf.level`.
-#' The cohort-row `p.value` likewise follows `ci_type` (the single-step max-T
+#' The cohort-row `p.value` likewise follows `ci_type` (the single-step
 #' multiplicity-adjusted p under `"simultaneous"`, the Wald p under
 #' `"pointwise"`; #200), while `statistic` stays the raw Wald z
 #' (`estimate / std.error`) --- so under the simultaneous default `p.value`
@@ -506,7 +506,7 @@ tidy.betwfe <- function(
 #'
 #' Returns a `broom`-style tidy data frame for the output of
 #' [eventStudy()]. Renames existing columns to broom conventions
-#' (`se` \eqn{\to} `std.error`, `p_value` \eqn{\to} `p.value`) and adds a `term`
+#' (`se` -> `std.error`, `p_value` -> `p.value`) and adds a `term`
 #' column (`"e<event_time>"`) plus a `statistic` column
 #' (`estimate / std.error`) so the schema matches a fit's `tidy()`
 #' for downstream `bind_rows()` consumers.

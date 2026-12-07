@@ -571,7 +571,7 @@
 		"C8 treat_inds is non-empty numeric/integer",
 		cls
 	)
-	# treat_int_inds is NULL when d == 0.
+	# treat_int_inds is NULL when d == 0 or for twfeCovs.
 	.assert_contract(
 		is.null(x$treat_int_inds) || is.numeric(x$treat_int_inds),
 		"C8 treat_int_inds is NULL or numeric/integer",
@@ -824,9 +824,10 @@
 #' @details
 #' `NULL` -- a family carrying no applied-signal at all -- returns
 #' `"pointwise"`. That is a **conservative fallback, not an accurate one**, and
-#' the distinction matters. On a pre-1.16.0 object with no `ci_type` slot it is
-#' accurate, because those bounds really are pointwise. On an object serialized
-#' between v1.16.0 and #460 whose band *did* apply -- a `twfeCovs` fit is the
+#' the distinction matters. On an older serialized object with no `ci_type` slot
+#' it is accurate, because those bounds really are pointwise. On an older
+#' serialized object carrying `ci_type` but no `catt_band_applied` slot whose
+#' band *did* apply -- a `twfeCovs` fit is the
 #' reachable case, since `print.twfeCovs()` / `summary.twfeCovs()` run no
 #' validator and so raise no missing-slot error -- the stored bounds are a real
 #' simultaneous band and this label **understates** them. Understating a
@@ -906,8 +907,8 @@
 #' sentence it renders.
 #'
 #' **Degenerate fits DO render the notice, unlike the warning.** The `warning()`
-#' carves out the `p >= NT` all-zero-support path, because that path early-
-#' returns before the warning site and carries its own #304 condition. The
+#' carves out the `p >= NT` all-zero-support path, because that path
+#' early-returns before the warning site and carries its own #304 condition. The
 #' notice does not carve it out, and cannot: degeneracy is not visible in these
 #' six scalars, and it should not be -- at fit time #304 is a `message()` that
 #' `.fit_band_for_family()` suppresses, so a user who fits and prints a
@@ -1332,8 +1333,8 @@
 	# family's applied-signal, not from the shared `ci_type`. This one
 	# describes `x$catt_df`, written at fit time by `.finalize_ci_type()`, so
 	# it reads the fit's `catt_band_applied` slot. A fit carrying no such slot
-	# (pre-#460, or a pre-1.16.0 object with no `ci_type` either) falls to
-	# "pointwise" -- the conservative direction; see `.band_label()`.
+	# (pre-#460, or an older serialized object with no `ci_type` slot either)
+	# falls to "pointwise" -- the conservative direction; see `.band_label()`.
 	catt_band_label <- .band_label(x$catt_band_applied)
 	catt_df <- .truncate_catt(x$catt_df, max_cohorts, order_by)
 	.cat_preview_block(
@@ -1627,9 +1628,9 @@
 	# `catt_band_applied` field, the event-study header from
 	# `attr(x$event_study, "band_applied")` -- because the two families fail
 	# independently. A summary with neither signal (serialized before #460, or
-	# pre-1.16.0 with no `ci_type` either) falls to "pointwise"; see
-	# `.band_label()` for why that is the conservative direction and not always
-	# an accurate one.
+	# an older serialized object with no `ci_type` slot either) falls to
+	# "pointwise"; see `.band_label()` for why that is the conservative
+	# direction and not always an accurate one.
 	catt_band_label <- .band_label(x$catt_band_applied)
 	att_ci <- .att_wald_ci(x$att["estimate"], x$att["se"], x$alpha)
 	ci_low <- att_ci[1]

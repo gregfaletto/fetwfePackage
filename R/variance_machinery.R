@@ -366,8 +366,8 @@ getPsiGUnfused <- function(
 #'   oracle-property argument.
 #' @param X_S Numeric matrix, NT-by-p_S; the design matrix restricted to the
 #'   selected support, in the coordinate system the regression was solved in
-#'   (GLS-transformed for ETWFE/twfeCovs/BETWFE in beta-space; fusion-then-
-#'   GLS-transformed for FETWFE in theta-space). Will be centered internally.
+#'   (GLS-transformed for ETWFE/twfeCovs/BETWFE in beta-space;
+#'   fusion-then-GLS-transformed for FETWFE in theta-space). Will be centered internally.
 #' @param residuals Numeric vector of length NT; residuals from OLS on the
 #'   selected support.
 #' @param N Integer; number of units.
@@ -1847,7 +1847,9 @@ getSecondVarTermDataApp <- function(
 #'     pre-1.11.0 Title-Case column names `stop()` with a migration message
 #'     pointing to the new name.}
 #'   \item{cohort_tes}{Named numeric vector of estimated ATTs for each cohort.}
-#'   \item{cohort_te_ses}{Named numeric vector of standard errors for cohort ATTs.}
+#'   \item{cohort_te_ses}{Numeric vector of standard errors for cohort ATTs
+#'     (named when standard errors are computed; an unnamed length-`G`
+#'     `NA_real_` vector otherwise).}
 #'   \item{psi_mat}{Matrix used in SE calculation for overall ATT.}
 #'   \item{gram_inv}{(Potentially NA) Inverse of the Gram matrix for selected
 #'     features, used in SE calculation.}
@@ -2173,7 +2175,6 @@ getCohortATTsFinal <- function(
 		)
 
 		names(cohort_te_ses) <- c_names
-		names(cohort_tes) <- c_names
 	} else {
 		# NA_real_, not NA: same column types as the SE branch above (#505).
 		cohort_te_df <- data.frame(
@@ -2185,6 +2186,8 @@ getCohortATTsFinal <- function(
 			rep(NA_real_, G)
 		)
 	}
+
+	names(cohort_tes) <- c_names
 
 	colnames(cohort_te_df) <- c(
 		"cohort",

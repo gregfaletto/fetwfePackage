@@ -119,14 +119,14 @@ family's band covers all of its effects jointly with probability
 (each covers its own effect with probability \code{1 - alpha}, no joint
 guarantee --- the behavior of versions <= 1.15.1). Both the interval
 bounds and the per-cohort p-values (\code{p_value}) follow \code{ci_type}: under
-\code{"simultaneous"} the \code{p_value} is the single-step max-T multiplicity-
-adjusted p-value matching the band, under \code{"pointwise"} the per-cohort
-Wald p-value (#200). The standard errors (\code{se}) and selection flags
-(\code{selected}) are the same under both settings, and the overall-ATT
-confidence interval (a single scalar) is
-unaffected. When standard errors are unavailable (\code{q >= 1}, or a
-rank-deficient design) the bounds are \code{NA} under both settings. Default
-is \code{"simultaneous"}.}
+\code{"simultaneous"} the \code{p_value} is the single-step multiplicity-adjusted
+p-value matching the band (this wrapper passes \code{indep_counts}, so
+\code{"conservative"} gives the same p-values as \code{"default"}), under
+\code{"pointwise"} the per-cohort Wald p-value (#200). The standard errors
+(\code{se}) and selection flags (\code{selected}) are the same under both settings,
+and the overall-ATT confidence interval (a single scalar) is unaffected.
+When standard errors are unavailable (\code{q = 1}, or a rank-deficient design)
+the bounds are \code{NA} under both settings. Default is \code{"simultaneous"}.}
 }
 \value{
 An object of class \code{betwfe} containing the following elements:
@@ -134,7 +134,7 @@ An object of class \code{betwfe} containing the following elements:
 estimated overall average treatment effect for a randomly selected treated
 unit.} \item{att_se}{A standard error for the ATT (see \code{se_type}). \code{NA} when
 standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when
-\code{q >= 1}.}
+\code{q = 1}.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
 \code{att_se} is zero or \code{NA} (e.g., under the bridge solver's selected-out
@@ -149,7 +149,7 @@ assumption different from the one Theorem 6.2 establishes for FETWFE.}
 effects for each cohort.} \item{catt_ses}{A vector containing the
 (asymptotically exact, non-conservative) standard errors for the estimated
 average treatment effects within each cohort, named by cohort when they were
-computed. \code{NA} when \code{calc_ses} is \code{FALSE}, for example when \code{q >= 1}.}
+computed. \code{NA} when \code{calc_ses} is \code{FALSE}, for example when \code{q = 1}.}
 \item{cohort_probs}{A vector of the estimated probabilities of being in each
 cohort conditional on being treated, which was used in calculating \code{att_hat}.
 If \code{indep_counts} was provided, \code{cohort_probs} was calculated from that;
@@ -214,10 +214,11 @@ number of time periods in the final data set.} \item{G}{The final number of
 treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 for \code{G}, retained for backward compatibility; populated with the same
 value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).} \item{p}{The final number of columns in the full
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes \code{d = 3}), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
@@ -230,13 +231,13 @@ argument was provided, so the cohort probabilities came from it, and
 \item{se_type}{Character scalar; the \code{se_type} argument the user passed
 (\code{"default"}, \code{"conservative"}, or \code{"cluster"}).}
 \item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
-Stored so downstream methods (\code{augment()}, \code{predict()}) can return fitted
-values on the original-response scale.}
+Stored so \code{augment()} can return fitted values on the original-response
+scale.}
 \item{response_col_name}{Character scalar; the response column name in
 the original \code{pdata}. Consumed by \code{augment.betwfe()}.}
 \item{time_var, unit_var, treatment}{Character scalars; the corresponding
 arguments the user passed.}
-\item{covs}{Character vector; the original \code{covs} argument (pre-factor-
+\item{covs}{Character vector; the original \code{covs} argument (before factor
 expansion).}
 \item{internal}{A list containing internal outputs that are typically
 not needed for interpretation, packaged here for parity with

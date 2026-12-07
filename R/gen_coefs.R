@@ -152,7 +152,7 @@
 #'   \code{1.0}. Ignored when \code{assignment_type = "marginal"}.
 #' @param assignment_interactions Optional. A list of length-2 integer
 #'   vectors, each naming a pair of covariate indices \eqn{(j, k)} in
-#'   \eqn{[1, d]} whose elementwise product \eqn{x_{i,j} \cdot x_{i,k}}
+#'   \eqn{[1, d]} whose elementwise product \eqn{x_{i,j} \cdot x_{i,k}}{x_{i,j} * x_{i,k}}
 #'   enters the propensity model as an additional column. Self-interactions
 #'   \code{c(j, j)} are allowed and yield a quadratic term \eqn{x_j^2}.
 #'   Unordered pairs are canonicalized to \code{c(min(j, k), max(j, k))}
@@ -181,9 +181,9 @@
 #'   signal placed on exactly \code{k} cohorts' fused base levels (and the
 #'   covariate / interaction blocks left at zero), giving \code{||theta||_0 = k}
 #'   non-zeros with a guaranteed non-zero, \emph{heterogeneous} cohort effect
-#'   (overall ATT \eqn{\neq 0} and positive cohort-weight variance \eqn{V_2 > 0}).
+#'   (overall ATT \eqn{\neq 0}{!= 0} and positive cohort-weight variance \eqn{V_2 > 0}).
 #'   This produces the simultaneously sparse and non-degenerate
-#'   high-dimensional (\eqn{p \ge NT}) data-generating process the desparsified /
+#'   high-dimensional (\eqn{p \ge NT}{p >= NT}) data-generating process the desparsified /
 #'   nodewise debiased-ATT coverage study needs, which the default uniform
 #'   \code{density} placement cannot (it almost never lands signal on the tiny
 #'   treatment-effect coordinate block). Cohort 1 is held at the baseline and
@@ -273,11 +273,13 @@
 #' \enumerate{
 #'   \item It first creates a sparse vector \code{theta} of length \eqn{p}, with nonzero entries
 #'   occurring with probability \code{density}. Nonzero entries are set to \code{eff_size} or
-#'   \code{-eff_size} (with a 60\% chance for a positive value).
+#'   \code{-eff_size} (with a 60% chance for a positive value).
 #'   \item The full coefficient vector \code{beta} is then computed by applying an inverse fusion
 #'   transform to \code{theta} using internal routines:
 #'   \code{genBackwardsInvFusionTransformMat()} for the fixed-effect blocks and,
-#'   for the treatment-effect block, \code{genInvTwoWayFusionTransformMat()} when
+#'   for the base treatment-effect block and (when \code{d > 0}) each
+#'   covariate-by-treatment interaction block,
+#'   \code{genInvTwoWayFusionTransformMat()} when
 #'   \code{fusion_structure = "cohort"} or \code{genInvEventStudyFusionTransformMat()}
 #'   when \code{fusion_structure = "event_study"}.
 #' }
@@ -803,10 +805,11 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 #' positive value).
 #' @param fusion_structure Character. One of \code{"cohort"} (default) or
 #' \code{"event_study"}. Selects the inverse fusion transform applied to the
-#' treatment-effect block, controlling the basis in which the true treatment
-#' effects are sparse. \code{"cohort"} is byte-identical to previous behavior;
-#' \code{"event_study"} fuses effects at the same time since treatment across
-#' cohorts. See \code{genCoefs()} for details.
+#' base treatment-effect block and (when \code{d > 0}) each
+#' covariate-by-treatment interaction block, controlling the basis in which the
+#' true treatment effects are sparse. \code{"cohort"} is byte-identical to
+#' previous behavior; \code{"event_study"} fuses effects at the same time since
+#' treatment across cohorts. See \code{genCoefs()} for details.
 #' @param n_signal_cohorts,treat_base_levels (Optional) Targeted-sparsity mode
 #' (#332). Both \code{NULL} (the default) is the unchanged, byte-identical
 #' uniform-\code{density} path. Otherwise the treatment signal is placed
@@ -841,11 +844,13 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 #'   \item It first creates a sparse vector \code{theta} of length \eqn{p}, with nonzero entries
 #' occurring
 #'   with probability \code{density}. Nonzero entries are set to \code{eff_size} or \code{-eff_size}
-#'   (with a 60\% chance for a positive value).
+#'   (with a 60% chance for a positive value).
 #'   \item The full coefficient vector \code{beta} is then computed by applying an inverse fusion
 #'   transform to \code{theta} using internal routines:
 #'   \code{genBackwardsInvFusionTransformMat()} for the fixed-effect blocks and,
-#'   for the treatment-effect block, \code{genInvTwoWayFusionTransformMat()} when
+#'   for the base treatment-effect block and (when \code{d > 0}) each
+#'   covariate-by-treatment interaction block,
+#'   \code{genInvTwoWayFusionTransformMat()} when
 #'   \code{fusion_structure = "cohort"} or \code{genInvEventStudyFusionTransformMat()}
 #'   when \code{fusion_structure = "event_study"}.
 #' }

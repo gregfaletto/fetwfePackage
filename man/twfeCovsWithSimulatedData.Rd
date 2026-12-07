@@ -52,13 +52,15 @@ matching the default presentation of \code{did::aggte(cband = TRUE)}.
 \code{"pointwise"} reports per-effect Wald intervals (each covers its own
 effect with probability \code{1 - alpha}, no joint guarantee --- the behavior
 of versions <= 1.15.1). Both the interval bounds and the
-per-cohort p-values (\code{p_value}) follow \code{ci_type} (single-step max-T
-multiplicity-adjusted under \code{"simultaneous"}, per-cohort Wald under
-\code{"pointwise"}; #200); the standard errors (\code{se}) are the same under both
-settings. \code{twfeCovs} estimates a single pooled effect per cohort, so only
-the cohort family is affected (it has no event-study surface). When
-standard errors are unavailable (e.g., a rank-deficient design) the bounds
-are \code{NA} under both settings. Default is \code{"simultaneous"}.}
+per-cohort p-values (\code{p_value}) follow \code{ci_type} (single-step
+multiplicity-adjusted under \code{"simultaneous"} --- this wrapper passes
+\code{indep_counts}, so \code{"conservative"} gives the same p-values as \code{"default"}
+--- and per-cohort Wald under \code{"pointwise"}; #200); the standard errors
+(\code{se}) are the same under both settings. \code{twfeCovs} estimates a single
+pooled effect per cohort, so only the cohort family is affected (it has no
+event-study surface). When standard errors are unavailable (e.g., a
+rank-deficient design) the bounds are \code{NA} under both settings. Default is
+\code{"simultaneous"}.}
 }
 \value{
 An object of class \code{twfeCovs} containing the following elements:
@@ -90,9 +92,9 @@ rename table.}
 \item{beta_hat}{The full vector of estimated coefficients.}
 \item{treat_inds}{The indices of \code{beta_hat} corresponding to
 the treatment effects for each cohort.}
-\item{treat_int_inds}{The indices of \code{beta_hat} corresponding to the
-interactions between the treatment effects for each cohort and
-the covariates.} \item{sig_eps_sq}{The provided \code{sig_eps_sq} if both
+\item{treat_int_inds}{Always \code{NULL} for \code{twfeCovs()}, which fits one pooled
+effect per cohort with no covariate-by-treatment interactions (retained as a
+slot for parity with the sibling estimator classes).} \item{sig_eps_sq}{The provided \code{sig_eps_sq} if both
 variances were provided, and otherwise the REML estimate.}
 \item{sig_eps_c_sq}{The provided \code{sig_eps_c_sq} if both variances were
 provided, and otherwise the REML estimate.}
@@ -110,10 +112,11 @@ number of time periods in the final data set.} \item{G}{The final number of
 treated cohorts that appear in the final data set.} \item{R}{Deprecated alias
 for \code{G}, retained for backward compatibility; populated with the same
 value. Use \code{G}. Will be removed in a future release.} \item{d}{The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).} \item{p}{The final number of columns in the full
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes \code{d = 3}), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.} \item{p}{The final number of columns in the full
 set of covariates used to estimate the model.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
 \item{cohort_probs_overall}{A vector of the estimated cohort probabilities
@@ -127,14 +130,16 @@ argument was provided, so the cohort probabilities came from it, and
 \item{alpha}{The alpha level used for confidence intervals.}
 \item{ci_type}{Character scalar; the \code{ci_type} argument the user passed (\code{"simultaneous"} or \code{"pointwise"}), controlling whether the reported \code{catt_df} confidence-interval bounds are simultaneous (family-wise) or pointwise.}
 \item{catt_band_applied}{Logical scalar; \code{TRUE} when the fit-time cohort-family simultaneous band was computed and written into \code{catt_df}, and \code{FALSE} otherwise --- including when \code{ci_type = "pointwise"}, when standard errors were unavailable, and when the band construction degraded. It records only whether the band was applied: it does not imply the band is wider than the pointwise interval (they coincide when fewer than two effects have positive variance) and does not imply the band is informative (a degenerate fit can carry an all-zero band with \code{TRUE}).}
-\item{y_mean}{Numeric scalar; mean of the original (pre-centering) response.
-Stored so downstream methods (\code{augment()}, \code{predict()}) can return fitted
-values on the original-response scale.}
-\item{response_col_name}{Character scalar; the response column name in
-the original \code{pdata}.}
+\item{y_mean}{Numeric scalar; mean of the original (pre-centering) response,
+retained for slot parity with the sibling estimator classes (\code{augment()} is
+intentionally not defined for \code{twfeCovs} objects).}
+\item{response_col_name}{Character scalar; the response column name in the
+original \code{pdata}, retained for slot parity with the sibling estimator classes
+(\code{augment()} is intentionally not defined for \code{twfeCovs} objects and raises
+an error).}
 \item{time_var, unit_var, treatment}{Character scalars; the corresponding
 arguments the user passed.}
-\item{covs}{Character vector; the original \code{covs} argument (pre-factor-
+\item{covs}{Character vector; the original \code{covs} argument (before factor
 expansion).}
 \item{internal}{A list containing internal outputs that are typically
 not needed for interpretation, packaged here for parity with
@@ -161,10 +166,9 @@ calculated. Same as top-level \code{calc_ses}.}
 \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (paper Eq.
 \code{conf.int.form}). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest)
-\code{time_var} value in the panel after \code{idCohorts()} processing.
-Consumed by \code{eventStudy()} to map \code{cohort_probs}' cohort labels
-(treatment-start years) to 1-based panel-time-index offsets when
-the labels are integer-coercible. New in v1.13.3 (issue #174).}
+\code{time_var} value in the panel after \code{idCohorts()} processing. Read by
+\code{simultaneousCIs()} to map cohort labels to panel-time offsets
+(\code{eventStudy()} does not accept \code{twfeCovs} objects).}
 }
 }
 

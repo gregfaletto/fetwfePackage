@@ -46,9 +46,9 @@
 #'   `fetwfe()`/`etwfe()`. All required columns are of the correct type:
 #'   `time_var` is integer, `unit_var` is character, `treatment` is integer
 #'   0/1, and `response` is numeric.
-#' @references Callaway, Brantly and Pedro H.C. Sant'Anna. "Difference-in-
-#' Differences with Multiple Time Periods." Journal of Econometrics, Vol. 225,
-#' No. 2, pp. 200-230, 2021.
+#' @references Callaway, Brantly and Pedro H.C. Sant'Anna.
+#' "Difference-in-Differences with Multiple Time Periods." Journal of
+#' Econometrics, Vol. 225, No. 2, pp. 200-230, 2021.
 #' \doi{10.1016/j.jeconom.2020.12.001},
 #' \url{https://arxiv.org/abs/1803.09015}.
 #' @examples

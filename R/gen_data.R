@@ -12,7 +12,7 @@
 #' constructs a design matrix along with the corresponding outcome. The covariates are
 #' generated according to the specified \code{distribution}: by default, covariates are drawn
 #' from a normal distribution; if \code{distribution = "uniform"}, they are drawn uniformly
-#' from \eqn{[-\sqrt{3}, \sqrt{3}]}. When \eqn{d = 0} (i.e. no covariates), no
+#' from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. When \eqn{d = 0} (i.e. no covariates), no
 #' covariate-related columns or interactions are generated. See the simulation studies section of
 #' Faletto (2025) for details.
 #'
@@ -30,7 +30,7 @@
 #'   random effects).
 #' @param distribution Character. Distribution to generate covariates.
 #'   Defaults to \code{"gaussian"}. If set to \code{"uniform"}, covariates are drawn uniformly
-#'   from \eqn{[-\sqrt{3}, \sqrt{3}]}. To obtain a matching ground truth from
+#'   from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. To obtain a matching ground truth from
 #'   \code{\link{getTes}}, pass the same \code{distribution} value there.
 #' @param guarantee_rank_condition (Optional). Logical. If TRUE, the returned
 #' data set is guaranteed to have at least `d + 1` units per cohort, which is
@@ -51,7 +51,7 @@
 #' \describe{
 #'   \item{pdata}{A dataframe containing generated data that can be passed to \code{fetwfe()}.}
 #'   \item{X}{The design matrix \eqn{X}, with \eqn{p} columns with interactions.}
-#'   \item{y}{A numeric vector of length \eqn{N \times T} containing the generated responses.}
+#'   \item{y}{A numeric vector of length \eqn{N \times T}{N * T} containing the generated responses.}
 #'   \item{covs}{A character vector containing the names of the generated features (if \eqn{d > 0}),
 #'          or simply an empty vector (if \eqn{d = 0})}
 #'   \item{time_var}{The name of the time variable in pdata}
@@ -79,7 +79,7 @@
 #'
 #' @details
 #' This function extracts simulation parameters from the \code{FETWFE_coefs} object and passes them,
-#' along with additional simulation parameters, to the internal function \code{simulateDataCore()}.
+#' along with additional simulation parameters, to \code{\link{simulateDataCore}()}.
 #' It validates that all necessary components are returned and assigns the S3 class
 #' \code{"FETWFE_simulated"} to the output.
 #'
@@ -103,7 +103,7 @@
 #'
 #' The argument \code{distribution} controls the generation of covariates. For
 #' \code{"gaussian"}, covariates are drawn from \code{rnorm}; for \code{"uniform"},
-#' they are drawn from \code{runif} on the interval \eqn{[-\sqrt{3}, \sqrt{3}]} (which ensures that
+#' they are drawn from \code{runif} on the interval \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]} (which ensures that
 #' the covariates have unit variance regardless of which distribution is chosen).
 #'
 #' When \eqn{d = 0} (i.e. no covariates), the function omits any covariate-related columns
@@ -254,7 +254,7 @@ simulateData <- function(
 #' \code{gen_ints = FALSE} the design matrix is generated in a simpler format (with no interactions)
 #' as expected by \code{fetwfe()}. Moreover, the covariates are generated according to the
 #' specified \code{distribution}: by default, covariates are drawn from a normal distribution;
-#' if \code{distribution = "uniform"}, they are drawn uniformly from \eqn{[-\sqrt{3}, \sqrt{3}]}.
+#' if \code{distribution = "uniform"}, they are drawn uniformly from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}.
 #'
 #' When \eqn{d = 0} (i.e. no covariates), no covariate-related columns or interactions are
 #' generated.
@@ -278,12 +278,12 @@ simulateData <- function(
 #' on the value of \code{gen_ints}:
 #'   \itemize{
 #'     \item If \code{gen_ints = TRUE} and \code{d > 0}, the expected length is
-#'       \eqn{p = G + (T-1) + d + dG + d(T-1) + num\_treats + num\_treats \times d}, where
-#'       \eqn{num\_treats = T \times G - \frac{G(G+1)}{2}}.
+#'       \eqn{p = G + (T-1) + d + dG + d(T-1) + \mathit{num\_treats} + \mathit{num\_treats} \times d}{p = G + (T-1) + d + dG + d(T-1) + num_treats + num_treats * d}, where
+#'       \eqn{\mathit{num\_treats} = T \times G - \frac{G(G+1)}{2}}{num_treats = T * G - G(G+1)/2}.
 #'     \item If \code{gen_ints = TRUE} and \code{d = 0}, the expected length is
-#'       \eqn{p = G + (T-1) + num\_treats}.
+#'       \eqn{p = G + (T-1) + \mathit{num\_treats}}{p = G + (T-1) + num_treats}.
 #'     \item If \code{gen_ints = FALSE}, the expected length is
-#'       \eqn{p = G + (T-1) + d + num\_treats}.
+#'       \eqn{p = G + (T-1) + d + \mathit{num\_treats}}{p = G + (T-1) + d + num_treats}.
 #'   }
 #' @param seed (Optional) Integer. Seed for reproducibility. If supplied, must
 #'   be within \code{+/- .Machine$integer.max}.
@@ -291,7 +291,7 @@ simulateData <- function(
 #'   if \code{FALSE} (the default), generate a design matrix without any interaction terms.
 #' @param distribution Character. Distribution to generate covariates.
 #'   Defaults to \code{"gaussian"}. If set to \code{"uniform"}, covariates are drawn uniformly
-#'   from \eqn{[-\sqrt{3}, \sqrt{3}]}. To obtain a matching ground truth from
+#'   from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. To obtain a matching ground truth from
 #'   \code{\link{getTes}}, pass the same \code{distribution} value there.
 #' @param guarantee_rank_condition (Optional). Logical. If TRUE, the returned
 #' data set is guaranteed to have at least `d + 1` units per cohort, which is
@@ -317,7 +317,7 @@ simulateData <- function(
 #'   \item{pdata}{A dataframe containing generated data that can be passed to \code{fetwfe()}.}
 #'   \item{X}{The design matrix. When \code{gen_ints = TRUE}, \eqn{X} has \eqn{p} columns with
 #'     interactions; when \code{gen_ints = FALSE}, \eqn{X} has no interactions.}
-#'   \item{y}{A numeric vector of length \eqn{N \times T} containing the generated responses.}
+#'   \item{y}{A numeric vector of length \eqn{N \times T}{N * T} containing the generated responses.}
 #'   \item{covs}{A character vector containing the names of the generated features (if \eqn{d > 0}),
 #'          or simply an empty vector (if \eqn{d = 0})}
 #'   \item{time_var}{The name of the time variable in pdata}
@@ -354,7 +354,7 @@ simulateData <- function(
 #'
 #' The argument \code{distribution} controls the generation of covariates. For
 #' \code{"gaussian"}, covariates are drawn from \code{rnorm}; for \code{"uniform"},
-#' they are drawn from \code{runif} on the interval \eqn{[-\sqrt{3}, \sqrt{3}]}.
+#' they are drawn from \code{runif} on the interval \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}.
 #'
 #' When \eqn{d = 0} (i.e. no covariates), the function omits any covariate-related columns
 #' and their interactions.
