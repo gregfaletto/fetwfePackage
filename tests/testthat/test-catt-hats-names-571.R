@@ -22,6 +22,7 @@ test_that("catt_hats is named and rownames(catt_df) are default integers under c
 	fit_fetwfe_q1 <- fetwfeWithSimulatedData(sim, q = 1)
 	expect_false(fit_fetwfe_q1$calc_ses)
 	expect_true(fit_fetwfe_q1$att_selected)
+	expect_identical(names(fit_fetwfe_q1$catt_hats), c("2", "3"))
 	expect_identical(
 		names(fit_fetwfe_q1$catt_hats),
 		as.character(fit_fetwfe_q1$catt_df$cohort)
