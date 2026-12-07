@@ -107,10 +107,11 @@ positive value).</p></dd>
 <dt id="arg-fusion-structure">fusion_structure<a class="anchor" aria-label="anchor" href="#arg-fusion-structure"></a></dt>
 <dd><p>Character. One of <code>"cohort"</code> (default) or
 <code>"event_study"</code>. Selects the inverse fusion transform applied to the
-treatment-effect block, controlling the basis in which the true treatment
-effects are sparse. <code>"cohort"</code> is byte-identical to previous behavior;
-<code>"event_study"</code> fuses effects at the same time since treatment across
-cohorts. See <code><a href="genCoefs.html">genCoefs()</a></code> for details.</p></dd>
+base treatment-effect block and (when <code>d &gt; 0</code>) each
+covariate-by-treatment interaction block, controlling the basis in which the
+true treatment effects are sparse. <code>"cohort"</code> is byte-identical to
+previous behavior; <code>"event_study"</code> fuses effects at the same time since
+treatment across cohorts. See <code><a href="genCoefs.html">genCoefs()</a></code> for details.</p></dd>
 
 
 <dt id="arg-n-signal-cohorts-treat-base-levels">n_signal_cohorts, treat_base_levels<a class="anchor" aria-label="anchor" href="#arg-n-signal-cohorts-treat-base-levels"></a></dt>
@@ -157,11 +158,13 @@ $$\mathit{num\_treats} = T \times G - \frac{G(G+1)}{2}$$.</p>
 <p>The function operates in two steps:</p><ol><li><p>It first creates a sparse vector <code>theta</code> of length \(p\), with nonzero entries
 occurring
 with probability <code>density</code>. Nonzero entries are set to <code>eff_size</code> or <code>-eff_size</code>
-(with a 60\<!-- % chance for a positive value). --></p></li>
+(with a 60% chance for a positive value).</p></li>
 <li><p>The full coefficient vector <code>beta</code> is then computed by applying an inverse fusion
 transform to <code>theta</code> using internal routines:
 <code>genBackwardsInvFusionTransformMat()</code> for the fixed-effect blocks and,
-for the treatment-effect block, <code>genInvTwoWayFusionTransformMat()</code> when
+for the base treatment-effect block and (when <code>d &gt; 0</code>) each
+covariate-by-treatment interaction block,
+<code>genInvTwoWayFusionTransformMat()</code> when
 <code>fusion_structure = "cohort"</code> or <code>genInvEventStudyFusionTransformMat()</code>
 when <code>fusion_structure = "event_study"</code>.</p></li>
 </ol></div>

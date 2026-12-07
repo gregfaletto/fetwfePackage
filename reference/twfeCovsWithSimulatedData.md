@@ -86,13 +86,14 @@ twfeCovsWithSimulatedData(
   intervals (each covers its own effect with probability `1 - alpha`, no
   joint guarantee — the behavior of versions \<= 1.15.1). Both the
   interval bounds and the per-cohort p-values (`p_value`) follow
-  `ci_type` (single-step max-T multiplicity-adjusted under
-  `"simultaneous"`, per-cohort Wald under `"pointwise"`; \#200); the
-  standard errors (`se`) are the same under both settings. `twfeCovs`
-  estimates a single pooled effect per cohort, so only the cohort family
-  is affected (it has no event-study surface). When standard errors are
-  unavailable (e.g., a rank-deficient design) the bounds are `NA` under
-  both settings. Default is `"simultaneous"`.
+  `ci_type` (single-step multiplicity-adjusted under `"simultaneous"` —
+  this wrapper passes `indep_counts`, so `"conservative"` gives the same
+  p-values as `"default"` — and per-cohort Wald under `"pointwise"`;
+  \#200); the standard errors (`se`) are the same under both settings.
+  `twfeCovs` estimates a single pooled effect per cohort, so only the
+  cohort family is affected (it has no event-study surface). When
+  standard errors are unavailable (e.g., a rank-deficient design) the
+  bounds are `NA` under both settings. Default is `"simultaneous"`.
 
 ## Value
 
@@ -159,8 +160,11 @@ An object of class `twfeCovs` containing the following elements:
 
 - treat_int_inds:
 
-  The indices of `beta_hat` corresponding to the interactions between
-  the treatment effects for each cohort and the covariates.
+  Always `NULL` for
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
+  which fits one pooled effect per cohort with no covariate-by-treatment
+  interactions (retained as a slot for parity with the sibling estimator
+  classes).
 
 - sig_eps_sq:
 
@@ -214,9 +218,12 @@ An object of class `twfeCovs` containing the following elements:
 
 - d:
 
-  The final number of covariates that appear in the final data set
-  (after any covariates may have been removed because they contained
-  missing values or all contained the same value for every unit).
+  The final number of covariate columns used in estimation, counting
+  expanded factor indicators (for example, a numeric covariate plus a
+  three-level factor contributes `d = 3`), after dropping any covariate
+  column that has a missing value in the first time period for at least
+  one retained unit or takes the same first-period value for every
+  retained unit.
 
 - p:
 
@@ -268,14 +275,16 @@ An object of class `twfeCovs` containing the following elements:
 
 - y_mean:
 
-  Numeric scalar; mean of the original (pre-centering) response. Stored
-  so downstream methods (`augment()`,
-  [`predict()`](https://rdrr.io/r/stats/predict.html)) can return fitted
-  values on the original-response scale.
+  Numeric scalar; mean of the original (pre-centering) response,
+  retained for slot parity with the sibling estimator classes
+  (`augment()` is intentionally not defined for `twfeCovs` objects).
 
 - response_col_name:
 
-  Character scalar; the response column name in the original `pdata`.
+  Character scalar; the response column name in the original `pdata`,
+  retained for slot parity with the sibling estimator classes
+  (`augment()` is intentionally not defined for `twfeCovs` objects and
+  raises an error).
 
 - time_var, unit_var, treatment:
 
@@ -283,7 +292,7 @@ An object of class `twfeCovs` containing the following elements:
 
 - covs:
 
-  Character vector; the original `covs` argument (pre-factor-
+  Character vector; the original `covs` argument (before factor
   expansion).
 
 - internal:
@@ -332,11 +341,11 @@ An object of class `twfeCovs` containing the following elements:
   first_year
 
   :   Integer or numeric scalar; the first (earliest) `time_var` value
-      in the panel after `idCohorts()` processing. Consumed by
-      [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-      to map `cohort_probs`' cohort labels (treatment-start years) to
-      1-based panel-time-index offsets when the labels are
-      integer-coercible. New in v1.13.3 (issue \#174).
+      in the panel after `idCohorts()` processing. Read by
+      [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+      to map cohort labels to panel-time offsets
+      ([`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
+      does not accept `twfeCovs` objects).
 
 The returned object is an S3-classed `"twfeCovs"` list with
 [`print()`](https://rdrr.io/r/base/print.html),

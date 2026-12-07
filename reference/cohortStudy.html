@@ -127,8 +127,10 @@ the value passed at fit time). <code>NA</code> when <code>se</code> is <code>NA<
 <dd><p>Numeric; follows the fit's <code>ci_type</code>. Under
 <code>"pointwise"</code>, the two-sided Wald p-value
 (<code>2 * pnorm(-|estimate / se|)</code>); under <code>"simultaneous"</code> (the
-default), the single-step max-T multiplicity-adjusted (family-wise)
-p-value matching the simultaneous band (#200). <code>NA</code> when <code>se</code> is <code>0</code>
+default), the single-step multiplicity-adjusted (family-wise)
+p-value matching the simultaneous band (Bonferroni under
+<code>se_type = "conservative"</code> without <code>indep_counts</code>; #200). <code>NA</code> when
+<code>se</code> is <code>0</code>
 or <code>NA</code>.</p></dd>
 
 <dt>selected</dt>

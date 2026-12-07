@@ -290,12 +290,14 @@ The function operates in two steps:
 
 1.  It first creates a sparse vector `theta` of length \\p\\, with
     nonzero entries occurring with probability `density`. Nonzero
-    entries are set to `eff_size` or `-eff_size` (with a 60\\
+    entries are set to `eff_size` or `-eff_size` (with a 60% chance for
+    a positive value).
 
 2.  The full coefficient vector `beta` is then computed by applying an
     inverse fusion transform to `theta` using internal routines:
     `genBackwardsInvFusionTransformMat()` for the fixed-effect blocks
-    and, for the treatment-effect block,
+    and, for the base treatment-effect block and (when `d > 0`) each
+    covariate-by-treatment interaction block,
     `genInvTwoWayFusionTransformMat()` when
     `fusion_structure = "cohort"` or
     `genInvEventStudyFusionTransformMat()` when

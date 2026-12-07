@@ -397,6 +397,21 @@
 
 ### Bug fixes
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
+  and their `*WithSimulatedData()` wrappers now always return a named
+  `catt_hats` vector even when `calc_ses` is `FALSE` (for example
+  `q = 1` in
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  or
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  `gls = FALSE` in
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  or a singular Gram matrix)
+  ([\#571](https://github.com/gregfaletto/fetwfePackage/issues/571)).
+
 - [`print()`](https://rdrr.io/r/base/print.html) and
   [`summary()`](https://rdrr.io/r/base/summary.html) no longer label a
   confidence-interval preview `simultaneous` when no simultaneous band

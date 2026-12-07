@@ -200,14 +200,14 @@ family's band covers all of its effects jointly with probability
 (each covers its own effect with probability <code>1 - alpha</code>, no joint
 guarantee — the behavior of versions &lt;= 1.15.1). Both the interval
 bounds and the per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code>: under
-<code>"simultaneous"</code> the <code>p_value</code> is the single-step max-T multiplicity-
-adjusted p-value matching the band, under <code>"pointwise"</code> the per-cohort
-Wald p-value (#200). The standard errors (<code>se</code>) and selection flags
-(<code>selected</code>) are the same under both settings, and the overall-ATT
-confidence interval (a single scalar) is
-unaffected. When standard errors are unavailable (<code>q &gt;= 1</code>, or a
-rank-deficient design) the bounds are <code>NA</code> under both settings. Default
-is <code>"simultaneous"</code>.</p></dd>
+<code>"simultaneous"</code> the <code>p_value</code> is the single-step multiplicity-adjusted
+p-value matching the band (this wrapper passes <code>indep_counts</code>, so
+<code>"conservative"</code> gives the same p-values as <code>"default"</code>), under
+<code>"pointwise"</code> the per-cohort Wald p-value (#200). The standard errors
+(<code>se</code>) and selection flags (<code>selected</code>) are the same under both settings,
+and the overall-ATT confidence interval (a single scalar) is unaffected.
+When standard errors are unavailable (<code>q = 1</code>, or a rank-deficient design)
+the bounds are <code>NA</code> under both settings. Default is <code>"simultaneous"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -220,7 +220,7 @@ unit.</p></dd>
  <dt>att_se</dt>
 <dd><p>A standard error for the ATT (see <code>se_type</code>). <code>NA</code> when
 standard errors were not computed (<code>calc_ses</code> is <code>FALSE</code>), for example when
-<code>q &gt;= 1</code>.</p></dd>
+<code>q = 1</code>.</p></dd>
 
 <dt>att_p_value</dt>
 <dd><p>A two-sided p-value for the overall ATT against the
@@ -243,7 +243,7 @@ effects for each cohort.</p></dd>
 <dd><p>A vector containing the
 (asymptotically exact, non-conservative) standard errors for the estimated
 average treatment effects within each cohort, named by cohort when they were
-computed. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q &gt;= 1</code>.</p></dd>
+computed. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q = 1</code>.</p></dd>
 
 <dt>cohort_probs</dt>
 <dd><p>A vector of the estimated probabilities of being in each
@@ -362,10 +362,11 @@ for <code>G</code>, retained for backward compatibility; populated with the same
 value. Use <code>G</code>. Will be removed in a future release.</p></dd>
  <dt>d</dt>
 <dd><p>The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).</p></dd>
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes <code>d = 3</code>), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.</p></dd>
  <dt>p</dt>
 <dd><p>The final number of columns in the full
 set of covariates used to estimate the model.</p></dd>
@@ -392,8 +393,8 @@ argument was provided, so the cohort probabilities came from it, and
 
 <dt>y_mean</dt>
 <dd><p>Numeric scalar; mean of the original (pre-centering) response.
-Stored so downstream methods (<code>augment()</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>) can return fitted
-values on the original-response scale.</p></dd>
+Stored so <code>augment()</code> can return fitted values on the original-response
+scale.</p></dd>
 
 <dt>response_col_name</dt>
 <dd><p>Character scalar; the response column name in
@@ -404,7 +405,7 @@ the original <code>pdata</code>. Consumed by <code><a href="augment.betwfe.html"
 arguments the user passed.</p></dd>
 
 <dt>covs</dt>
-<dd><p>Character vector; the original <code>covs</code> argument (pre-factor-
+<dd><p>Character vector; the original <code>covs</code> argument (before factor
 expansion).</p></dd>
 
 <dt>internal</dt>

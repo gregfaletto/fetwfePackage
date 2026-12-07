@@ -62,7 +62,8 @@ genCoefsCore(
 - fusion_structure:
 
   Character. One of `"cohort"` (default) or `"event_study"`. Selects the
-  inverse fusion transform applied to the treatment-effect block,
+  inverse fusion transform applied to the base treatment-effect block
+  and (when `d > 0`) each covariate-by-treatment interaction block,
   controlling the basis in which the true treatment effects are sparse.
   `"cohort"` is byte-identical to previous behavior; `"event_study"`
   fuses effects at the same time since treatment across cohorts. See
@@ -118,12 +119,14 @@ The function operates in two steps:
 
 1.  It first creates a sparse vector `theta` of length \\p\\, with
     nonzero entries occurring with probability `density`. Nonzero
-    entries are set to `eff_size` or `-eff_size` (with a 60\\
+    entries are set to `eff_size` or `-eff_size` (with a 60% chance for
+    a positive value).
 
 2.  The full coefficient vector `beta` is then computed by applying an
     inverse fusion transform to `theta` using internal routines:
     `genBackwardsInvFusionTransformMat()` for the fixed-effect blocks
-    and, for the treatment-effect block,
+    and, for the base treatment-effect block and (when `d > 0`) each
+    covariate-by-treatment interaction block,
     `genInvTwoWayFusionTransformMat()` when
     `fusion_structure = "cohort"` or
     `genInvEventStudyFusionTransformMat()` when

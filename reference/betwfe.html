@@ -106,8 +106,10 @@ values, and in particular, should equal 0 if the unit was untreated at that
 time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit <code>i</code> is treated at time <code>t</code>, then it must also be treated at all times
 <code>t</code> + 1, ..., <code>T</code>. Any units treated in the first time period will be removed
-automatically. Please make sure yourself that at least some units remain
-untreated at the final time period ("never-treated units").</p></dd>
+automatically. Under the default <code>allow_no_never_treated = TRUE</code>, a panel
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+<code>allow_no_never_treated = FALSE</code> it is an error.</p></dd>
 
 
 <dt id="arg-response">response<a class="anchor" aria-label="anchor" href="#arg-response"></a></dt>
@@ -322,14 +324,14 @@ family's band covers all of its effects jointly with probability
 (each covers its own effect with probability <code>1 - alpha</code>, no joint
 guarantee — the behavior of versions &lt;= 1.15.1). Both the interval
 bounds and the per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code>: under
-<code>"simultaneous"</code> the <code>p_value</code> is the single-step max-T multiplicity-
-adjusted p-value matching the band, under <code>"pointwise"</code> the per-cohort
-Wald p-value (#200). The standard errors (<code>se</code>) and selection flags
-(<code>selected</code>) are the same under both settings, and the overall-ATT
-confidence interval (a single scalar) is
-unaffected. When standard errors are unavailable (<code>q &gt;= 1</code>, or a
-rank-deficient design) the bounds are <code>NA</code> under both settings. Default
-is <code>"simultaneous"</code>.</p></dd>
+<code>"simultaneous"</code> the <code>p_value</code> is the single-step multiplicity-adjusted
+p-value matching the band (Bonferroni under <code>se_type = "conservative"</code>
+without <code>indep_counts</code>), under <code>"pointwise"</code> the per-cohort Wald p-value
+(#200). The standard errors
+(<code>se</code>) and selection flags (<code>selected</code>) are the same under both settings,
+and the overall-ATT confidence interval (a single scalar) is unaffected.
+When standard errors are unavailable (<code>q = 1</code>, or a rank-deficient design)
+the bounds are <code>NA</code> under both settings. Default is <code>"simultaneous"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -342,7 +344,7 @@ unit.</p></dd>
  <dt>att_se</dt>
 <dd><p>A standard error for the ATT (see <code>se_type</code>). <code>NA</code> when
 standard errors were not computed (<code>calc_ses</code> is <code>FALSE</code>), for example when
-<code>q &gt;= 1</code>.</p></dd>
+<code>q = 1</code>.</p></dd>
 
 <dt>att_p_value</dt>
 <dd><p>A two-sided p-value for the overall ATT against the
@@ -365,7 +367,7 @@ effects for each cohort.</p></dd>
 <dd><p>A vector containing the
 (asymptotically exact, non-conservative) standard errors for the estimated
 average treatment effects within each cohort, named by cohort when they were
-computed. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q &gt;= 1</code>.</p></dd>
+computed. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q = 1</code>.</p></dd>
 
 <dt>cohort_probs</dt>
 <dd><p>A vector of the estimated probabilities of being in each
@@ -484,18 +486,19 @@ for <code>G</code>, retained for backward compatibility; populated with the same
 value. Use <code>G</code>. Will be removed in a future release.</p></dd>
  <dt>d</dt>
 <dd><p>The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).</p></dd>
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes <code>d = 3</code>), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.</p></dd>
  <dt>p</dt>
 <dd><p>The final number of columns in the full
 set of covariates used to estimate the model.</p></dd>
 
 <dt>y_mean</dt>
 <dd><p>Numeric scalar; mean of the original (pre-centering) response.
-Stored so downstream methods (<code>augment()</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>) can return fitted
-values on the original-response scale.</p></dd>
+Stored so <code>augment()</code> can return fitted values on the original-response
+scale.</p></dd>
 
 <dt>response_col_name</dt>
 <dd><p>Character scalar; the response column name in
@@ -507,8 +510,8 @@ arguments the user passed. Consumed by <code><a href="augment.betwfe.html">augme
 a user-supplied panel to the fitted design.</p></dd>
 
 <dt>covs</dt>
-<dd><p>Character vector; the original <code>covs</code> argument (pre-factor-
-expansion). Consumed by <code><a href="augment.betwfe.html">augment.betwfe()</a></code>.</p></dd>
+<dd><p>Character vector; the original <code>covs</code> argument (before factor
+expansion).</p></dd>
 
 <dt>alpha</dt>
 <dd><p>The alpha level used for confidence intervals.</p></dd>
@@ -627,19 +630,19 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-in"><span>      response <span class="op">=</span> <span class="st">"l_homicide"</span>,</span></span>
 <span class="r-in"><span>      verbose <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span>  <span class="co"># Average treatment effect on the treated units (in percentage point</span></span></span>
-<span class="r-in"><span>  <span class="co"># units)</span></span></span>
+<span class="r-in"><span>  <span class="co"># Average treatment effect on the treated units (x 100: log points,</span></span></span>
+<span class="r-in"><span>  <span class="co"># approx. percent)</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_hat</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span>  <span class="co"># 95% confidence interval for ATT (in percentage point units)</span></span></span>
+<span class="r-in"><span>  <span class="co"># 95% confidence interval for ATT (x 100: log points, approx. percent)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="va">low_att</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">qnorm</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_se</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">high_att</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">att_hat</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">qnorm</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.05</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">res</span><span class="op">$</span><span class="va">att_se</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">low_att</span>, <span class="va">high_att</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span>  <span class="co"># Cohort average treatment effects and confidence intervals (in percentage</span></span></span>
-<span class="r-in"><span>  <span class="co"># point units)</span></span></span>
+<span class="r-in"><span>  <span class="co"># Cohort average treatment effects and confidence intervals (x 100: log</span></span></span>
+<span class="r-in"><span>  <span class="co"># points, approx. percent)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span>  <span class="va">catt_df_pct</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">catt_df</span></span></span>
 <span class="r-in"><span>  <span class="va">catt_df_pct</span><span class="op">[[</span><span class="st">"estimate"</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="va">catt_df_pct</span><span class="op">[[</span><span class="st">"estimate"</span><span class="op">]</span><span class="op">]</span></span></span>
@@ -652,12 +655,12 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No covariates provided; skipping covariate processing.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Getting omega sqrt inverse estimate...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time to estimate noise variances:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0385463237762451</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0496768951416016</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Time to get sqrt inverse matrix:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000151634216308594</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000211000442504883</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Estimating bridge regression with 10-fold CV...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time for estimation:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0545210838317871</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0751721858978271</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No treatment features selected; all treatment effects estimated to be 0.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0 0</span>

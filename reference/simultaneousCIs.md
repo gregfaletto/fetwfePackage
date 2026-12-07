@@ -1,8 +1,8 @@
 # Parametric simultaneous (1 - alpha) confidence intervals over a family of treatment effects
 
-Computes simultaneous (family-wise) confidence intervals for a user-
-specified family of treatment effects from a fitted FETWFE / ETWFE /
-BETWFE / twfeCovs object. The simultaneous critical value
+Computes simultaneous (family-wise) confidence intervals for a
+user-specified family of treatment effects from a fitted FETWFE / ETWFE
+/ BETWFE / twfeCovs object. The simultaneous critical value
 `c_{1 - alpha}` is the `(1 - alpha)` quantile of `max_k |Z_k|` where `Z`
 follows a multivariate normal with correlation matrix `cov2cor(Sigma)`;
 it is computed deterministically via
@@ -15,7 +15,7 @@ framing no high-dimensional correction is needed.
 
 The pointwise critical value `qnorm(1 - alpha/2)` (per-effect coverage)
 and the Bonferroni-conservative critical value `qnorm(1 - alpha/(2K))`
-(family- wise coverage with no correlation assumption) are returned for
+(family-wise coverage with no correlation assumption) are returned for
 side-by-side comparison. Under `method = "analytic"`, the simultaneous
 critical value always lies between them (typically smaller than
 Bonferroni when `K > 1` and effects are correlated, as in
@@ -54,7 +54,11 @@ simultaneousCIs(
 - family:
 
   Character; one of `"event_study"`, `"cohort"`, `"all_post_treatment"`,
-  or `"custom"`. See Details for each family's resolution.
+  or `"custom"`. See Details for each family's resolution. For
+  `"twfeCovs"` objects (which fit one pooled effect per cohort with no
+  per-`(g, t)` or event-time structure), only `family = "cohort"` and
+  `family = "custom"` are supported (`"event_study"` and
+  `"all_post_treatment"` raise an error).
 
 - alpha:
 
@@ -90,7 +94,8 @@ simultaneousCIs(
   scales better to large effect families and is
   heteroskedasticity/cluster-robust by construction (it always reports
   cluster-robust per-unit standard errors, regardless of the fit's
-  `se_type`). `method = "bootstrap"` supports all four families. For
+  `se_type`). `method = "bootstrap"` supports all four families (for
+  `"twfeCovs"` fits, only `"cohort"` and `"custom"` are defined). For
   `family = "event_study"` the bootstrap additionally perturbs the
   per-unit cohort-probability (propensity) influence function with its
   own independent multiplier stream – a two-channel bootstrap matching
@@ -188,12 +193,12 @@ An object of S3 class `"simultaneous_cis"`: a list with
 
 - adjusted_p_values:
 
-  Numeric vector of length `K`: the single-step max-T
-  multiplicity-adjusted (family-wise) p-value for each effect, the dual
-  of the simultaneous band up to numerical integration error (a
-  coefficient lies outside the `(1 - alpha)` band when its adjusted
-  p-value is `< alpha`, though boundary statistics can occasionally fall
-  on opposite sides due to `GenzBretz` integration error). Computed via
+  Numeric vector of length `K`: the single-step multiplicity-adjusted
+  (family-wise) p-value for each effect, the dual of the simultaneous
+  band up to numerical integration error (a coefficient lies outside the
+  `(1 - alpha)` band when its adjusted p-value is `< alpha`, though
+  boundary statistics can occasionally fall on opposite sides due to
+  `GenzBretz` integration error). Computed via
   [`mvtnorm::pmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html)
   over the same correlation matrix the band uses (or, in the
   conservative fallback described in Details, the Bonferroni adjustment
@@ -245,7 +250,8 @@ per post-treatment event time `e` from 0 to `T - 2` that at least one
 cohort reaches (`K <= T - 1`); `"cohort"` to one effect per treated
 cohort (`K = G`); `"all_post_treatment"` to one effect per `(g, t)` cell
 (`K = num_treats`); `"custom"` to the `K = nrow(contrasts)`
-user-supplied contrasts.
+user-supplied contrasts. For `"twfeCovs"` fits, only `"cohort"` and
+`"custom"` are supported.
 
 **Joint covariance.** The `K x K` covariance `Sigma = Sigma_1 + Sigma_2`
 is reconstructed at call time from the fit's stored slots (design
@@ -412,20 +418,26 @@ and retains a defensive [`stop()`](https://rdrr.io/r/base/stop.html)
 with an actionable message if it is somehow unavailable (e.g., a
 corrupted install).
 
-**Determinism contract.** The function is deterministic in its inputs:
-the same fit plus the same `family`, `alpha`, and `contrasts` always
-produces the same critical value and adjusted p-values across calls.
-This is achieved by wrapping the internal `mvtnorm` calls with a
-save/restore of the caller's `.Random.seed` and applying a fixed
-internal `set.seed(1L)` before the critical-value integration and again
-before each adjusted-p-value integration (so adjusted p-values do not
-vary with `alpha`, and tied standardized statistics receive identical
-adjusted p-values). The function does NOT mutate the caller's
-`.Random.seed` (the save/restore via
+**Determinism contract.** Under `method = "analytic"` (and under
+`method = "bootstrap"` when an explicit `seed` is passed), the function
+is deterministic in its inputs: the same fit plus the same `family`,
+`alpha`, and `contrasts` always produces the same critical value and
+adjusted p-values across calls. (Under `method = "bootstrap"` with the
+default `seed = NULL`, each call draws from and advances the caller's
+RNG; see `seed` above.) For `method = "analytic"`, determinism is
+achieved by wrapping the internal `mvtnorm` calls with a save/restore of
+the caller's `.Random.seed` and applying a fixed internal `set.seed(1L)`
+before the critical-value integration and again before each
+adjusted-p-value integration (so adjusted p-values do not vary with
+`alpha`, and tied standardized statistics receive identical adjusted
+p-values). On both deterministic paths (`method = "analytic"`, or
+`method = "bootstrap"` with a non-`NULL` `seed`), the function does NOT
+mutate the caller's `.Random.seed` (the save/restore via
 [`on.exit()`](https://rdrr.io/r/base/on.exit.html) leaves the caller's
-RNG state identical pre- and post-call), matching the convention adopted
-by `R/fetwfe_core.R::getBetaCV()` in PR \#181 / v1.13.5. Users do not
-need to call [`set.seed()`](https://rdrr.io/r/base/Random.html) before
+RNG state identical pre- and post-call), matching
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)'s
+internal cross-validation helper. Users do not need to call
+[`set.seed()`](https://rdrr.io/r/base/Random.html) before
 `simultaneousCIs()` to get reproducible results, and downstream
 RNG-using code observes no perturbation.
 

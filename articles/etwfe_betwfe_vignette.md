@@ -88,6 +88,7 @@ sim_data <- simulateData(
 true_tes <- getTes(sim_coefs)
 cat("True overall ATT:", true_tes$att_true, "\n")
 #> True overall ATT: 3.877778
+
 print(true_tes$actual_cohort_tes)
 #> [1] 4.800000 3.500000 3.333333
 ```

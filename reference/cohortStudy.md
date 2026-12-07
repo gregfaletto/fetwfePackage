@@ -77,9 +77,10 @@ containing one row per treated cohort and columns:
 
   Numeric; follows the fit's `ci_type`. Under `"pointwise"`, the
   two-sided Wald p-value (`2 * pnorm(-|estimate / se|)`); under
-  `"simultaneous"` (the default), the single-step max-T
-  multiplicity-adjusted (family-wise) p-value matching the simultaneous
-  band (#200). `NA` when `se` is `0` or `NA`.
+  `"simultaneous"` (the default), the single-step multiplicity-adjusted
+  (family-wise) p-value matching the simultaneous band (Bonferroni under
+  `se_type = "conservative"` without `indep_counts`; \#200). `NA` when
+  `se` is `0` or `NA`.
 
 - selected:
 

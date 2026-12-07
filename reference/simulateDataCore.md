@@ -82,14 +82,15 @@ simulateDataCore(
   length depends on the value of `gen_ints`:
 
   - If `gen_ints = TRUE` and `d > 0`, the expected length is \\p = G +
-    (T-1) + d + dG + d(T-1) + num\\treats + num\\treats \times d\\,
-    where \\num\\treats = T \times G - \frac{G(G+1)}{2}\\.
+    (T-1) + d + dG + d(T-1) + \mathit{num\\treats} +
+    \mathit{num\\treats} \times d\\, where \\\mathit{num\\treats} = T
+    \times G - \frac{G(G+1)}{2}\\.
 
   - If `gen_ints = TRUE` and `d = 0`, the expected length is \\p = G +
-    (T-1) + num\\treats\\.
+    (T-1) + \mathit{num\\treats}\\.
 
   - If `gen_ints = FALSE`, the expected length is \\p = G + (T-1) + d +
-    num\\treats\\.
+    \mathit{num\\treats}\\.
 
 - seed:
 

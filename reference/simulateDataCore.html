@@ -134,12 +134,12 @@ random effects).</p></dd>
 <dt id="arg-beta">beta<a class="anchor" aria-label="anchor" href="#arg-beta"></a></dt>
 <dd><p>Numeric vector. Coefficient vector for data generation. Its required length depends
 on the value of <code>gen_ints</code>:</p><ul><li><p>If <code>gen_ints = TRUE</code> and <code>d &gt; 0</code>, the expected length is
-\(p = G + (T-1) + d + dG + d(T-1) + num\_treats + num\_treats \times d\), where
-\(num\_treats = T \times G - \frac{G(G+1)}{2}\).</p></li>
+\(p = G + (T-1) + d + dG + d(T-1) + \mathit{num\_treats} + \mathit{num\_treats} \times d\), where
+\(\mathit{num\_treats} = T \times G - \frac{G(G+1)}{2}\).</p></li>
 <li><p>If <code>gen_ints = TRUE</code> and <code>d = 0</code>, the expected length is
-\(p = G + (T-1) + num\_treats\).</p></li>
+\(p = G + (T-1) + \mathit{num\_treats}\).</p></li>
 <li><p>If <code>gen_ints = FALSE</code>, the expected length is
-\(p = G + (T-1) + d + num\_treats\).</p></li>
+\(p = G + (T-1) + d + \mathit{num\_treats}\).</p></li>
 </ul></dd>
 
 

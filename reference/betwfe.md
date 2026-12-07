@@ -65,9 +65,11 @@ betwfe(
   that time and 1 otherwise. Treatment should be an absorbing state;
   that is, if unit `i` is treated at time `t`, then it must also be
   treated at all times `t` + 1, ..., `T`. Any units treated in the first
-  time period will be removed automatically. Please make sure yourself
-  that at least some units remain untreated at the final time period
-  ("never-treated units").
+  time period will be removed automatically. Under the default
+  `allow_no_never_treated = TRUE`, a panel with no never-treated units
+  is truncated with a warning, provided at least one treated cohort and
+  two periods remain; with `allow_no_never_treated = FALSE` it is an
+  error.
 
 - response:
 
@@ -306,11 +308,12 @@ betwfe(
   joint guarantee — the behavior of versions \<= 1.15.1). Both the
   interval bounds and the per-cohort p-values (`p_value`) follow
   `ci_type`: under `"simultaneous"` the `p_value` is the single-step
-  max-T multiplicity- adjusted p-value matching the band, under
+  multiplicity-adjusted p-value matching the band (Bonferroni under
+  `se_type = "conservative"` without `indep_counts`), under
   `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
   (`se`) and selection flags (`selected`) are the same under both
   settings, and the overall-ATT confidence interval (a single scalar) is
-  unaffected. When standard errors are unavailable (`q >= 1`, or a
+  unaffected. When standard errors are unavailable (`q = 1`, or a
   rank-deficient design) the bounds are `NA` under both settings.
   Default is `"simultaneous"`.
 
@@ -327,7 +330,7 @@ An object of class `betwfe` containing the following elements:
 
   A standard error for the ATT (see `se_type`). `NA` when standard
   errors were not computed (`calc_ses` is `FALSE`), for example when
-  `q >= 1`.
+  `q = 1`.
 
 - att_p_value:
 
@@ -355,7 +358,7 @@ An object of class `betwfe` containing the following elements:
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
   each cohort, named by cohort when they were computed. `NA` when
-  `calc_ses` is `FALSE`, for example when `q >= 1`.
+  `calc_ses` is `FALSE`, for example when `q = 1`.
 
 - cohort_probs:
 
@@ -518,9 +521,12 @@ An object of class `betwfe` containing the following elements:
 
 - d:
 
-  The final number of covariates that appear in the final data set
-  (after any covariates may have been removed because they contained
-  missing values or all contained the same value for every unit).
+  The final number of covariate columns used in estimation, counting
+  expanded factor indicators (for example, a numeric covariate plus a
+  three-level factor contributes `d = 3`), after dropping any covariate
+  column that has a missing value in the first time period for at least
+  one retained unit or takes the same first-period value for every
+  retained unit.
 
 - p:
 
@@ -530,9 +536,8 @@ An object of class `betwfe` containing the following elements:
 - y_mean:
 
   Numeric scalar; mean of the original (pre-centering) response. Stored
-  so downstream methods (`augment()`,
-  [`predict()`](https://rdrr.io/r/stats/predict.html)) can return fitted
-  values on the original-response scale.
+  so `augment()` can return fitted values on the original-response
+  scale.
 
 - response_col_name:
 
@@ -549,9 +554,8 @@ An object of class `betwfe` containing the following elements:
 
 - covs:
 
-  Character vector; the original `covs` argument (pre-factor-
-  expansion). Consumed by
-  [`augment.betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.betwfe.md).
+  Character vector; the original `covs` argument (before factor
+  expansion).
 
 - alpha:
 
@@ -682,19 +686,19 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
       response = "l_homicide",
       verbose = TRUE)
 
-  # Average treatment effect on the treated units (in percentage point
-  # units)
+  # Average treatment effect on the treated units (x 100: log points,
+  # approx. percent)
   print(100 * res$att_hat)
 
-  # 95% confidence interval for ATT (in percentage point units)
+  # 95% confidence interval for ATT (x 100: log points, approx. percent)
 
   low_att <- 100 * (res$att_hat - qnorm(1 - 0.05 / 2) * res$att_se)
   high_att <- 100 * (res$att_hat + qnorm(1 - 0.05 / 2) * res$att_se)
 
   print(c(low_att, high_att))
 
-  # Cohort average treatment effects and confidence intervals (in percentage
-  # point units)
+  # Cohort average treatment effects and confidence intervals (x 100: log
+  # points, approx. percent)
 
   catt_df_pct <- res$catt_df
   catt_df_pct[["estimate"]] <- 100 * catt_df_pct[["estimate"]]
@@ -707,12 +711,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0385463237762451
+#> 0.0496768951416016
 #> Time to get sqrt inverse matrix:
-#> 0.000151634216308594
+#> 0.000211000442504883
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.0545210838317871
+#> 0.0751721858978271
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

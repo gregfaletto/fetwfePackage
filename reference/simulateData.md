@@ -185,7 +185,6 @@ An object of class `"FETWFE_simulated"`, which is a list containing:
 
 This function extracts simulation parameters from the `FETWFE_coefs`
 object and passes them, along with additional simulation parameters, to
-the internal function
 [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md).
 It validates that all necessary components are returned and assigns the
 S3 class `"FETWFE_simulated"` to the output.

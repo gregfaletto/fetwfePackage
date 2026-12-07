@@ -318,11 +318,13 @@ where the number of treatment parameters is defined as
 $$\mathit{num\_treats} = T \times G - \frac{G(G+1)}{2}$$.</p>
 <p>The function operates in two steps:</p><ol><li><p>It first creates a sparse vector <code>theta</code> of length \(p\), with nonzero entries
 occurring with probability <code>density</code>. Nonzero entries are set to <code>eff_size</code> or
-<code>-eff_size</code> (with a 60\<!-- % chance for a positive value). --></p></li>
+<code>-eff_size</code> (with a 60% chance for a positive value).</p></li>
 <li><p>The full coefficient vector <code>beta</code> is then computed by applying an inverse fusion
 transform to <code>theta</code> using internal routines:
 <code>genBackwardsInvFusionTransformMat()</code> for the fixed-effect blocks and,
-for the treatment-effect block, <code>genInvTwoWayFusionTransformMat()</code> when
+for the base treatment-effect block and (when <code>d &gt; 0</code>) each
+covariate-by-treatment interaction block,
+<code>genInvTwoWayFusionTransformMat()</code> when
 <code>fusion_structure = "cohort"</code> or <code>genInvEventStudyFusionTransformMat()</code>
 when <code>fusion_structure = "event_study"</code>.</p></li>
 </ol><p>The multinomial-logit and proportional-odds reference DGPs are the

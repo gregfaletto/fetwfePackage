@@ -177,13 +177,14 @@ betwfeWithSimulatedData(
   joint guarantee — the behavior of versions \<= 1.15.1). Both the
   interval bounds and the per-cohort p-values (`p_value`) follow
   `ci_type`: under `"simultaneous"` the `p_value` is the single-step
-  max-T multiplicity- adjusted p-value matching the band, under
-  `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
-  (`se`) and selection flags (`selected`) are the same under both
-  settings, and the overall-ATT confidence interval (a single scalar) is
-  unaffected. When standard errors are unavailable (`q >= 1`, or a
-  rank-deficient design) the bounds are `NA` under both settings.
-  Default is `"simultaneous"`.
+  multiplicity-adjusted p-value matching the band (this wrapper passes
+  `indep_counts`, so `"conservative"` gives the same p-values as
+  `"default"`), under `"pointwise"` the per-cohort Wald p-value (#200).
+  The standard errors (`se`) and selection flags (`selected`) are the
+  same under both settings, and the overall-ATT confidence interval (a
+  single scalar) is unaffected. When standard errors are unavailable
+  (`q = 1`, or a rank-deficient design) the bounds are `NA` under both
+  settings. Default is `"simultaneous"`.
 
 ## Value
 
@@ -198,7 +199,7 @@ An object of class `betwfe` containing the following elements:
 
   A standard error for the ATT (see `se_type`). `NA` when standard
   errors were not computed (`calc_ses` is `FALSE`), for example when
-  `q >= 1`.
+  `q = 1`.
 
 - att_p_value:
 
@@ -226,7 +227,7 @@ An object of class `betwfe` containing the following elements:
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
   each cohort, named by cohort when they were computed. `NA` when
-  `calc_ses` is `FALSE`, for example when `q >= 1`.
+  `calc_ses` is `FALSE`, for example when `q = 1`.
 
 - cohort_probs:
 
@@ -389,9 +390,12 @@ An object of class `betwfe` containing the following elements:
 
 - d:
 
-  The final number of covariates that appear in the final data set
-  (after any covariates may have been removed because they contained
-  missing values or all contained the same value for every unit).
+  The final number of covariate columns used in estimation, counting
+  expanded factor indicators (for example, a numeric covariate plus a
+  three-level factor contributes `d = 3`), after dropping any covariate
+  column that has a missing value in the first time period for at least
+  one retained unit or takes the same first-period value for every
+  retained unit.
 
 - p:
 
@@ -426,9 +430,8 @@ An object of class `betwfe` containing the following elements:
 - y_mean:
 
   Numeric scalar; mean of the original (pre-centering) response. Stored
-  so downstream methods (`augment()`,
-  [`predict()`](https://rdrr.io/r/stats/predict.html)) can return fitted
-  values on the original-response scale.
+  so `augment()` can return fitted values on the original-response
+  scale.
 
 - response_col_name:
 
@@ -442,7 +445,7 @@ An object of class `betwfe` containing the following elements:
 
 - covs:
 
-  Character vector; the original `covs` argument (pre-factor-
+  Character vector; the original `covs` argument (before factor
   expansion).
 
 - internal:

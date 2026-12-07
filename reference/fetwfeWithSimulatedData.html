@@ -206,14 +206,15 @@ family's band covers all of its effects jointly with probability
 (each covers its own effect with probability <code>1 - alpha</code>, no joint
 guarantee — the behavior of versions &lt;= 1.15.1). Both the interval
 bounds and the per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code>: under
-<code>"simultaneous"</code> the <code>p_value</code> is the single-step max-T multiplicity-
-adjusted p-value matching the band, under <code>"pointwise"</code> the per-cohort
-Wald p-value (#200). The standard errors (<code>se</code>) and selection flags
-(<code>selected</code>) are the same under both settings, and the overall-ATT
-confidence interval (a single scalar) is
-unaffected. When standard errors are unavailable (<code>calc_ses</code> is <code>FALSE</code>;
-for example <code>q &gt;= 1</code>, <code>gls = FALSE</code>, or a rank-deficient design) the
-bounds are <code>NA</code> under both settings. Default is <code>"simultaneous"</code>.</p></dd>
+<code>"simultaneous"</code> the <code>p_value</code> is the single-step multiplicity-adjusted
+p-value matching the band (this wrapper passes <code>indep_counts</code>, so
+<code>"conservative"</code> gives the same p-values as <code>"default"</code>), under
+<code>"pointwise"</code> the per-cohort Wald p-value (#200). The standard errors
+(<code>se</code>) and selection flags (<code>selected</code>) are the same under both settings,
+and the overall-ATT confidence interval (a single scalar) is unaffected.
+When standard errors are unavailable (<code>calc_ses</code> is <code>FALSE</code>; for example
+<code>q = 1</code>, <code>gls = FALSE</code>, or a rank-deficient design) the bounds are <code>NA</code>
+under both settings. Default is <code>"simultaneous"</code>.</p></dd>
 
 
 <dt id="arg-fusion-structure">fusion_structure<a class="anchor" aria-label="anchor" href="#arg-fusion-structure"></a></dt>
@@ -222,7 +223,9 @@ bounds are <code>NA</code> under both settings. Default is <code>"simultaneous"<
 fusion penalty. <code>"event_study"</code> instead fuses treatment effects at the same
 time since treatment (event time <code>e = t - g</code>) across cohorts. The
 event-study penalty carries the same theoretical guarantees as the default
-(Faletto 2025); only the treatment-effect fusion structure changes.</p></dd>
+(Faletto 2025); the same fusion structure applies to the base
+treatment-effect block and, when <code>d &gt; 0</code>, to each covariate-by-treatment
+interaction block (the fixed-effect blocks are unchanged).</p></dd>
 
 
 <dt id="arg-fusion-matrix">fusion_matrix<a class="anchor" aria-label="anchor" href="#arg-fusion-matrix"></a></dt>
@@ -230,7 +233,8 @@ event-study penalty carries the same theoretical guarantees as the default
 advanced-use override: a user-supplied <code>num_treats x num_treats</code> forward
 differences matrix <code>D_N</code> for the treatment-effect block, encoding an
 arbitrary fusion structure beyond the two built-ins. When non-<code>NULL</code> it
-overrides <code>fusion_structure</code> for the treatment-effect block only (the
+overrides <code>fusion_structure</code> for the base treatment-effect block and, when
+<code>d &gt; 0</code>, for all <code>d</code> covariate-by-treatment interaction blocks (the
 fixed-effect blocks are unchanged); the estimator uses <code>solve(fusion_matrix)</code>
 internally. The rows/columns are interpreted in the cohort-major <code>(g, t)</code>
 order used internally for the treatment effects: row/column <code>i</code>
@@ -280,7 +284,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The estimated overall average treatment effect for a randomly selected treated unit.</p></dd>
 
 <dt>att_se</dt>
-<dd><p>A standard error for the ATT (see <code>se_type</code>). <code>NA</code> when standard errors were not computed (<code>calc_ses</code> is <code>FALSE</code>), for example when <code>q &gt;= 1</code> or <code>gls = FALSE</code>.</p></dd>
+<dd><p>A standard error for the ATT (see <code>se_type</code>). <code>NA</code> when standard errors were not computed (<code>calc_ses</code> is <code>FALSE</code>), for example when <code>q = 1</code> or <code>gls = FALSE</code>.</p></dd>
 
 <dt>att_p_value</dt>
 <dd><p>A two-sided p-value for the overall ATT against the null <code>H_0: tau = 0</code>, computed as <code>2 * pnorm(-|att_hat / att_se|)</code>. <code>NA</code> if <code>att_se</code> is zero or <code>NA</code> (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.</p></dd>
@@ -292,7 +296,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>A named vector containing the estimated average treatment effects for each cohort.</p></dd>
 
 <dt>catt_ses</dt>
-<dd><p>A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q &gt;= 1</code> or <code>gls = FALSE</code>.</p></dd>
+<dd><p>A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort when they were computed. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q = 1</code> or <code>gls = FALSE</code>.</p></dd>
 
 <dt>cohort_probs</dt>
 <dd><p>A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating <code>att_hat</code>. If <code>indep_counts</code> was provided, <code>cohort_probs</code> was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in <code>pdata</code>.</p></dd>
@@ -346,7 +350,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>Character scalar; the <code>fusion_structure</code> argument the user passed (<code>"cohort"</code> or <code>"event_study"</code>), recording which fusion-penalty differences matrix was used for the treatment effects.</p></dd>
 
 <dt>fusion_matrix</dt>
-<dd><p>The user-supplied custom forward differences matrix <code>D_N</code> (a <code>num_treats x num_treats</code> numeric matrix), or <code>NULL</code> if none was supplied. When non-<code>NULL</code> it overrode <code>fusion_structure</code> for the treatment-effect block; the estimator used <code>solve(fusion_matrix)</code> internally. See the <code>fusion_matrix</code> argument.</p></dd>
+<dd><p>The user-supplied custom forward differences matrix <code>D_N</code> (a <code>num_treats x num_treats</code> numeric matrix), or <code>NULL</code> if none was supplied. When non-<code>NULL</code> it overrode <code>fusion_structure</code> for the base treatment-effect block and, when <code>d &gt; 0</code>, for all <code>d</code> covariate-by-treatment interaction blocks (the fixed-effect blocks are unchanged); the estimator used <code>solve(fusion_matrix)</code> internally. See the <code>fusion_matrix</code> argument.</p></dd>
 
 <dt>N</dt>
 <dd><p>The final number of units that were in the data set used for estimation (after any units may have been removed because they were treated in the first time period).</p></dd>
@@ -361,7 +365,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>Deprecated alias for <code>G</code>, retained for backward compatibility; populated with the same value. Use <code>G</code>. Will be removed in a future release.</p></dd>
 
 <dt>d</dt>
-<dd><p>The final number of covariates that appear in the final data set (after any covariates may have been removed because they contained missing values or all contained the same value for every unit).</p></dd>
+<dd><p>The final number of covariate columns used in estimation, counting expanded factor indicators (for example, a numeric covariate plus a three-level factor contributes <code>d = 3</code>), after dropping any covariate column that has a missing value in the first time period for at least one retained unit or takes the same first-period value for every retained unit.</p></dd>
 
 <dt>p</dt>
 <dd><p>The final number of columns in the full set of covariates used to estimate the model.</p></dd>
@@ -394,8 +398,8 @@ argument was provided, so the cohort probabilities came from it, and
 
 <dt>y_mean</dt>
 <dd><p>Numeric scalar; the mean of the original (pre-centering)
-response. Stored so downstream methods (<code>augment()</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>)
-can return fitted values on the original-response scale.</p></dd>
+response. Stored so <code>augment()</code> can return fitted values on the
+original-response scale.</p></dd>
 
 <dt>response_col_name</dt>
 <dd><p>Character scalar; the name of the response
@@ -412,7 +416,7 @@ the design matrix's internal <code>(unit, time)</code> order).</p></dd>
 <dt>covs</dt>
 <dd><p>Character vector; the original <code>covs</code> argument the user
 passed (before any factor expansion the estimator performed
-internally). Consumed by <code>augment.&lt;class&gt;()</code>.</p></dd>
+internally).</p></dd>
 
 <dt>internal</dt>
 <dd><p>A list containing internal outputs that are typically not needed for interpretation:</p><dl><dt>X_ints</dt>

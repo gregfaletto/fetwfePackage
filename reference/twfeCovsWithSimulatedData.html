@@ -119,13 +119,15 @@ matching the default presentation of <code>did::aggte(cband = TRUE)</code>.
 <code>"pointwise"</code> reports per-effect Wald intervals (each covers its own
 effect with probability <code>1 - alpha</code>, no joint guarantee — the behavior
 of versions &lt;= 1.15.1). Both the interval bounds and the
-per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code> (single-step max-T
-multiplicity-adjusted under <code>"simultaneous"</code>, per-cohort Wald under
-<code>"pointwise"</code>; #200); the standard errors (<code>se</code>) are the same under both
-settings. <code>twfeCovs</code> estimates a single pooled effect per cohort, so only
-the cohort family is affected (it has no event-study surface). When
-standard errors are unavailable (e.g., a rank-deficient design) the bounds
-are <code>NA</code> under both settings. Default is <code>"simultaneous"</code>.</p></dd>
+per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code> (single-step
+multiplicity-adjusted under <code>"simultaneous"</code> — this wrapper passes
+<code>indep_counts</code>, so <code>"conservative"</code> gives the same p-values as <code>"default"</code>
+— and per-cohort Wald under <code>"pointwise"</code>; #200); the standard errors
+(<code>se</code>) are the same under both settings. <code>twfeCovs</code> estimates a single
+pooled effect per cohort, so only the cohort family is affected (it has no
+event-study surface). When standard errors are unavailable (e.g., a
+rank-deficient design) the bounds are <code>NA</code> under both settings. Default is
+<code>"simultaneous"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -178,9 +180,9 @@ rename table.</p></dd>
 the treatment effects for each cohort.</p></dd>
 
 <dt>treat_int_inds</dt>
-<dd><p>The indices of <code>beta_hat</code> corresponding to the
-interactions between the treatment effects for each cohort and
-the covariates.</p></dd>
+<dd><p>Always <code>NULL</code> for <code><a href="twfeCovs.html">twfeCovs()</a></code>, which fits one pooled
+effect per cohort with no covariate-by-treatment interactions (retained as a
+slot for parity with the sibling estimator classes).</p></dd>
  <dt>sig_eps_sq</dt>
 <dd><p>The provided <code>sig_eps_sq</code> if both
 variances were provided, and otherwise the REML estimate.</p></dd>
@@ -220,10 +222,11 @@ for <code>G</code>, retained for backward compatibility; populated with the same
 value. Use <code>G</code>. Will be removed in a future release.</p></dd>
  <dt>d</dt>
 <dd><p>The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).</p></dd>
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes <code>d = 3</code>), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.</p></dd>
  <dt>p</dt>
 <dd><p>The final number of columns in the full
 set of covariates used to estimate the model.</p></dd>
@@ -255,20 +258,22 @@ argument was provided, so the cohort probabilities came from it, and
 <dd><p>Logical scalar; <code>TRUE</code> when the fit-time cohort-family simultaneous band was computed and written into <code>catt_df</code>, and <code>FALSE</code> otherwise — including when <code>ci_type = "pointwise"</code>, when standard errors were unavailable, and when the band construction degraded. It records only whether the band was applied: it does not imply the band is wider than the pointwise interval (they coincide when fewer than two effects have positive variance) and does not imply the band is informative (a degenerate fit can carry an all-zero band with <code>TRUE</code>).</p></dd>
 
 <dt>y_mean</dt>
-<dd><p>Numeric scalar; mean of the original (pre-centering) response.
-Stored so downstream methods (<code>augment()</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>) can return fitted
-values on the original-response scale.</p></dd>
+<dd><p>Numeric scalar; mean of the original (pre-centering) response,
+retained for slot parity with the sibling estimator classes (<code>augment()</code> is
+intentionally not defined for <code>twfeCovs</code> objects).</p></dd>
 
 <dt>response_col_name</dt>
-<dd><p>Character scalar; the response column name in
-the original <code>pdata</code>.</p></dd>
+<dd><p>Character scalar; the response column name in the
+original <code>pdata</code>, retained for slot parity with the sibling estimator classes
+(<code>augment()</code> is intentionally not defined for <code>twfeCovs</code> objects and raises
+an error).</p></dd>
 
 <dt>time_var, unit_var, treatment</dt>
 <dd><p>Character scalars; the corresponding
 arguments the user passed.</p></dd>
 
 <dt>covs</dt>
-<dd><p>Character vector; the original <code>covs</code> argument (pre-factor-
+<dd><p>Character vector; the original <code>covs</code> argument (before factor
 expansion).</p></dd>
 
 <dt>internal</dt>
@@ -308,10 +313,9 @@ calculated. Same as top-level <code>calc_ses</code>.</p></dd>
 
 <dt>first_year</dt>
 <dd><p>Integer or numeric scalar; the first (earliest)
-<code>time_var</code> value in the panel after <code>idCohorts()</code> processing.
-Consumed by <code><a href="eventStudy.html">eventStudy()</a></code> to map <code>cohort_probs</code>' cohort labels
-(treatment-start years) to 1-based panel-time-index offsets when
-the labels are integer-coercible. New in v1.13.3 (issue #174).</p></dd>
+<code>time_var</code> value in the panel after <code>idCohorts()</code> processing. Read by
+<code><a href="simultaneousCIs.html">simultaneousCIs()</a></code> to map cohort labels to panel-time offsets
+(<code><a href="eventStudy.html">eventStudy()</a></code> does not accept <code>twfeCovs</code> objects).</p></dd>
 
 
 </dl></dd>

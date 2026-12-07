@@ -77,9 +77,11 @@ fetwfe(
   that time and 1 otherwise. Treatment should be an absorbing state;
   that is, if unit `i` is treated at time `t`, then it must also be
   treated at all times `t` + 1, ..., `T`. Any units treated in the first
-  time period will be removed automatically. Please make sure yourself
-  that at least some units remain untreated at the final time period
-  ("never-treated units").
+  time period will be removed automatically. Under the default
+  `allow_no_never_treated = TRUE`, a panel with no never-treated units
+  is truncated with a warning, provided at least one treated cohort and
+  two periods remain; with `allow_no_never_treated = FALSE` it is an
+  error.
 
 - response:
 
@@ -324,12 +326,13 @@ fetwfe(
   joint guarantee — the behavior of versions \<= 1.15.1). Both the
   interval bounds and the per-cohort p-values (`p_value`) follow
   `ci_type`: under `"simultaneous"` the `p_value` is the single-step
-  max-T multiplicity- adjusted p-value matching the band, under
+  multiplicity-adjusted p-value matching the band (Bonferroni under
+  `se_type = "conservative"` without `indep_counts`), under
   `"pointwise"` the per-cohort Wald p-value (#200). The standard errors
   (`se`) and selection flags (`selected`) are the same under both
   settings, and the overall-ATT confidence interval (a single scalar) is
   unaffected. When standard errors are unavailable (`calc_ses` is
-  `FALSE`; for example `q >= 1`, `gls = FALSE`, or a rank-deficient
+  `FALSE`; for example `q = 1`, `gls = FALSE`, or a rank-deficient
   design) the bounds are `NA` under both settings. Default is
   `"simultaneous"`.
 
@@ -340,8 +343,10 @@ fetwfe(
   penalty. `"event_study"` instead fuses treatment effects at the same
   time since treatment (event time `e = t - g`) across cohorts. The
   event-study penalty carries the same theoretical guarantees as the
-  default (Faletto 2025); only the treatment-effect fusion structure
-  changes.
+  default (Faletto 2025); the same fusion structure applies to the base
+  treatment-effect block and, when `d > 0`, to each
+  covariate-by-treatment interaction block (the fixed-effect blocks are
+  unchanged).
 
 - fusion_matrix:
 
@@ -349,8 +354,9 @@ fetwfe(
   override: a user-supplied `num_treats x num_treats` forward
   differences matrix `D_N` for the treatment-effect block, encoding an
   arbitrary fusion structure beyond the two built-ins. When non-`NULL`
-  it overrides `fusion_structure` for the treatment-effect block only
-  (the fixed-effect blocks are unchanged); the estimator uses
+  it overrides `fusion_structure` for the base treatment-effect block
+  and, when `d > 0`, for all `d` covariate-by-treatment interaction
+  blocks (the fixed-effect blocks are unchanged); the estimator uses
   `solve(fusion_matrix)` internally. The rows/columns are interpreted in
   the cohort-major `(g, t)` order used internally for the treatment
   effects: row/column `i` corresponds to base treatment effect `i`, with
@@ -419,8 +425,8 @@ An object of class `fetwfe` containing the following elements:
   Theorem 6.4(c). When `indep_counts` is provided, `"conservative"`
   gives the same `att_se` as `"default"`, and `"cluster"` still uses the
   cluster-robust sandwich for `att_var_1`. `NA` when standard errors
-  were not computed (`calc_ses` is `FALSE`), for example when `q >= 1`
-  or `gls = FALSE`.
+  were not computed (`calc_ses` is `FALSE`), for example when `q = 1` or
+  `gls = FALSE`.
 
 - att_p_value:
 
@@ -448,7 +454,7 @@ An object of class `fetwfe` containing the following elements:
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
   each cohort, named by cohort when they were computed. `NA` when
-  `calc_ses` is `FALSE`, for example when `q >= 1` or `gls = FALSE`.
+  `calc_ses` is `FALSE`, for example when `q = 1` or `gls = FALSE`.
 
 - cohort_probs:
 
@@ -565,9 +571,11 @@ An object of class `fetwfe` containing the following elements:
 
   The user-supplied custom forward differences matrix `D_N` (a
   `num_treats x num_treats` numeric matrix), or `NULL` if none was
-  supplied. When non-`NULL` it overrode `fusion_structure` for the
-  treatment-effect block; the estimator used `solve(fusion_matrix)`
-  internally. See the `fusion_matrix` argument.
+  supplied. When non-`NULL` it overrode `fusion_structure` for the base
+  treatment-effect block and, when `d > 0`, for all `d`
+  covariate-by-treatment interaction blocks (the fixed-effect blocks are
+  unchanged); the estimator used `solve(fusion_matrix)` internally. See
+  the `fusion_matrix` argument.
 
 - N:
 
@@ -591,9 +599,12 @@ An object of class `fetwfe` containing the following elements:
 
 - d:
 
-  The final number of covariates that appear in the final data set
-  (after any covariates may have been removed because they contained
-  missing values or all contained the same value for every unit).
+  The final number of covariate columns used in estimation, counting
+  expanded factor indicators (for example, a numeric covariate plus a
+  three-level factor contributes `d = 3`), after dropping any covariate
+  column that has a missing value in the first time period for at least
+  one retained unit or takes the same first-period value for every
+  retained unit.
 
 - p:
 
@@ -654,9 +665,8 @@ An object of class `fetwfe` containing the following elements:
 - y_mean:
 
   Numeric scalar; the mean of the original (pre-centering) response.
-  Stored so downstream methods (`augment()`,
-  [`predict()`](https://rdrr.io/r/stats/predict.html)) can return fitted
-  values on the original-response scale.
+  Stored so `augment()` can return fitted values on the
+  original-response scale.
 
 - response_col_name:
 
@@ -675,8 +685,7 @@ An object of class `fetwfe` containing the following elements:
 - covs:
 
   Character vector; the original `covs` argument the user passed (before
-  any factor expansion the estimator performed internally). Consumed by
-  `augment.<class>()`.
+  any factor expansion the estimator performed internally).
 
 - internal:
 

@@ -99,8 +99,10 @@ values, and in particular, should equal 0 if the unit was untreated at that
 time and 1 otherwise. Treatment should be an absorbing state; that is, if
 unit <code>i</code> is treated at time <code>t</code>, then it must also be treated at all times
 <code>t</code> + 1, ..., <code>T</code>. Any units treated in the first time period will be removed
-automatically. Please make sure yourself that at least some units remain
-untreated at the final time period ("never-treated units").</p></dd>
+automatically. Under the default <code>allow_no_never_treated = TRUE</code>, a panel
+with no never-treated units is truncated with a warning, provided at least
+one treated cohort and two periods remain; with
+<code>allow_no_never_treated = FALSE</code> it is an error.</p></dd>
 
 
 <dt id="arg-response">response<a class="anchor" aria-label="anchor" href="#arg-response"></a></dt>
@@ -240,9 +242,10 @@ family's band covers all of its effects jointly with probability
 <code>did::aggte(cband = TRUE)</code>. <code>"pointwise"</code> reports per-effect Wald intervals
 (each covers its own effect with probability <code>1 - alpha</code>, no joint
 guarantee — the behavior of versions &lt;= 1.15.1). Both the interval
-bounds and the per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code> (max-T
-multiplicity-adjusted under <code>"simultaneous"</code>, per-cohort Wald under
-<code>"pointwise"</code>; #200); the standard errors (<code>se</code>) and the overall-ATT
+bounds and the per-cohort p-values (<code>p_value</code>) follow <code>ci_type</code>
+(single-step multiplicity-adjusted under <code>"simultaneous"</code> — Bonferroni
+under <code>se_type = "conservative"</code> without <code>indep_counts</code> — and per-cohort
+Wald under <code>"pointwise"</code>; #200); the standard errors (<code>se</code>) and the overall-ATT
 confidence interval (a single scalar) are the same under both settings.
 When standard errors are unavailable
 (e.g., a rank-deficient design) the bounds are <code>NA</code> under both settings.
@@ -341,10 +344,11 @@ for <code>G</code>, retained for backward compatibility; populated with the same
 value. Use <code>G</code>. Will be removed in a future release.</p></dd>
  <dt>d</dt>
 <dd><p>The final
-number
-of covariates that appear in the final data set (after any covariates may
-have been removed because they contained missing values or all contained the
-same value for every unit).</p></dd>
+number of covariate columns used in estimation, counting expanded factor
+indicators (for example, a numeric covariate plus a three-level factor
+contributes <code>d = 3</code>), after dropping any covariate column that has a missing
+value in the first time period for at least one retained unit or takes the
+same first-period value for every retained unit.</p></dd>
  <dt>p</dt>
 <dd><p>The final number of columns in the full
 set of covariates used to estimate the model.</p></dd>
@@ -377,8 +381,8 @@ argument was provided, so the cohort probabilities came from it, and
 
 <dt>y_mean</dt>
 <dd><p>Numeric scalar; the mean of the original (pre-centering)
-response. Stored so downstream methods (<code>augment()</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>)
-can return fitted values on the original-response scale.</p></dd>
+response. Stored so <code>augment()</code> can return fitted values on the
+original-response scale.</p></dd>
 
 <dt>response_col_name</dt>
 <dd><p>Character scalar; the name of the response
@@ -393,7 +397,7 @@ panel to the fitted design.</p></dd>
 <dt>covs</dt>
 <dd><p>Character vector; the original <code>covs</code> argument the user
 passed (before any factor expansion the estimator performed
-internally). Consumed by <code>augment.&lt;class&gt;()</code>.</p></dd>
+internally).</p></dd>
 
 <dt>internal</dt>
 <dd><p>A list containing internal outputs that are typically

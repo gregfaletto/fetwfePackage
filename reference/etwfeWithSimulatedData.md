@@ -92,12 +92,13 @@ etwfeWithSimulatedData(
   intervals (each covers its own effect with probability `1 - alpha`, no
   joint guarantee — the behavior of versions \<= 1.15.1). Both the
   interval bounds and the per-cohort p-values (`p_value`) follow
-  `ci_type` (max-T multiplicity-adjusted under `"simultaneous"`,
-  per-cohort Wald under `"pointwise"`; \#200); the standard errors
-  (`se`) and the overall-ATT confidence interval (a single scalar) are
-  the same under both settings. When standard errors are unavailable
-  (e.g., a rank-deficient design) the bounds are `NA` under both
-  settings. Default is `"simultaneous"`.
+  `ci_type` (single-step multiplicity-adjusted under `"simultaneous"` —
+  this wrapper passes `indep_counts`, so `"conservative"` gives the same
+  p-values as `"default"` — and per-cohort Wald under `"pointwise"`;
+  \#200); the standard errors (`se`) and the overall-ATT confidence
+  interval (a single scalar) are the same under both settings. When
+  standard errors are unavailable (e.g., a rank-deficient design) the
+  bounds are `NA` under both settings. Default is `"simultaneous"`.
 
 ## Value
 
@@ -217,9 +218,12 @@ An object of class `fetwfe_etwfe` containing the following elements:
 
 - d:
 
-  The final number of covariates that appear in the final data set
-  (after any covariates may have been removed because they contained
-  missing values or all contained the same value for every unit).
+  The final number of covariate columns used in estimation, counting
+  expanded factor indicators (for example, a numeric covariate plus a
+  three-level factor contributes `d = 3`), after dropping any covariate
+  column that has a missing value in the first time period for at least
+  one retained unit or takes the same first-period value for every
+  retained unit.
 
 - p:
 
@@ -274,9 +278,8 @@ An object of class `fetwfe_etwfe` containing the following elements:
 - y_mean:
 
   Numeric scalar; the mean of the original (pre-centering) response.
-  Stored so downstream methods (`augment()`,
-  [`predict()`](https://rdrr.io/r/stats/predict.html)) can return fitted
-  values on the original-response scale.
+  Stored so `augment()` can return fitted values on the
+  original-response scale.
 
 - response_col_name:
 
