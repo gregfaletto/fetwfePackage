@@ -33,8 +33,9 @@ the value passed at fit time). \code{NA} when \code{se} is \code{NA}; otherwise
 \item{p_value}{Numeric; follows the fit's \code{ci_type}. Under
 \code{"pointwise"}, the two-sided Wald p-value
 (\verb{2 * pnorm(-|estimate / se|)}); under \code{"simultaneous"} (the
-default), the single-step max-T multiplicity-adjusted (family-wise)
-p-value matching the simultaneous band (#200). \code{NA} when \code{se} is \code{0}
+default), the single-step multiplicity-adjusted (family-wise)
+p-value matching the simultaneous band (Bonferroni under
+\code{se_type = "conservative"}; #200). \code{NA} when \code{se} is \code{0}
 or \code{NA}.}
 \item{selected}{(\code{fetwfe()} / \code{betwfe()} only.) Logical; \code{TRUE} when
 the bridge penalty left the cohort's ATT nonzero. Absent for

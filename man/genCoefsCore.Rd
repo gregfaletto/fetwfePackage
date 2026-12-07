@@ -39,10 +39,11 @@ positive value).}
 
 \item{fusion_structure}{Character. One of \code{"cohort"} (default) or
 \code{"event_study"}. Selects the inverse fusion transform applied to the
-treatment-effect block, controlling the basis in which the true treatment
-effects are sparse. \code{"cohort"} is byte-identical to previous behavior;
-\code{"event_study"} fuses effects at the same time since treatment across
-cohorts. See \code{genCoefs()} for details.}
+base treatment-effect block and (when \code{d > 0}) each
+covariate-by-treatment interaction block, controlling the basis in which the
+true treatment effects are sparse. \code{"cohort"} is byte-identical to
+previous behavior; \code{"event_study"} fuses effects at the same time since
+treatment across cohorts. See \code{genCoefs()} for details.}
 
 \item{n_signal_cohorts, treat_base_levels}{(Optional) Targeted-sparsity mode
 (#332). Both \code{NULL} (the default) is the unchanged, byte-identical
@@ -89,11 +90,13 @@ The function operates in two steps:
 \item It first creates a sparse vector \code{theta} of length \eqn{p}, with nonzero entries
 occurring
 with probability \code{density}. Nonzero entries are set to \code{eff_size} or \code{-eff_size}
-(with a 60\\% chance for a positive value).
+(with a 60\% chance for a positive value).
 \item The full coefficient vector \code{beta} is then computed by applying an inverse fusion
 transform to \code{theta} using internal routines:
 \code{genBackwardsInvFusionTransformMat()} for the fixed-effect blocks and,
-for the treatment-effect block, \code{genInvTwoWayFusionTransformMat()} when
+for the base treatment-effect block and (when \code{d > 0}) each
+covariate-by-treatment interaction block,
+\code{genInvTwoWayFusionTransformMat()} when
 \code{fusion_structure = "cohort"} or \code{genInvEventStudyFusionTransformMat()}
 when \code{fusion_structure = "event_study"}.
 }

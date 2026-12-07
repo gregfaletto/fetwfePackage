@@ -1889,8 +1889,8 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #' @param unit_var Character string; name of the unit identifier column.
 #' @param treat_var Character string; name of the treatment indicator column.
 #' @param allow_no_never_treated Logical; if `FALSE`, stops with an error
-#'   when there are no never-treated units. If `TRUE` (default), auto-
-#'   truncates.
+#'   when there are no never-treated units. If `TRUE` (default),
+#'   auto-truncates.
 #' @details The helper trusts the package's documented absorbing-state
 #'   assumption for the treatment column. If a unit's treatment is
 #'   non-absorbing (e.g., 0 -> 1 -> 0 -> 1), and the rows that violate
@@ -2368,8 +2368,8 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #'   correspondence: `Var(hat_T_N) approx V_1 / N`, so the per-unit
 #'   paper-scale `V_1 = N * att_var_1` (likewise `V_2 = N * att_var_2`).
 #'   Note: when `se_type = "cluster"`, `V_1` is the Liang-Zeger
-#'   cluster-sandwich quadratic form rather than the Kock-2013 model-
-#'   based formula; the `V_1 + V_2` combination structure is the same.
+#'   cluster-sandwich quadratic form rather than the Kock-2013
+#'   model-based formula; the `V_1 + V_2` combination structure is the same.
 #'   See the cluster-robust standard errors section of
 #'   `vignettes/inference_vignette.Rmd` for the cluster-path V_1 definition.
 #' * `tilde_v_N`, `hat_v_N`: paper-notation unit-scaled (`tilde_v_N`) and

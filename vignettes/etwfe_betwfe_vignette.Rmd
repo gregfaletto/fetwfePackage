@@ -61,6 +61,7 @@ sim_data <- simulateData(
 # True treatment effects (we'll compare estimator output to these):
 true_tes <- getTes(sim_coefs)
 cat("True overall ATT:", true_tes$att_true, "\n")
+
 print(true_tes$actual_cohort_tes)
 ```
 

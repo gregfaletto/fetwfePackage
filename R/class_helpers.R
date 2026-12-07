@@ -907,8 +907,8 @@
 #' sentence it renders.
 #'
 #' **Degenerate fits DO render the notice, unlike the warning.** The `warning()`
-#' carves out the `p >= NT` all-zero-support path, because that path early-
-#' returns before the warning site and carries its own #304 condition. The
+#' carves out the `p >= NT` all-zero-support path, because that path
+#' early-returns before the warning site and carries its own #304 condition. The
 #' notice does not carve it out, and cannot: degeneracy is not visible in these
 #' six scalars, and it should not be -- at fit time #304 is a `message()` that
 #' `.fit_band_for_family()` suppresses, so a user who fits and prints a

@@ -366,8 +366,8 @@ getPsiGUnfused <- function(
 #'   oracle-property argument.
 #' @param X_S Numeric matrix, NT-by-p_S; the design matrix restricted to the
 #'   selected support, in the coordinate system the regression was solved in
-#'   (GLS-transformed for ETWFE/twfeCovs/BETWFE in beta-space; fusion-then-
-#'   GLS-transformed for FETWFE in theta-space). Will be centered internally.
+#'   (GLS-transformed for ETWFE/twfeCovs/BETWFE in beta-space;
+#'   fusion-then-GLS-transformed for FETWFE in theta-space). Will be centered internally.
 #' @param residuals Numeric vector of length NT; residuals from OLS on the
 #'   selected support.
 #' @param N Integer; number of units.

@@ -471,8 +471,8 @@
 #' Under non-marginal `assignment_type`, the `indep_counts` slot of the
 #' simulated data must come from the SAME DGP as the main sample (BL2
 #' fix per round-1 review). Drawing it from the uniform multinomial,
-#' as the marginal path does, would silently break the asymptotic-
-#' exactness guarantee for `indep_counts`-using downstream tests.
+#' as the marginal path does, would silently break the
+#' asymptotic-exactness guarantee for `indep_counts`-using downstream tests.
 #'
 #' Re-uses the same joint-(X, W) draw + rank-condition retry loop as
 #' `.generateBaseEffectsCovariate()` but only returns the count vector

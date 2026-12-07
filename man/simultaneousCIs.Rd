@@ -26,7 +26,10 @@ or \code{"twfeCovs"}.}
 
 \item{family}{Character; one of \code{"event_study"}, \code{"cohort"},
 \code{"all_post_treatment"}, or \code{"custom"}. See Details for each family's
-resolution.}
+resolution. For \code{"twfeCovs"} objects (which fit one pooled effect per
+cohort with no per-\verb{(g, t)} or event-time structure), only
+\code{family = "cohort"} and \code{family = "custom"} are supported (\code{"event_study"}
+and \code{"all_post_treatment"} raise an error).}
 
 \item{alpha}{Numeric in \verb{(0, 1)}; significance level. Default \code{NULL}, which
 inherits the fit's own \code{alpha} (the level its \code{catt_df} / displayed
@@ -53,7 +56,8 @@ distribution. The two are asymptotically equivalent; the bootstrap scales
 better to large effect families and is heteroskedasticity/cluster-robust by
 construction (it always reports cluster-robust per-unit standard errors,
 regardless of the fit's \code{se_type}). \code{method = "bootstrap"} supports all four
-families. For \code{family = "event_study"} the bootstrap additionally perturbs
+families (for \code{"twfeCovs"} fits, only \code{"cohort"} and \code{"custom"} are
+defined). For \code{family = "event_study"} the bootstrap additionally perturbs
 the per-unit cohort-probability (propensity) influence function with its own
 independent multiplier stream -- a two-channel bootstrap matching the
 analytic variance \code{Sigma = Sigma_1 + Sigma_2} (the event-study family is the
@@ -133,7 +137,7 @@ An object of S3 class \code{"simultaneous_cis"}: a list with
 \code{simultaneous_ci_low}, \code{simultaneous_ci_high}, \code{pointwise_ci_low},
 \code{pointwise_ci_high} (one row per effect in the family).}
 \item{adjusted_p_values}{Numeric vector of length \code{K}: the single-step
-max-T multiplicity-adjusted (family-wise) p-value for each effect, the
+multiplicity-adjusted (family-wise) p-value for each effect, the
 dual of the simultaneous band up to numerical integration error (a
 coefficient lies outside the \code{(1 - alpha)} band when its adjusted
 p-value is \verb{< alpha}, though boundary statistics can occasionally fall
@@ -164,8 +168,8 @@ cross-validation diagnostics (the grid, the per-grid feasibility flags and CV
 losses, and whether the theory-scale fallback fired).
 }
 \description{
-Computes simultaneous (family-wise) confidence intervals for a user-
-specified family of treatment effects from a fitted FETWFE / ETWFE /
+Computes simultaneous (family-wise) confidence intervals for a
+user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value \verb{c_\{1 - alpha\}}
 is the \code{(1 - alpha)} quantile of \verb{max_k |Z_k|} where \code{Z} follows a
 multivariate normal with correlation matrix \code{cov2cor(Sigma)}; it is
@@ -176,8 +180,8 @@ that is estimable from the package's existing variance machinery; under the
 paper's fixed-dim framing no high-dimensional correction is needed.
 
 The pointwise critical value \code{qnorm(1 - alpha/2)} (per-effect coverage) and
-the Bonferroni-conservative critical value \verb{qnorm(1 - alpha/(2K))} (family-
-wise coverage with no correlation assumption) are returned for side-by-side
+the Bonferroni-conservative critical value \verb{qnorm(1 - alpha/(2K))}
+(family-wise coverage with no correlation assumption) are returned for side-by-side
 comparison. Under \code{method = "analytic"}, the simultaneous critical value
 always lies between them (typically smaller than Bonferroni when \code{K > 1} and
 effects are correlated, as in difference-in-differences, where effects share
@@ -193,7 +197,8 @@ post-treatment event time \code{e} from 0 to \code{T - 2} that at least one coho
 reaches (\code{K <= T - 1}); \code{"cohort"} to one effect per treated cohort
 (\code{K = G}); \code{"all_post_treatment"} to one effect per \verb{(g, t)} cell
 (\code{K = num_treats}); \code{"custom"} to the \code{K = nrow(contrasts)} user-supplied
-contrasts.
+contrasts. For \code{"twfeCovs"} fits, only \code{"cohort"} and \code{"custom"} are
+supported.
 
 \strong{Joint covariance.} The \verb{K x K} covariance \code{Sigma = Sigma_1 + Sigma_2} is
 reconstructed at call time from the fit's stored slots (design matrix,
@@ -337,8 +342,8 @@ integration (so adjusted p-values do not vary with \code{alpha}, and tied
 standardized statistics receive identical adjusted p-values). The function
 does NOT mutate the caller's \code{.Random.seed} (the save/restore via
 \code{on.exit()} leaves the caller's RNG state identical pre- and post-call),
-matching the convention adopted by \code{R/fetwfe_core.R::getBetaCV()} in PR #181
-/ v1.13.5. Users do not need to call \code{set.seed()} before \code{simultaneousCIs()}
+matching \code{fetwfe()}'s internal cross-validation helper. Users do not need to
+call \code{set.seed()} before \code{simultaneousCIs()}
 to get reproducible results, and downstream RNG-using code observes no
 perturbation.
 }
