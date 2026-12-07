@@ -159,8 +159,8 @@ test_that(".band_label() takes the applied-signal and treats NULL as pointwise",
 	# independently.
 	expect_identical(fetwfe:::.band_label(TRUE), "simultaneous")
 	expect_identical(fetwfe:::.band_label(FALSE), "pointwise")
-	# NULL is the no-signal case: an object serialized before #460, or a
-	# pre-1.16.0 one with no `ci_type` either. `"pointwise"` is the
+	# NULL is the no-signal case: an object serialized before #460, or an
+	# older serialized object with no `ci_type` slot either. `"pointwise"` is the
 	# CONSERVATIVE fallback, not an accurate one -- on an object whose band did
 	# apply it understates the stored bounds' coverage, which is the safe
 	# direction. See the helper's roxygen.

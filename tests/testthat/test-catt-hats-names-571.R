@@ -152,3 +152,34 @@ test_that("catt_hats naming and default integer rownames(catt_df) hold under cal
 		as.character(seq_len(nrow(fit_twfe$catt_df)))
 	)
 })
+
+test_that("simultaneousCIs() error text says q = 1 rather than q >= 1 (#571)", {
+	coefs <- genCoefs(
+		G = 2,
+		T = 4,
+		d = 1,
+		density = 0.8,
+		eff_size = 2,
+		seed = 42
+	)
+	sim <- simulateData(
+		coefs,
+		N = 24,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		guarantee_rank_condition = TRUE,
+		seed = 42
+	)
+
+	fit_q1 <- fetwfeWithSimulatedData(sim, q = 1)
+	err <- tryCatch(
+		{
+			simultaneousCIs(fit_q1)
+			NULL
+		},
+		error = function(e) conditionMessage(e)
+	)
+	expect_type(err, "character")
+	expect_match(err, "made with q = 1", fixed = TRUE)
+	expect_no_match(err, "q >= 1", fixed = TRUE)
+})

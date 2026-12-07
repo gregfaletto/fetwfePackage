@@ -79,7 +79,7 @@
 #'
 #' @details
 #' This function extracts simulation parameters from the \code{FETWFE_coefs} object and passes them,
-#' along with additional simulation parameters, to the internal function \code{simulateDataCore()}.
+#' along with additional simulation parameters, to \code{\link{simulateDataCore}()}.
 #' It validates that all necessary components are returned and assigns the S3 class
 #' \code{"FETWFE_simulated"} to the output.
 #'

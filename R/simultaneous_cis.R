@@ -32,8 +32,8 @@ utils::globalVariables(c(
 #' treatment effects
 #'
 #' @description
-#' Computes simultaneous (family-wise) confidence intervals for a user-
-#' specified family of treatment effects from a fitted FETWFE / ETWFE /
+#' Computes simultaneous (family-wise) confidence intervals for a
+#' user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 #' BETWFE / twfeCovs object. The simultaneous critical value `c_{1 - alpha}`
 #' is the `(1 - alpha)` quantile of `max_k |Z_k|` where `Z` follows a
 #' multivariate normal with correlation matrix `cov2cor(Sigma)`; it is
@@ -44,8 +44,8 @@ utils::globalVariables(c(
 #' paper's fixed-dim framing no high-dimensional correction is needed.
 #'
 #' The pointwise critical value `qnorm(1 - alpha/2)` (per-effect coverage) and
-#' the Bonferroni-conservative critical value `qnorm(1 - alpha/(2K))` (family-
-#' wise coverage with no correlation assumption) are returned for side-by-side
+#' the Bonferroni-conservative critical value `qnorm(1 - alpha/(2K))`
+#' (family-wise coverage with no correlation assumption) are returned for side-by-side
 #' comparison. Under `method = "analytic"`, the simultaneous critical value
 #' always lies between them (typically smaller than Bonferroni when `K > 1` and
 #' effects are correlated, as in difference-in-differences, where effects share
@@ -59,7 +59,10 @@ utils::globalVariables(c(
 #'   or `"twfeCovs"`.
 #' @param family Character; one of `"event_study"`, `"cohort"`,
 #'   `"all_post_treatment"`, or `"custom"`. See Details for each family's
-#'   resolution.
+#'   resolution. For `"twfeCovs"` objects (which fit one pooled effect per
+#'   cohort with no per-`(g, t)` or event-time structure), only
+#'   `family = "cohort"` and `family = "custom"` are supported (`"event_study"`
+#'   and `"all_post_treatment"` raise an error).
 #' @param alpha Numeric in `(0, 1)`; significance level. Default `NULL`, which
 #'   inherits the fit's own `alpha` (the level its `catt_df` / displayed
 #'   simultaneous bands were built at), so `simultaneousCIs(fit)` reproduces the
@@ -83,7 +86,8 @@ utils::globalVariables(c(
 #'   better to large effect families and is heteroskedasticity/cluster-robust by
 #'   construction (it always reports cluster-robust per-unit standard errors,
 #'   regardless of the fit's `se_type`). `method = "bootstrap"` supports all four
-#'   families. For `family = "event_study"` the bootstrap additionally perturbs
+#'   families (for `"twfeCovs"` fits, only `"cohort"` and `"custom"` are
+#'   defined). For `family = "event_study"` the bootstrap additionally perturbs
 #'   the per-unit cohort-probability (propensity) influence function with its own
 #'   independent multiplier stream -- a two-channel bootstrap matching the
 #'   analytic variance `Sigma = Sigma_1 + Sigma_2` (the event-study family is the
@@ -156,7 +160,7 @@ utils::globalVariables(c(
 #'       `simultaneous_ci_low`, `simultaneous_ci_high`, `pointwise_ci_low`,
 #'       `pointwise_ci_high` (one row per effect in the family).}
 #'     \item{adjusted_p_values}{Numeric vector of length `K`: the single-step
-#'       max-T multiplicity-adjusted (family-wise) p-value for each effect, the
+#'       multiplicity-adjusted (family-wise) p-value for each effect, the
 #'       dual of the simultaneous band up to numerical integration error (a
 #'       coefficient lies outside the `(1 - alpha)` band when its adjusted
 #'       p-value is `< alpha`, though boundary statistics can occasionally fall
@@ -191,7 +195,8 @@ utils::globalVariables(c(
 #' reaches (`K <= T - 1`); `"cohort"` to one effect per treated cohort
 #' (`K = G`); `"all_post_treatment"` to one effect per `(g, t)` cell
 #' (`K = num_treats`); `"custom"` to the `K = nrow(contrasts)` user-supplied
-#' contrasts.
+#' contrasts. For `"twfeCovs"` fits, only `"cohort"` and `"custom"` are
+#' supported.
 #'
 #' **Joint covariance.** The `K x K` covariance `Sigma = Sigma_1 + Sigma_2` is
 #' reconstructed at call time from the fit's stored slots (design matrix,
@@ -337,8 +342,8 @@ utils::globalVariables(c(
 #' standardized statistics receive identical adjusted p-values). The function
 #' does NOT mutate the caller's `.Random.seed` (the save/restore via
 #' `on.exit()` leaves the caller's RNG state identical pre- and post-call),
-#' matching the convention adopted by `R/fetwfe_core.R::getBetaCV()` in PR #181
-#' / v1.13.5. Users do not need to call `set.seed()` before `simultaneousCIs()`
+#' matching `fetwfe()`'s internal cross-validation helper. Users do not need to
+#' call `set.seed()` before `simultaneousCIs()`
 #' to get reproducible results, and downstream RNG-using code observes no
 #' perturbation.
 #' @references
@@ -754,7 +759,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		} else {
 			paste0(
 				"For a `gls = FALSE` fit, re-fit with `gls = TRUE`. For a fetwfe or ",
-				"betwfe fit made with q >= 1, re-fit with q < 1 (a fetwfe fit also ",
+				"betwfe fit made with q = 1, re-fit with q < 1 (a fetwfe fit also ",
 				"with `gls = TRUE`). For a fit that warned that the Gram matrix of ",
 				"its selected features is not invertible, no band exists until the ",
 				"selected design satisfies the rank condition."
@@ -2282,8 +2287,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 }
 
 #' @title Build the K x num_treats psi_tes contrast matrix for a family
-#' @description Row `k` of the returned matrix is the contrast on the per-
-#'   `(g, t)` treatment-effect vector (`beta_hat[treat_inds]`) that defines
+#' @description Row `k` of the returned matrix is the contrast on the
+#'   per-`(g, t)` treatment-effect vector (`beta_hat[treat_inds]`) that defines
 #'   effect `k`. The point estimate for effect `k` is
 #'   `psi_tes_mat[k, ] %*% tes`.
 #' @param family,contrasts,G,T,num_treats,cohort_offsets_int,first_inds,cohort_probs_overall
