@@ -5,8 +5,9 @@
 **Date:** 2026-12-08
 
 This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
-(published 2026-11-20, carrying 1.10.0's code plus MKL test fixes); the
-1.11.0-1.56.18 versions listed in `NEWS.md` are unreleased development.
+(published 2026-11-20, a test-only patch carrying 1.10.0's May 2026 code plus
+test tolerance fixes for CRAN's MKL check, #541); the 1.11.0-1.56.18 versions
+listed in `NEWS.md` are unreleased development.
 
 ## What's new since 1.10.1
 
@@ -35,8 +36,9 @@ This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
 - Tight Gaussian default standard errors under Assumption (Psi-IF)
   (`se_type = "default"`), with the prior Cauchy-Schwarz bound available via
   `se_type = "conservative"`.
-- Response-scale equivariance for `fetwfe()` and `betwfe()`, and unit-free ridge
-  stabilization under `add_ridge = TRUE` (#428).
+- Response-scale equivariance for `fetwfe()` (except `fetwfe(gls = FALSE)`,
+  #490) and `betwfe()`, and unit-free ridge stabilization under
+  `add_ridge = TRUE` (#428).
 - Unit-order-invariant cross-validation fold assignment (#524).
 - Non-unit-step time-code support (such as biennial, gapped, or `YYYYMM` codes)
   across `eventStudy()`, `simultaneousCIs()`, `cohortTimeATTs()`, and fit-time
@@ -53,8 +55,8 @@ This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
   output slot), and `simulateData()` gained `seed = NULL` (drawing from the
   ambient RNG by default instead of reusing `coefs_obj$seed`).
 - Minimum supported R version raised to `R (>= 4.4.0)` (#427).
-- `debiasedATT` and `debiasedATTWithSimulatedData` are withheld from the
-  exported API pending further validation (#527).
+- `debiasedATT()` and `debiasedATTWithSimulatedData()` are new internal
+  functions, not exported in this release pending further validation (#527).
 
 ## Test environments
 - Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`).
