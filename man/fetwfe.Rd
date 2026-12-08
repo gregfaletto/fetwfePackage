@@ -290,9 +290,9 @@ invertible numeric matrix of that exact dimension (otherwise \code{fetwfe()}
 stops). Under the paper's fixed-dimension scoping, \emph{any} finite invertible
 \code{D_N} of that dimension inherits the paper's inferential guarantees: the
 theory depends on \code{D_N} only through its invertibility and singular-value
-bounds (Assumption (D) of Faletto 2025), which a fixed invertible matrix
-automatically satisfies, and swapping in a different \code{D_N} from this class
-changes only constant factors. A numerically near-singular (ill-conditioned)
+bounds (Assumption (D) of Faletto 2025, in the revised manuscript), which
+a fixed invertible matrix automatically satisfies, and swapping in a
+different \code{D_N} from this class changes only constant factors. A numerically near-singular (ill-conditioned)
 \code{D_N} still yields a valid point estimator but emits a \code{warning()} that its
 inverse may be unreliable. Default is \code{NULL} (use the built-in
 \code{fusion_structure}).}
@@ -416,13 +416,13 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
   # the elasticity-scaled female suicide rate is the response.
   divorce_f <- divorce[divorce$sex == 2, ]
 
-  # Follows the data and specification of Faletto (2025, Sec. 8.2; Section 8
-  # in arXiv v4). The 9 states already treated by 1964 are auto-dropped as
-  # first-period-treated, and `murderrate` is auto-dropped (missing in 1964
-  # for one state); both are reported as (expected) warnings. The noise
-  # variances are supplied (precomputed by REML) to keep the example fast and
-  # reproducible; the default lambda_selection is "cv" (10-fold
-  # cross-validation).
+  # Follows the data and specification of Faletto (2025, Sec. 8.2; arXiv
+  # v4's Section 8 analyzes the same data). The 9 states already treated by
+  # 1964 are auto-dropped as first-period-treated, and `murderrate` is
+  # auto-dropped (missing in 1964 for one state); both are reported as
+  # (expected) warnings. The noise variances are supplied (precomputed by
+  # REML) to keep the example fast and reproducible; the default
+  # lambda_selection is "cv" (10-fold cross-validation).
   res <- fetwfe(
       pdata = divorce_f,
       time_var = "year",
