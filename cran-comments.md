@@ -57,17 +57,18 @@ This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
   exported API pending further validation (#527).
 
 ## Test environments
-- Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`: 0 errors | 0 warnings | 0 notes).
-- R-hub (`mkl`): [PENDING pre-PR external check].
-- macOS builder (`devtools::check_mac_release()`): [PENDING pre-PR external check].
-- win-builder (`devtools::check_win_devel()`): [PENDING pre-PR external check].
-- GitHub Actions matrix (`R-CMD-check.yaml` + `no-suggests.yaml`): macOS
-  release, Windows release, Ubuntu release / devel / oldrel-1 / oldrel-2, and
-  no-Suggests Ubuntu release — runs on PR targeting `main`.
+- Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`).
+- R-hub (`mkl`): Fedora Linux 44 container, R-devel (4.7.0) with Intel MKL.
+- macOS builder (`devtools::check_mac_release()`): macOS 26.6 (arm64), R 4.6.1 Patched.
+- win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-11-17 r90926 ucrt).
+- GitHub Actions (`R-CMD-check.yaml` + `no-suggests.yaml`): macOS release, Windows release, Ubuntu release / devel / oldrel-1 / oldrel-2, and no-Suggests Ubuntu release.
 
 ## R CMD check results
-Local macOS 27.2.1 (Apple Silicon), R 4.5.0: `0 errors | 0 warnings | 0 notes`.
-[PENDING pre-PR external builder runs.]
+- Local macOS (R 4.5.0): `0 errors | 0 warnings | 0 notes`.
+- R-hub `mkl` (R-devel 4.7.0 + MKL): `0 errors | 0 warnings | 0 notes`.
+- macOS builder (R 4.6.1 Patched, arm64): `0 errors | 0 warnings | 0 notes`.
+- win-builder (R-devel, x64): `0 errors | 0 warnings | 1 note`:
+  - `checking CRAN incoming feasibility ... NOTE`: `Version jumps in minor (submitted: 1.57.0, existing: 1.10.1)`. Versions `1.11.0` through `1.56.18` in `NEWS.md` were unreleased GitHub development versions bumped per PR before adopting `.9000` development versioning; `1.57.0` is the next unused minor version.
 
 ## Reverse dependencies
 `fetwfe` has no reverse dependencies on CRAN.
