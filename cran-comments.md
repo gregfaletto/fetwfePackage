@@ -61,7 +61,6 @@ This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
 - R-hub (`mkl`): Fedora Linux 44 container, R-devel (4.7.0) with Intel MKL.
 - macOS builder (`devtools::check_mac_release()`): macOS 26.6 (arm64), R 4.6.1 Patched.
 - win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-11-17 r90926 ucrt).
-- GitHub Actions (`R-CMD-check.yaml` + `no-suggests.yaml`): macOS release, Windows release, Ubuntu release / devel / oldrel-1 / oldrel-2, and no-Suggests Ubuntu release.
 
 ## R CMD check results
 - Local macOS (R 4.5.0): `0 errors | 0 warnings | 0 notes`.
