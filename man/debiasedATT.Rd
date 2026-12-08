@@ -250,15 +250,6 @@ That nuisance's cross-validation uses a fixed, data-derived seed, so it is
 deterministic across calls --- but it is not tunable via the fit's \code{cv_seed}.
 }
 
-\examples{
-\dontrun{
-  coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1)
-  dat <- simulateData(coefs, N = 200, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 1)
-  fit <- fetwfeWithSimulatedData(dat, q = 0.5)
-  fit$att_hat # fused (pointwise)
-  debiasedATT(fit) # debiased (uniformly valid)
-}
-}
 \references{
 Faletto, G (2025). Fused Extended Two-Way Fixed Effects for
 Difference-in-Differences with Staggered Adoptions.
