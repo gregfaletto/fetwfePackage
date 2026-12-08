@@ -87,7 +87,7 @@ In the simulation, each individual is assigned a random cohort (which determines
 
 Below is the complete code for simulating the data, converting it into the required pdata format, and running the `fetwfe()` function.
 
-**I borrowed some of the below code from [Asjad Naqvi](https://asjadnaqvi.github.io/)'s helpful [website for DiD estimators](https://asjadnaqvi.github.io/DiD/docs/code_r). Thanks for sharing the code publicly!**
+**I borrowed some of the below code from [Asjad Naqvi](https://asjadnaqvi.github.io/)'s helpful [website for DiD estimators](https://asjadnaqvi.github.io/DiD/docs/code_r/). Thanks for sharing the code publicly!**
 
 ```{r}
 # Set seed for reproducibility
