@@ -29,7 +29,7 @@ For family-wise **simultaneous confidence bands** (`simultaneousCIs()`) and the 
 
 # Tight Gaussian confidence intervals under $(\Psi\text{-IF})$
 
-By default, the overall ATT standard error in `att_se` uses the tight Gaussian variance from Faletto (2025, [arXiv:2312.05985](https://arxiv.org/abs/2312.05985)). That result is Theorem 6.4(c$'$), and it holds under the influence-function condition **Assumption $(\Psi\text{-IF})$**, stated in Appendix C in Theorem C.1. In the paper's $\sqrt{NT}$-scaled notation, the combined ATT variance splits into two pieces,
+By default, the overall ATT standard error in `att_se` uses the tight Gaussian variance from Faletto (2025, [arXiv:2312.05985](https://arxiv.org/abs/2312.05985)). That result is Theorem 6.4(c$'$), and it holds under the influence-function condition **Assumption $(\Psi\text{-IF})$**, stated in Appendix C in Theorem C.1. (Theorem 6.4(c$'$), Assumption $(\Psi\text{-IF})$, and the section and appendix numbers below refer to the revised manuscript; the April 2025 arXiv v4 draft states Theorem 6.4 with parts (a)--(c) only.) In the paper's $\sqrt{NT}$-scaled notation, the combined ATT variance splits into two pieces,
 
 $$
 V_1 \;=\; \sigma_\varepsilon^2 \, \boldsymbol{\alpha}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{\alpha},

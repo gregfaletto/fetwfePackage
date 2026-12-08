@@ -182,8 +182,10 @@ already contains never-treated units. Default is \code{TRUE}.}
 \item{se_type}{Character; one of \code{"default"}, \code{"conservative"}, or
 \code{"cluster"}. \code{"default"} returns the tight Gaussian variance
 \code{sqrt(att_var_1 + att_var_2)} from Theorem 6.4(c') under Assumption
-(Psi-IF); this is asymptotically exact for the package's default
-cohort sample-proportions estimator and for every standard
+(Psi-IF). (Theorem 6.4(c'), Assumption (Psi-IF), and the revised section
+numbering below are from the revised manuscript; the April 2025 arXiv v4
+draft states Theorem 6.4(a)--(c) only.) This is asymptotically exact for the
+package's default cohort sample-proportions estimator and for every standard
 propensity-score estimator that satisfies (Psi-IF) (multinomial logit,
 any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X}).
 \code{"conservative"} returns the Cauchy-Schwarz upper bound
@@ -377,7 +379,7 @@ internally).}
 \item{y_final}{The final response, GLS-whitened when \code{gls} is \code{TRUE} (see \code{gls}), with \code{p} zeros appended for the ridge penalty when \code{add_ridge} is \code{TRUE}.}
 \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-\item{variance_components}{A list exposing the two variance pieces (\code{att_var_1}, \code{att_var_2}) plus their paper-notation counterparts (\code{V_1}, \code{V_2}) and the unit-scaled variance estimators (\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat}, \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (paper Eq. \code{conf.int.form}). New in v1.12.0 (issue #141 + #146).}
+\item{variance_components}{A list exposing the two variance pieces (\code{att_var_1}, \code{att_var_2}) plus their paper-notation counterparts (\code{V_1}, \code{V_2}) and the unit-scaled variance estimators (\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat}, \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest) \code{time_var} value in the panel after \code{idCohorts()} processing. Consumed by \code{eventStudy()} to map \code{cohort_probs}' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 \item{d_inv_treat}{The inverted custom treatment-effect fusion block \code{solve(fusion_matrix)} (a \verb{num_treats x num_treats} numeric matrix), or \code{NULL} if no \code{fusion_matrix} was supplied. Consumed by \code{eventStudy()} and \code{simultaneousCIs()} so the access-time bands reuse the same fusion block the fit used (#236).}
 }
@@ -414,12 +416,13 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
   # the elasticity-scaled female suicide rate is the response.
   divorce_f <- divorce[divorce$sex == 2, ]
 
-  # Follows the data and specification of Faletto (2025, Sec. 8.2). The 9
-  # states already treated by 1964 are auto-dropped as first-period-treated,
-  # and `murderrate` is auto-dropped (missing in 1964 for one state); both are
-  # reported as (expected) warnings. The noise variances are supplied
-  # (precomputed by REML) to keep the example fast and reproducible; the
-  # default lambda_selection is "cv" (10-fold cross-validation).
+  # Follows the data and specification of Faletto (2025, Sec. 8.2; Section 8
+  # in arXiv v4). The 9 states already treated by 1964 are auto-dropped as
+  # first-period-treated, and `murderrate` is auto-dropped (missing in 1964
+  # for one state); both are reported as (expected) warnings. The noise
+  # variances are supplied (precomputed by REML) to keep the example fast and
+  # reproducible; the default lambda_selection is "cv" (10-fold
+  # cross-validation).
   res <- fetwfe(
       pdata = divorce_f,
       time_var = "year",

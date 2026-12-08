@@ -124,6 +124,12 @@ test_that("print.debiased_att shows the high-dim diagnostics only in the high-di
 	# simultaneous_cis test below.)
 	expect_false(any(grepl("EXPERIMENTAL", out_hd)))
 	expect_true(any(grepl("validated near-nominally", out_hd)))
+	expect_true(any(grepl(
+		"(Theorem 6.6, revised manuscript, Faletto 2025)",
+		out_hd,
+		fixed = TRUE
+	)))
+	expect_false(any(grepl("debiased.highdim", out_hd, fixed = TRUE)))
 	expect_true(any(grepl("nodewise penalty: lambda_c", out_hd)))
 	expect_true(any(grepl("converged.*KKT-feasible", out_hd)))
 
@@ -165,6 +171,12 @@ test_that("print.simultaneous_cis shows the high-dim diagnostics block only in t
 	# theorem + validated family-wise coverage.
 	expect_false(any(grepl("EXPERIMENTAL", out_hd)))
 	expect_true(any(grepl("family-wise coverage validated", out_hd)))
+	expect_true(any(grepl(
+		"(Theorem 6.7, revised manuscript, Faletto 2025)",
+		out_hd,
+		fixed = TRUE
+	)))
+	expect_false(any(grepl("debiased.highdim", out_hd, fixed = TRUE)))
 	expect_true(any(grepl(
 		"nodewise directions:.*converged.*KKT-feasible",
 		out_hd

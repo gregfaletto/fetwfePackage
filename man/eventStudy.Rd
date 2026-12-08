@@ -28,8 +28,9 @@ the band, under \code{"pointwise"} the per-effect Wald p-value; #200).
 analytic post-selection band on the selected support (or \code{NA} bounds on a
 \code{gls = FALSE} fit), \emph{not} the uniformly-valid desparsified band. For the
 valid high-dimensional event-study band call \code{\link[=simultaneousCIs]{simultaneousCIs()}} with
-\code{family = "event_study"}, \code{method = "bootstrap"} (Theorem
-\code{debiased.highdim.joint.thm}, validated near-nominally in Faletto 2025).
+\code{family = "event_study"}, \code{method = "bootstrap"} (Theorem 6.7, in the
+revised manuscript and not yet in arXiv v4; validated near-nominally in
+Faletto 2025).
 Such a call \strong{emits a warning}; see Details.}
 }
 \value{
@@ -98,12 +99,13 @@ SEs, or the cluster-robust sandwich under \code{se_type = "cluster"}), and
 \code{getSecondVarTermOLS} / \code{getSecondVarTermDataApp} machinery, with the
 multinomial Jacobian restricted to cohorts valid at event time \code{e}).
 Combined as \code{sqrt(var_1 + var_2)} by default (asymptotically exact
-under paper Theorem \code{te.asym.norm.thm}(\eqn{c'}) / Assumption (\eqn{\Psi}-IF), which
+under Theorem 6.4(c') / Assumption (\eqn{\Psi}-IF) (in the revised
+manuscript; arXiv v4 states Theorem 6.4(a)--(c) only), which
 the package's default cohort-sample-proportions estimator satisfies);
 the conservative Cauchy-Schwarz bound \verb{sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))} is available via \code{se_type = "conservative"}
 (for users with non-(\eqn{\Psi}-IF) propensity-score estimators). When
 \code{indep_counts} was supplied at fit time, the tight formula applies
-regardless of \code{se_type} (two-sample regime, Theorem (b)).
+regardless of \code{se_type} (two-sample regime, Theorem 6.4(b)).
 }
 \details{
 \strong{High-dimensional (\code{p >= NT}) bands warn.} When the returned

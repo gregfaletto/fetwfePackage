@@ -38,7 +38,8 @@ utils::globalVariables(c(
 #' is the `(1 - alpha)` quantile of `max_k |Z_k|` where `Z` follows a
 #' multivariate normal with correlation matrix `cov2cor(Sigma)`; it is
 #' computed deterministically via `mvtnorm::qmvnorm()`. Under Faletto (2025)
-#' Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
+#' Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF) (in the revised
+#' manuscript; arXiv v4 states Theorem 6.4(a)--(c) only), the family of
 #' psi-linear effects is asymptotically multivariate normal with a covariance
 #' that is estimable from the package's existing variance machinery; under the
 #' paper's fixed-dim framing no high-dimensional correction is needed.
@@ -98,9 +99,9 @@ utils::globalVariables(c(
 #'   construction, with per-effect nodewise directions. This desparsified
 #'   `p >= NT` band path (`fetwfe()` fits only) generalizes the paper's scalar
 #'   debiased construction --- whose overall-ATT coverage is validated
-#'   near-nominally in simulation (Theorem `debiased.highdim.thm`, Faletto 2025)
-#'   --- to a family of functionals. Its family-wise coverage is
-#'   likewise validated near-nominally (Theorem `debiased.highdim.joint.thm`):
+#'   near-nominally in simulation (Theorem 6.6 of Faletto 2025, in the revised
+#'   manuscript; not yet in arXiv v4) --- to a family of functionals. Its
+#'   family-wise coverage is likewise validated near-nominally (Theorem 6.7):
 #'   ~0.92 over the **event-study** family (`K = 7`) at the `p >= NT` anchor of
 #'   Faletto (2025), the band sibling of the scalar result (~0.94); the cohort and
 #'   all-post-treatment families are covered by the same theorem but were not
@@ -222,7 +223,7 @@ utils::globalVariables(c(
 #' **High-dimensional (`p >= NT`) bands.** One route out of the four is
 #' uniformly valid: a `fetwfe()` fit under
 #' `method = "bootstrap"`. That is the full-design desparsified band of
-#' Theorem `debiased.highdim.joint.thm` (Faletto 2025), whose family-wise
+#' Theorem 6.7 (Faletto 2025, revised manuscript), whose family-wise
 #' coverage is validated near-nominally in simulation.
 #'
 #' Every other `p >= NT` combination returns the fixed-`p` **post-selection**
@@ -2523,7 +2524,7 @@ print.simultaneous_cis <- function(x, ...) {
 		cat(
 			"High-dimensional (p >= NT) desparsified band\n",
 			"  [family-wise coverage validated near-nominally over the event-study\n",
-			"  family (Theorem debiased.highdim.joint.thm, Faletto 2025); diagnostics\n",
+			"  family (Theorem 6.7, revised manuscript, Faletto 2025); diagnostics\n",
 			"  below]\n",
 			sep = ""
 		)
@@ -2531,7 +2532,7 @@ print.simultaneous_cis <- function(x, ...) {
 		cat(
 			"High-dimensional (p >= NT) desparsified interval\n",
 			"  [overall-ATT coverage validated near-nominally in simulation\n",
-			"  (Theorem debiased.highdim.thm, Faletto 2025); diagnostics below]\n",
+			"  (Theorem 6.6, revised manuscript, Faletto 2025); diagnostics below]\n",
 			sep = ""
 		)
 	}

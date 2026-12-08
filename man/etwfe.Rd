@@ -135,7 +135,8 @@ already contains never-treated units. Default is \code{TRUE}.}
 \item{se_type}{Character; one of \code{"default"}, \code{"conservative"}, or
 \code{"cluster"}. \code{"default"} returns the tight Gaussian variance
 \code{sqrt(att_var_1 + att_var_2)}, by the argument of Theorem 6.4(c') under
-Assumption (Psi-IF) with no selection step: \code{etwfe()} is least squares on
+Assumption (Psi-IF) (in the revised manuscript; arXiv v4 states Theorem
+6.4(a)--(c) only) with no selection step: \code{etwfe()} is least squares on
 the GLS-whitened full design. This is asymptotically exact for the
 package's default cohort sample-proportions estimator and for every
 standard propensity-score estimator that satisfies (Psi-IF) (multinomial
@@ -278,8 +279,8 @@ calculated. Same as top-level \code{calc_ses}.}
 (\code{V_1}, \code{V_2}) and unit-scaled variance estimators
 (\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat},
 \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is
-\verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (paper Eq.
-\code{conf.int.form}). New in v1.12.0 (issue #141 + #146).}
+\verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (Section 6.3 of
+Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest)
 \code{time_var} value in the panel after \code{idCohorts()} processing.
 Consumed by \code{eventStudy()} to map \code{cohort_probs}' cohort labels

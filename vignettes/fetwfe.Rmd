@@ -186,7 +186,7 @@ By default, the fusion penalty uses the within- and between-cohort structure. Yo
 
 ## A "Real Data" Example
 
-Next I illustrate FETWFE in an empirical context. I'll use the `divorce` data set from the `bacondecomp` package, which comes from the study by Stevenson and Wolfers (2006) of unilateral ("no-fault") divorce laws and female suicide rates. It is a balanced state-year panel covering 51 states over 1964-1996, with the reforms adopted in a staggered, scattered fashion across states. This is the empirical application in Section 8.2 of Faletto (2025).
+Next I illustrate FETWFE in an empirical context. I'll use the `divorce` data set from the `bacondecomp` package, which comes from the study by Stevenson and Wolfers (2006) of unilateral ("no-fault") divorce laws and female suicide rates. It is a balanced state-year panel covering 51 states over 1964-1996, with the reforms adopted in a staggered, scattered fashion across states. This is the empirical application in Section 8.2 of Faletto (2025) (Section 8 in arXiv v4).
 
 ```{r}
 library(bacondecomp)  # for the example data

@@ -68,9 +68,9 @@ need not exist -- the bootstrap uses the full-design \strong{desparsified}
 construction, with per-effect nodewise directions. This desparsified
 \code{p >= NT} band path (\code{fetwfe()} fits only) generalizes the paper's scalar
 debiased construction --- whose overall-ATT coverage is validated
-near-nominally in simulation (Theorem \code{debiased.highdim.thm}, Faletto 2025)
---- to a family of functionals. Its family-wise coverage is
-likewise validated near-nominally (Theorem \code{debiased.highdim.joint.thm}):
+near-nominally in simulation (Theorem 6.6 of Faletto 2025, in the revised
+manuscript; not yet in arXiv v4) --- to a family of functionals. Its
+family-wise coverage is likewise validated near-nominally (Theorem 6.7):
 ~0.92 over the \strong{event-study} family (\code{K = 7}) at the \code{p >= NT} anchor of
 Faletto (2025), the band sibling of the scalar result (~0.94); the cohort and
 all-post-treatment families are covered by the same theorem but were not
@@ -174,7 +174,8 @@ BETWFE / twfeCovs object. The simultaneous critical value \verb{c_\{1 - alpha\}}
 is the \code{(1 - alpha)} quantile of \verb{max_k |Z_k|} where \code{Z} follows a
 multivariate normal with correlation matrix \code{cov2cor(Sigma)}; it is
 computed deterministically via \code{mvtnorm::qmvnorm()}. Under Faletto (2025)
-Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
+Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF) (in the revised
+manuscript; arXiv v4 states Theorem 6.4(a)--(c) only), the family of
 psi-linear effects is asymptotically multivariate normal with a covariance
 that is estimable from the package's existing variance machinery; under the
 paper's fixed-dim framing no high-dimensional correction is needed.
@@ -224,7 +225,7 @@ its \code{NA} adjusted p-value is the signal.
 \strong{High-dimensional (\code{p >= NT}) bands.} One route out of the four is
 uniformly valid: a \code{fetwfe()} fit under
 \code{method = "bootstrap"}. That is the full-design desparsified band of
-Theorem \code{debiased.highdim.joint.thm} (Faletto 2025), whose family-wise
+Theorem 6.7 (Faletto 2025, revised manuscript), whose family-wise
 coverage is validated near-nominally in simulation.
 
 Every other \code{p >= NT} combination returns the fixed-\code{p} \strong{post-selection}

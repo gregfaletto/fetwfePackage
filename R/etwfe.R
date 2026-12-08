@@ -77,7 +77,8 @@
 #' @param se_type Character; one of `"default"`, `"conservative"`, or
 #' `"cluster"`. `"default"` returns the tight Gaussian variance
 #' `sqrt(att_var_1 + att_var_2)`, by the argument of Theorem 6.4(c') under
-#' Assumption (Psi-IF) with no selection step: `etwfe()` is least squares on
+#' Assumption (Psi-IF) (in the revised manuscript; arXiv v4 states Theorem
+#' 6.4(a)--(c) only) with no selection step: `etwfe()` is least squares on
 #' the GLS-whitened full design. This is asymptotically exact for the
 #' package's default cohort sample-proportions estimator and for every
 #' standard propensity-score estimator that satisfies (Psi-IF) (multinomial
@@ -217,8 +218,8 @@
 #'       (`V_1`, `V_2`) and unit-scaled variance estimators
 #'       (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is
-#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-#'       `conf.int.form`). New in v1.12.0 (issue #141 + #146).}
+#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of
+#'       Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest)
 #'       `time_var` value in the panel after `idCohorts()` processing.
 #'       Consumed by `eventStudy()` to map `cohort_probs`' cohort labels
@@ -489,8 +490,8 @@ etwfe <- function(
 #'       (`V_1`, `V_2`) and unit-scaled variance estimators
 #'       (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is
-#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-#'       `conf.int.form`). New in v1.12.0 (issue #141 + #146).}
+#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of
+#'       Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest)
 #'       `time_var` value in the panel after `idCohorts()` processing.
 #'       Consumed by `eventStudy()` to map `cohort_probs`' cohort labels

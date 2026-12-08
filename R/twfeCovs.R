@@ -83,7 +83,8 @@
 #' `"cluster"`. `"default"` returns the tight Gaussian variance
 #' `sqrt(att_var_1 + att_var_2)`, which is asymptotically exact for the
 #' package's default cohort sample-proportions estimator by the argument of
-#' Theorem 6.4(c') under Assumption (Psi-IF) applied to least squares on
+#' Theorem 6.4(c') under Assumption (Psi-IF) (in the revised manuscript; arXiv
+#' v4 states Theorem 6.4(a)--(c) only) applied to least squares on
 #' `twfeCovs()`'s GLS-whitened model, so it holds when that model does (see
 #' the Description of [twfeCovs()]); `"conservative"` returns the
 #' Cauchy-Schwarz upper bound from Theorem 6.4(c) (use only when the
@@ -215,8 +216,8 @@
 #'       (`V_1`, `V_2`) and unit-scaled variance estimators
 #'       (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is
-#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-#'       `conf.int.form`). New in v1.12.0 (issue #141 + #146).}
+#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of
+#'       Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest)
 #'       `time_var` value in the panel after `idCohorts()` processing. Read by
 #'       `simultaneousCIs()` to map cohort labels to panel-time offsets
@@ -484,8 +485,8 @@ twfeCovs <- function(
 #'       (`V_1`, `V_2`) and unit-scaled variance estimators
 #'       (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is
-#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-#'       `conf.int.form`). New in v1.12.0 (issue #141 + #146).}
+#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of
+#'       Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest)
 #'       `time_var` value in the panel after `idCohorts()` processing. Read by
 #'       `simultaneousCIs()` to map cohort labels to panel-time offsets
