@@ -29,7 +29,7 @@ For family-wise **simultaneous confidence bands** (`simultaneousCIs()`) and the 
 
 # Tight Gaussian confidence intervals
 
-By default, the overall ATT standard error in `att_se` uses the tight Gaussian variance, building on the asymptotic normality results of Faletto (2025, [arXiv:2312.05985](https://arxiv.org/abs/2312.05985)). In the paper's $\sqrt{NT}$-scaled notation, the combined ATT variance splits into two pieces,
+By default, the overall ATT standard error in `att_se` uses the tight Gaussian variance, building on the asymptotic normality results of Faletto (2025, [arXiv:2312.05985](https://arxiv.org/abs/2312.05985)). Under the $\sqrt{NT}$-scaling used in Faletto (2025), we can write the combined ATT variance as the sum of two pieces,
 
 $$
 V_1 \;=\; \sigma_\varepsilon^2 \, \boldsymbol{\alpha}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{\alpha},
@@ -39,20 +39,26 @@ $$
 
 Here $V_1$ is the regression coefficient variance contribution from Kock (2013), and $V_2$ is the propensity score variance contribution. When cohort probabilities are estimated from the same sample using sample proportions (or another outcome-free influence-function propensity score estimator), the regression and propensity-score noise terms are asymptotically orthogonal, so the same-data confidence interval is asymptotically Gaussian with variance $V_1 + V_2$—matching the independent-data variance in Theorem 6.4(b) of Faletto (2025).
 
-One scaling detail is worth flagging up front. In Faletto (2025), $V_1$, $V_2$, and the variance estimator $\hat{v}_N$ (which converges in probability to $V_1 + V_2$) are scaled by $NT$ (matching the $\sqrt{NT}$-scaled asymptotic distribution). On the fitted object, the package stores unit-scaled versions under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`. Their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
+One scaling detail is worth flagging up front. In Faletto (2025), the variance estimator $\hat{v}_N$ (which converges in probability to $V_1 + V_2$) is scaled by $NT$, matching the $\sqrt{NT}$-scaled asymptotic distribution. On the fitted object, the package stores unit-scaled counterparts under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`, and their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
 
 $$
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})
 \;=\;
 \sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_2}
 \;=\;
-\sqrt{\tilde{v}_N \,/\, N},
+\sqrt{\tilde{v}_N \,/\, N}
+\;=\;
+\sqrt{\hat{v}_N \,/\, (NT)},
 $$
 
 and the Wald confidence interval from Section 6.3 of Faletto (2025) is
 
 $$
-\text{CI}_N(\tilde{v}_N;\,\alpha)
+\text{CI}_N(\hat{v}_N;\,\alpha)
+\;=\;
+\left[\,
+\hat{T}_N \;\pm\; z_{1 - \alpha/2}\,\sqrt{\hat{v}_N \,/\, (NT)}
+\,\right]
 \;=\;
 \left[\,
 \hat{T}_N \;\pm\; z_{1 - \alpha/2}\,\sqrt{\tilde{v}_N \,/\, N}
