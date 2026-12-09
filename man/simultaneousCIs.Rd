@@ -70,8 +70,9 @@ construction, with per-effect nodewise directions. This desparsified
 debiased construction --- whose overall-ATT coverage is validated
 near-nominally in simulation --- to a family of functionals. Its
 family-wise coverage is likewise validated near-nominally:
-~0.92 over the \strong{event-study} family (\code{K = 7}) at the studied \code{p >= NT}
-anchor, the band sibling of the scalar result (~0.94); the cohort and
+~0.92 over the \strong{event-study} family (\code{K = 7}) at the \code{p >= NT}
+simulation anchor in \code{vignette("simultaneous_cis_vignette")}, the band
+sibling of the scalar result (~0.94); the cohort and
 all-post-treatment families use the same construction but were not
 separately simulated. As with the scalar, validity rests on the sparsity /
 restricted-eigenvalue primitives (assumed, not proved), so inspect the
@@ -172,12 +173,12 @@ user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value \verb{c_\{1 - alpha\}}
 is the \code{(1 - alpha)} quantile of \verb{max_k |Z_k|} where \code{Z} follows a
 multivariate normal with correlation matrix \code{cov2cor(Sigma)}; it is
-computed deterministically via \code{mvtnorm::qmvnorm()}. Under the
-fixed-dimensional asymptotic Gaussianity of Faletto (2025), the family of
-linear combinations of treatment-effect estimates is asymptotically
-multivariate normal with a covariance that is estimable from the package's
-existing variance machinery; under the paper's fixed-dim framing no
-high-dimensional correction is needed.
+computed deterministically via \code{mvtnorm::qmvnorm()}. In fixed dimensions,
+the family of linear combinations of treatment-effect estimates is
+asymptotically multivariate normal with a covariance estimable from the
+package's existing variance machinery (for fixed-weight and two-sample
+cohort-weight families, see Theorem 6.4(a)--(b) of Faletto 2025); no
+high-dimensional correction is needed in that regime.
 
 The pointwise critical value \code{qnorm(1 - alpha/2)} (per-effect coverage) and
 the Bonferroni-conservative critical value \verb{qnorm(1 - alpha/(2K))}
@@ -264,11 +265,12 @@ analytic standard errors at all, so \code{method = "analytic"} errors there rath
 than warning; \code{method = "bootstrap"} still works, because the desparsified
 band is built from the empirical per-unit influence function.
 
-\strong{Paper grounding.} Fixed-dimensional asymptotic Gaussianity (Faletto
-2025) guarantees joint asymptotic normality, and the package's default
-cohort sample-proportions estimator satisfies the outcome-free
-influence-function condition under which regression and propensity-score
-noise are asymptotically orthogonal.
+\strong{Theoretical grounding.} Fixed-dimensional asymptotic Gaussianity
+guarantees joint asymptotic normality (for fixed-weight and two-sample
+cohort-weight linear combinations, see Theorem 6.4(a)--(b) of Faletto 2025),
+and the package's default cohort sample-proportions estimator satisfies the
+outcome-free influence-function condition under which regression and
+propensity-score noise are asymptotically orthogonal.
 
 \strong{Conservative fallback.} The function falls back to Bonferroni-corrected
 pointwise CIs only when the fit was made with \code{se_type = "conservative"}

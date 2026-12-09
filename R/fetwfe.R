@@ -174,8 +174,7 @@
 #'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
 #'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
-#'   The paper's simulations and applications select `lambda` by
-#'   cross-validation, and `"cv"` remains the default; on the
+#'   `"cv"` is the default and recommended choice; on the
 #'   `bacondecomp::divorce` application, BIC keeps 1 feature where CV
 #'   keeps 36. The default switched in v1.13.0 after simulation studies
 #'   found severe finite-sample bias under the prior BIC default (#164),
@@ -333,7 +332,7 @@
 #'     \item{y_final}{The final response, GLS-whitened when `gls` is `TRUE` (see `gls`), with `p` zeros appended for the ridge penalty when `add_ridge` is `TRUE`.}
 #'     \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-#'     \item{variance_components}{A list exposing the two variance pieces (`att_var_1`, `att_var_2`) plus their paper-notation counterparts (`V_1`, `V_2`) and the unit-scaled variance estimators (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+#'     \item{variance_components}{A list exposing the two variance pieces (`att_var_1`, `att_var_2`) plus their package-notation counterparts (`V_1`, `V_2`) and the unit-scaled variance estimators (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest) `time_var` value in the panel after `idCohorts()` processing. Consumed by `eventStudy()` to map `cohort_probs`' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 #'     \item{d_inv_treat}{The inverted custom treatment-effect fusion block `solve(fusion_matrix)` (a `num_treats x num_treats` numeric matrix), or `NULL` if no `fusion_matrix` was supplied. Consumed by `eventStudy()` and `simultaneousCIs()` so the access-time bands reuse the same fusion block the fit used (#236).}
 #'   }
@@ -805,7 +804,7 @@ fetwfe <- function(
 #'     \item{y_final}{The final response, GLS-whitened when `gls` is `TRUE` (see `gls`), with `p` zeros appended for the ridge penalty when `add_ridge` is `TRUE`.}
 #'     \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-#'     \item{variance_components}{A list exposing the two variance pieces (`att_var_1`, `att_var_2`) plus their paper-notation counterparts (`V_1`, `V_2`) and the unit-scaled variance estimators (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+#'     \item{variance_components}{A list exposing the two variance pieces (`att_var_1`, `att_var_2`) plus their package-notation counterparts (`V_1`, `V_2`) and the unit-scaled variance estimators (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest) `time_var` value in the panel after `idCohorts()` processing. Consumed by `eventStudy()` to map `cohort_probs`' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 #'     \item{d_inv_treat}{The inverted custom treatment-effect fusion block `solve(fusion_matrix)` (a `num_treats x num_treats` numeric matrix), or `NULL` if no `fusion_matrix` was supplied. Consumed by `eventStudy()` and `simultaneousCIs()` so the access-time bands reuse the same fusion block the fit used (#236).}
 #'   }

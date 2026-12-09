@@ -100,11 +100,11 @@ $$
 
 where $\widehat G = \frac{1}{NT} X_{\widehat{S}}^\top X_{\widehat{S}}$ is the scaled Gram matrix of the centered design $X_{\widehat{S}}$ (defined in the cluster-robust section below) on the selected support $\widehat{S}$, and $\psi_{\text{att}}$ encodes the cohort-weighted ATT contrast. The per-cohort standard errors in `catt_ses` have the same form, with a cohort selector $\psi_g$ in place of $\psi_{\text{att}}$.
 
-The package stores $\widehat{\text{Var}}_1$ as `result$internal$variance_components$att_var_1`, and its unit-scaled counterpart ($V_1 / T$ in the paper's $\sqrt{NT}$-scaled notation) as `result$internal$variance_components$V_1`, where `V_1 = N * att_var_1`.
+The package stores $\widehat{\text{Var}}_1$ as `result$internal$variance_components$att_var_1`, and its unit-scaled package counterpart as `result$internal$variance_components$V_1`, where `V_1 = N * att_var_1`.
 
 ## Propensity score variance ($V_2$)
 
-The propensity score piece captures the variability from estimating the cohort membership probabilities $\widehat{\pi}_g$. It scales like $1/N$ and doesn't depend on the regression residuals. The package stores $\widehat{\text{Var}}_2$ as `result$internal$variance_components$att_var_2`, and its unit-scaled counterpart ($V_2 / T$ in the paper's notation) as `result$internal$variance_components$V_2`, with `V_2 = N * att_var_2`.
+The propensity score piece captures the variability from estimating the cohort membership probabilities $\widehat{\pi}_g$. It scales like $1/N$ and doesn't depend on the regression residuals. The package stores $\widehat{\text{Var}}_2$ as `result$internal$variance_components$att_var_2`, and its unit-scaled package counterpart as `result$internal$variance_components$V_2`, with `V_2 = N * att_var_2`.
 
 ## Combined variance: `tilde_v_N` and the paper's catalog
 
@@ -232,7 +232,7 @@ The CATT standard errors and confidence intervals in `catt_df` come from the sam
 
 # Choosing the bridge penalty parameter `lambda`
 
-By default, `fetwfe()` and `betwfe()` choose the bridge penalty `lambda` using 10-fold cross-validation via `grpreg::cv.grpreg`, matching the simulations and data applications in Faletto (2025). You can also opt into BIC selection over the same `grpreg` grid by passing `lambda_selection = "bic"`.
+By default, `fetwfe()` and `betwfe()` choose the bridge penalty `lambda` using 10-fold cross-validation via `grpreg::cv.grpreg`. You can also opt into BIC selection over the same `grpreg` grid by passing `lambda_selection = "bic"`.
 
 In moderate dimensions, `fetwfe()` with BIC tracks CV closely, though CV still achieves higher CI coverage for `betwfe()`. On the `bacondecomp::divorce` dataset, `fetwfe()` with BIC selects 1 feature where CV selects 36, and `betwfe()` selects 7 versus 16. So `"cv"` is the default and recommended choice.
 

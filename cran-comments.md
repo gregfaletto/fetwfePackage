@@ -34,8 +34,8 @@ listed in `NEWS.md` are unreleased development.
 
 ### Key bug fixes and breaking changes
 - Tight Gaussian default standard errors (`se_type = "default"`), with the
-  prior Cauchy-Schwarz bound available via `se_type = "conservative"` (Theorem
-  6.4(c) of Faletto 2025).
+  prior Cauchy-Schwarz bound (Theorem 6.4(c) of Faletto 2025) available via
+  `se_type = "conservative"`.
 - Response-scale equivariance for `fetwfe()` (except `fetwfe(gls = FALSE)`,
   #490) and `betwfe()`, and unit-free ridge stabilization under
   `add_ridge = TRUE` (#428).
@@ -55,8 +55,6 @@ listed in `NEWS.md` are unreleased development.
   output slot), and `simulateData()` gained `seed = NULL` (drawing from the
   ambient RNG by default instead of reusing `coefs_obj$seed`).
 - Minimum supported R version raised to `R (>= 4.4.0)` (#427).
-- `debiasedATT()` and `debiasedATTWithSimulatedData()` are new internal
-  functions, not exported in this release pending further validation (#527).
 
 ## Test environments
 - Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`).
@@ -88,6 +86,8 @@ listed in `NEWS.md` are unreleased development.
 
 ## Other notes
 - No compiled code; the package is pure R. No new system requirements.
+- `debiasedATT()` and `debiasedATTWithSimulatedData()` are new internal
+  functions, not exported in this release pending further validation (#527).
 - Parallel `testthat` execution (`Config/testthat/parallel: true`) is disabled
   automatically in `tests/testthat.R` whenever `NOT_CRAN` is unset, so CRAN
   runs single-process.

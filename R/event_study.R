@@ -31,8 +31,8 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' proportions or another outcome-free influence-function propensity
 #' estimator); the conservative Cauchy-Schwarz bound `sqrt(var_1 + var_2 +
 #' 2 sqrt(var_1 * var_2))` is available via `se_type = "conservative"`
-#' (Theorem 6.4(c) of Faletto 2025, for propensity-score estimators that use
-#' outcome residuals). When `indep_counts` was supplied at fit time, the tight
+#' (the conservative variance of Theorem 6.4(c) of Faletto 2025). When
+#' `indep_counts` was supplied at fit time, the tight
 #' formula applies regardless of `se_type` (two-sample regime, Theorem 6.4(b)).
 #'
 #' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.

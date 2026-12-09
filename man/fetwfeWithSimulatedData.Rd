@@ -87,8 +87,7 @@ the simulator's independent cohort counts (\code{simulated_obj$indep_counts}) to
 penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation
 on \code{cv.grpreg}; the v1.13.0+ default) or \code{"bic"} (BIC over the
 \code{grpreg} lambda grid; the prior default for v1.12.0 and earlier).
-The paper's simulations and applications select \code{lambda} by
-cross-validation, and \code{"cv"} remains the default; on the
+\code{"cv"} is the default and recommended choice; on the
 \code{bacondecomp::divorce} application, BIC keeps 1 feature where CV
 keeps 36. The default switched in v1.13.0 after simulation studies
 found severe finite-sample bias under the prior BIC default (#164),
@@ -254,7 +253,7 @@ internally).}
 \item{y_final}{The final response, GLS-whitened when \code{gls} is \code{TRUE} (see \code{gls}), with \code{p} zeros appended for the ridge penalty when \code{add_ridge} is \code{TRUE}.}
 \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-\item{variance_components}{A list exposing the two variance pieces (\code{att_var_1}, \code{att_var_2}) plus their paper-notation counterparts (\code{V_1}, \code{V_2}) and the unit-scaled variance estimators (\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat}, \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+\item{variance_components}{A list exposing the two variance pieces (\code{att_var_1}, \code{att_var_2}) plus their package-notation counterparts (\code{V_1}, \code{V_2}) and the unit-scaled variance estimators (\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat}, \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (equivalently \code{sqrt(hat_v_N / (N * T))}, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest) \code{time_var} value in the panel after \code{idCohorts()} processing. Consumed by \code{eventStudy()} to map \code{cohort_probs}' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 \item{d_inv_treat}{The inverted custom treatment-effect fusion block \code{solve(fusion_matrix)} (a \verb{num_treats x num_treats} numeric matrix), or \code{NULL} if no \code{fusion_matrix} was supplied. Consumed by \code{eventStudy()} and \code{simultaneousCIs()} so the access-time bands reuse the same fusion block the fit used (#236).}
 }

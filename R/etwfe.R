@@ -213,12 +213,13 @@
 #'     \item{calc_ses}{Logical indicating whether standard errors were
 #'       calculated. Same as top-level `calc_ses`.}
 #'     \item{variance_components}{A list exposing the two variance pieces
-#'       (`att_var_1`, `att_var_2`) plus paper-notation counterparts
+#'       (`att_var_1`, `att_var_2`) plus package-notation counterparts
 #'       (`V_1`, `V_2`) and unit-scaled variance estimators
 #'       (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is
-#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of
-#'       Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently
+#'       `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in
+#'       v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest)
 #'       `time_var` value in the panel after `idCohorts()` processing.
 #'       Consumed by `eventStudy()` to map `cohort_probs`' cohort labels
@@ -485,12 +486,13 @@ etwfe <- function(
 #'     \item{calc_ses}{Logical indicating whether standard errors were
 #'       calculated. Same as top-level `calc_ses`.}
 #'     \item{variance_components}{A list exposing the two variance pieces
-#'       (`att_var_1`, `att_var_2`) plus paper-notation counterparts
+#'       (`att_var_1`, `att_var_2`) plus package-notation counterparts
 #'       (`V_1`, `V_2`) and unit-scaled variance estimators
 #'       (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`). The Wald CI is
-#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (Section 6.3 of
-#'       Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+#'       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently
+#'       `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in
+#'       v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest)
 #'       `time_var` value in the panel after `idCohorts()` processing.
 #'       Consumed by `eventStudy()` to map `cohort_probs`' cohort labels

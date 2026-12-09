@@ -101,8 +101,8 @@ Combined as \code{sqrt(var_1 + var_2)} by default (asymptotically exact
 when cohort probabilities are estimated by the package's default sample
 proportions or another outcome-free influence-function propensity
 estimator); the conservative Cauchy-Schwarz bound \verb{sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))} is available via \code{se_type = "conservative"}
-(Theorem 6.4(c) of Faletto 2025, for propensity-score estimators that use
-outcome residuals). When \code{indep_counts} was supplied at fit time, the tight
+(the conservative variance of Theorem 6.4(c) of Faletto 2025). When
+\code{indep_counts} was supplied at fit time, the tight
 formula applies regardless of \code{se_type} (two-sample regime, Theorem 6.4(b)).
 }
 \details{
