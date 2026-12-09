@@ -164,7 +164,7 @@ All four estimators accept an experimental `se_type = "cluster"` option:
 fetwfe(..., se_type = "cluster")
 ```
 
-Setting `se_type = "cluster"` replaces the model-based regression coefficient variance $\widehat{\text{Var}}_1$ (`att_var_1`, unit-scaled `V_1`) with a **unit-clustered Liang-Zeger CR1 sandwich** on the support defined below. The propensity score variance $\widehat{\text{Var}}_2$ (`att_var_2`, unit-scaled `V_2`) and the additive $(\Psi\text{-IF})$ combination don't change—only the regression coefficient piece switches.
+Setting `se_type = "cluster"` replaces the model-based regression coefficient variance $\widehat{\text{Var}}_1$ (`att_var_1`, unit-scaled `V_1`) with a **unit-clustered Liang-Zeger CR1 sandwich** on the support defined below. The propensity score variance $\widehat{\text{Var}}_2$ (`att_var_2`, unit-scaled `V_2`) and the additive combination $V_1 + V_2$ don't change—only the regression coefficient piece switches.
 
 ## The CR1 sandwich formula
 

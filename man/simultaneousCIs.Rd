@@ -117,7 +117,7 @@ string \code{"cv"}, which selects the constant \strong{per fit} by cross-validat
 #295). \strong{Smaller
 fixed values can leave directions infeasible (a warning fires and those bands
 are unreliable).} Ignored when \code{p < NT} or \code{method = "analytic"}. The default
-stays the fixed \code{1.0}; the family-wise coverage validated in Faletto (2025)
+stays the fixed \code{1.0}; the family-wise coverage validated in simulation
 used the \code{"cv"} selector (\code{lambda_c} ~ 0.54, feasibility 1.0).}
 
 \item{cv_time_budget}{Numeric; a wall-clock backstop (in seconds) for the

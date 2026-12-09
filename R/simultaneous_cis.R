@@ -144,7 +144,7 @@ utils::globalVariables(c(
 #'   #295). **Smaller
 #'   fixed values can leave directions infeasible (a warning fires and those bands
 #'   are unreliable).** Ignored when `p < NT` or `method = "analytic"`. The default
-#'   stays the fixed `1.0`; the family-wise coverage validated in Faletto (2025)
+#'   stays the fixed `1.0`; the family-wise coverage validated in simulation
 #'   used the `"cv"` selector (`lambda_c` ~ 0.54, feasibility 1.0).
 #' @param cv_time_budget Numeric; a wall-clock backstop (in seconds) for the
 #'   `lambda_c = "cv"` cross-validation. `Inf` (the default) leaves selection
@@ -1291,7 +1291,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			"Schwarz upper bound does not extend to a joint K x K covariance ",
 			"matrix; falling back to Bonferroni-corrected pointwise CIs. To ",
 			"use the tight simultaneous critical value, re-fit with the ",
-			"default se_type (which is valid under (Psi-IF))."
+			"default se_type (which uses the tight additive variance for ",
+			"sample-proportion cohort weights)."
 		)
 	}
 

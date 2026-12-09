@@ -117,11 +117,7 @@ test_that("print.debiased_att shows the high-dim diagnostics only in the high-di
 	expect_s3_class(db_hd, "debiased_att")
 	out_hd <- capture.output(print(db_hd))
 	expect_true(any(grepl("high-dimensional regime", out_hd)))
-	# The scalar overall-ATT interval was de-experimented in #387 (Theorem
-	# `debiased.highdim.thm` validated in simulation): the interval banner no
-	# longer says EXPERIMENTAL -- it cites the theorem + validated coverage. (The
-	# family-wise *band* banner was likewise de-experimented in #388/#113; see the
-	# simultaneous_cis test below.)
+	# Interval banner de-experimented in #387; see .print_highdim_diagnostics().
 	expect_false(any(grepl("EXPERIMENTAL", out_hd)))
 	expect_true(any(grepl("validated near-nominally", out_hd)))
 	expect_true(any(grepl(
@@ -167,9 +163,7 @@ test_that("print.simultaneous_cis shows the high-dim diagnostics block only in t
 		"High-dimensional \\(p >= NT\\) desparsified band",
 		out_hd
 	)))
-	# #388/#113: the band was de-experimented (Theorem debiased.highdim.joint.thm
-	# validated) -- the banner no longer says EXPERIMENTAL; it cites the joint
-	# theorem + validated family-wise coverage.
+	# Band banner de-experimented in #388/#113; see .print_highdim_diagnostics().
 	expect_false(any(grepl("EXPERIMENTAL", out_hd)))
 	expect_true(any(grepl("family-wise coverage validated", out_hd)))
 	expect_true(any(grepl(

@@ -158,8 +158,7 @@ You can choose the geometry of the fusion penalty through the
 - **`"cohort"`** is the default. It fuses treatment effects within and
   between cohorts—the two-way fusion structure in Faletto (2025).
 - **`"event_study"`** fuses effects across cohorts at the same time
-  since treatment (event time `e = t - g`), implementing the event-study
-  penalty from the paper.
+  since treatment (event time `e = t - g`).
 
 If you want a custom penalty beyond those two options, pass any
 invertible `num_treats x num_treats` differencing matrix `D_N` to
