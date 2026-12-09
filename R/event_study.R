@@ -34,7 +34,7 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' `sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))` is available via
 #' `se_type = "conservative"` (the conservative variance that arXiv v4 of
 #' Faletto 2025 proves for cohort weights estimated on the same data,
-#' Theorem 6.4(c)). When `indep_counts` was supplied at fit time, the tight
+#' Theorems 6.4(c) and C.1(h)). When `indep_counts` was supplied at fit time, the tight
 #' formula applies regardless of `se_type` (two-sample regime, Theorem 6.4(b)).
 #'
 #' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.
@@ -57,7 +57,9 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   `gls = FALSE` fit), *not* the uniformly-valid desparsified band. For the
 #'   valid high-dimensional event-study band call [simultaneousCIs()] with
 #'   `family = "event_study"`, `method = "bootstrap"` (a desparsified
-#'   multiplier bootstrap validated near-nominally in simulation).
+#'   multiplier bootstrap validated near-nominally in simulation; shown in a
+#'   revision of Faletto (2025) in preparation, see
+#'   `vignette("inference_vignette")`).
 #'   Such a call **emits a warning**; see Details.
 #' @details
 #' **High-dimensional (`p >= NT`) bands warn.** When the returned

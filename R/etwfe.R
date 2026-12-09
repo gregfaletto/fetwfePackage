@@ -86,7 +86,7 @@
 #' `"conservative"` returns the Cauchy-Schwarz upper bound
 #' `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which
 #' arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
-#' data (Theorem 6.4(c)); because `"default"` is exact for outcome-free
+#' data (Theorems 6.4(c) and C.1(h)); because `"default"` is exact for outcome-free
 #' estimators, `"conservative"` is only needed if the propensity-score
 #' estimator uses outcome residuals (e.g., a Robins-Rotnitzky-augmented
 #' doubly-robust estimator, which the package does not currently implement).

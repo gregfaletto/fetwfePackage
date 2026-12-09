@@ -29,7 +29,9 @@ analytic post-selection band on the selected support (or \code{NA} bounds on a
 \code{gls = FALSE} fit), \emph{not} the uniformly-valid desparsified band. For the
 valid high-dimensional event-study band call \code{\link[=simultaneousCIs]{simultaneousCIs()}} with
 \code{family = "event_study"}, \code{method = "bootstrap"} (a desparsified
-multiplier bootstrap validated near-nominally in simulation).
+multiplier bootstrap validated near-nominally in simulation; shown in a
+revision of Faletto (2025) in preparation, see
+\code{vignette("inference_vignette")}).
 Such a call \strong{emits a warning}; see Details.}
 }
 \value{
@@ -105,7 +107,7 @@ estimator; shown in a revision of Faletto (2025) in preparation, see
 \verb{sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))} is available via
 \code{se_type = "conservative"} (the conservative variance that arXiv v4 of
 Faletto 2025 proves for cohort weights estimated on the same data,
-Theorem 6.4(c)). When \code{indep_counts} was supplied at fit time, the tight
+Theorems 6.4(c) and C.1(h)). When \code{indep_counts} was supplied at fit time, the tight
 formula applies regardless of \code{se_type} (two-sample regime, Theorem 6.4(b)).
 }
 \details{
