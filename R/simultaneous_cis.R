@@ -41,7 +41,8 @@ utils::globalVariables(c(
 #' the family of linear combinations of treatment-effect estimates is
 #' asymptotically multivariate normal with a covariance estimable from the
 #' package's existing variance machinery (for fixed-weight and two-sample
-#' cohort-weight families, see Theorem 6.4(a)--(b) of Faletto 2025); no
+#' cohort-weight families, scalar results are Theorems 6.4(a)--(b) and D.2(b)
+#' of Faletto 2025; joint normality follows by the Cramer-Wold device); no
 #' high-dimensional correction is needed in that regime.
 #'
 #' The pointwise critical value `qnorm(1 - alpha/2)` (per-effect coverage) and
@@ -265,10 +266,11 @@ utils::globalVariables(c(
 #'
 #' **Theoretical grounding.** Fixed-dimensional asymptotic Gaussianity
 #' guarantees joint asymptotic normality (for fixed-weight and two-sample
-#' cohort-weight linear combinations, see Theorem 6.4(a)--(b) of Faletto 2025),
-#' and the package's default cohort sample-proportions estimator satisfies the
-#' outcome-free influence-function condition under which regression and
-#' propensity-score noise are asymptotically orthogonal.
+#' cohort-weight linear combinations, scalar results are Theorems 6.4(a)--(b)
+#' and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
+#' device), and the package's default cohort sample-proportions estimator
+#' satisfies the outcome-free influence-function condition under which
+#' regression and propensity-score noise are asymptotically orthogonal.
 #'
 #' **Conservative fallback.** The function falls back to Bonferroni-corrected
 #' pointwise CIs only when the fit was made with `se_type = "conservative"`

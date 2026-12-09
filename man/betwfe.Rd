@@ -373,9 +373,10 @@ time and cohort dummies, etc. Same value as top-level \code{X_ints}.}
 calculated. Same as top-level \code{calc_ses}.}
 \item{variance_components}{A list exposing the two variance pieces
 (\code{att_var_1}, \code{att_var_2}) plus package-notation counterparts
-(\code{V_1}, \code{V_2}) and unit-scaled variance estimators
-(\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat},
-\code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is
+(\code{V_1}, \code{V_2}), the unit-scaled variance estimators
+(\code{tilde_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat},
+\code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}), and the \code{NT}-scaled
+\code{hat_v_N = T * tilde_v_N}. The Wald CI is
 \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (equivalently
 \code{sqrt(hat_v_N / (N * T))}, Section 6.3 of Faletto 2025). New in
 v1.12.0 (issue #141 + #146).}
