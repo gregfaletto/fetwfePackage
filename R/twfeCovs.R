@@ -84,9 +84,11 @@
 #' `sqrt(att_var_1 + att_var_2)`, using least squares on `twfeCovs()`'s
 #' GLS-whitened model. This is asymptotically exact for the package's default
 #' cohort sample-proportions estimator when that model holds (see the
-#' Description of [twfeCovs()]); `"conservative"` returns the Cauchy-Schwarz
-#' upper bound from Theorem 6.4(c) of Faletto (2025) (use only when the
-#' propensity-score estimator uses outcome residuals). Supplying
+#' Description of [twfeCovs()]) (shown in a revision of Faletto (2025) in
+#' preparation; see `vignette("inference_vignette")`); `"conservative"` returns
+#' the Cauchy-Schwarz upper bound, which arXiv v4 of Faletto (2025) proves for
+#' cohort weights estimated on the same data (Theorem 6.4(c)) (only needed when
+#' the propensity-score estimator uses outcome residuals). Supplying
 #' `indep_counts` makes `"conservative"` give the same standard error as
 #' `"default"` (Theorem 6.4(b)). `"cluster"` is an
 #' *experimental* unit-clustered Liang-Zeger sandwich SE (see the companion

@@ -139,13 +139,16 @@ design with no selection step. This is asymptotically exact for the
 package's default cohort sample-proportions estimator and for every
 standard outcome-free influence-function propensity-score estimator
 (multinomial logit, any GLM on \code{W | X}, kernel/series regression of
-\verb{1\{W = g\}} on \code{X}).
+\verb{1\{W = g\}} on \code{X}) (shown in a revision of Faletto (2025) in preparation;
+see \code{vignette("inference_vignette")}).
 \code{"conservative"} returns the Cauchy-Schwarz upper bound
-\code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))} from
-Theorem 6.4(c) of Faletto (2025); use only if the propensity-score estimator
-uses outcome residuals (e.g., a Robins-Rotnitzky-augmented doubly-robust
-estimator, which the package does not currently implement). Supplying
-\code{indep_counts} makes \code{"conservative"} give the same standard error as
+\code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))}, which
+arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
+data (Theorem 6.4(c)); because \code{"default"} is exact for outcome-free
+estimators, \code{"conservative"} is only needed if the propensity-score
+estimator uses outcome residuals (e.g., a Robins-Rotnitzky-augmented
+doubly-robust estimator, which the package does not currently implement).
+Supplying \code{indep_counts} makes \code{"conservative"} give the same standard error as
 \code{"default"} (Theorem 6.4(b)). \code{"cluster"} is an
 \emph{experimental} unit-clustered Liang-Zeger sandwich SE (see the companion
 vignette \code{inference_vignette} for the formula, the assumptions, and the

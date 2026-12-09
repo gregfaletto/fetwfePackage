@@ -39,6 +39,12 @@ $$
 
 Here $V_1$ is the regression coefficient variance contribution from Kock (2013), and $V_2$ is the propensity score variance contribution. When cohort probabilities are estimated from the same sample using sample proportions (or another outcome-free influence-function propensity score estimator), the regression and propensity-score noise terms are asymptotically orthogonal, so the same-data confidence interval is asymptotically Gaussian with variance $V_1 + V_2$—matching the independent-data variance in Theorem 6.4(b) of Faletto (2025).
 
+Not everything the package relies on is in the arXiv version of the paper yet. In arXiv v4 of Faletto (2025), Theorem 6.4(b) shows that the variance is exactly $V_1 + V_2$ when the cohort weights come from an independent sample. When the weights are estimated on the same data, Theorem 6.4(c) gives the conservative bound below. Three results the package relies on come from a revision of the paper. Since that revision is in preparation, the package's documentation states them without theorem numbers:
+
+* $V_1 + V_2$ is also exact for weights estimated on the same data by an outcome-free estimator. That's why it's the default.
+* The theory and simulations behind the high-dimensional ($p \geq NT$) bootstrap bands.
+* The bound $\sigma_{\max} \le \sqrt{6}$ for the event-study fusion penalty.
+
 One scaling detail is worth flagging up front. In Faletto (2025), the variance estimator $\hat{v}_N$ (which converges in probability to $V_1 + V_2$) is scaled by $NT$, matching the $\sqrt{NT}$-scaled asymptotic distribution. On the fitted object, the package stores unit-scaled counterparts under `result$internal$variance_components`: `V_1` and `V_2` correspond to $V_1 / T$ and $V_2 / T$, with `V_1 = N * att_var_1` and `V_2 = N * att_var_2`, and their sum is the unit-scaled variance estimator $\tilde{v}_N := \hat{v}_N / T$. That gives `(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2`. Concretely, the package returns
 
 $$
@@ -80,7 +86,7 @@ The condition fails for **Robins-Rotnitzky-style augmented doubly-robust estimat
 
 ## The conservative fallback (`se_type = "conservative"`)
 
-When a cohort weight estimator uses outcome residuals and may correlate with regression noise, you can pass `se_type = "conservative"`, which switches `att_se` to the Cauchy-Schwarz upper bound from Theorem 6.4(c) of Faletto (2025):
+You can pass `se_type = "conservative"` to switch `att_se` to the Cauchy-Schwarz upper bound, which arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same data (Theorem 6.4(c)):
 
 $$
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})
@@ -88,7 +94,7 @@ $$
 \sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_2 + 2\sqrt{\widehat{\text{Var}}_1\,\widehat{\text{Var}}_2}}.
 $$
 
-Because the package's default cohort sample proportion weights $\widehat{\pi}_g = N_g / N$ depend only on cohort membership, you don't need `se_type = "conservative"` under normal use. It's there as an opt-in fallback if you want to compare against the conservative Cauchy-Schwarz bound directly (see `?fetwfe`).
+Because `"default"` is exact for outcome-free estimators (see the note above), `"conservative"` is only needed when a cohort weight estimator uses outcome residuals and may correlate with regression noise, or if you want to compare against the conservative Cauchy-Schwarz bound directly (see `?fetwfe`).
 
 # The two variance components
 
@@ -121,7 +127,7 @@ Faletto (2025) catalogs six variance estimators. The package exposes the four th
 | Slot                          | Faletto (2025) location       | Meaning                                     |
 |-------------------------------|-------------------------------|---------------------------------------------|
 | `tilde_v_N_C`                 | Appendix E.2                  | Fixed-$\pi$ exact (no propensity score noise) |
-| `tilde_v_N_C_pi_hat`          | Appendix E.2                  | Random-$\pi$ exact (tight Gaussian)         |
+| `tilde_v_N_C_pi_hat`          | Appendix E.2                  | Random-$\pi$ tight Gaussian (exact; see the note above) |
 | `tilde_v_N_C_pi_hat_cons`     | Appendix E.2                  | Random-$\pi$ conservative (Cauchy-Schwarz)  |
 | `tilde_v_N_cons`              | Appendix C, Theorem C.1(h)    | Subgaussian conservative bound              |
 

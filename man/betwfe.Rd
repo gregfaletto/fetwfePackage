@@ -180,10 +180,14 @@ the identity on every coefficient block, since \code{betwfe()} applies the bridg
 penalty to the coefficients themselves. This is asymptotically exact for the
 package's default cohort sample-proportions estimator and for every standard
 outcome-free influence-function propensity-score estimator (multinomial
-logit, any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X}).
-\code{"conservative"} returns the Cauchy-Schwarz upper bound from Theorem 6.4(c)
-of Faletto (2025); use only if the propensity-score estimator uses outcome
-residuals. Supplying \code{indep_counts} makes \code{"conservative"} give the same
+logit, any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X})
+(shown in a revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}).
+\code{"conservative"} returns the Cauchy-Schwarz upper bound, which arXiv v4 of
+Faletto (2025) proves for cohort weights estimated on the same data
+(Theorem 6.4(c)); because \code{"default"} is exact for outcome-free estimators,
+\code{"conservative"} is only needed if the propensity-score estimator uses
+outcome residuals. Supplying \code{indep_counts} makes \code{"conservative"} give the same
 standard error as \code{"default"} (Theorem 6.4(b)).
 \code{"cluster"} is an \emph{experimental} unit-clustered Liang-Zeger sandwich
 SE on the bridge-selected support (see the companion vignette

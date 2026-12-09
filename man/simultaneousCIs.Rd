@@ -69,7 +69,9 @@ construction, with per-effect nodewise directions. This desparsified
 \code{p >= NT} band path (\code{fetwfe()} fits only) generalizes the scalar
 debiased construction --- whose overall-ATT coverage is validated
 near-nominally in simulation --- to a family of functionals. Its
-family-wise coverage is likewise validated near-nominally:
+family-wise coverage is likewise validated near-nominally (shown in a
+revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}):
 ~0.92 over the \strong{event-study} family (\code{K = 7}) at the \code{p >= NT}
 simulation anchor in \code{vignette("simultaneous_cis_vignette")}, the band
 sibling of the scalar result (~0.94); the cohort and
@@ -227,7 +229,8 @@ its \code{NA} adjusted p-value is the signal.
 uniformly valid: a \code{fetwfe()} fit under
 \code{method = "bootstrap"}. That is the full-design desparsified multiplier
 bootstrap band, whose family-wise coverage is validated near-nominally in
-simulation.
+simulation (shown in a revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}).
 
 Every other \code{p >= NT} combination returns the fixed-\code{p} \strong{post-selection}
 band on the selected support instead, and that band is not valid there: a
@@ -272,7 +275,9 @@ cohort-weight linear combinations, scalar results are Theorems 6.4(a)--(b)
 and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
 device), and the package's default cohort sample-proportions estimator
 satisfies the outcome-free influence-function condition under which
-regression and propensity-score noise are asymptotically orthogonal.
+regression and propensity-score noise are asymptotically orthogonal (shown
+in a revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}).
 
 \strong{Conservative fallback.} The function falls back to Bonferroni-corrected
 pointwise CIs only when the fit was made with \code{se_type = "conservative"}

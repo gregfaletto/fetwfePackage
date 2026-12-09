@@ -100,9 +100,12 @@ multinomial Jacobian restricted to cohorts valid at event time \code{e}).
 Combined as \code{sqrt(var_1 + var_2)} by default (asymptotically exact
 when cohort probabilities are estimated by the package's default sample
 proportions or another outcome-free influence-function propensity
-estimator); the conservative Cauchy-Schwarz bound \verb{sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))} is available via \code{se_type = "conservative"}
-(the conservative variance of Theorem 6.4(c) of Faletto 2025). When
-\code{indep_counts} was supplied at fit time, the tight
+estimator; shown in a revision of Faletto (2025) in preparation, see
+\code{vignette("inference_vignette")}); the conservative Cauchy-Schwarz bound
+\verb{sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))} is available via
+\code{se_type = "conservative"} (the conservative variance that arXiv v4 of
+Faletto 2025 proves for cohort weights estimated on the same data,
+Theorem 6.4(c)). When \code{indep_counts} was supplied at fit time, the tight
 formula applies regardless of \code{se_type} (two-sample regime, Theorem 6.4(b)).
 }
 \details{

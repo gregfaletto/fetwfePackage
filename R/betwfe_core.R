@@ -111,10 +111,14 @@
 #' penalty to the coefficients themselves. This is asymptotically exact for the
 #' package's default cohort sample-proportions estimator and for every standard
 #' outcome-free influence-function propensity-score estimator (multinomial
-#' logit, any GLM on `W | X`, kernel/series regression of `1{W = g}` on `X`).
-#' `"conservative"` returns the Cauchy-Schwarz upper bound from Theorem 6.4(c)
-#' of Faletto (2025); use only if the propensity-score estimator uses outcome
-#' residuals. Supplying `indep_counts` makes `"conservative"` give the same
+#' logit, any GLM on `W | X`, kernel/series regression of `1{W = g}` on `X`)
+#' (shown in a revision of Faletto (2025) in preparation; see
+#' `vignette("inference_vignette")`).
+#' `"conservative"` returns the Cauchy-Schwarz upper bound, which arXiv v4 of
+#' Faletto (2025) proves for cohort weights estimated on the same data
+#' (Theorem 6.4(c)); because `"default"` is exact for outcome-free estimators,
+#' `"conservative"` is only needed if the propensity-score estimator uses
+#' outcome residuals. Supplying `indep_counts` makes `"conservative"` give the same
 #' standard error as `"default"` (Theorem 6.4(b)).
 #' `"cluster"` is an *experimental* unit-clustered Liang-Zeger sandwich
 #' SE on the bridge-selected support (see the companion vignette
