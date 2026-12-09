@@ -165,7 +165,7 @@ To simulate confounded assignment, `genCoefs()` supports three options for `assi
   $$P(W' \le g \mid x) = \mathrm{plogis}(\alpha_g - \gamma^\top x), \quad g = 1, \ldots, G,$$
   using one shared $\gamma$ vector and cutpoints $\alpha_g$ chosen so marginal cohort probabilities are close to uniform $1/(G + 1)$. As $\gamma^\top x$ increases, the modal cohort moves up the scale from cohort 1 through cohort $G$ toward never-treated. Low values of $\gamma^\top x$ put more probability on early adopters, and high values put more probability on the never-treated group. So $\gamma$ measures the propensity to be treated later (or not at all).
 
-Section 6 of Faletto (2025) names both multinomial logit and proportional odds as propensity-score models, and Section 7 uses multinomial logit in its confounded-assignment simulation study (in the revised manuscript).
+Section 6 of Faletto (2025) names both multinomial logit and proportional odds as propensity-score models.
 
 ## Multinomial logit DGP
 

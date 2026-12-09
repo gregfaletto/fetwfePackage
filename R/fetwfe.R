@@ -146,20 +146,19 @@
 #' already contains never-treated units. Default is `TRUE`.
 #' @param se_type Character; one of `"default"`, `"conservative"`, or
 #' `"cluster"`. `"default"` returns the tight Gaussian variance
-#' `sqrt(att_var_1 + att_var_2)` from Theorem 6.4(c') under Assumption
-#' (Psi-IF). (Theorem 6.4(c'), Assumption (Psi-IF), and the revised section
-#' numbering below are from the revised manuscript; the April 2025 arXiv v4
-#' draft states Theorem 6.4(a)--(c) only.) This is asymptotically exact for the
-#' package's default cohort sample-proportions estimator and for every standard
-#' propensity-score estimator that satisfies (Psi-IF) (multinomial logit,
-#' any GLM on `W | X`, kernel/series regression of `1{W = g}` on `X`).
+#' `sqrt(att_var_1 + att_var_2)`, which is asymptotically exact when cohort
+#' probabilities are estimated by the package's default cohort
+#' sample-proportions estimator (`hat_pi_g = N_g / N`) or any other standard
+#' outcome-free influence-function propensity-score estimator (multinomial
+#' logit, any GLM on `W | X`, kernel/series regression of `1{W = g}` on `X`).
 #' `"conservative"` returns the Cauchy-Schwarz upper bound
 #' `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))` from
-#' Theorem 6.4(c); use only if the propensity-score estimator violates
-#' (Psi-IF) (e.g., a Robins-Rotnitzky-augmented doubly-robust estimator,
-#' which the package does not currently implement). Supplying
-#' `indep_counts` makes `"conservative"` give the same standard error as
-#' `"default"`. `"cluster"` is an
+#' Theorem 6.4(c) of Faletto (2025); use only if the propensity-score estimator
+#' uses outcome residuals and may correlate with the regression noise (e.g., a
+#' Robins-Rotnitzky-augmented doubly-robust estimator, which the package does
+#' not currently implement). Supplying `indep_counts` makes `"conservative"`
+#' give the same standard error as `"default"` (matching the two-sample regime
+#' of Theorem 6.4(b)). `"cluster"` is an
 #' *experimental* unit-clustered Liang-Zeger sandwich SE on the
 #' bridge-selected support (see the companion vignette
 #' `inference_vignette` for the formula, the assumptions, and the
@@ -227,8 +226,7 @@
 #'   stops). Under the paper's fixed-dimension scoping, *any* finite invertible
 #'   `D_N` of that dimension inherits the paper's inferential guarantees: the
 #'   theory depends on `D_N` only through its invertibility and singular-value
-#'   bounds (Assumption (D) of Faletto 2025, in the revised manuscript), which
-#'   a fixed invertible matrix automatically satisfies, and swapping in a
+#'   bounds, which a fixed invertible matrix automatically satisfies, and swapping in a
 #'   different `D_N` from this class changes only constant factors. A numerically near-singular (ill-conditioned)
 #'   `D_N` still yields a valid point estimator but emits a `warning()` that its
 #'   inverse may be unreliable. Default is `NULL` (use the built-in
@@ -272,7 +270,7 @@
 #'   under both settings. Default is `"simultaneous"`.
 #' @return An object of class \code{fetwfe} containing the following elements:
 #' \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
-#' \item{att_se}{A standard error for the ATT. Under the default `se_type = "default"`, the SE is the tight Gaussian variance `sqrt(att_var_1 + att_var_2)` (Theorem 6.4(c') under Assumption (Psi-IF)). Assumption (Psi-IF) is satisfied by the package's default cohort sample-proportions estimator `hat_pi_g = N_g / N` (and by multinomial logit, any GLM on `W | X`, and kernel/series regression of `1{W = g}` on `X`), so the default SE is asymptotically exact for the package's default estimator. Under `se_type = "conservative"` (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))` from Theorem 6.4(c). When `indep_counts` is provided, `"conservative"` gives the same `att_se` as `"default"`, and `"cluster"` still uses the cluster-robust sandwich for `att_var_1`. `NA` when standard errors were not computed (`calc_ses` is `FALSE`), for example when `q = 1` or `gls = FALSE`.}
+#' \item{att_se}{A standard error for the ATT. Under the default `se_type = "default"`, the SE is the tight Gaussian variance `sqrt(att_var_1 + att_var_2)`. This is asymptotically exact when cohort probabilities are estimated by the package's default cohort sample-proportions estimator `hat_pi_g = N_g / N` (or by multinomial logit, any GLM on `W | X`, or kernel/series regression of `1{W = g}` on `X`), because the regression and propensity-score noise terms are asymptotically orthogonal. Under `se_type = "conservative"` (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))` from Theorem 6.4(c) of Faletto (2025). When `indep_counts` is provided, `"conservative"` gives the same `att_se` as `"default"` (Theorem 6.4(b)), and `"cluster"` still uses the cluster-robust sandwich for `att_var_1`. `NA` when standard errors were not computed (`calc_ses` is `FALSE`), for example when `q = 1` or `gls = FALSE`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
 #' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
@@ -379,13 +377,13 @@
 #'   # the elasticity-scaled female suicide rate is the response.
 #'   divorce_f <- divorce[divorce$sex == 2, ]
 #'
-#'   # Follows the data and specification of Faletto (2025, Sec. 8.2; arXiv
-#'   # v4's Section 8 analyzes the same data). The 9 states already treated by
-#'   # 1964 are auto-dropped as first-period-treated, and `murderrate` is
-#'   # auto-dropped (missing in 1964 for one state); both are reported as
-#'   # (expected) warnings. The noise variances are supplied (precomputed by
-#'   # REML) to keep the example fast and reproducible; the default
-#'   # lambda_selection is "cv" (10-fold cross-validation).
+#'   # Uses the data from the empirical application in Faletto (2025, Sec. 8).
+#'   # The 9 states already treated by 1964 are auto-dropped as
+#'   # first-period-treated, and `murderrate` is auto-dropped (missing in 1964
+#'   # for one state); both are reported as (expected) warnings. The noise
+#'   # variances are supplied (precomputed by REML) to keep the example fast and
+#'   # reproducible; the default lambda_selection is "cv" (10-fold
+#'   # cross-validation).
 #'   res <- fetwfe(
 #'       pdata = divorce_f,
 #'       time_var = "year",
@@ -700,8 +698,7 @@ fetwfe <- function(
 #'   stops). Under the paper's fixed-dimension scoping, *any* finite invertible
 #'   `D_N` of that dimension inherits the paper's inferential guarantees: the
 #'   theory depends on `D_N` only through its invertibility and singular-value
-#'   bounds (Assumption (D) of Faletto 2025, in the revised manuscript), which
-#'   a fixed invertible matrix automatically satisfies, and swapping in a
+#'   bounds, which a fixed invertible matrix automatically satisfies, and swapping in a
 #'   different `D_N` from this class changes only constant factors. A numerically near-singular (ill-conditioned)
 #'   `D_N` still yields a valid point estimator but emits a `warning()` that its
 #'   inverse may be unreliable. Default is `NULL` (use the built-in

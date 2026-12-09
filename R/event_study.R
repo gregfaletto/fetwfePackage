@@ -27,14 +27,13 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' `getSecondVarTermOLS` / `getSecondVarTermDataApp` machinery, with the
 #' multinomial Jacobian restricted to cohorts valid at event time `e`).
 #' Combined as `sqrt(var_1 + var_2)` by default (asymptotically exact
-#' under Theorem 6.4(c') / Assumption (\eqn{\Psi}-IF) (in the revised
-#' manuscript; arXiv v4 states Theorem 6.4(a)--(c) only), which
-#' the package's default cohort-sample-proportions estimator satisfies);
-#' the conservative Cauchy-Schwarz bound `sqrt(var_1 + var_2 +
+#' when cohort probabilities are estimated by the package's default sample
+#' proportions or another outcome-free influence-function propensity
+#' estimator); the conservative Cauchy-Schwarz bound `sqrt(var_1 + var_2 +
 #' 2 sqrt(var_1 * var_2))` is available via `se_type = "conservative"`
-#' (for users with non-(\eqn{\Psi}-IF) propensity-score estimators). When
-#' `indep_counts` was supplied at fit time, the tight formula applies
-#' regardless of `se_type` (two-sample regime, Theorem 6.4(b)).
+#' (Theorem 6.4(c) of Faletto 2025, for propensity-score estimators that use
+#' outcome residuals). When `indep_counts` was supplied at fit time, the tight
+#' formula applies regardless of `se_type` (two-sample regime, Theorem 6.4(b)).
 #'
 #' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.
 #' @param alpha (Optional) Significance level for confidence intervals.
@@ -55,9 +54,8 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   analytic post-selection band on the selected support (or `NA` bounds on a
 #'   `gls = FALSE` fit), *not* the uniformly-valid desparsified band. For the
 #'   valid high-dimensional event-study band call [simultaneousCIs()] with
-#'   `family = "event_study"`, `method = "bootstrap"` (Theorem 6.7, in the
-#'   revised manuscript and not yet in arXiv v4; validated near-nominally in
-#'   Faletto 2025).
+#'   `family = "event_study"`, `method = "bootstrap"` (a desparsified
+#'   multiplier bootstrap validated near-nominally in simulation).
 #'   Such a call **emits a warning**; see Details.
 #' @details
 #' **High-dimensional (`p >= NT`) bands warn.** When the returned

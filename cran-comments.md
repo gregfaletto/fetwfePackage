@@ -33,9 +33,9 @@ listed in `NEWS.md` are unreleased development.
   `migrating_from_did_and_etwfe` (`fetwfe.Rmd` replaces `vignette.Rmd`).
 
 ### Key bug fixes and breaking changes
-- Tight Gaussian default standard errors under Assumption (Psi-IF)
-  (`se_type = "default"`), with the prior Cauchy-Schwarz bound available via
-  `se_type = "conservative"`.
+- Tight Gaussian default standard errors (`se_type = "default"`), with the
+  prior Cauchy-Schwarz bound available via `se_type = "conservative"` (Theorem
+  6.4(c) of Faletto 2025).
 - Response-scale equivariance for `fetwfe()` (except `fetwfe(gls = FALSE)`,
   #490) and `betwfe()`, and unit-free ridge stabilization under
   `add_ridge = TRUE` (#428).

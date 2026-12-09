@@ -67,8 +67,8 @@ remotes::install_github("gregfaletto/fetwfePackage")
 The main function is `fetwfe()`. Let’s run it on the `divorce` dataset
 from the `bacondecomp` package, which tracks unilateral “no-fault”
 divorce laws and female suicide rates across US states. This follows the
-empirical application from Stevenson and Wolfers (2006) in Section 8.2
-of Faletto (2025) (Section 8 in arXiv v4):
+empirical application from Stevenson and Wolfers (2006) in Section 8 of
+Faletto (2025):
 
 ``` r
 library(fetwfe)

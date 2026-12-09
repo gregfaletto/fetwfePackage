@@ -82,15 +82,13 @@
 #' @param se_type Character; one of `"default"`, `"conservative"`, or
 #' `"cluster"`. `"default"` returns the tight Gaussian variance
 #' `sqrt(att_var_1 + att_var_2)`, which is asymptotically exact for the
-#' package's default cohort sample-proportions estimator by the argument of
-#' Theorem 6.4(c') under Assumption (Psi-IF) (in the revised manuscript; arXiv
-#' v4 states Theorem 6.4(a)--(c) only) applied to least squares on
-#' `twfeCovs()`'s GLS-whitened model, so it holds when that model does (see
+#' package's default cohort sample-proportions estimator applied to least
+#' squares on `twfeCovs()`'s GLS-whitened model when that model holds (see
 #' the Description of [twfeCovs()]); `"conservative"` returns the
-#' Cauchy-Schwarz upper bound from Theorem 6.4(c) (use only when the
-#' propensity-score estimator violates (Psi-IF)). Supplying `indep_counts`
-#' makes `"conservative"` give the same standard error as `"default"`.
-#' `"cluster"` is an
+#' Cauchy-Schwarz upper bound from Theorem 6.4(c) of Faletto (2025) (use only
+#' when the propensity-score estimator uses outcome residuals). Supplying
+#' `indep_counts` makes `"conservative"` give the same standard error as
+#' `"default"` (Theorem 6.4(b)). `"cluster"` is an
 #' *experimental* unit-clustered Liang-Zeger sandwich SE (see the companion
 #' vignette `inference_vignette` for the formula, the assumptions, and the
 #' theory-pending caveat).

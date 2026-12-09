@@ -134,20 +134,19 @@ already contains never-treated units. Default is \code{TRUE}.}
 
 \item{se_type}{Character; one of \code{"default"}, \code{"conservative"}, or
 \code{"cluster"}. \code{"default"} returns the tight Gaussian variance
-\code{sqrt(att_var_1 + att_var_2)}, by the argument of Theorem 6.4(c') under
-Assumption (Psi-IF) (in the revised manuscript; arXiv v4 states Theorem
-6.4(a)--(c) only) with no selection step: \code{etwfe()} is least squares on
-the GLS-whitened full design. This is asymptotically exact for the
+\code{sqrt(att_var_1 + att_var_2)}, using least squares on the GLS-whitened full
+design with no selection step. This is asymptotically exact for the
 package's default cohort sample-proportions estimator and for every
-standard propensity-score estimator that satisfies (Psi-IF) (multinomial
-logit, any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X}).
+standard outcome-free influence-function propensity-score estimator
+(multinomial logit, any GLM on \code{W | X}, kernel/series regression of
+\verb{1\{W = g\}} on \code{X}).
 \code{"conservative"} returns the Cauchy-Schwarz upper bound
 \code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))} from
-Theorem 6.4(c); use only if the propensity-score estimator violates
-(Psi-IF) (e.g., a Robins-Rotnitzky-augmented doubly-robust estimator,
-which the package does not currently implement). Supplying
+Theorem 6.4(c) of Faletto (2025); use only if the propensity-score estimator
+uses outcome residuals (e.g., a Robins-Rotnitzky-augmented doubly-robust
+estimator, which the package does not currently implement). Supplying
 \code{indep_counts} makes \code{"conservative"} give the same standard error as
-\code{"default"}. \code{"cluster"} is an
+\code{"default"} (Theorem 6.4(b)). \code{"cluster"} is an
 \emph{experimental} unit-clustered Liang-Zeger sandwich SE (see the companion
 vignette \code{inference_vignette} for the formula, the assumptions, and the
 theory-pending caveat). The default value of \code{"default"} corresponds

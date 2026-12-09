@@ -175,18 +175,16 @@ already contains never-treated units. Default is \code{TRUE}.}
 
 \item{se_type}{Character; one of \code{"default"}, \code{"conservative"}, or
 \code{"cluster"}. \code{"default"} returns the tight Gaussian variance
-\code{sqrt(att_var_1 + att_var_2)}: Theorem 6.4(c') under Assumption (Psi-IF)
-(in the revised manuscript; arXiv v4 states Theorem 6.4(a)--(c) only),
-with the paper's differences matrix \code{D_N} the identity on every
-coefficient block, since \code{betwfe()} applies the bridge penalty to the
-coefficients themselves. This is asymptotically exact for the package's
-default cohort sample-proportions estimator and for every standard
-propensity-score estimator that satisfies (Psi-IF) (multinomial logit,
-any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X}).
-\code{"conservative"} returns the Cauchy-Schwarz upper bound from Theorem
-6.4(c); use only if the propensity-score estimator violates (Psi-IF).
-Supplying \code{indep_counts} makes \code{"conservative"} give the same standard
-error as \code{"default"}.
+\code{sqrt(att_var_1 + att_var_2)} with the paper's differences matrix \code{D_N}
+the identity on every coefficient block, since \code{betwfe()} applies the bridge
+penalty to the coefficients themselves. This is asymptotically exact for the
+package's default cohort sample-proportions estimator and for every standard
+outcome-free influence-function propensity-score estimator (multinomial
+logit, any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X}).
+\code{"conservative"} returns the Cauchy-Schwarz upper bound from Theorem 6.4(c)
+of Faletto (2025); use only if the propensity-score estimator uses outcome
+residuals. Supplying \code{indep_counts} makes \code{"conservative"} give the same
+standard error as \code{"default"} (Theorem 6.4(b)).
 \code{"cluster"} is an \emph{experimental} unit-clustered Liang-Zeger sandwich
 SE on the bridge-selected support (see the companion vignette
 \code{inference_vignette} for details). \code{"cluster"} is only meaningful
