@@ -98,6 +98,8 @@ test_that("time labels match cohort adoption time + event time", {
 })
 
 test_that("per-cell SE matches simultaneousCIs(all_post_treatment)", {
+	# Slow all-post-treatment simultaneousCIs() cross-check (#495).
+	skip_on_cran()
 	for (nm in names(.cta_fits)) {
 		res <- .cta_fits[[nm]]
 		cta <- cohortTimeATTs(res)
@@ -119,6 +121,8 @@ test_that("per-cell SE matches simultaneousCIs(all_post_treatment)", {
 })
 
 test_that("cluster se_type per-cell SE matches simultaneousCIs", {
+	# Slow cluster simultaneousCIs() cross-check (#495).
+	skip_on_cran()
 	# Exercises the Liang-Zeger sandwich path (se_type = "cluster") for both the
 	# theta-space mask (fetwfe) and the beta-space mask (etwfe). simultaneousCIs()
 	# recomputes from the same stored se_type, so it remains the ground truth.

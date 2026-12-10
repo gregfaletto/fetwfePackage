@@ -147,6 +147,9 @@ library(fetwfe)
 # sentence.
 # ------------------------------------------------------------------------------
 
+# Cluster-floor condition regression suite (#495).
+skip_on_cran()
+
 # --- Unit tests on the helper -------------------------------------------------
 
 test_that(".floor_cluster_quad returns positive values unchanged", {

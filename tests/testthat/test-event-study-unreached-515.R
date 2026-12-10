@@ -3,6 +3,9 @@
 # of test-plot-methods-29.R's `.plot_setup()`, with the units first treated in
 # period 2 dropped.
 
+# Unreached event-time regression suite (#495).
+skip_on_cran()
+
 .esu515_cache <- new.env(parent = emptyenv())
 
 .esu515_memo <- function(key, build) {

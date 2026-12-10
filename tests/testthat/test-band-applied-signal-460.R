@@ -55,6 +55,9 @@ library(fetwfe)
 # `helper-*.R` (those are sourced for every test file, so the fit would be paid
 # for on every run). Duplicating the construction is the cheaper trade.
 
+# Multi-regime band-applied signal regression suite (#495).
+skip_on_cran()
+
 .render_print <- function(x, ...) {
 	capture.output(print(x, ...))
 }

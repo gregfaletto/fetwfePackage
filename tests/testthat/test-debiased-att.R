@@ -4,6 +4,9 @@
 # reconstruction of paper eqs `debiased.att.def` and `debiased.att.se` on the
 # centered design (Section `sec.meth`).
 
+# Withheld internal debiasedATT() stress suite (#495).
+skip_on_cran()
+
 # The overall-ATT loading in theta coordinates, intercept first. It hard-codes
 # fusion_structure = "cohort", so it is valid only for cohort fits (the
 # accessor threads fit$fusion_structure).

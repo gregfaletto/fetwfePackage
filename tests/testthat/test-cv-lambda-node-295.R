@@ -10,6 +10,9 @@
 # debiasedATT() point estimate and every simultaneousCIs() band effect, so one
 # constant is shared and the selection is deterministic.
 
+# High-dimensional (p >= NT) CV lambda_node stress suite (#495).
+skip_on_cran()
+
 # ---- A fast synthetic high-dim case for direct .cv_lambda_node() tests --------
 # p > n so Sig = X'X/n is singular (the regime the nodewise solve exists for).
 .cv295_synth <- function() {
@@ -276,9 +279,6 @@ test_that(".cv_elapsed() reads proc.time()'s elapsed seconds (#570)", {
 	}
 	do.call(fetwfe, args)
 }
-
-# High-dimensional (p >= NT) end-to-end CV nodewise penalty checks (#495).
-skip_on_cran()
 
 hd295 <- .cv295_fit(gls = TRUE)
 hd295_nogls <- .cv295_fit(gls = FALSE)

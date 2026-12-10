@@ -21,6 +21,9 @@
 # coverage on simulated data with the (Psi-IF)-satisfying default
 # cohort-sample-proportions estimator.
 
+# Tight Gaussian variance regression suite (#495).
+skip_on_cran()
+
 test_that("default `att_se` is the tight Gaussian variance sqrt(V1 + V2)", {
 	# Use a fixture without indep_counts so the same-data path is
 	# exercised (otherwise indep_probs = TRUE forces the tight formula

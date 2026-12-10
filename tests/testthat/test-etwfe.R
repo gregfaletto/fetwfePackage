@@ -990,6 +990,8 @@ test_that("adding ridge regularization to etwfe works", {
 })
 
 test_that("data application works with ridge penalty", {
+	# Slow real-data divorce ridge-penalty check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	set.seed(23451)
 

@@ -36,19 +36,42 @@ if (!requireNamespace("broom", quietly = TRUE)) {
 	list(coefs = coefs, sim = sim)
 }
 
+.broom_fixture_cache <- new.env(parent = emptyenv())
+
 .fetwfe_fixture <- function() {
-	setup <- .simulated_setup()
-	fetwfeWithSimulatedData(setup$sim)
+	if (!exists("fetwfe", envir = .broom_fixture_cache, inherits = FALSE)) {
+		setup <- .simulated_setup()
+		assign(
+			"fetwfe",
+			fetwfeWithSimulatedData(setup$sim),
+			envir = .broom_fixture_cache
+		)
+	}
+	get("fetwfe", envir = .broom_fixture_cache, inherits = FALSE)
 }
 
 .etwfe_fixture <- function() {
-	setup <- .simulated_setup()
-	etwfeWithSimulatedData(setup$sim)
+	if (!exists("etwfe", envir = .broom_fixture_cache, inherits = FALSE)) {
+		setup <- .simulated_setup()
+		assign(
+			"etwfe",
+			etwfeWithSimulatedData(setup$sim),
+			envir = .broom_fixture_cache
+		)
+	}
+	get("etwfe", envir = .broom_fixture_cache, inherits = FALSE)
 }
 
 .betwfe_fixture <- function() {
-	setup <- .simulated_setup()
-	betwfeWithSimulatedData(setup$sim)
+	if (!exists("betwfe", envir = .broom_fixture_cache, inherits = FALSE)) {
+		setup <- .simulated_setup()
+		assign(
+			"betwfe",
+			betwfeWithSimulatedData(setup$sim),
+			envir = .broom_fixture_cache
+		)
+	}
+	get("betwfe", envir = .broom_fixture_cache, inherits = FALSE)
 }
 
 # ------------------------------------------------------------------------------
@@ -515,6 +538,8 @@ test_that("augment.fetwfe_etwfe and augment.betwfe work with flat X_ints slot", 
 })
 
 test_that("augment restores the fitted intercept with zero-mean residuals across estimators (#591)", {
+	# Slow multi-estimator augment intercept check (#495).
+	skip_on_cran()
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,

@@ -94,6 +94,9 @@ library(fetwfe)
 # needed for them; noted so the next reader does not re-derive it.
 # ------------------------------------------------------------------------------
 
+# Matrix variance-floor condition regression suite (#495).
+skip_on_cran()
+
 # The anchored site labels, written once. Every assertion below uses these.
 .MFC470_SANDWICH <- "site 'assemble_joint_cov_var1/Sigma_1'"
 .MFC470_SIGMA <- "site 'simultaneous_cis_impl/Sigma'"

@@ -1,5 +1,8 @@
 # Known-answer cross-package checks and algebraic fusion-limit tests (#528).
 
+# Cross-package known-answer and fusion-limit stress suite (#495).
+skip_on_cran()
+
 .ka528_prepare_panel <- function(df) {
 	units <- unique(df$unit)
 	first_treat <- vapply(

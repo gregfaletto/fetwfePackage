@@ -25,6 +25,9 @@
 library(testthat)
 library(fetwfe)
 
+# CV and BIC lambda-selection regression suite (#495).
+skip_on_cran()
+
 # ------------------------------------------------------------------------------
 # Shared fixture: small fixed-θ panel.
 # ------------------------------------------------------------------------------

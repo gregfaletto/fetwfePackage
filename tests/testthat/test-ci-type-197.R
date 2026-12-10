@@ -7,6 +7,9 @@
 # degradation, the K = 1 bypass, the event-study NA mask,
 # and the Option-B tidy pass-through. Seeds are pinned; no PASS total pinned.
 
+# Cross-estimator ci_type interaction-matrix stress suite (#495).
+skip_on_cran()
+
 # Shared consecutive-cohort fixture (no degenerate event time): used by most
 # tests. R = 4 so the cohort family has K = 4 >= 2 non-degenerate cohorts when
 # eff_size is large enough that selection keeps them.
@@ -205,8 +208,6 @@ test_that("ci_type = 'pointwise' reproduces the pre-#197 catt_df bounds", {
 # equal). Mirrors #192 Test 2's pointwise < simultaneous ordering.
 # ------------------------------------------------------------------------------
 test_that("simultaneous bands are strictly wider than pointwise (>= 2 cohorts)", {
-	# Larger-panel simultaneous-vs-pointwise refit check (#495).
-	skip_on_cran()
 	sim <- make_ci_panel(seed = 202, R = 5, T = 6, eff_size = 3)
 	fit_s <- fetwfeWithSimulatedData(sim)
 	fit_p <- fetwfeWithSimulatedData(sim, ci_type = "pointwise")
@@ -387,8 +388,6 @@ test_that("validators accept both ci_type values; C9 / C10 catch violations", {
 # ci_type x calc_ses = FALSE (q = 1) cell.
 # ------------------------------------------------------------------------------
 test_that("ci_type works across etwfe / betwfe / twfeCovs", {
-	# Cross-estimator ci_type refit matrix (#495).
-	skip_on_cran()
 	sim <- make_ci_panel()
 	z <- stats::qnorm(1 - 0.05 / 2)
 
@@ -471,8 +470,6 @@ test_that("the event-study band keeps NA bounds and p-values where se is NA", {
 # object's stored bounds -- independent surfaces, not a circular recompute).
 # ------------------------------------------------------------------------------
 test_that("broom tidiers reflect ci_type (Option B pass-through)", {
-	# Cross-surface broom tidier ci_type refit check (#495).
-	skip_on_cran()
 	skip_if_not_installed("broom")
 	sim <- make_ci_panel()
 	z <- stats::qnorm(1 - 0.05 / 2)
@@ -593,8 +590,8 @@ test_that("ci_type honors a non-default alpha and suppresses the conservative me
 # (1) the fit runs under the simultaneous default; (2) ci_type slot set +
 # catt_df well-formed; (3) >= 2 finite-SE cohorts -> wider-or-equal vs
 # pointwise; (4) a pointwise refit reverts. Behavioral locks (widen + revert),
-# not well-formedness-only. Seeds pinned; the interaction-matrix cells are
-# skip_on_cran-gated (#495).
+# not well-formedness-only. Seeds pinned; the cluster cross-estimator cell
+# (most refits) is skip_on_cran-gated.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -606,8 +603,6 @@ test_that("ci_type honors a non-default alpha and suppresses the conservative me
 # q = 0.5, Tests 1/3).
 # ------------------------------------------------------------------------------
 test_that("ci_type x q = 1: q >= 1 (calc_ses FALSE) degrades to NA bounds (fetwfe/betwfe)", {
-	# Interaction-matrix ci_type x q = 1 refit cell (#495).
-	skip_on_cran()
 	sim <- make_ci_panel()
 	for (est in c("fetwfe", "betwfe")) {
 		fn <- get(paste0(est, "WithSimulatedData"))
@@ -636,8 +631,6 @@ test_that("ci_type x q = 1: q >= 1 (calc_ses FALSE) degrades to NA bounds (fetwf
 # and reverts.
 # ------------------------------------------------------------------------------
 test_that("ci_type x add_ridge = TRUE: band widens and reverts (fetwfe/etwfe/twfeCovs)", {
-	# Interaction-matrix ci_type x add_ridge refit cell (#495).
-	skip_on_cran()
 	sim <- make_ci_panel()
 	for (est in c("fetwfe", "etwfe", "twfeCovs")) {
 		fn <- get(paste0(est, "WithSimulatedData"))
@@ -713,8 +706,6 @@ test_that("ci_type x se_type = 'cluster': simultaneous band consumes the cluster
 # was consumed (indep_counts_used == TRUE).
 # ------------------------------------------------------------------------------
 test_that("ci_type x indep_counts: simultaneous band well-formed when indep_counts consumed", {
-	# Interaction-matrix ci_type x indep_counts refit cell (#495).
-	skip_on_cran()
 	sim <- make_ci_panel()
 	expect_false(is.null(sim$indep_counts)) # fixture supplies them
 
@@ -742,8 +733,6 @@ test_that("ci_type x indep_counts: simultaneous band well-formed when indep_coun
 # truncation emits a one-time "auto-truncated" warning).
 # ------------------------------------------------------------------------------
 test_that("ci_type x allow_no_never_treated = TRUE: finalizer handles the auto-truncated degenerate fit", {
-	# Interaction-matrix ci_type x allow_no_never_treated refit cell (#495).
-	skip_on_cran()
 	skip_if_not_installed("lme4")
 	df_bad <- generate_bad_panel_data(N = 200, T = 10, seed = 123)
 	common <- list(

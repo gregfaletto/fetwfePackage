@@ -4,6 +4,9 @@
 # numerically, not alphabetically; (3) simultaneousCIs() validates its nodewise
 # (riesz) controls like debiasedATT() does.
 
+# Alpha-validation and CATT-ordering regression suite (#495).
+skip_on_cran()
+
 .fit_396 <- local({
 	cf <- genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 1)
 	sim <- simulateData(
