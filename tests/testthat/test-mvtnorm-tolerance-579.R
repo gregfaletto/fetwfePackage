@@ -777,6 +777,8 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 # 2. Divorce event_study (m = 26) converges with zero error > abseps completions
 # ------------------------------------------------------------------------------
 test_that("divorce event_study completes with zero error > abseps (#579)", {
+	# Slow real-data divorce mvtnorm integration check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	res <- make_divorce_fit_579()
 
@@ -809,6 +811,8 @@ test_that("divorce event_study completes with zero error > abseps (#579)", {
 # 3. alpha = 0.001 tightens qmvnorm and post-check abseps (large and small m)
 # ------------------------------------------------------------------------------
 test_that("alpha = 0.001 tightens qmvnorm and post-check abseps (#579)", {
+	# High-precision small-alpha mvtnorm integration stress check (#495).
+	skip_on_cran()
 	# Small-m (m < 8): uses alpha / 40 = 2.5e-5 and 4x maxpts (500000L for m = 5)
 	panel <- make_sim_panel_579()
 	real_qmvnorm <- mvtnorm::qmvnorm
@@ -892,6 +896,8 @@ test_that("alpha = 0.001 tightens qmvnorm and post-check abseps (#579)", {
 # 4. End-to-end retry, aggregation, invalid-quantile, and direct helper behavior
 # ------------------------------------------------------------------------------
 test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregate warnings", {
+	# Repeated mvtnorm retry and aggregation stress check (#495).
+	skip_on_cran()
 	# Signature and direct helper checks
 	expect_identical(
 		names(formals(fetwfe:::.maxt_adjusted_p_nd)),

@@ -821,6 +821,8 @@ test_that("high dimensions, gls = FALSE: debiasedATT() and the bootstrap band ar
 )
 for (.rse428_row in names(.rse428_option_rows)) {
 	test_that(sprintf("%s is equivariant (#428)", .rse428_row), {
+		# Secondary option-matrix response-scale equivariance stress loop (#495).
+		skip_on_cran()
 		skip_if_not_installed("lme4")
 		at <- .rse428_fits(
 			.rse428_option_rows[[.rse428_row]],
@@ -861,6 +863,8 @@ for (.rse428_row in names(.rse428_option_rows)) {
 )
 for (.rse428_row in names(.rse428_band_rows)) {
 	test_that(sprintf("the band of %s is equivariant (#489)", .rse428_row), {
+		# Secondary simultaneous-band response-scale equivariance stress loop (#495).
+		skip_on_cran()
 		skip_if_not_installed("lme4")
 		row <- .rse428_band_rows[[.rse428_row]]
 		at <- .rse428_fits(row$make, .RSE428_SCALES)

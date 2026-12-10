@@ -231,6 +231,8 @@ for (est_name in c("fetwfe", "etwfe", "betwfe")) {
 		})
 
 		test_that(paste0(lab, "simultaneousCIs() agrees with the 1..8 fit"), {
+			# Repeated cross-estimator simultaneousCIs() time-coding checks (#495).
+			skip_on_cran()
 			skip_if_not_installed("lme4")
 			# For etwfe() and betwfe() the all_post_treatment family reads no
 			# cohort offsets, so it is compared for fetwfe() only.
@@ -291,6 +293,8 @@ for (coding in names(.codes506)) {
 }
 
 test_that("event-study fusion, gap coding: the accessors agree with the 1..8 fit", {
+	# Event-study fusion gap-coding full-accessor stress check (#495).
+	skip_on_cran()
 	skip_if_not_installed("lme4")
 	ref <- .fit506(
 		"fetwfe",
@@ -407,6 +411,8 @@ test_that("scattered cohorts in steps of 2: eventStudy() agrees with the 1..7 fi
 })
 
 test_that("scattered cohorts in steps of 2: simultaneousCIs() agrees with the 1..7 fit", {
+	# Scattered-cohort simultaneousCIs() time-coding stress check (#495).
+	skip_on_cran()
 	skip_if_not_installed("lme4")
 	.expect_sci_agrees506(
 		.fit_scattered506("steps2"),
@@ -560,6 +566,8 @@ test_that("divorce in steps of 2, etwfe() without covariates: eventStudy() and c
 # ----------------------------------------------------------------------------
 
 test_that("a covariate named like a time dummy leaves the map intact (steps of 2)", {
+	# Time-dummy-named covariate multi-estimator refit check (#495).
+	skip_on_cran()
 	skip_if_not_installed("lme4")
 	pd <- .sim506$pdata
 	names(pd)[names(pd) == "cov1"] <- "t_2004"

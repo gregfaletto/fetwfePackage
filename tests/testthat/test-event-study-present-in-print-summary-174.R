@@ -69,6 +69,8 @@ test_that("print(res) and summary(res) render an Event Study section on consecut
 # ----------------------------------------------------------------------
 
 test_that("print(res) and summary(res) render an Event Study section on divorce (scattered cohorts)", {
+	# Slow real-data divorce event-study rendering check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	data(divorce, package = "bacondecomp")
 	res <- suppressWarnings(fetwfe(

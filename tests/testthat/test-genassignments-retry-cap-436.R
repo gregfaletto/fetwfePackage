@@ -56,6 +56,8 @@
 )
 
 test_that("an infeasible N = G + 1 panel errors instead of hanging (#436)", {
+	# CPU-bound infeasible-panel retry-cap stress loop (#495).
+	skip_on_cran()
 	setTimeLimit(elapsed = 60, transient = TRUE)
 	on.exit(setTimeLimit(), add = TRUE)
 
@@ -78,6 +80,8 @@ test_that("an infeasible N = G + 1 panel errors instead of hanging (#436)", {
 })
 
 test_that("an infeasible guarantee_rank_condition panel errors instead of hanging (#436)", {
+	# CPU-bound infeasible-panel retry-cap stress loop (#495).
+	skip_on_cran()
 	setTimeLimit(elapsed = 60, transient = TRUE)
 	on.exit(setTimeLimit(), add = TRUE)
 

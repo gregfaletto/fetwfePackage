@@ -17,6 +17,9 @@
 # (post-selection); the high-dim event_study band ses change and the end-to-end
 # test below ("... matches the desparsified reconstruction") FAILS. Revert.
 
+# High-dimensional (p >= NT) event-study propensity-channel stress suite (#495).
+skip_on_cran()
+
 # ---- shared high-dim event_study fixture (G=3, T=5, d=22 => p=390 > NT=200) ----
 .make_hd309_fit <- function() {
 	coefs <- genCoefs(

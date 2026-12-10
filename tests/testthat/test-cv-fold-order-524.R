@@ -337,19 +337,29 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 	suppressWarnings(do.call(est, args))
 }
 
-# The postal-code fits the relabeled and transformed fits are compared with.
-.div524_ref <- NULL
-if (!is.null(.div524_data)) {
-	.div524_ref <- list(
-		fetwfe = .div524_fit(fetwfe, .div524_ids()$postal),
-		betwfe = .div524_fit(betwfe, .div524_ids()$postal)
-	)
+# The postal-code fits the relabeled and transformed fits are compared with,
+# built on first use (#495).
+.div524_ref_cache <- new.env(parent = emptyenv())
+.get_div524_ref <- function() {
+	if (!exists("ref", envir = .div524_ref_cache, inherits = FALSE)) {
+		ref <- NULL
+		if (!is.null(.div524_data)) {
+			ref <- list(
+				fetwfe = .div524_fit(fetwfe, .div524_ids()$postal),
+				betwfe = .div524_fit(betwfe, .div524_ids()$postal)
+			)
+		}
+		assign("ref", ref, envir = .div524_ref_cache)
+	}
+	get("ref", envir = .div524_ref_cache, inherits = FALSE)
 }
 
 test_that("fetwfe() on divorce does not change when the states are relabeled (#524)", {
+	# Slow real-data divorce relabeling check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	ids <- .div524_ids()
-	ref <- .div524_ref$fetwfe
+	ref <- .get_div524_ref()$fetwfe
 	for (lab in c("names", "reversed")) {
 		fit <- .div524_fit(fetwfe, ids[[lab]])
 		expect_equal(fit$att_hat, ref$att_hat, info = lab)
@@ -359,9 +369,11 @@ test_that("fetwfe() on divorce does not change when the states are relabeled (#5
 })
 
 test_that("betwfe() on divorce does not change when the states are relabeled (#524)", {
+	# Slow real-data divorce relabeling check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	ids <- .div524_ids()
-	ref <- .div524_ref$betwfe
+	ref <- .get_div524_ref()$betwfe
 	for (lab in c("names", "reversed")) {
 		fit <- .div524_fit(betwfe, ids[[lab]])
 		expect_equal(fit$att_hat, ref$att_hat, info = lab)
@@ -371,6 +383,8 @@ test_that("betwfe() on divorce does not change when the states are relabeled (#5
 })
 
 test_that("fetwfe(gls = FALSE) on divorce does not change when the states are relabeled (#524)", {
+	# Slow real-data divorce relabeling check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	ids <- .div524_ids()
 	ref <- .div524_fit(fetwfe, ids$postal, gls = FALSE)
@@ -384,16 +398,19 @@ test_that("fetwfe(gls = FALSE) on divorce does not change when the states are re
 })
 
 test_that("fetwfe() and betwfe() on divorce follow y -> a * y + b, with the variances scaled by a^2 (#524)", {
+	# Slow real-data divorce rescaling check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	# Not under gls = FALSE, which does not follow a rescaling (#490).
 	ids <- .div524_ids()
+	ref <- .get_div524_ref()
 	ests <- list(fetwfe = fetwfe, betwfe = betwfe)
 	for (est in names(ests)) {
 		for (ab in list(c(-1, 0), c(2, 5))) {
 			fit <- .div524_fit(ests[[est]], ids$postal, a = ab[1], b = ab[2])
 			expect_equal(
 				fit$att_hat / ab[1],
-				.div524_ref[[est]]$att_hat,
+				ref[[est]]$att_hat,
 				info = sprintf("%s, a = %g, b = %g", est, ab[1], ab[2])
 			)
 		}

@@ -277,6 +277,9 @@ test_that(".cv_elapsed() reads proc.time()'s elapsed seconds (#570)", {
 	do.call(fetwfe, args)
 }
 
+# High-dimensional (p >= NT) end-to-end CV nodewise penalty checks (#495).
+skip_on_cran()
+
 hd295 <- .cv295_fit(gls = TRUE)
 hd295_nogls <- .cv295_fit(gls = FALSE)
 

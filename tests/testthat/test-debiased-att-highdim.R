@@ -6,6 +6,9 @@
 # These tests pin (a) the nodewise solver's fidelity and KKT/boundary behavior
 # and (b) the accessor end-to-end on a genuine p >= NT fit.
 
+# High-dimensional (p >= NT) debiasedATT() stress suite (#495).
+skip_on_cran()
+
 # ---- An independent, naive reference for riesz_lasso ------------------------
 # Same coordinate-descent minimizer of (1/2) v'Sig v - a'v + lambda||v||_1, but
 # WITHOUT the package's O(p^2) rank-1 maintenance of `Sig %*% v`: it recomputes
