@@ -60,7 +60,7 @@ listed in `NEWS.md` are unreleased development.
 - Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`).
 - R-hub (`mkl`): Fedora Linux 44 container, R-devel (4.7.0) with Intel MKL.
 - macOS builder (`devtools::check_mac_release()`): macOS 26.6 (arm64), R 4.6.1 Patched.
-- win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-11-17 r90926 ucrt).
+- win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-12-09 r91045 ucrt).
 
 ## R CMD check results
 - Local macOS (R 4.5.0): `0 errors | 0 warnings | 0 notes`.
