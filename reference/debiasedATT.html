@@ -57,7 +57,7 @@ scales studied); see Assumptions."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -371,17 +371,6 @@ Difference-in-Differences with Staggered Adoptions.
 <code><a href="cohortStudy.html">cohortStudy()</a></code> for the disaggregated fused effects.</p></div>
     </div>
 
-    <div class="section level2">
-    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span>  <span class="va">coefs</span> <span class="op">&lt;-</span> <span class="fu"><a href="genCoefs.html">genCoefs</a></span><span class="op">(</span>G <span class="op">=</span> <span class="fl">3</span>, T <span class="op">=</span> <span class="fl">6</span>, d <span class="op">=</span> <span class="fl">2</span>, density <span class="op">=</span> <span class="fl">0.5</span>, eff_size <span class="op">=</span> <span class="fl">2</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-in"><span>  <span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulateData.html">simulateData</a></span><span class="op">(</span><span class="va">coefs</span>, N <span class="op">=</span> <span class="fl">200</span>, sig_eps_sq <span class="op">=</span> <span class="fl">1</span>, sig_eps_c_sq <span class="op">=</span> <span class="fl">0.5</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-in"><span>  <span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">dat</span>, q <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span></span>
-<span class="r-in"><span>  <span class="va">fit</span><span class="op">$</span><span class="va">att_hat</span> <span class="co"># fused (pointwise)</span></span></span>
-<span class="r-in"><span>  <span class="fu">debiasedATT</span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="co"># debiased (uniformly valid)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
-</code></pre></div>
-    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

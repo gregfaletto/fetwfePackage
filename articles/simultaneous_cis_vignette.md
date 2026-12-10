@@ -63,10 +63,12 @@ builds intervals with family-wise coverage at the requested `1 - alpha`.
 It uses the exact joint multivariate-normal critical value
 $`c_{1-\alpha}`$, defined as the $`(1 - \alpha)`$ quantile of
 $`\max_k |Z_k|`$ where $`Z \sim N(0, \rho)`$ and $`\rho`$ is the
-correlation matrix of the family’s joint covariance. Under Theorem
-6.4(c$`'`$) and Assumption $`(\Psi\text{-IF})`$ of Faletto (2025), this
-joint Gaussianity holds asymptotically in fixed dimensions, with no
-high-dimensional correction needed.
+correlation matrix of the family’s joint covariance. In fixed
+dimensions, this joint Gaussianity holds asymptotically (for
+fixed-weight and two-sample cohort-weight linear combinations, scalar
+results are Theorems 6.4(a)–(b) and D.2(b) of Faletto 2025; joint
+normality follows by the Cramér–Wold device), with no high-dimensional
+correction needed.
 
 Here’s an event-study band on `res_default`:
 
@@ -233,11 +235,13 @@ $`\Sigma_2`$, because each event-time effect pools across cohorts
 treated by that event time using estimated cohort weights. Without
 `indep_counts`, those weights are the sample proportions
 $`\hat\pi_g = N_g / N`$, whose per-unit influence function is
-$`\xi_i = e_{W_i} - \hat\pi`$ under Assumption $`(\Psi\text{-IF})`$. By
-Step 5 of the proof of Theorem C.1(i) in Appendix F of Faletto (2025),
-the two channels are asymptotically uncorrelated. Their variances add
-with no cross-term, and that’s why the two multiplier streams are drawn
-independently.
+$`\xi_i = e_{W_i} - \hat\pi`$. Because sample proportions depend only on
+treatment assignments and not on outcome noise, the two channels are
+asymptotically uncorrelated (shown in a revision of Faletto (2025) in
+preparation; see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+Their variances add with no cross-term, and that’s why the two
+multiplier streams are drawn independently.
 
 On a `se_type = "cluster"` fit, the event-study bootstrap per-effect
 standard errors match the analytic ones to machine precision. The
@@ -271,7 +275,9 @@ of the singular Gram matrix via `riesz_lasso`, combined with residuals
 from a separate cross-validated `q = 1` fused-lasso nuisance fit on the
 same design instead of the fit’s own bridge estimate.
 
-This desparsified band is uniformly valid (not a post-selection band),
+This desparsified band is uniformly valid (not a post-selection band;
+shown in a revision of Faletto (2025) in preparation; see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)),
 and it’s the only route to simultaneous bands when $`p \geq NT`$. It
 works for `family = "event_study"` too, adding the per-unit propensity
 channel for the two-channel $`\Sigma_1 + \Sigma_2`$ bootstrap. In the
@@ -283,13 +289,14 @@ to experiment with using
 (see
 [`?simulateData`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)).
 
-The high-dimensional construction is backed by simulation results in
-Section 7.5 of Faletto (2025) for
+The high-dimensional construction is backed by simulation validation for
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-fits. Both the scalar overall-ATT interval (Theorem 6.6, coverage 0.941)
-and the family-wise event-study band (Theorem 6.7, coverage 0.920)
-achieve near-nominal coverage at the $`p > NT`$ design studied there.
-Both of those tables used `lambda_c = "cv"`, while the package default
+fits: both the scalar overall-ATT interval (coverage 0.941) and the
+family-wise event-study band (coverage 0.920) achieve near-nominal
+coverage at the studied $`p > NT`$ design (shown in a revision of
+Faletto (2025) in preparation; see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+Both of those runs used `lambda_c = "cv"`, while the package default
 uses the fixed theory scale `lambda_c = 1.0`.
 
 You can tune the nodewise penalty

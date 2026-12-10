@@ -16,12 +16,15 @@ var_2(e) from cohort-probability noise (analog of the existing
 getSecondVarTermOLS / getSecondVarTermDataApp machinery, with the
 multinomial Jacobian restricted to cohorts valid at event time e).
 Combined as sqrt(var_1 + var_2) by default (asymptotically exact
-under paper Theorem te.asym.norm.thm(\(c'\)) / Assumption (\(\Psi\)-IF), which
-the package's default cohort-sample-proportions estimator satisfies);
-the conservative Cauchy-Schwarz bound sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2)) is available via se_type = &quot;conservative&quot;
-(for users with non-(\(\Psi\)-IF) propensity-score estimators). When
-indep_counts was supplied at fit time, the tight formula applies
-regardless of se_type (two-sample regime, Theorem (b))."><meta property="og:description" content="For a fitted object from fetwfe(), etwfe(), or betwfe(), computes the
+when cohort probabilities are estimated by the package's default sample
+proportions or another outcome-free influence-function propensity
+estimator; shown in a revision of Faletto (2025) in preparation, see
+vignette(&quot;inference_vignette&quot;)); the conservative Cauchy-Schwarz bound
+sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2)) is available via
+se_type = &quot;conservative&quot; (the conservative variance that arXiv v4 of
+Faletto 2025 proves for cohort weights estimated on the same data,
+Theorems 6.4(c) and C.1(h)). When indep_counts was supplied at fit time, the tight
+formula applies regardless of se_type (two-sample regime, Theorem 6.4(b))."><meta property="og:description" content="For a fitted object from fetwfe(), etwfe(), or betwfe(), computes the
 pooled event-time treatment-effect estimates tau_E(e), defined as
 cohort-weighted averages of the cell-level treatment-effect estimates at
 each post-treatment event time e = t - g, the number of periods since the
@@ -38,12 +41,15 @@ var_2(e) from cohort-probability noise (analog of the existing
 getSecondVarTermOLS / getSecondVarTermDataApp machinery, with the
 multinomial Jacobian restricted to cohorts valid at event time e).
 Combined as sqrt(var_1 + var_2) by default (asymptotically exact
-under paper Theorem te.asym.norm.thm(\(c'\)) / Assumption (\(\Psi\)-IF), which
-the package's default cohort-sample-proportions estimator satisfies);
-the conservative Cauchy-Schwarz bound sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2)) is available via se_type = &quot;conservative&quot;
-(for users with non-(\(\Psi\)-IF) propensity-score estimators). When
-indep_counts was supplied at fit time, the tight formula applies
-regardless of se_type (two-sample regime, Theorem (b))."></head><body>
+when cohort probabilities are estimated by the package's default sample
+proportions or another outcome-free influence-function propensity
+estimator; shown in a revision of Faletto (2025) in preparation, see
+vignette(&quot;inference_vignette&quot;)); the conservative Cauchy-Schwarz bound
+sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2)) is available via
+se_type = &quot;conservative&quot; (the conservative variance that arXiv v4 of
+Faletto 2025 proves for cohort weights estimated on the same data,
+Theorems 6.4(c) and C.1(h)). When indep_counts was supplied at fit time, the tight
+formula applies regardless of se_type (two-sample regime, Theorem 6.4(b))."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -51,7 +57,7 @@ regardless of se_type (two-sample regime, Theorem (b))."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -98,12 +104,15 @@ SEs, or the cluster-robust sandwich under <code>se_type = "cluster"</code>), and
 <code>getSecondVarTermOLS</code> / <code>getSecondVarTermDataApp</code> machinery, with the
 multinomial Jacobian restricted to cohorts valid at event time <code>e</code>).
 Combined as <code>sqrt(var_1 + var_2)</code> by default (asymptotically exact
-under paper Theorem <code>te.asym.norm.thm</code>(\(c'\)) / Assumption (\(\Psi\)-IF), which
-the package's default cohort-sample-proportions estimator satisfies);
-the conservative Cauchy-Schwarz bound <code>sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))</code> is available via <code>se_type = "conservative"</code>
-(for users with non-(\(\Psi\)-IF) propensity-score estimators). When
-<code>indep_counts</code> was supplied at fit time, the tight formula applies
-regardless of <code>se_type</code> (two-sample regime, Theorem (b)).</p>
+when cohort probabilities are estimated by the package's default sample
+proportions or another outcome-free influence-function propensity
+estimator; shown in a revision of Faletto (2025) in preparation, see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>); the conservative Cauchy-Schwarz bound
+<code>sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))</code> is available via
+<code>se_type = "conservative"</code> (the conservative variance that arXiv v4 of
+Faletto 2025 proves for cohort weights estimated on the same data,
+Theorems 6.4(c) and C.1(h)). When <code>indep_counts</code> was supplied at fit time, the tight
+formula applies regardless of <code>se_type</code> (two-sample regime, Theorem 6.4(b)).</p>
     </div>
 
     <div class="section level2">
@@ -140,8 +149,10 @@ the band, under <code>"pointwise"</code> the per-effect Wald p-value; #200).</p>
 analytic post-selection band on the selected support (or <code>NA</code> bounds on a
 <code>gls = FALSE</code> fit), <em>not</em> the uniformly-valid desparsified band. For the
 valid high-dimensional event-study band call <code><a href="simultaneousCIs.html">simultaneousCIs()</a></code> with
-<code>family = "event_study"</code>, <code>method = "bootstrap"</code> (Theorem
-<code>debiased.highdim.joint.thm</code>, validated near-nominally in Faletto 2025).
+<code>family = "event_study"</code>, <code>method = "bootstrap"</code> (a desparsified
+multiplier bootstrap validated near-nominally in simulation; shown in a
+revision of Faletto (2025) in preparation, see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).
 Such a call <strong>emits a warning</strong>; see Details.</p></dd>
 
 </dl></div>

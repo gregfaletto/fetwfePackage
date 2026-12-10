@@ -126,9 +126,8 @@ fetwfeWithSimulatedData(
   Character; method for selecting the bridge penalty parameter `lambda`.
   Either `"cv"` (10-fold cross-validation on `cv.grpreg`; the v1.13.0+
   default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior
-  default for v1.12.0 and earlier). The paper's simulations and
-  applications select `lambda` by cross-validation, and `"cv"` remains
-  the default; on the
+  default for v1.12.0 and earlier). `"cv"` is the default and
+  recommended choice; on the
   [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
   application, BIC keeps 1 feature where CV keeps 36. The default
   switched in v1.13.0 after simulation studies found severe
@@ -230,12 +229,11 @@ fetwfeWithSimulatedData(
   stops). Under the paper's fixed-dimension scoping, *any* finite
   invertible `D_N` of that dimension inherits the paper's inferential
   guarantees: the theory depends on `D_N` only through its invertibility
-  and singular-value bounds (Assumption (D) of Faletto 2025), which a
-  fixed invertible matrix automatically satisfies, and swapping in a
-  different `D_N` from this class changes only constant factors. A
-  numerically near-singular (ill-conditioned) `D_N` still yields a valid
-  point estimator but emits a
-  [`warning()`](https://rdrr.io/r/base/warning.html) that its inverse
+  and singular-value bounds, which a fixed invertible matrix
+  automatically satisfies, and swapping in a different `D_N` from this
+  class changes only constant factors. A numerically near-singular
+  (ill-conditioned) `D_N` still yields a valid point estimator but emits
+  a [`warning()`](https://rdrr.io/r/base/warning.html) that its inverse
   may be unreliable. Default is `NULL` (use the built-in
   `fusion_structure`).
 
@@ -572,12 +570,14 @@ An object of class `fetwfe` containing the following elements:
   variance_components
 
   :   A list exposing the two variance pieces (`att_var_1`, `att_var_2`)
-      plus their paper-notation counterparts (`V_1`, `V_2`) and the
-      unit-scaled variance estimators (`tilde_v_N`, `hat_v_N`,
-      `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
-      `tilde_v_N_cons`). The Wald CI is
-      `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-      `conf.int.form`). New in v1.12.0 (issue \#141 + \#146).
+      plus their package-notation counterparts (`V_1`, `V_2`), the
+      unit-scaled variance estimators (`tilde_v_N`, `tilde_v_N_C`,
+      `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
+      `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`.
+      The Wald CI is
+      `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]`
+      (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto
+      2025). New in v1.12.0 (issue \#141 + \#146).
 
   first_year
 

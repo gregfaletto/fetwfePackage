@@ -22,15 +22,18 @@ SEs, or the cluster-robust sandwich under `se_type = "cluster"`), and
 `var_2(e)` from cohort-probability noise (analog of the existing
 `getSecondVarTermOLS` / `getSecondVarTermDataApp` machinery, with the
 multinomial Jacobian restricted to cohorts valid at event time `e`).
-Combined as `sqrt(var_1 + var_2)` by default (asymptotically exact under
-paper Theorem `te.asym.norm.thm`(\\c'\\) / Assumption (\\\Psi\\-IF),
-which the package's default cohort-sample-proportions estimator
-satisfies); the conservative Cauchy-Schwarz bound
+Combined as `sqrt(var_1 + var_2)` by default (asymptotically exact when
+cohort probabilities are estimated by the package's default sample
+proportions or another outcome-free influence-function propensity
+estimator; shown in a revision of Faletto (2025) in preparation, see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md));
+the conservative Cauchy-Schwarz bound
 `sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))` is available via
-`se_type = "conservative"` (for users with non-(\\\Psi\\-IF)
-propensity-score estimators). When `indep_counts` was supplied at fit
+`se_type = "conservative"` (the conservative variance that arXiv v4 of
+Faletto 2025 proves for cohort weights estimated on the same data,
+Theorems 6.4(c) and C.1(h)). When `indep_counts` was supplied at fit
 time, the tight formula applies regardless of `se_type` (two-sample
-regime, Theorem (b)).
+regime, Theorem 6.4(b)).
 
 ## Usage
 
@@ -68,9 +71,11 @@ eventStudy(x, alpha = NULL, ci_type = NULL)
   bounds on a `gls = FALSE` fit), *not* the uniformly-valid desparsified
   band. For the valid high-dimensional event-study band call
   [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
-  with `family = "event_study"`, `method = "bootstrap"` (Theorem
-  `debiased.highdim.joint.thm`, validated near-nominally in Faletto
-  2025). Such a call **emits a warning**; see Details.
+  with `family = "event_study"`, `method = "bootstrap"` (a desparsified
+  multiplier bootstrap validated near-nominally in simulation; shown in
+  a revision of Faletto (2025) in preparation, see
+  [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+  Such a call **emits a warning**; see Details.
 
 ## Value
 

@@ -231,35 +231,39 @@ betwfe(
 
   Character; one of `"default"`, `"conservative"`, or `"cluster"`.
   `"default"` returns the tight Gaussian variance
-  `sqrt(att_var_1 + att_var_2)`: Theorem 6.4(c') under Assumption
-  (Psi-IF), with the paper's differences matrix `D_N` the identity on
-  every coefficient block, since `betwfe()` applies the bridge penalty
-  to the coefficients themselves. This is asymptotically exact for the
-  package's default cohort sample-proportions estimator and for every
-  standard propensity-score estimator that satisfies (Psi-IF)
-  (multinomial logit, any GLM on `W | X`, kernel/series regression of
-  `1{W = g}` on `X`). `"conservative"` returns the Cauchy-Schwarz upper
-  bound from Theorem 6.4(c); use only if the propensity-score estimator
-  violates (Psi-IF). Supplying `indep_counts` makes `"conservative"`
-  give the same standard error as `"default"`. `"cluster"` is an
-  *experimental* unit-clustered Liang-Zeger sandwich SE on the
-  bridge-selected support (see the companion vignette
-  `inference_vignette` for details). `"cluster"` is only meaningful when
-  `q < 1` (the bridge oracle property is required), and the SE is `NA`
-  regardless of `se_type` whenever `calc_ses` is `FALSE` (see `att_se`).
-  The default `"default"` was the conservative Cauchy-Schwarz formula in
-  versions \<= 1.11.7; v1.12.0 switched the default to the tight
-  Gaussian variance. Default is `"default"`.
+  `sqrt(att_var_1 + att_var_2)` with the paper's differences matrix
+  `D_N` the identity on every coefficient block, since `betwfe()`
+  applies the bridge penalty to the coefficients themselves. This is
+  asymptotically exact for the package's default cohort
+  sample-proportions estimator and for every standard outcome-free
+  influence-function propensity-score estimator (multinomial logit, any
+  GLM on `W | X`, kernel/series regression of `1{W = g}` on `X`) (shown
+  in a revision of Faletto (2025) in preparation; see
+  [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+  `"conservative"` returns the Cauchy-Schwarz upper bound, which arXiv
+  v4 of Faletto (2025) proves for cohort weights estimated on the same
+  data (Theorems 6.4(c) and C.1(h)); because `"default"` is exact for
+  outcome-free estimators, `"conservative"` is only needed if the
+  propensity-score estimator uses outcome residuals. Supplying
+  `indep_counts` makes `"conservative"` give the same standard error as
+  `"default"` (Theorem 6.4(b)). `"cluster"` is an *experimental*
+  unit-clustered Liang-Zeger sandwich SE on the bridge-selected support
+  (see the companion vignette `inference_vignette` for details).
+  `"cluster"` is only meaningful when `q < 1` (the bridge oracle
+  property is required), and the SE is `NA` regardless of `se_type`
+  whenever `calc_ses` is `FALSE` (see `att_se`). The default `"default"`
+  was the conservative Cauchy-Schwarz formula in versions \<= 1.11.7;
+  v1.12.0 switched the default to the tight Gaussian variance. Default
+  is `"default"`.
 
 - lambda_selection:
 
   Character; method for selecting the bridge penalty parameter `lambda`.
   Either `"cv"` (10-fold cross-validation on `cv.grpreg`; the v1.13.0+
   default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior
-  default for v1.12.0 and earlier). The paper's simulations and
-  applications select `lambda` by cross-validation, and `"cv"` remains
-  the default (on `betwfe()`, CV achieves higher CI coverage than BIC in
-  moderate dimensions, and on
+  default for v1.12.0 and earlier). `"cv"` is the default and
+  recommended choice (on `betwfe()`, CV achieves higher CI coverage than
+  BIC in moderate dimensions, and on
   [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
   BIC keeps 7 features where CV keeps 16). The default switched in
   v1.13.0 after severe bias under the prior BIC default (#164), traced
@@ -618,12 +622,14 @@ An object of class `betwfe` containing the following elements:
   variance_components
 
   :   A list exposing the two variance pieces (`att_var_1`, `att_var_2`)
-      plus paper-notation counterparts (`V_1`, `V_2`) and unit-scaled
-      variance estimators (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`,
+      plus package-notation counterparts (`V_1`, `V_2`), the unit-scaled
+      variance estimators (`tilde_v_N`, `tilde_v_N_C`,
       `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
-      `tilde_v_N_cons`). The Wald CI is
-      `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-      `conf.int.form`). New in v1.12.0 (issue \#141 + \#146).
+      `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`.
+      The Wald CI is
+      `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]`
+      (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto
+      2025). New in v1.12.0 (issue \#141 + \#146).
 
   first_year
 
@@ -711,12 +717,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0496768951416016
+#> 0.0575766563415527
 #> Time to get sqrt inverse matrix:
-#> 0.000211000442504883
+#> 0.00028681755065918
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.0751721858978271
+#> 0.0830237865447998
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

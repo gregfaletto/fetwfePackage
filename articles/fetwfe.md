@@ -205,7 +205,7 @@ function.
 
 **I borrowed some of the below code from [Asjad
 Naqvi](https://asjadnaqvi.github.io/)’s helpful [website for DiD
-estimators](https://asjadnaqvi.github.io/DiD/docs/code_r). Thanks for
+estimators](https://asjadnaqvi.github.io/DiD/docs/code_r/). Thanks for
 sharing the code publicly!**
 
 ``` r
@@ -381,7 +381,7 @@ Stevenson and Wolfers (2006) of unilateral (“no-fault”) divorce laws and
 female suicide rates. It is a balanced state-year panel covering 51
 states over 1964-1996, with the reforms adopted in a staggered,
 scattered fashion across states. This is the empirical application in
-Section 8.2 of Faletto (2025).
+Section 8 of Faletto (2025).
 
 ``` r
 

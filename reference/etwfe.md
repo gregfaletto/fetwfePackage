@@ -180,26 +180,31 @@ etwfe(
 
   Character; one of `"default"`, `"conservative"`, or `"cluster"`.
   `"default"` returns the tight Gaussian variance
-  `sqrt(att_var_1 + att_var_2)`, by the argument of Theorem 6.4(c')
-  under Assumption (Psi-IF) with no selection step: `etwfe()` is least
-  squares on the GLS-whitened full design. This is asymptotically exact
-  for the package's default cohort sample-proportions estimator and for
-  every standard propensity-score estimator that satisfies (Psi-IF)
-  (multinomial logit, any GLM on `W | X`, kernel/series regression of
-  `1{W = g}` on `X`). `"conservative"` returns the Cauchy-Schwarz upper
-  bound `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`
-  from Theorem 6.4(c); use only if the propensity-score estimator
-  violates (Psi-IF) (e.g., a Robins-Rotnitzky-augmented doubly-robust
-  estimator, which the package does not currently implement). Supplying
-  `indep_counts` makes `"conservative"` give the same standard error as
-  `"default"`. `"cluster"` is an *experimental* unit-clustered
-  Liang-Zeger sandwich SE (see the companion vignette
-  `inference_vignette` for the formula, the assumptions, and the
-  theory-pending caveat). The default value of `"default"` corresponds
-  to the new tight Gaussian default introduced in version 1.12.0;
-  previous versions used the conservative Cauchy-Schwarz formula as the
-  default. To recover the prior conservative default behavior, pass
-  `se_type = "conservative"` without `indep_counts`.
+  `sqrt(att_var_1 + att_var_2)`, using least squares on the GLS-whitened
+  full design with no selection step. This is asymptotically exact for
+  the package's default cohort sample-proportions estimator and for
+  every standard outcome-free influence-function propensity-score
+  estimator (multinomial logit, any GLM on `W | X`, kernel/series
+  regression of `1{W = g}` on `X`) (shown in a revision of
+  Faletto (2025) in preparation; see
+  [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+  `"conservative"` returns the Cauchy-Schwarz upper bound
+  `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which
+  arXiv v4 of Faletto (2025) proves for cohort weights estimated on the
+  same data (Theorems 6.4(c) and C.1(h)); because `"default"` is exact
+  for outcome-free estimators, `"conservative"` is only needed if the
+  propensity-score estimator uses outcome residuals (e.g., a
+  Robins-Rotnitzky-augmented doubly-robust estimator, which the package
+  does not currently implement). Supplying `indep_counts` makes
+  `"conservative"` give the same standard error as `"default"` (Theorem
+  6.4(b)). `"cluster"` is an *experimental* unit-clustered Liang-Zeger
+  sandwich SE (see the companion vignette `inference_vignette` for the
+  formula, the assumptions, and the theory-pending caveat). The default
+  value of `"default"` corresponds to the new tight Gaussian default
+  introduced in version 1.12.0; previous versions used the conservative
+  Cauchy-Schwarz formula as the default. To recover the prior
+  conservative default behavior, pass `se_type = "conservative"` without
+  `indep_counts`.
 
 - ci_type:
 
@@ -463,12 +468,14 @@ An object of class `fetwfe_etwfe` containing the following elements:
   variance_components
 
   :   A list exposing the two variance pieces (`att_var_1`, `att_var_2`)
-      plus paper-notation counterparts (`V_1`, `V_2`) and unit-scaled
-      variance estimators (`tilde_v_N`, `hat_v_N`, `tilde_v_N_C`,
+      plus package-notation counterparts (`V_1`, `V_2`), the unit-scaled
+      variance estimators (`tilde_v_N`, `tilde_v_N_C`,
       `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
-      `tilde_v_N_cons`). The Wald CI is
-      `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (paper Eq.
-      `conf.int.form`). New in v1.12.0 (issue \#141 + \#146).
+      `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`.
+      The Wald CI is
+      `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]`
+      (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto
+      2025). New in v1.12.0 (issue \#141 + \#146).
 
   first_year
 

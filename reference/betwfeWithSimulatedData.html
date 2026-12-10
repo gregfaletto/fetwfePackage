@@ -15,7 +15,7 @@ match their counterparts in betwfe()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -159,8 +159,7 @@ Default is <code>"default"</code>.</p></dd>
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation
 on <code>cv.grpreg</code>; the v1.13.0+ default) or <code>"bic"</code> (BIC over the
 <code>grpreg</code> lambda grid; the prior default for v1.12.0 and earlier).
-The paper's simulations and applications select <code>lambda</code> by
-cross-validation, and <code>"cv"</code> remains the default (on <code><a href="betwfe.html">betwfe()</a></code>, CV
+<code>"cv"</code> is the default and recommended choice (on <code><a href="betwfe.html">betwfe()</a></code>, CV
 achieves higher CI coverage than BIC in moderate dimensions,
 and on <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> BIC keeps 7 features where CV keeps 16).
 The default switched in v1.13.0 after severe bias under the prior BIC
@@ -436,12 +435,14 @@ calculated. Same as top-level <code>calc_ses</code>.</p></dd>
 
 <dt>variance_components</dt>
 <dd><p>A list exposing the two variance pieces
-(<code>att_var_1</code>, <code>att_var_2</code>) plus paper-notation counterparts
-(<code>V_1</code>, <code>V_2</code>) and unit-scaled variance estimators
-(<code>tilde_v_N</code>, <code>hat_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>,
-<code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>). The Wald CI is
-<code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (paper Eq.
-<code>conf.int.form</code>). New in v1.12.0 (issue #141 + #146).</p></dd>
+(<code>att_var_1</code>, <code>att_var_2</code>) plus package-notation counterparts
+(<code>V_1</code>, <code>V_2</code>), the unit-scaled variance estimators
+(<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>,
+<code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled
+<code>hat_v_N = T * tilde_v_N</code>. The Wald CI is
+<code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (equivalently
+<code>sqrt(hat_v_N / (N * T))</code>, Section 6.3 of Faletto 2025). New in
+v1.12.0 (issue #141 + #146).</p></dd>
 
 <dt>first_year</dt>
 <dd><p>Integer or numeric scalar; the first (earliest)

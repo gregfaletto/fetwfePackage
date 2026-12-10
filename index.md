@@ -58,8 +58,8 @@ The main function is
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md).
 Let’s run it on the `divorce` dataset from the `bacondecomp` package,
 which tracks unilateral “no-fault” divorce laws and female suicide rates
-across US states. This follows the empirical application from Stevenson
-and Wolfers (2006) in Section 8.2 of Faletto (2025):
+across US states. This uses the data from the empirical application of
+Stevenson and Wolfers (2006) in Section 8 of Faletto (2025):
 
 ``` r
 
@@ -162,8 +162,7 @@ You can choose the geometry of the fusion penalty through the
 - **`"cohort"`** is the default. It fuses treatment effects within and
   between cohorts—the two-way fusion structure in Faletto (2025).
 - **`"event_study"`** fuses effects across cohorts at the same time
-  since treatment (event time `e = t - g`), implementing the event-study
-  penalty from the paper.
+  since treatment (event time `e = t - g`).
 
 If you want a custom penalty beyond those two options, pass any
 invertible `num_treats x num_treats` differencing matrix `D_N` to

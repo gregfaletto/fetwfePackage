@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,7 +76,7 @@
 <div class="section level2">
 <h2 id="a-worked-example-fit-extract-plot">A worked example: fit, extract, plot<a class="anchor" aria-label="anchor" href="#a-worked-example-fit-extract-plot"></a>
 </h2>
-<p>The main function is <code><a href="reference/fetwfe.html">fetwfe()</a></code>. Let’s run it on the <code>divorce</code> dataset from the <code>bacondecomp</code> package, which tracks unilateral “no-fault” divorce laws and female suicide rates across US states. This follows the empirical application from Stevenson and Wolfers (2006) in Section 8.2 of Faletto (2025):</p>
+<p>The main function is <code><a href="reference/fetwfe.html">fetwfe()</a></code>. Let’s run it on the <code>divorce</code> dataset from the <code>bacondecomp</code> package, which tracks unilateral “no-fault” divorce laws and female suicide rates across US states. This uses the data from the empirical application of Stevenson and Wolfers (2006) in Section 8 of Faletto (2025):</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://gregfaletto.github.io/fetwfePackage/">fetwfe</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">bacondecomp</span><span class="op">)</span></span>
@@ -140,7 +140,7 @@
 <li>
 <strong><code>"cohort"</code></strong> is the default. It fuses treatment effects within and between cohorts—the two-way fusion structure in Faletto (2025).</li>
 <li>
-<strong><code>"event_study"</code></strong> fuses effects across cohorts at the same time since treatment (event time <code>e = t - g</code>), implementing the event-study penalty from the paper.</li>
+<strong><code>"event_study"</code></strong> fuses effects across cohorts at the same time since treatment (event time <code>e = t - g</code>).</li>
 </ul>
 <p>If you want a custom penalty beyond those two options, pass any invertible <code>num_treats x num_treats</code> differencing matrix <code>D_N</code> to <code>fusion_matrix</code>. You can also set <code>fusion_structure</code> in <code><a href="reference/genCoefs.html">genCoefs()</a></code> for simulation studies.</p>
 <p>For guidance on which option to pick, see <code><a href="articles/fusion_structure_vignette.html">vignette("fusion_structure_vignette", package = "fetwfe")</a></code>.</p>

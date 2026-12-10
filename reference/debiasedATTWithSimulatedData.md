@@ -46,13 +46,3 @@ An object of class `"debiased_att"` (see
 
 [`debiasedATT()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATT.md),
 [`fetwfeWithSimulatedData()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfeWithSimulatedData.md).
-
-## Examples
-
-``` r
-if (FALSE) { # \dontrun{
-  coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1)
-  dat <- simulateData(coefs, N = 200, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 1)
-  debiasedATTWithSimulatedData(dat)
-} # }
-```

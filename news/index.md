@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 1.56.18.9000
+## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes
 
@@ -126,9 +126,7 @@
   standard errors. `fetwfe(gls = FALSE)` fits, which estimate no noise
   variance, are not standardized and still depend on the units
   ([\#490](https://github.com/gregfaletto/fetwfePackage/issues/490)).
-  The `q = 1` nuisance behind
-  [`debiasedATT()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATT.md)
-  and the high-dimensional bootstrap band of
+  The `q = 1` nuisance behind the high-dimensional bootstrap band of
   [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   is standardized too, by the response’s standard deviation, so it no
   longer depends on the units either. Existing estimates move.
@@ -166,10 +164,8 @@
   dependence on unit order when the noise variances are estimated
   ([\#535](https://github.com/gregfaletto/fetwfePackage/issues/535)).
 
-- [`debiasedATT()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATT.md)
-  and
-  [`debiasedATTWithSimulatedData()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATTWithSimulatedData.md)
-  were withheld from the exported API;
+- `debiasedATT` and `debiasedATTWithSimulatedData` were withheld from
+  the exported API;
   [\#527](https://github.com/gregfaletto/fetwfePackage/issues/527)
   tracks their re-export.
 
@@ -272,8 +268,8 @@
   (and their `*WithSimulatedData()` wrappers), which now fails during
   input validation alongside any other bad argument in the same call
   instead of part-way through the fit at the cross-validation fold
-  seeding; and `B` and `seed` on `simultaneousCIs(method = "bootstrap")`
-  and `debiasedATT(method = "bootstrap")`. An out-of-range `B`
+  seeding; and `B` and `seed` on
+  `simultaneousCIs(method = "bootstrap")`. An out-of-range `B`
   previously became `NA_integer_` and surfaced several frames later as
   the cryptic `vector size cannot be NA`. The boundary is strict, so
   exactly `.Machine$integer.max` is still accepted. On the four
@@ -532,21 +528,13 @@
   judged relative to its own weights
   ([\#501](https://github.com/gregfaletto/fetwfePackage/issues/501)).
 
-- [`debiasedATT()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATT.md)
-  now builds its fixed-p (`p < NT`) debiasing direction from the
-  centered design, as the paper specifies, so when that centered design
-  has full rank its estimate is the unrestricted ETWFE (OLS) estimate of
-  the overall ATT up to its numerical ridge, as documented; its standard
-  errors and intervals change too
-  ([\#507](https://github.com/gregfaletto/fetwfePackage/issues/507)).
-
 - `plot(type = "catt")` stopped with
   `Discrete values supplied to continuous scale` under `ggplot2` 3.5.x
   on a fit without standard errors, such as a
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   or
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-  fit with `q >= 1` or a `fetwfe(gls = FALSE)` fit, and now plots it,
+  fit with `q = 1` or a `fetwfe(gls = FALSE)` fit, and now plots it,
   including such a fit saved before this change; `ggplot2` 4.0.3 was not
   affected
   ([\#505](https://github.com/gregfaletto/fetwfePackage/issues/505)). On
@@ -693,11 +681,10 @@
   examples.
 
 - The high-dimensional nodewise (desparsified-lasso) solve is now
-  single-sourced in one internal primitive shared by
-  [`debiasedATT()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATT.md)
-  and both simultaneous-band bootstrap channels, so the point estimate
-  and the bands cannot drift apart on the penalty scale or the
-  convergence diagnostics
+  single-sourced in one internal primitive shared by both
+  simultaneous-band bootstrap channels, so the regression and propensity
+  channels cannot drift apart on the penalty scale or the convergence
+  diagnostics
   ([\#366](https://github.com/gregfaletto/fetwfePackage/issues/366)).
 
 - The five rendering pieces shared by
@@ -731,12 +718,10 @@
   ([\#440](https://github.com/gregfaletto/fetwfePackage/issues/440)).
 
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
-  and
-  [`debiasedATT()`](https://gregfaletto.github.io/fetwfePackage/reference/debiasedATT.md)
-  now report the `B` error ahead of the `seed` error when both arguments
-  are invalid, because the new `B` range check precedes the pre-existing
-  whole-number check on `seed`. Previously a call with an out-of-range
-  `B` and a non-integral `seed` reported the `seed` message
+  now reports the `B` error ahead of the `seed` error when both
+  arguments are invalid, because the new `B` range check precedes the
+  pre-existing whole-number check on `seed`. Previously a call with an
+  out-of-range `B` and a non-integral `seed` reported the `seed` message
   ([\#440](https://github.com/gregfaletto/fetwfePackage/issues/440)).
 
 - The four `*WithSimulatedData()` wrappers no longer repeat the

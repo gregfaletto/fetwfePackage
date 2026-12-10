@@ -6,12 +6,14 @@ user-specified family of treatment effects from a fitted FETWFE / ETWFE
 `c_{1 - alpha}` is the `(1 - alpha)` quantile of `max_k |Z_k|` where `Z`
 follows a multivariate normal with correlation matrix `cov2cor(Sigma)`;
 it is computed deterministically via
-[`mvtnorm::qmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html).
-Under Faletto (2025) Theorem 6.4(c') tight Gaussianity and Assumption
-(Psi-IF), the family of psi-linear effects is asymptotically
-multivariate normal with a covariance that is estimable from the
-package's existing variance machinery; under the paper's fixed-dim
-framing no high-dimensional correction is needed.
+[`mvtnorm::qmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html). In
+fixed dimensions, the family of linear combinations of treatment-effect
+estimates is asymptotically multivariate normal with a covariance
+estimable from the package's existing variance machinery (for
+fixed-weight and two-sample cohort-weight families, scalar results are
+Theorems 6.4(a)–(b) and D.2(b) of Faletto 2025; joint normality follows
+by the Cramer-Wold device); no high-dimensional correction is needed in
+that regime.
 
 The pointwise critical value `qnorm(1 - alpha/2)` (per-effect coverage)
 and the Bonferroni-conservative critical value `qnorm(1 - alpha/(2K))`
@@ -107,15 +109,18 @@ simultaneousCIs(
   bootstrap uses the full-design **desparsified** construction, with
   per-effect nodewise directions. This desparsified `p >= NT` band path
   ([`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-  fits only) generalizes the paper's scalar debiased construction —
-  whose overall-ATT coverage is validated near-nominally in simulation
-  (Theorem `debiased.highdim.thm`, Faletto 2025) — to a family of
-  functionals. Its family-wise coverage is likewise validated
-  near-nominally (Theorem `debiased.highdim.joint.thm`): ~0.92 over the
-  **event-study** family (`K = 7`) at the `p >= NT` anchor of Faletto
-  (2025), the band sibling of the scalar result (~0.94); the cohort and
-  all-post-treatment families are covered by the same theorem but were
-  not separately simulated. As with the scalar, validity rests on the
+  fits only) generalizes the scalar debiased construction — whose
+  overall-ATT coverage is validated near-nominally in simulation — to a
+  family of functionals. Its family-wise coverage is likewise validated
+  near-nominally (shown in a revision of Faletto (2025) in preparation;
+  see
+  [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)):
+  ~0.92 over the **event-study** family (`K = 7`) at the `p >= NT`
+  simulation anchor in
+  [`vignette("simultaneous_cis_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/simultaneous_cis_vignette.md),
+  the band sibling of the scalar result (~0.94); the cohort and
+  all-post-treatment families use the same construction but were not
+  separately simulated. As with the scalar, validity rests on the
   sparsity / restricted-eigenvalue primitives (assumed, not proved), so
   inspect the returned `feasibility` / `converged` diagnostics. The
   desparsified path covers all four families (a high-dimensional
@@ -168,7 +173,7 @@ simultaneousCIs(
   every band effect; \#295). **Smaller fixed values can leave directions
   infeasible (a warning fires and those bands are unreliable).** Ignored
   when `p < NT` or `method = "analytic"`. The default stays the fixed
-  `1.0`; the family-wise coverage validated in Faletto (2025) used the
+  `1.0`; the family-wise coverage validated in simulation used the
   `"cv"` selector (`lambda_c` ~ 0.54, feasibility 1.0).
 
 - cv_time_budget:
@@ -282,8 +287,10 @@ adjusted p-value is the signal.
 uniformly valid: a
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 fit under `method = "bootstrap"`. That is the full-design desparsified
-band of Theorem `debiased.highdim.joint.thm` (Faletto 2025), whose
-family-wise coverage is validated near-nominally in simulation.
+multiplier bootstrap band, whose family-wise coverage is validated
+near-nominally in simulation (shown in a revision of Faletto (2025) in
+preparation; see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
 
 Every other `p >= NT` combination returns the fixed-`p`
 **post-selection** band on the selected support instead, and that band
@@ -335,10 +342,15 @@ errors there rather than warning; `method = "bootstrap"` still works,
 because the desparsified band is built from the empirical per-unit
 influence function.
 
-**Paper grounding.** Theorem 6.4(c') tight Gaussianity (Faletto 2025)
-guarantees the joint asymptotic normality; Assumption (Psi-IF) is the
-influence-function condition the package's default
-cohort-sample-proportions estimator satisfies.
+**Theoretical grounding.** Fixed-dimensional asymptotic Gaussianity
+guarantees joint asymptotic normality (for fixed-weight and two-sample
+cohort-weight linear combinations, scalar results are Theorems
+6.4(a)–(b) and D.2(b) of Faletto 2025; joint normality follows by the
+Cramer-Wold device), and the package's default cohort sample-proportions
+estimator satisfies the outcome-free influence-function condition under
+which regression and propensity-score noise are asymptotically
+orthogonal (shown in a revision of Faletto (2025) in preparation; see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
 
 **Conservative fallback.** The function falls back to
 Bonferroni-corrected pointwise CIs only when the fit was made with

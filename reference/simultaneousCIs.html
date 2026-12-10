@@ -4,11 +4,13 @@ user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value c_{1 - alpha}
 is the (1 - alpha) quantile of max_k |Z_k| where Z follows a
 multivariate normal with correlation matrix cov2cor(Sigma); it is
-computed deterministically via mvtnorm::qmvnorm(). Under Faletto (2025)
-Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
-psi-linear effects is asymptotically multivariate normal with a covariance
-that is estimable from the package's existing variance machinery; under the
-paper's fixed-dim framing no high-dimensional correction is needed.
+computed deterministically via mvtnorm::qmvnorm(). In fixed dimensions,
+the family of linear combinations of treatment-effect estimates is
+asymptotically multivariate normal with a covariance estimable from the
+package's existing variance machinery (for fixed-weight and two-sample
+cohort-weight families, scalar results are Theorems 6.4(a)–(b) and D.2(b)
+of Faletto 2025; joint normality follows by the Cramer-Wold device); no
+high-dimensional correction is needed in that regime.
 The pointwise critical value qnorm(1 - alpha/2) (per-effect coverage) and
 the Bonferroni-conservative critical value qnorm(1 - alpha/(2K))
 (family-wise coverage with no correlation assumption) are returned for side-by-side
@@ -24,11 +26,13 @@ user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value c_{1 - alpha}
 is the (1 - alpha) quantile of max_k |Z_k| where Z follows a
 multivariate normal with correlation matrix cov2cor(Sigma); it is
-computed deterministically via mvtnorm::qmvnorm(). Under Faletto (2025)
-Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
-psi-linear effects is asymptotically multivariate normal with a covariance
-that is estimable from the package's existing variance machinery; under the
-paper's fixed-dim framing no high-dimensional correction is needed.
+computed deterministically via mvtnorm::qmvnorm(). In fixed dimensions,
+the family of linear combinations of treatment-effect estimates is
+asymptotically multivariate normal with a covariance estimable from the
+package's existing variance machinery (for fixed-weight and two-sample
+cohort-weight families, scalar results are Theorems 6.4(a)–(b) and D.2(b)
+of Faletto 2025; joint normality follows by the Cramer-Wold device); no
+high-dimensional correction is needed in that regime.
 The pointwise critical value qnorm(1 - alpha/2) (per-effect coverage) and
 the Bonferroni-conservative critical value qnorm(1 - alpha/(2K))
 (family-wise coverage with no correlation assumption) are returned for side-by-side
@@ -47,7 +51,7 @@ Monte-Carlo error."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,11 +86,13 @@ user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value <code>c_{1 - alpha}</code>
 is the <code>(1 - alpha)</code> quantile of <code>max_k |Z_k|</code> where <code>Z</code> follows a
 multivariate normal with correlation matrix <code>cov2cor(Sigma)</code>; it is
-computed deterministically via <code><a href="https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html" class="external-link">mvtnorm::qmvnorm()</a></code>. Under Faletto (2025)
-Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
-psi-linear effects is asymptotically multivariate normal with a covariance
-that is estimable from the package's existing variance machinery; under the
-paper's fixed-dim framing no high-dimensional correction is needed.</p>
+computed deterministically via <code><a href="https://rdrr.io/pkg/mvtnorm/man/qmvnorm.html" class="external-link">mvtnorm::qmvnorm()</a></code>. In fixed dimensions,
+the family of linear combinations of treatment-effect estimates is
+asymptotically multivariate normal with a covariance estimable from the
+package's existing variance machinery (for fixed-weight and two-sample
+cohort-weight families, scalar results are Theorems 6.4(a)–(b) and D.2(b)
+of Faletto 2025; joint normality follows by the Cramer-Wold device); no
+high-dimensional correction is needed in that regime.</p>
 <p>The pointwise critical value <code>qnorm(1 - alpha/2)</code> (per-effect coverage) and
 the Bonferroni-conservative critical value <code>qnorm(1 - alpha/(2K))</code>
 (family-wise coverage with no correlation assumption) are returned for side-by-side
@@ -176,14 +182,16 @@ cohorts weighted by the estimated cohort probabilities). When the (full)
 design is <strong>high-dimensional (<code>p &gt;= NT</code>)</strong> – where the analytic Gram inverse
 need not exist – the bootstrap uses the full-design <strong>desparsified</strong>
 construction, with per-effect nodewise directions. This desparsified
-<code>p &gt;= NT</code> band path (<code><a href="fetwfe.html">fetwfe()</a></code> fits only) generalizes the paper's scalar
+<code>p &gt;= NT</code> band path (<code><a href="fetwfe.html">fetwfe()</a></code> fits only) generalizes the scalar
 debiased construction — whose overall-ATT coverage is validated
-near-nominally in simulation (Theorem <code>debiased.highdim.thm</code>, Faletto 2025)
-— to a family of functionals. Its family-wise coverage is
-likewise validated near-nominally (Theorem <code>debiased.highdim.joint.thm</code>):
-~0.92 over the <strong>event-study</strong> family (<code>K = 7</code>) at the <code>p &gt;= NT</code> anchor of
-Faletto (2025), the band sibling of the scalar result (~0.94); the cohort and
-all-post-treatment families are covered by the same theorem but were not
+near-nominally in simulation — to a family of functionals. Its
+family-wise coverage is likewise validated near-nominally (shown in a
+revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>):
+~0.92 over the <strong>event-study</strong> family (<code>K = 7</code>) at the <code>p &gt;= NT</code>
+simulation anchor in <code><a href="../articles/simultaneous_cis_vignette.html">vignette("simultaneous_cis_vignette")</a></code>, the band
+sibling of the scalar result (~0.94); the cohort and
+all-post-treatment families use the same construction but were not
 separately simulated. As with the scalar, validity rests on the sparsity /
 restricted-eigenvalue primitives (assumed, not proved), so inspect the
 returned <code>feasibility</code> / <code>converged</code> diagnostics. The
@@ -236,7 +244,7 @@ string <code>"cv"</code>, which selects the constant <strong>per fit</strong> by
 #295). <strong>Smaller
 fixed values can leave directions infeasible (a warning fires and those bands
 are unreliable).</strong> Ignored when <code>p &lt; NT</code> or <code>method = "analytic"</code>. The default
-stays the fixed <code>1.0</code>; the family-wise coverage validated in Faletto (2025)
+stays the fixed <code>1.0</code>; the family-wise coverage validated in simulation
 used the <code>"cv"</code> selector (<code>lambda_c</code> ~ 0.54, feasibility 1.0).</p></dd>
 
 
@@ -333,9 +341,10 @@ side of zero its point-sized interval falls on carries no information, and
 its <code>NA</code> adjusted p-value is the signal.</p>
 <p><strong>High-dimensional (<code>p &gt;= NT</code>) bands.</strong> One route out of the four is
 uniformly valid: a <code><a href="fetwfe.html">fetwfe()</a></code> fit under
-<code>method = "bootstrap"</code>. That is the full-design desparsified band of
-Theorem <code>debiased.highdim.joint.thm</code> (Faletto 2025), whose family-wise
-coverage is validated near-nominally in simulation.</p>
+<code>method = "bootstrap"</code>. That is the full-design desparsified multiplier
+bootstrap band, whose family-wise coverage is validated near-nominally in
+simulation (shown in a revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).</p>
 <p>Every other <code>p &gt;= NT</code> combination returns the fixed-<code>p</code> <strong>post-selection</strong>
 band on the selected support instead, and that band is not valid there: a
 #308 coverage study measures it at roughly 0.09 against 0.95 nominal, <strong>even
@@ -368,10 +377,15 @@ its own (#304) condition already.</p>
 analytic standard errors at all, so <code>method = "analytic"</code> errors there rather
 than warning; <code>method = "bootstrap"</code> still works, because the desparsified
 band is built from the empirical per-unit influence function.</p>
-<p><strong>Paper grounding.</strong> Theorem 6.4(c') tight Gaussianity (Faletto 2025)
-guarantees the joint asymptotic normality; Assumption (Psi-IF) is the
-influence-function condition the package's default
-cohort-sample-proportions estimator satisfies.</p>
+<p><strong>Theoretical grounding.</strong> Fixed-dimensional asymptotic Gaussianity
+guarantees joint asymptotic normality (for fixed-weight and two-sample
+cohort-weight linear combinations, scalar results are Theorems 6.4(a)–(b)
+and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
+device), and the package's default cohort sample-proportions estimator
+satisfies the outcome-free influence-function condition under which
+regression and propensity-score noise are asymptotically orthogonal (shown
+in a revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).</p>
 <p><strong>Conservative fallback.</strong> The function falls back to Bonferroni-corrected
 pointwise CIs only when the fit was made with <code>se_type = "conservative"</code>
 and without <code>indep_counts</code>, under the default <code>method = "analytic"</code>: the

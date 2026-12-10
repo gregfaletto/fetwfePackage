@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-07</h4>
+            <h4 data-toc-skip class="date">2026-12-10</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/fusion_structure_vignette.Rmd" class="external-link"><code>vignettes/fusion_structure_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>fusion_structure_vignette.Rmd</code></div>
@@ -92,22 +92,18 @@ across treatment effects.</p>
 pools toward the chosen structure, yet it can depart from that structure
 whenever the data show real heterogeneity. So your choice of fusion
 structure does <strong>not</strong> affect the asymptotic validity of
-the estimator. Lemma F.2 of Faletto (2025) proves that the default
+the estimator. Lemma F.1 of Faletto (2025) proves that the default
 penalty matrix has
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub><mo>≤</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">\sigma_{\max} \le 3</annotation></semantics></math>
 and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mi mathvariant="normal">min</mi></msub><mo>≥</mo><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><msqrt><mrow><mn>2</mn><mi>T</mi></mrow></msqrt><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\sigma_{\min} \geq 1 / (T \sqrt{2T})</annotation></semantics></math>.
-Lemma J.1 proves the tighter upper bound
+The event-study penalty satisfies the tighter upper bound
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub><mo>≤</mo><msqrt><mn>6</mn></msqrt><mo>≤</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">\sigma_{\max} \le \sqrt{6} \le 3</annotation></semantics></math>
-with the same lower bound for the event-study penalty. Both penalties
-therefore satisfy Assumption (D) with the shared constants
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mn>1</mn></msub><mo>=</mo><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><msqrt><mrow><mn>2</mn><mi>T</mi></mrow></msqrt><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">c_1 = 1 / (T \sqrt{2T})</annotation></semantics></math>
-and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mn>2</mn></msub><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">c_2 = 3</annotation></semantics></math>,
-and every consistency, restriction-selection, and inference result in
-Faletto (2025) holds for both. Picking the less well-matched structure
-can hurt efficiency by making estimates noisier, while leaving
-consistency and confidence interval coverage intact.</p>
+with the same lower bound (both proved in a revision of Faletto (2025)
+in preparation), so every consistency, restriction-selection, and
+inference result in Faletto (2025) holds for both. Picking the less
+well-matched structure can hurt efficiency by making estimates noisier,
+while leaving consistency and confidence interval coverage intact.</p>
 <div class="section level3">
 <h3 id="fusion_structure-cohort-the-default">
 <code>fusion_structure = "cohort"</code> (the default)<a class="anchor" aria-label="anchor" href="#fusion_structure-cohort-the-default"></a>
@@ -462,13 +458,13 @@ matrix in cohort-major order, and pass it as
 </h3>
 <p>Under the fixed-dimension asymptotic theory of Faletto (2025), valid
 standard errors and confidence intervals hold for <strong>any</strong>
-finite, invertible <code>D_N</code>. By Assumption (D) of Faletto
-(2025), the theory depends on <code>D_N</code> only through
-invertibility and the bounds on its singular values, and any fixed
-invertible matrix has singular values in a fixed positive range.
-Swapping one valid <code>D_N</code> for another changes only constant
-factors in the proofs. You don’t need to tune <code>D_N</code> to hit
-particular singular-value targets—finite and invertible is enough.</p>
+finite, invertible <code>D_N</code>, because the theory depends on
+<code>D_N</code> only through invertibility and the bounds on its
+singular values, and any fixed invertible matrix has singular values in
+a fixed positive range. Swapping one valid <code>D_N</code> for another
+changes only constant factors in the proofs. You don’t need to tune
+<code>D_N</code> to hit particular singular-value targets—finite and
+invertible is enough.</p>
 <p><code><a href="../reference/fetwfe.html">fetwfe()</a></code> enforces only that requirement. It stops with
 an error if <code>fusion_matrix</code> isn’t a finite, invertible
 numeric matrix of dimension <code>num_treats x num_treats</code>. If

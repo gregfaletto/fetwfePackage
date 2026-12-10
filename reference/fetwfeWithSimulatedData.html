@@ -15,7 +15,7 @@ match their counterparts in fetwfe()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -162,8 +162,7 @@ the simulator's independent cohort counts (<code>simulated_obj$indep_counts</cod
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation
 on <code>cv.grpreg</code>; the v1.13.0+ default) or <code>"bic"</code> (BIC over the
 <code>grpreg</code> lambda grid; the prior default for v1.12.0 and earlier).
-The paper's simulations and applications select <code>lambda</code> by
-cross-validation, and <code>"cv"</code> remains the default; on the
+<code>"cv"</code> is the default and recommended choice; on the
 <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> application, BIC keeps 1 feature where CV
 keeps 36. The default switched in v1.13.0 after simulation studies
 found severe finite-sample bias under the prior BIC default (#164),
@@ -251,9 +250,8 @@ invertible numeric matrix of that exact dimension (otherwise <code><a href="fetw
 stops). Under the paper's fixed-dimension scoping, <em>any</em> finite invertible
 <code>D_N</code> of that dimension inherits the paper's inferential guarantees: the
 theory depends on <code>D_N</code> only through its invertibility and singular-value
-bounds (Assumption (D) of Faletto 2025), which a fixed invertible matrix
-automatically satisfies, and swapping in a different <code>D_N</code> from this class
-changes only constant factors. A numerically near-singular (ill-conditioned)
+bounds, which a fixed invertible matrix automatically satisfies, and swapping in a
+different <code>D_N</code> from this class changes only constant factors. A numerically near-singular (ill-conditioned)
 <code>D_N</code> still yields a valid point estimator but emits a <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning()</a></code> that its
 inverse may be unreliable. Default is <code>NULL</code> (use the built-in
 <code>fusion_structure</code>).</p></dd>
@@ -438,7 +436,7 @@ internally).</p></dd>
 <dd><p>Logical indicating whether standard errors were calculated.</p></dd>
 
 <dt>variance_components</dt>
-<dd><p>A list exposing the two variance pieces (<code>att_var_1</code>, <code>att_var_2</code>) plus their paper-notation counterparts (<code>V_1</code>, <code>V_2</code>) and the unit-scaled variance estimators (<code>tilde_v_N</code>, <code>hat_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>, <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>). The Wald CI is <code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (paper Eq. <code>conf.int.form</code>). New in v1.12.0 (issue #141 + #146).</p></dd>
+<dd><p>A list exposing the two variance pieces (<code>att_var_1</code>, <code>att_var_2</code>) plus their package-notation counterparts (<code>V_1</code>, <code>V_2</code>), the unit-scaled variance estimators (<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>, <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled <code>hat_v_N = T * tilde_v_N</code>. The Wald CI is <code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (equivalently <code>sqrt(hat_v_N / (N * T))</code>, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).</p></dd>
 
 <dt>first_year</dt>
 <dd><p>Integer or numeric scalar; the first (earliest) <code>time_var</code> value in the panel after <code>idCohorts()</code> processing. Consumed by <code><a href="eventStudy.html">eventStudy()</a></code> to map <code>cohort_probs</code>' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).</p></dd>

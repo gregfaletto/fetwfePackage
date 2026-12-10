@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-07</h4>
+            <h4 data-toc-skip class="date">2026-12-10</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/simultaneous_cis_vignette.Rmd" class="external-link"><code>vignettes/simultaneous_cis_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>simultaneous_cis_vignette.Rmd</code></div>
@@ -122,13 +122,12 @@ where
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Z</mi><mo>∼</mo><mi>N</mi><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">Z \sim N(0, \rho)</annotation></semantics></math>
 and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math>
-is the correlation matrix of the family’s joint covariance. Under
-Theorem
-6.4(c<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>′</mi><annotation encoding="application/x-tex">'</annotation></semantics></math>)
-and Assumption
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi mathvariant="normal">Ψ</mi><mtext mathvariant="normal">-IF</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(\Psi\text{-IF})</annotation></semantics></math>
-of Faletto (2025), this joint Gaussianity holds asymptotically in fixed
-dimensions, with no high-dimensional correction needed.</p>
+is the correlation matrix of the family’s joint covariance. In fixed
+dimensions, this joint Gaussianity holds asymptotically (for
+fixed-weight and two-sample cohort-weight linear combinations, scalar
+results are Theorems 6.4(a)–(b) and D.2(b) of Faletto 2025; joint
+normality follows by the Cramér–Wold device), with no high-dimensional
+correction needed.</p>
 <p>Here’s an event-study band on <code>res_default</code>:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sci</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simultaneousCIs.html">simultaneousCIs</a></span><span class="op">(</span><span class="va">res_default</span>, family <span class="op">=</span> <span class="st">"event_study"</span>, alpha <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span>
@@ -309,13 +308,13 @@ event time using estimated cohort weights. Without
 <code>indep_counts</code>, those weights are the sample proportions
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>π</mi><mo accent="true">̂</mo></mover><mi>g</mi></msub><mo>=</mo><msub><mi>N</mi><mi>g</mi></msub><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">\hat\pi_g = N_g / N</annotation></semantics></math>,
 whose per-unit influence function is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ξ</mi><mi>i</mi></msub><mo>=</mo><msub><mi>e</mi><msub><mi>W</mi><mi>i</mi></msub></msub><mo>−</mo><mover><mi>π</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\xi_i = e_{W_i} - \hat\pi</annotation></semantics></math>
-under Assumption
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi mathvariant="normal">Ψ</mi><mtext mathvariant="normal">-IF</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(\Psi\text{-IF})</annotation></semantics></math>.
-By Step 5 of the proof of Theorem C.1(i) in Appendix F of Faletto
-(2025), the two channels are asymptotically uncorrelated. Their
-variances add with no cross-term, and that’s why the two multiplier
-streams are drawn independently.</p>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ξ</mi><mi>i</mi></msub><mo>=</mo><msub><mi>e</mi><msub><mi>W</mi><mi>i</mi></msub></msub><mo>−</mo><mover><mi>π</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\xi_i = e_{W_i} - \hat\pi</annotation></semantics></math>.
+Because sample proportions depend only on treatment assignments and not
+on outcome noise, the two channels are asymptotically uncorrelated
+(shown in a revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>). Their variances add with
+no cross-term, and that’s why the two multiplier streams are drawn
+independently.</p>
 <p>On a <code>se_type = "cluster"</code> fit, the event-study bootstrap
 per-effect standard errors match the analytic ones to machine precision.
 The analytic and bootstrap critical values still agree asymptotically
@@ -351,8 +350,10 @@ singular Gram matrix via <code>riesz_lasso</code>, combined with
 residuals from a separate cross-validated <code>q = 1</code> fused-lasso
 nuisance fit on the same design instead of the fit’s own bridge
 estimate.</p>
-<p>This desparsified band is uniformly valid (not a post-selection
-band), and it’s the only route to simultaneous bands when
+<p>This desparsified band is uniformly valid (not a post-selection band;
+shown in a revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>), and it’s the only route to
+simultaneous bands when
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>≥</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p \geq NT</annotation></semantics></math>.
 It works for <code>family = "event_study"</code> too, adding the
 per-unit propensity channel for the two-channel
@@ -364,13 +365,13 @@ generate
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&gt;</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p &gt; NT</annotation></semantics></math>
 panels to experiment with using <code><a href="../reference/simulateData.html">simulateData()</a></code> (see
 <code><a href="../reference/simulateData.html">?simulateData</a></code>).</p>
-<p>The high-dimensional construction is backed by simulation results in
-Section 7.5 of Faletto (2025) for <code><a href="../reference/fetwfe.html">fetwfe()</a></code> fits. Both the
-scalar overall-ATT interval (Theorem 6.6, coverage 0.941) and the
-family-wise event-study band (Theorem 6.7, coverage 0.920) achieve
-near-nominal coverage at the
+<p>The high-dimensional construction is backed by simulation validation
+for <code><a href="../reference/fetwfe.html">fetwfe()</a></code> fits: both the scalar overall-ATT interval
+(coverage 0.941) and the family-wise event-study band (coverage 0.920)
+achieve near-nominal coverage at the studied
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&gt;</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p &gt; NT</annotation></semantics></math>
-design studied there. Both of those tables used
+design (shown in a revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>). Both of those runs used
 <code>lambda_c = "cv"</code>, while the package default uses the fixed
 theory scale <code>lambda_c = 1.0</code>.</p>
 <p>You can tune the nodewise penalty

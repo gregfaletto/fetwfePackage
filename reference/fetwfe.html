@@ -25,7 +25,7 @@ on choosing."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.56.18.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -283,18 +283,23 @@ already contains never-treated units. Default is <code>TRUE</code>.</p></dd>
 <dt id="arg-se-type">se_type<a class="anchor" aria-label="anchor" href="#arg-se-type"></a></dt>
 <dd><p>Character; one of <code>"default"</code>, <code>"conservative"</code>, or
 <code>"cluster"</code>. <code>"default"</code> returns the tight Gaussian variance
-<code>sqrt(att_var_1 + att_var_2)</code> from Theorem 6.4(c') under Assumption
-(Psi-IF); this is asymptotically exact for the package's default
-cohort sample-proportions estimator and for every standard
-propensity-score estimator that satisfies (Psi-IF) (multinomial logit,
-any GLM on <code>W | X</code>, kernel/series regression of <code>1{W = g}</code> on <code>X</code>).
+<code>sqrt(att_var_1 + att_var_2)</code>, which is asymptotically exact when cohort
+probabilities are estimated by the package's default cohort
+sample-proportions estimator (<code>hat_pi_g = N_g / N</code>) or any other standard
+outcome-free influence-function propensity-score estimator (multinomial
+logit, any GLM on <code>W | X</code>, kernel/series regression of <code>1{W = g}</code> on <code>X</code>)
+(shown in a revision of Faletto (2025) in preparation; see
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).
 <code>"conservative"</code> returns the Cauchy-Schwarz upper bound
-<code>sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))</code> from
-Theorem 6.4(c); use only if the propensity-score estimator violates
-(Psi-IF) (e.g., a Robins-Rotnitzky-augmented doubly-robust estimator,
-which the package does not currently implement). Supplying
-<code>indep_counts</code> makes <code>"conservative"</code> give the same standard error as
-<code>"default"</code>. <code>"cluster"</code> is an
+<code>sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))</code>, which
+arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
+data (Theorems 6.4(c) and C.1(h)); because <code>"default"</code> is exact for outcome-free
+estimators, <code>"conservative"</code> is only needed if the propensity-score
+estimator uses outcome residuals and may correlate with the regression noise
+(e.g., a Robins-Rotnitzky-augmented doubly-robust estimator, which the
+package does not currently implement). Supplying <code>indep_counts</code> makes <code>"conservative"</code>
+give the same standard error as <code>"default"</code> (matching the two-sample regime
+of Theorem 6.4(b)). <code>"cluster"</code> is an
 <em>experimental</em> unit-clustered Liang-Zeger sandwich SE on the
 bridge-selected support (see the companion vignette
 <code>inference_vignette</code> for the formula, the assumptions, and the
@@ -313,8 +318,7 @@ conservative default behavior, pass <code>se_type = "conservative"</code> withou
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation
 on <code>cv.grpreg</code>; the v1.13.0+ default) or <code>"bic"</code> (BIC over the
 <code>grpreg</code> lambda grid; the prior default for v1.12.0 and earlier).
-The paper's simulations and applications select <code>lambda</code> by
-cross-validation, and <code>"cv"</code> remains the default; on the
+<code>"cv"</code> is the default and recommended choice; on the
 <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> application, BIC keeps 1 feature where CV
 keeps 36. The default switched in v1.13.0 after simulation studies
 found severe finite-sample bias under the prior BIC default (#164),
@@ -402,9 +406,8 @@ invertible numeric matrix of that exact dimension (otherwise <code>fetwfe()</cod
 stops). Under the paper's fixed-dimension scoping, <em>any</em> finite invertible
 <code>D_N</code> of that dimension inherits the paper's inferential guarantees: the
 theory depends on <code>D_N</code> only through its invertibility and singular-value
-bounds (Assumption (D) of Faletto 2025), which a fixed invertible matrix
-automatically satisfies, and swapping in a different <code>D_N</code> from this class
-changes only constant factors. A numerically near-singular (ill-conditioned)
+bounds, which a fixed invertible matrix automatically satisfies, and swapping in a
+different <code>D_N</code> from this class changes only constant factors. A numerically near-singular (ill-conditioned)
 <code>D_N</code> still yields a valid point estimator but emits a <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning()</a></code> that its
 inverse may be unreliable. Default is <code>NULL</code> (use the built-in
 <code>fusion_structure</code>).</p></dd>
@@ -435,7 +438,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The estimated overall average treatment effect for a randomly selected treated unit.</p></dd>
 
 <dt>att_se</dt>
-<dd><p>A standard error for the ATT. Under the default <code>se_type = "default"</code>, the SE is the tight Gaussian variance <code>sqrt(att_var_1 + att_var_2)</code> (Theorem 6.4(c') under Assumption (Psi-IF)). Assumption (Psi-IF) is satisfied by the package's default cohort sample-proportions estimator <code>hat_pi_g = N_g / N</code> (and by multinomial logit, any GLM on <code>W | X</code>, and kernel/series regression of <code>1{W = g}</code> on <code>X</code>), so the default SE is asymptotically exact for the package's default estimator. Under <code>se_type = "conservative"</code> (or in version &lt;= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound <code>sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))</code> from Theorem 6.4(c). When <code>indep_counts</code> is provided, <code>"conservative"</code> gives the same <code>att_se</code> as <code>"default"</code>, and <code>"cluster"</code> still uses the cluster-robust sandwich for <code>att_var_1</code>. <code>NA</code> when standard errors were not computed (<code>calc_ses</code> is <code>FALSE</code>), for example when <code>q = 1</code> or <code>gls = FALSE</code>.</p></dd>
+<dd><p>A standard error for the ATT. Under the default <code>se_type = "default"</code>, the SE is the tight Gaussian variance <code>sqrt(att_var_1 + att_var_2)</code>. This is asymptotically exact when cohort probabilities are estimated by the package's default cohort sample-proportions estimator <code>hat_pi_g = N_g / N</code> (or by multinomial logit, any GLM on <code>W | X</code>, or kernel/series regression of <code>1{W = g}</code> on <code>X</code>), because the regression and propensity-score noise terms are asymptotically orthogonal (shown in a revision of Faletto (2025) in preparation; see <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>). Under <code>se_type = "conservative"</code> (or in version &lt;= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound <code>sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))</code>, which arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same data (Theorems 6.4(c) and C.1(h)). When <code>indep_counts</code> is provided, <code>"conservative"</code> gives the same <code>att_se</code> as <code>"default"</code> (Theorem 6.4(b)), and <code>"cluster"</code> still uses the cluster-robust sandwich for <code>att_var_1</code>. <code>NA</code> when standard errors were not computed (<code>calc_ses</code> is <code>FALSE</code>), for example when <code>q = 1</code> or <code>gls = FALSE</code>.</p></dd>
 
 <dt>att_p_value</dt>
 <dd><p>A two-sided p-value for the overall ATT against the null <code>H_0: tau = 0</code>, computed as <code>2 * pnorm(-|att_hat / att_se|)</code>. <code>NA</code> if <code>att_se</code> is zero or <code>NA</code> (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.</p></dd>
@@ -589,7 +592,7 @@ internally).</p></dd>
 <dd><p>Logical indicating whether standard errors were calculated.</p></dd>
 
 <dt>variance_components</dt>
-<dd><p>A list exposing the two variance pieces (<code>att_var_1</code>, <code>att_var_2</code>) plus their paper-notation counterparts (<code>V_1</code>, <code>V_2</code>) and the unit-scaled variance estimators (<code>tilde_v_N</code>, <code>hat_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>, <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>). The Wald CI is <code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (paper Eq. <code>conf.int.form</code>). New in v1.12.0 (issue #141 + #146).</p></dd>
+<dd><p>A list exposing the two variance pieces (<code>att_var_1</code>, <code>att_var_2</code>) plus their package-notation counterparts (<code>V_1</code>, <code>V_2</code>), the unit-scaled variance estimators (<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>, <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled <code>hat_v_N = T * tilde_v_N</code>. The Wald CI is <code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (equivalently <code>sqrt(hat_v_N / (N * T))</code>, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).</p></dd>
 
 <dt>first_year</dt>
 <dd><p>Integer or numeric scalar; the first (earliest) <code>time_var</code> value in the panel after <code>idCohorts()</code> processing. Consumed by <code><a href="eventStudy.html">eventStudy()</a></code> to map <code>cohort_probs</code>' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).</p></dd>
@@ -647,12 +650,13 @@ penalties and on supplying a custom <code>fusion_matrix</code>.</p></div>
 <span class="r-in"><span>  <span class="co"># the elasticity-scaled female suicide rate is the response.</span></span></span>
 <span class="r-in"><span>  <span class="va">divorce_f</span> <span class="op">&lt;-</span> <span class="va">divorce</span><span class="op">[</span><span class="va">divorce</span><span class="op">$</span><span class="va">sex</span> <span class="op">==</span> <span class="fl">2</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span>  <span class="co"># Follows the data and specification of Faletto (2025, Sec. 8.2). The 9</span></span></span>
-<span class="r-in"><span>  <span class="co"># states already treated by 1964 are auto-dropped as first-period-treated,</span></span></span>
-<span class="r-in"><span>  <span class="co"># and `murderrate` is auto-dropped (missing in 1964 for one state); both are</span></span></span>
-<span class="r-in"><span>  <span class="co"># reported as (expected) warnings. The noise variances are supplied</span></span></span>
-<span class="r-in"><span>  <span class="co"># (precomputed by REML) to keep the example fast and reproducible; the</span></span></span>
-<span class="r-in"><span>  <span class="co"># default lambda_selection is "cv" (10-fold cross-validation).</span></span></span>
+<span class="r-in"><span>  <span class="co"># Uses the data from the empirical application in Faletto (2025, Sec. 8).</span></span></span>
+<span class="r-in"><span>  <span class="co"># The 9 states already treated by 1964 are auto-dropped as</span></span></span>
+<span class="r-in"><span>  <span class="co"># first-period-treated, and `murderrate` is auto-dropped (missing in 1964</span></span></span>
+<span class="r-in"><span>  <span class="co"># for one state); both are reported as (expected) warnings. The noise</span></span></span>
+<span class="r-in"><span>  <span class="co"># variances are supplied (precomputed by REML) to keep the example fast and</span></span></span>
+<span class="r-in"><span>  <span class="co"># reproducible; the default lambda_selection is "cv" (10-fold</span></span></span>
+<span class="r-in"><span>  <span class="co"># cross-validation).</span></span></span>
 <span class="r-in"><span>  <span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">fetwfe</span><span class="op">(</span></span></span>
 <span class="r-in"><span>      pdata <span class="op">=</span> <span class="va">divorce_f</span>,</span></span>
 <span class="r-in"><span>      time_var <span class="op">=</span> <span class="st">"year"</span>,</span></span>

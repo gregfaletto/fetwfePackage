@@ -259,8 +259,7 @@ parameter `assignment_strength`:
   measures the propensity to be treated later (or not at all).
 
 Section 6 of Faletto (2025) names both multinomial logit and
-proportional odds as propensity-score models, and Section 7 uses
-multinomial logit in its confounded-assignment simulation study.
+proportional odds as propensity-score models.
 
 ### Multinomial logit DGP
 
