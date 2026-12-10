@@ -72,6 +72,21 @@ test_that("the p > NT simulated panel fits and debiasedATT() runs its high-dim p
 	expect_lte(db$feasibility, db$lambda_node * (1 + 1e-9))
 	expect_true(is.finite(db$att))
 	expect_gt(db$se, 0)
+
+	# Exercise the high-dimensional (p > NT) bootstrap band path on CRAN (#495).
+	sc <- simultaneousCIs(
+		fit,
+		method = "bootstrap",
+		B = 50,
+		multiplier = "mammen",
+		seed = 1
+	)
+	expect_identical(sc$regime, "high-dimensional")
+	expect_identical(sc$multiplier, "mammen")
+	expect_true(all(is.finite(sc$ci$se) & sc$ci$se > 0))
+	expect_true(all(sc$ci$simultaneous_ci_low < sc$ci$simultaneous_ci_high))
+	expect_true(all(sc$ci$simultaneous_ci_low <= sc$ci$pointwise_ci_low))
+	expect_true(all(sc$ci$simultaneous_ci_high >= sc$ci$pointwise_ci_high))
 })
 
 test_that("guarantee_rank_condition = TRUE still enforces N >= (G+1)(d+1)", {
