@@ -94,7 +94,7 @@ listed in `NEWS.md` are unreleased development.
   runs single-process.
 - Longer-running regression and high-dimensional stress tests are guarded with
   `skip_on_cran()` (and run in full on CI where `NOT_CRAN=true`) to keep CRAN
-  single-process check time well below 10 minutes.
+  single-process check time below 10 minutes.
 
 ---
 Thank you for your time reviewing this submission.

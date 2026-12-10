@@ -83,10 +83,32 @@ test_that("the p > NT simulated panel fits and debiasedATT() runs its high-dim p
 	)
 	expect_identical(sc$regime, "high-dimensional")
 	expect_identical(sc$multiplier, "mammen")
-	expect_true(all(is.finite(sc$ci$se) & sc$ci$se > 0))
-	expect_true(all(sc$ci$simultaneous_ci_low < sc$ci$simultaneous_ci_high))
-	expect_true(all(sc$ci$simultaneous_ci_low <= sc$ci$pointwise_ci_low))
-	expect_true(all(sc$ci$simultaneous_ci_high >= sc$ci$pointwise_ci_high))
+	expect_gt(sc$K, 0L)
+	expect_identical(nrow(sc$ci), sc$K)
+	expect_true(all(
+		c(
+			"estimate",
+			"simultaneous_ci_low",
+			"simultaneous_ci_high",
+			"pointwise_ci_low",
+			"pointwise_ci_high"
+		) %in%
+			names(sc$ci)
+	))
+	expect_identical(length(sc$converged), sc$K)
+	expect_true(all(sc$converged))
+	expect_true(is.finite(sc$critical_value))
+	expect_gt(sc$critical_value, sc$pointwise_critical_value)
+	expect_true(all(is.finite(sc$ci$estimate)))
+	expect_true(all(
+		is.finite(sc$ci$simultaneous_ci_low) &
+			is.finite(sc$ci$simultaneous_ci_high) &
+			is.finite(sc$ci$pointwise_ci_low) &
+			is.finite(sc$ci$pointwise_ci_high)
+	))
+	expect_true(all(sc$ci$pointwise_ci_low < sc$ci$pointwise_ci_high))
+	expect_true(all(sc$ci$simultaneous_ci_low < sc$ci$pointwise_ci_low))
+	expect_true(all(sc$ci$simultaneous_ci_high > sc$ci$pointwise_ci_high))
 })
 
 test_that("guarantee_rank_condition = TRUE still enforces N >= (G+1)(d+1)", {
