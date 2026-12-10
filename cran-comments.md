@@ -2,7 +2,7 @@
 
 **Package:** fetwfe
 **Version:** 1.57.0
-**Date:** 2026-12-08
+**Date:** 2026-12-09
 
 This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
 (published 2026-11-20, a test-only patch carrying 1.10.0's May 2026 code plus
