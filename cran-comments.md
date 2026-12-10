@@ -77,7 +77,8 @@ listed in `NEWS.md` are unreleased development.
   multiplicity-adjusted p-values).
 - `etwfe` and `fixest` added to `Suggests` (used in cross-package tests in
   `tests/testthat/test-known-answer-528.R`, guarded with
-  `testthat::skip_if_not_installed()`).
+  `testthat::skip_if_not_installed()` and `testthat::skip_on_cran()`, so they
+  run on CI rather than CRAN).
 - `testthat` minimum raised from `>= 3.0.0` to `>= 3.2.0` (`Suggests`).
 - `Depends` raised from `R (>= 4.1.0)` to `R (>= 4.4.0)` (matching CRAN's
   `Matrix` requirement; verified on CI `oldrel-2`).
@@ -91,6 +92,9 @@ listed in `NEWS.md` are unreleased development.
 - Parallel `testthat` execution (`Config/testthat/parallel: true`) is disabled
   automatically in `tests/testthat.R` whenever `NOT_CRAN` is unset, so CRAN
   runs single-process.
+- Longer-running regression and high-dimensional stress tests are guarded with
+  `skip_on_cran()` (and run in full on CI where `NOT_CRAN=true`) to keep CRAN
+  single-process check time well below 10 minutes.
 
 ---
 Thank you for your time reviewing this submission.

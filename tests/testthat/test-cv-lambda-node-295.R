@@ -10,7 +10,7 @@
 # debiasedATT() point estimate and every simultaneousCIs() band effect, so one
 # constant is shared and the selection is deterministic.
 
-# High-dimensional (p >= NT) CV lambda_node stress suite (#495).
+# High-dim CV lambda_node and helper tests; skipped on CRAN for runtime (#495).
 skip_on_cran()
 
 # ---- A fast synthetic high-dim case for direct .cv_lambda_node() tests --------
