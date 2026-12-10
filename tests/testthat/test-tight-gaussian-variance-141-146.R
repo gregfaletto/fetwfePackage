@@ -16,7 +16,7 @@
 #    with the paper-notation names (`V_1`, `V_2`, `tilde_v_N`, the four
 #    cataloged `tilde_v_N_*` variants).
 #
-# Plus a coverage sanity check (skip_on_cran) -- the substantive
+# Plus a coverage sanity check -- the substantive
 # validation that the tight Gaussian default lands near nominal 95%
 # coverage on simulated data with the (Psi-IF)-satisfying default
 # cohort-sample-proportions estimator.

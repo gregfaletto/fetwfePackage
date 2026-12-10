@@ -49,7 +49,7 @@ library(fetwfe)
 #    satisfied by a mutant that SWAPS them.
 # ---------------------------------------------------------------------------
 #
-# The fixtures below are rebuilt here rather than borrowed. `.hd_fit_326` and
+# The fixtures below are rebuilt here rather than borrowed. `.get_hd_fit_326()` and
 # `.fp_fit_326` live in `tests/testthat/test-print-highdim-diagnostics-326.R`,
 # whose own assertions read them, and a fitted object cannot go in a
 # `helper-*.R` (those are sourced for every test file, so the fit would be paid
@@ -92,7 +92,7 @@ skip_on_cran()
 
 # Cell 1, the demonstrated reproducer: a plain public `fetwfe(gls = FALSE)` call
 # on a 24-unit, 8-period, 10-covariate scattered panel. Same construction as the
-# `.hd_fit_326` fixture. p = 274 against N*T = 192, `calc_ses` FALSE, `catt_df`
+# `.get_hd_fit_326()` fixture. p = 274 against N*T = 192, `calc_ses` FALSE, `catt_df`
 # bounds all NA -- so NEITHER band is applied, and before #460 both preview
 # headers claimed otherwise.
 .bas460_hd_fit <- local({

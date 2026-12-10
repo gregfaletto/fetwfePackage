@@ -590,8 +590,7 @@ test_that("ci_type honors a non-default alpha and suppresses the conservative me
 # (1) the fit runs under the simultaneous default; (2) ci_type slot set +
 # catt_df well-formed; (3) >= 2 finite-SE cohorts -> wider-or-equal vs
 # pointwise; (4) a pointwise refit reverts. Behavioral locks (widen + revert),
-# not well-formedness-only. Seeds pinned; the cluster cross-estimator cell
-# (most refits) is skip_on_cran-gated.
+# not well-formedness-only. Seeds pinned.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
