@@ -1,71 +1,96 @@
 # cran-comments.md
 
 **Package:** fetwfe
-**Version:** 1.10.0
-**Date:** 2026-05-21
+**Version:** 1.57.0
+**Date:** 2026-12-08
 
-This is a feature-and-bugfix update. The previous CRAN release is 1.5.0; the
-1.5.1-1.9.33 versions listed in `NEWS.md` are unreleased development.
+This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
+(published 2026-11-20, a test-only patch carrying 1.10.0's May 2026 code plus
+test tolerance fixes for CRAN's MKL check, #541); the 1.11.0-1.56.18 versions
+listed in `NEWS.md` are unreleased development.
 
-## What's new since 1.5.0
+## What's new since 1.10.1
 
 ### New functionality
-- `eventStudy()`, with `plot()` methods for the estimator classes, for
-  pooled event-time treatment-effect estimates and plots.
-- broom `tidy()`, `glance()`, and `augment()` methods for the estimator
-  outputs (and for `eventStudy()` and `getTes()`).
-- An experimental cluster-robust standard-error option (`se_type =
-  "cluster"`) on all four estimators; default behavior is unchanged.
-- An `allow_no_never_treated` argument that auto-truncates panels with no
-  never-treated units instead of erroring.
-- Per-cohort `P_value` columns, and `selected` columns for the bridge
-  estimators, with a vignette section on interpreting them.
-- S3 classes for the `betwfe()` and `getTes()` outputs; two new vignettes.
+- Cross-validated bridge penalty selection (`lambda_selection = "cv"`, now the
+  default for `fetwfe()` and `betwfe()`).
+- Simultaneous (family-wise) confidence bands via `simultaneousCIs()` (analytic
+  multivariate normal and multiplier bootstrap, including high-dimensional
+  `p >= NT` desparsified bootstrap bands for `fetwfe()`) and
+  `ci_type = "simultaneous"` as the default across `catt_df`, `eventStudy()`,
+  `cohortStudy()`, `print()`, `summary()`, `plot()`, and `tidy()`.
+- Event-study fusion penalty (`fusion_structure = "event_study"` in `fetwfe()`
+  and `genCoefs()`) and custom invertible `fusion_matrix` support in
+  `fetwfe()`.
+- New extractors `cohortStudy()` and `cohortTimeATTs()`.
+- Expanded S3 methods for `twfeCovs()` (`summary()`, `tidy()`, `glance()`,
+  `simultaneousCIs()`, and styled `print()`; `plot()` and `augment()` raise
+  informative errors because they are intentionally undefined for `twfeCovs()`).
+- Covariate-dependent cohort assignment (`assignment_type = "multinomial"` and
+  `"ordered"`) and targeted sparsity options in `genCoefs()` and
+  `simulateData()`.
+- New vignettes: `fusion_structure_vignette`, `simultaneous_cis_vignette`, and
+  `migrating_from_did_and_etwfe` (`fetwfe.Rmd` replaces `vignette.Rmd`).
 
-### Bug fixes affecting numerical output
-- Most significant for existing users: the internal variance-component
-  estimator was corrected. It previously collapsed the unit-level variance
-  component to nearly zero, degenerating the GLS weighting step to the
-  identity; it is now estimated by REML. Both standard errors and point
-  estimates shift after this update on panels with non-negligible
-  unit-level variance. This is a bug fix, not an API change.
-- An off-by-one error in a variance-component Jacobian was corrected,
-  shifting `fetwfe()`'s reported overall standard error.
-- Smaller correctness fixes (e.g. `betwfe()` standard errors under partial
-  selection; cohort ordering in `catt_df`; column preservation in
-  `augment()`).
-
-### Internal
-- Extensive internal hardening since 1.5.0 — object and method-entry
-  validators, a source-tree reorganization, refactors removing duplicated
-  logic, and expanded test coverage — with no user-facing behavior change.
+### Key bug fixes and breaking changes
+- Tight Gaussian default standard errors (`se_type = "default"`), with the
+  prior Cauchy-Schwarz bound (Theorem 6.4(c) of Faletto 2025) available via
+  `se_type = "conservative"`.
+- Response-scale equivariance for `fetwfe()` (except `fetwfe(gls = FALSE)`,
+  #490) and `betwfe()`, and unit-free ridge stabilization under
+  `add_ridge = TRUE` (#428).
+- Unit-order-invariant cross-validation fold assignment (#524).
+- Non-unit-step time-code support (such as biennial, gapped, or `YYYYMM` codes)
+  across `eventStudy()`, `simultaneousCIs()`, `cohortTimeATTs()`, and fit-time
+  cohort bands (#506).
+- `etwfe()` return class renamed from `"etwfe"` to `"fetwfe_etwfe"` to avoid S3
+  method collisions with the `etwfe` package (#523).
+- `q` restricted to `(0, 1]` in `fetwfe()`, `betwfe()`, and their
+  `*WithSimulatedData()` wrappers (#606).
+- Corrected BIC intercept scoring in `fetwfe()` and `betwfe()` (#590), fitted
+  intercept in `augment()` (#591), factor-covariate unused-level and `NA`
+  handling (#589), and always-named `catt_hats` vectors (#571).
+- Simulation API updates: `R` deprecated in favor of `G` in `genCoefs()`,
+  `genCoefsCore()`, and `simulateDataCore()` (and retained as a deprecated
+  output slot), and `simulateData()` gained `seed = NULL` (drawing from the
+  ambient RNG by default instead of reusing `coefs_obj$seed`).
+- Minimum supported R version raised to `R (>= 4.4.0)` (#427).
 
 ## Test environments
-- Local: macOS 15.5 (Apple Silicon), R 4.5.0.
-- win-builder: R-devel, via `devtools::check_win_devel()`.
-- macOS builder: R-release, via `devtools::check_mac_release()`.
+- Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`).
+- R-hub (`mkl`): Fedora Linux 44 container, R-devel (4.7.0) with Intel MKL.
+- macOS builder (`devtools::check_mac_release()`): macOS 26.6 (arm64), R 4.6.1 Patched.
+- win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-11-17 r90926 ucrt).
 
 ## R CMD check results
-0 errors | 0 warnings | 0 notes.
-
-A local `R CMD check --as-cran` additionally reports the environmental NOTE
-"unable to verify current time"; this arises only because the local check
-machine cannot reach a time server, and does not occur on CRAN's build
-infrastructure.
+- Local macOS (R 4.5.0): `0 errors | 0 warnings | 0 notes`.
+- R-hub `mkl` (R-devel 4.7.0 + MKL): `0 errors | 0 warnings | 0 notes`.
+- macOS builder (R 4.6.1 Patched, arm64): `0 errors | 0 warnings | 0 notes`.
+- win-builder (R-devel, x64): `0 errors | 0 warnings | 1 note`:
+  - `checking CRAN incoming feasibility ... NOTE`: `Version jumps in minor (submitted: 1.57.0, existing: 1.10.1)`. Versions `1.11.0` through `1.56.18` in `NEWS.md` were unreleased GitHub development versions bumped per PR before adopting `.9000` development versioning; `1.57.0` is the next unused minor version.
 
 ## Reverse dependencies
 `fetwfe` has no reverse dependencies on CRAN.
 
-## Dependency changes since 1.5.0
-- `generics` added to `Imports` (used by the new broom methods).
-- `broom`, `ggplot2`, and `lme4` added to `Suggests`.
-- `expm` moved from `Imports` to `Suggests`.
+## Dependency and metadata changes since 1.10.1
+- `mvtnorm` added to `Imports` (for analytic simultaneous confidence bands and
+  multiplicity-adjusted p-values).
+- `etwfe` and `fixest` added to `Suggests` (used in cross-package tests in
+  `tests/testthat/test-known-answer-528.R`, guarded with
+  `testthat::skip_if_not_installed()`).
+- `testthat` minimum raised from `>= 3.0.0` to `>= 3.2.0` (`Suggests`).
+- `Depends` raised from `R (>= 4.1.0)` to `R (>= 4.4.0)` (matching CRAN's
+  `Matrix` requirement; verified on CI `oldrel-2`).
+- `URL` expanded to include the pkgdown documentation site
+  (`https://gregfaletto.github.io/fetwfePackage/`).
 
 ## Other notes
 - No compiled code; the package is pure R. No new system requirements.
-- Requires R (>= 4.4.0), raised from 4.1.0. CRAN's current index carries exactly one
-  installable `Matrix` (1.7-6), which itself requires R (>= 4.4); the previous floor had
-  never been tested. The declared minimum is now covered by a continuous-integration job.
+- `debiasedATT()` and `debiasedATTWithSimulatedData()` are new internal
+  functions, not exported in this release pending further validation (#527).
+- Parallel `testthat` execution (`Config/testthat/parallel: true`) is disabled
+  automatically in `tests/testthat.R` whenever `NOT_CRAN` is unset, so CRAN
+  runs single-process.
 
-–––
+---
 Thank you for your time reviewing this submission.

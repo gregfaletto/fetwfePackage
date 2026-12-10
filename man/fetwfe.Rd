@@ -181,18 +181,23 @@ already contains never-treated units. Default is \code{TRUE}.}
 
 \item{se_type}{Character; one of \code{"default"}, \code{"conservative"}, or
 \code{"cluster"}. \code{"default"} returns the tight Gaussian variance
-\code{sqrt(att_var_1 + att_var_2)} from Theorem 6.4(c') under Assumption
-(Psi-IF); this is asymptotically exact for the package's default
-cohort sample-proportions estimator and for every standard
-propensity-score estimator that satisfies (Psi-IF) (multinomial logit,
-any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X}).
+\code{sqrt(att_var_1 + att_var_2)}, which is asymptotically exact when cohort
+probabilities are estimated by the package's default cohort
+sample-proportions estimator (\code{hat_pi_g = N_g / N}) or any other standard
+outcome-free influence-function propensity-score estimator (multinomial
+logit, any GLM on \code{W | X}, kernel/series regression of \verb{1\{W = g\}} on \code{X})
+(shown in a revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}).
 \code{"conservative"} returns the Cauchy-Schwarz upper bound
-\code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))} from
-Theorem 6.4(c); use only if the propensity-score estimator violates
-(Psi-IF) (e.g., a Robins-Rotnitzky-augmented doubly-robust estimator,
-which the package does not currently implement). Supplying
-\code{indep_counts} makes \code{"conservative"} give the same standard error as
-\code{"default"}. \code{"cluster"} is an
+\code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))}, which
+arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
+data (Theorems 6.4(c) and C.1(h)); because \code{"default"} is exact for outcome-free
+estimators, \code{"conservative"} is only needed if the propensity-score
+estimator uses outcome residuals and may correlate with the regression noise
+(e.g., a Robins-Rotnitzky-augmented doubly-robust estimator, which the
+package does not currently implement). Supplying \code{indep_counts} makes \code{"conservative"}
+give the same standard error as \code{"default"} (matching the two-sample regime
+of Theorem 6.4(b)). \code{"cluster"} is an
 \emph{experimental} unit-clustered Liang-Zeger sandwich SE on the
 bridge-selected support (see the companion vignette
 \code{inference_vignette} for the formula, the assumptions, and the
@@ -209,8 +214,7 @@ conservative default behavior, pass \code{se_type = "conservative"} without
 penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation
 on \code{cv.grpreg}; the v1.13.0+ default) or \code{"bic"} (BIC over the
 \code{grpreg} lambda grid; the prior default for v1.12.0 and earlier).
-The paper's simulations and applications select \code{lambda} by
-cross-validation, and \code{"cv"} remains the default; on the
+\code{"cv"} is the default and recommended choice; on the
 \code{bacondecomp::divorce} application, BIC keeps 1 feature where CV
 keeps 36. The default switched in v1.13.0 after simulation studies
 found severe finite-sample bias under the prior BIC default (#164),
@@ -288,9 +292,8 @@ invertible numeric matrix of that exact dimension (otherwise \code{fetwfe()}
 stops). Under the paper's fixed-dimension scoping, \emph{any} finite invertible
 \code{D_N} of that dimension inherits the paper's inferential guarantees: the
 theory depends on \code{D_N} only through its invertibility and singular-value
-bounds (Assumption (D) of Faletto 2025), which a fixed invertible matrix
-automatically satisfies, and swapping in a different \code{D_N} from this class
-changes only constant factors. A numerically near-singular (ill-conditioned)
+bounds, which a fixed invertible matrix automatically satisfies, and swapping in a
+different \code{D_N} from this class changes only constant factors. A numerically near-singular (ill-conditioned)
 \code{D_N} still yields a valid point estimator but emits a \code{warning()} that its
 inverse may be unreliable. Default is \code{NULL} (use the built-in
 \code{fusion_structure}).}
@@ -314,7 +317,7 @@ its estimates depend on the units of the response (#490).}
 \value{
 An object of class \code{fetwfe} containing the following elements:
 \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
-\item{att_se}{A standard error for the ATT. Under the default \code{se_type = "default"}, the SE is the tight Gaussian variance \code{sqrt(att_var_1 + att_var_2)} (Theorem 6.4(c') under Assumption (Psi-IF)). Assumption (Psi-IF) is satisfied by the package's default cohort sample-proportions estimator \code{hat_pi_g = N_g / N} (and by multinomial logit, any GLM on \code{W | X}, and kernel/series regression of \verb{1\{W = g\}} on \code{X}), so the default SE is asymptotically exact for the package's default estimator. Under \code{se_type = "conservative"} (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound \code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))} from Theorem 6.4(c). When \code{indep_counts} is provided, \code{"conservative"} gives the same \code{att_se} as \code{"default"}, and \code{"cluster"} still uses the cluster-robust sandwich for \code{att_var_1}. \code{NA} when standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when \code{q = 1} or \code{gls = FALSE}.}
+\item{att_se}{A standard error for the ATT. Under the default \code{se_type = "default"}, the SE is the tight Gaussian variance \code{sqrt(att_var_1 + att_var_2)}. This is asymptotically exact when cohort probabilities are estimated by the package's default cohort sample-proportions estimator \code{hat_pi_g = N_g / N} (or by multinomial logit, any GLM on \code{W | X}, or kernel/series regression of \verb{1\{W = g\}} on \code{X}), because the regression and propensity-score noise terms are asymptotically orthogonal (shown in a revision of Faletto (2025) in preparation; see \code{vignette("inference_vignette")}). Under \code{se_type = "conservative"} (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound \code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))}, which arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same data (Theorems 6.4(c) and C.1(h)). When \code{indep_counts} is provided, \code{"conservative"} gives the same \code{att_se} as \code{"default"} (Theorem 6.4(b)), and \code{"cluster"} still uses the cluster-robust sandwich for \code{att_var_1}. \code{NA} when standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when \code{q = 1} or \code{gls = FALSE}.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if \code{att_se} is zero or \code{NA} (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
 \item{att_selected}{Logical scalar; \code{TRUE} if \code{att_hat} is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), \code{FALSE} otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), \code{att_selected = FALSE} is the asymptotic statement that the truth is zero.}
 \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
@@ -377,7 +380,7 @@ internally).}
 \item{y_final}{The final response, GLS-whitened when \code{gls} is \code{TRUE} (see \code{gls}), with \code{p} zeros appended for the ridge penalty when \code{add_ridge} is \code{TRUE}.}
 \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-\item{variance_components}{A list exposing the two variance pieces (\code{att_var_1}, \code{att_var_2}) plus their paper-notation counterparts (\code{V_1}, \code{V_2}) and the unit-scaled variance estimators (\code{tilde_v_N}, \code{hat_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat}, \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}). The Wald CI is \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (paper Eq. \code{conf.int.form}). New in v1.12.0 (issue #141 + #146).}
+\item{variance_components}{A list exposing the two variance pieces (\code{att_var_1}, \code{att_var_2}) plus their package-notation counterparts (\code{V_1}, \code{V_2}), the unit-scaled variance estimators (\code{tilde_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat}, \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}), and the \code{NT}-scaled \code{hat_v_N = T * tilde_v_N}. The Wald CI is \verb{[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]} (equivalently \code{sqrt(hat_v_N / (N * T))}, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 \item{first_year}{Integer or numeric scalar; the first (earliest) \code{time_var} value in the panel after \code{idCohorts()} processing. Consumed by \code{eventStudy()} to map \code{cohort_probs}' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 \item{d_inv_treat}{The inverted custom treatment-effect fusion block \code{solve(fusion_matrix)} (a \verb{num_treats x num_treats} numeric matrix), or \code{NULL} if no \code{fusion_matrix} was supplied. Consumed by \code{eventStudy()} and \code{simultaneousCIs()} so the access-time bands reuse the same fusion block the fit used (#236).}
 }
@@ -414,12 +417,13 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
   # the elasticity-scaled female suicide rate is the response.
   divorce_f <- divorce[divorce$sex == 2, ]
 
-  # Follows the data and specification of Faletto (2025, Sec. 8.2). The 9
-  # states already treated by 1964 are auto-dropped as first-period-treated,
-  # and `murderrate` is auto-dropped (missing in 1964 for one state); both are
-  # reported as (expected) warnings. The noise variances are supplied
-  # (precomputed by REML) to keep the example fast and reproducible; the
-  # default lambda_selection is "cv" (10-fold cross-validation).
+  # Uses the data from the empirical application in Faletto (2025, Sec. 8).
+  # The 9 states already treated by 1964 are auto-dropped as
+  # first-period-treated, and `murderrate` is auto-dropped (missing in 1964
+  # for one state); both are reported as (expected) warnings. The noise
+  # variances are supplied (precomputed by REML) to keep the example fast and
+  # reproducible; the default lambda_selection is "cv" (10-fold
+  # cross-validation).
   res <- fetwfe(
       pdata = divorce_f,
       time_var = "year",

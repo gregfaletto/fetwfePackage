@@ -282,14 +282,6 @@
 #' \url{https://arxiv.org/abs/2312.05985}.
 #' @seealso [fetwfe()] for the fused fit; [cohortTimeATTs()] / [eventStudy()] /
 #'   [cohortStudy()] for the disaggregated fused effects.
-#' @examples
-#' \dontrun{
-#'   coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1)
-#'   dat <- simulateData(coefs, N = 200, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 1)
-#'   fit <- fetwfeWithSimulatedData(dat, q = 0.5)
-#'   fit$att_hat # fused (pointwise)
-#'   debiasedATT(fit) # debiased (uniformly valid)
-#' }
 #' @keywords internal
 debiasedATT <- function(
 	fit,
@@ -942,12 +934,6 @@ tidy.debiased_att <- function(x, ...) {
 #'   `fusion_structure`, `lambda_selection`, `cv_seed`).
 #' @return An object of class `"debiased_att"` (see [debiasedATT()]).
 #' @seealso [debiasedATT()], [fetwfeWithSimulatedData()].
-#' @examples
-#' \dontrun{
-#'   coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1)
-#'   dat <- simulateData(coefs, N = 200, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 1)
-#'   debiasedATTWithSimulatedData(dat)
-#' }
 #' @keywords internal
 debiasedATTWithSimulatedData <- function(
 	simulated_obj,

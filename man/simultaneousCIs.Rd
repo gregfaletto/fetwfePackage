@@ -66,14 +66,16 @@ cohorts weighted by the estimated cohort probabilities). When the (full)
 design is \strong{high-dimensional (\code{p >= NT})} -- where the analytic Gram inverse
 need not exist -- the bootstrap uses the full-design \strong{desparsified}
 construction, with per-effect nodewise directions. This desparsified
-\code{p >= NT} band path (\code{fetwfe()} fits only) generalizes the paper's scalar
+\code{p >= NT} band path (\code{fetwfe()} fits only) generalizes the scalar
 debiased construction --- whose overall-ATT coverage is validated
-near-nominally in simulation (Theorem \code{debiased.highdim.thm}, Faletto 2025)
---- to a family of functionals. Its family-wise coverage is
-likewise validated near-nominally (Theorem \code{debiased.highdim.joint.thm}):
-~0.92 over the \strong{event-study} family (\code{K = 7}) at the \code{p >= NT} anchor of
-Faletto (2025), the band sibling of the scalar result (~0.94); the cohort and
-all-post-treatment families are covered by the same theorem but were not
+near-nominally in simulation --- to a family of functionals. Its
+family-wise coverage is likewise validated near-nominally (shown in a
+revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}):
+~0.92 over the \strong{event-study} family (\code{K = 7}) at the \code{p >= NT}
+simulation anchor in \code{vignette("simultaneous_cis_vignette")}, the band
+sibling of the scalar result (~0.94); the cohort and
+all-post-treatment families use the same construction but were not
 separately simulated. As with the scalar, validity rests on the sparsity /
 restricted-eigenvalue primitives (assumed, not proved), so inspect the
 returned \code{feasibility} / \code{converged} diagnostics. The
@@ -118,7 +120,7 @@ string \code{"cv"}, which selects the constant \strong{per fit} by cross-validat
 #295). \strong{Smaller
 fixed values can leave directions infeasible (a warning fires and those bands
 are unreliable).} Ignored when \code{p < NT} or \code{method = "analytic"}. The default
-stays the fixed \code{1.0}; the family-wise coverage validated in Faletto (2025)
+stays the fixed \code{1.0}; the family-wise coverage validated in simulation
 used the \code{"cv"} selector (\code{lambda_c} ~ 0.54, feasibility 1.0).}
 
 \item{cv_time_budget}{Numeric; a wall-clock backstop (in seconds) for the
@@ -173,11 +175,13 @@ user-specified family of treatment effects from a fitted FETWFE / ETWFE /
 BETWFE / twfeCovs object. The simultaneous critical value \verb{c_\{1 - alpha\}}
 is the \code{(1 - alpha)} quantile of \verb{max_k |Z_k|} where \code{Z} follows a
 multivariate normal with correlation matrix \code{cov2cor(Sigma)}; it is
-computed deterministically via \code{mvtnorm::qmvnorm()}. Under Faletto (2025)
-Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
-psi-linear effects is asymptotically multivariate normal with a covariance
-that is estimable from the package's existing variance machinery; under the
-paper's fixed-dim framing no high-dimensional correction is needed.
+computed deterministically via \code{mvtnorm::qmvnorm()}. In fixed dimensions,
+the family of linear combinations of treatment-effect estimates is
+asymptotically multivariate normal with a covariance estimable from the
+package's existing variance machinery (for fixed-weight and two-sample
+cohort-weight families, scalar results are Theorems 6.4(a)--(b) and D.2(b)
+of Faletto 2025; joint normality follows by the Cramer-Wold device); no
+high-dimensional correction is needed in that regime.
 
 The pointwise critical value \code{qnorm(1 - alpha/2)} (per-effect coverage) and
 the Bonferroni-conservative critical value \verb{qnorm(1 - alpha/(2K))}
@@ -223,9 +227,10 @@ its \code{NA} adjusted p-value is the signal.
 
 \strong{High-dimensional (\code{p >= NT}) bands.} One route out of the four is
 uniformly valid: a \code{fetwfe()} fit under
-\code{method = "bootstrap"}. That is the full-design desparsified band of
-Theorem \code{debiased.highdim.joint.thm} (Faletto 2025), whose family-wise
-coverage is validated near-nominally in simulation.
+\code{method = "bootstrap"}. That is the full-design desparsified multiplier
+bootstrap band, whose family-wise coverage is validated near-nominally in
+simulation (shown in a revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}).
 
 Every other \code{p >= NT} combination returns the fixed-\code{p} \strong{post-selection}
 band on the selected support instead, and that band is not valid there: a
@@ -264,10 +269,15 @@ analytic standard errors at all, so \code{method = "analytic"} errors there rath
 than warning; \code{method = "bootstrap"} still works, because the desparsified
 band is built from the empirical per-unit influence function.
 
-\strong{Paper grounding.} Theorem 6.4(c') tight Gaussianity (Faletto 2025)
-guarantees the joint asymptotic normality; Assumption (Psi-IF) is the
-influence-function condition the package's default
-cohort-sample-proportions estimator satisfies.
+\strong{Theoretical grounding.} Fixed-dimensional asymptotic Gaussianity
+guarantees joint asymptotic normality (for fixed-weight and two-sample
+cohort-weight linear combinations, scalar results are Theorems 6.4(a)--(b)
+and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
+device), and the package's default cohort sample-proportions estimator
+satisfies the outcome-free influence-function condition under which
+regression and propensity-score noise are asymptotically orthogonal (shown
+in a revision of Faletto (2025) in preparation; see
+\code{vignette("inference_vignette")}).
 
 \strong{Conservative fallback.} The function falls back to Bonferroni-corrected
 pointwise CIs only when the fit was made with \code{se_type = "conservative"}

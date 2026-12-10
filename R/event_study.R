@@ -27,13 +27,15 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' `getSecondVarTermOLS` / `getSecondVarTermDataApp` machinery, with the
 #' multinomial Jacobian restricted to cohorts valid at event time `e`).
 #' Combined as `sqrt(var_1 + var_2)` by default (asymptotically exact
-#' under paper Theorem `te.asym.norm.thm`(\eqn{c'}) / Assumption (\eqn{\Psi}-IF), which
-#' the package's default cohort-sample-proportions estimator satisfies);
-#' the conservative Cauchy-Schwarz bound `sqrt(var_1 + var_2 +
-#' 2 sqrt(var_1 * var_2))` is available via `se_type = "conservative"`
-#' (for users with non-(\eqn{\Psi}-IF) propensity-score estimators). When
-#' `indep_counts` was supplied at fit time, the tight formula applies
-#' regardless of `se_type` (two-sample regime, Theorem (b)).
+#' when cohort probabilities are estimated by the package's default sample
+#' proportions or another outcome-free influence-function propensity
+#' estimator; shown in a revision of Faletto (2025) in preparation, see
+#' `vignette("inference_vignette")`); the conservative Cauchy-Schwarz bound
+#' `sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))` is available via
+#' `se_type = "conservative"` (the conservative variance that arXiv v4 of
+#' Faletto 2025 proves for cohort weights estimated on the same data,
+#' Theorems 6.4(c) and C.1(h)). When `indep_counts` was supplied at fit time, the tight
+#' formula applies regardless of `se_type` (two-sample regime, Theorem 6.4(b)).
 #'
 #' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.
 #' @param alpha (Optional) Significance level for confidence intervals.
@@ -54,8 +56,10 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   analytic post-selection band on the selected support (or `NA` bounds on a
 #'   `gls = FALSE` fit), *not* the uniformly-valid desparsified band. For the
 #'   valid high-dimensional event-study band call [simultaneousCIs()] with
-#'   `family = "event_study"`, `method = "bootstrap"` (Theorem
-#'   `debiased.highdim.joint.thm`, validated near-nominally in Faletto 2025).
+#'   `family = "event_study"`, `method = "bootstrap"` (a desparsified
+#'   multiplier bootstrap validated near-nominally in simulation; shown in a
+#'   revision of Faletto (2025) in preparation, see
+#'   `vignette("inference_vignette")`).
 #'   Such a call **emits a warning**; see Details.
 #' @details
 #' **High-dimensional (`p >= NT`) bands warn.** When the returned

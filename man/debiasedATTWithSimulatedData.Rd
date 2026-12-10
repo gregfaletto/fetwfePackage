@@ -27,13 +27,6 @@ Convenience wrapper mirroring the \verb{*WithSimulatedData()} pattern: fits
 \code{\link[=fetwfe]{fetwfe()}} on a \code{"FETWFE_simulated"} object (via \code{\link[=fetwfeWithSimulatedData]{fetwfeWithSimulatedData()}})
 and returns \code{\link[=debiasedATT]{debiasedATT()}} on the fit.
 }
-\examples{
-\dontrun{
-  coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1)
-  dat <- simulateData(coefs, N = 200, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 1)
-  debiasedATTWithSimulatedData(dat)
-}
-}
 \seealso{
 \code{\link[=debiasedATT]{debiasedATT()}}, \code{\link[=fetwfeWithSimulatedData]{fetwfeWithSimulatedData()}}.
 }

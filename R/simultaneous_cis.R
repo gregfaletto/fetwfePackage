@@ -37,11 +37,13 @@ utils::globalVariables(c(
 #' BETWFE / twfeCovs object. The simultaneous critical value `c_{1 - alpha}`
 #' is the `(1 - alpha)` quantile of `max_k |Z_k|` where `Z` follows a
 #' multivariate normal with correlation matrix `cov2cor(Sigma)`; it is
-#' computed deterministically via `mvtnorm::qmvnorm()`. Under Faletto (2025)
-#' Theorem 6.4(c') tight Gaussianity and Assumption (Psi-IF), the family of
-#' psi-linear effects is asymptotically multivariate normal with a covariance
-#' that is estimable from the package's existing variance machinery; under the
-#' paper's fixed-dim framing no high-dimensional correction is needed.
+#' computed deterministically via `mvtnorm::qmvnorm()`. In fixed dimensions,
+#' the family of linear combinations of treatment-effect estimates is
+#' asymptotically multivariate normal with a covariance estimable from the
+#' package's existing variance machinery (for fixed-weight and two-sample
+#' cohort-weight families, scalar results are Theorems 6.4(a)--(b) and D.2(b)
+#' of Faletto 2025; joint normality follows by the Cramer-Wold device); no
+#' high-dimensional correction is needed in that regime.
 #'
 #' The pointwise critical value `qnorm(1 - alpha/2)` (per-effect coverage) and
 #' the Bonferroni-conservative critical value `qnorm(1 - alpha/(2K))`
@@ -96,14 +98,16 @@ utils::globalVariables(c(
 #'   design is **high-dimensional (`p >= NT`)** -- where the analytic Gram inverse
 #'   need not exist -- the bootstrap uses the full-design **desparsified**
 #'   construction, with per-effect nodewise directions. This desparsified
-#'   `p >= NT` band path (`fetwfe()` fits only) generalizes the paper's scalar
+#'   `p >= NT` band path (`fetwfe()` fits only) generalizes the scalar
 #'   debiased construction --- whose overall-ATT coverage is validated
-#'   near-nominally in simulation (Theorem `debiased.highdim.thm`, Faletto 2025)
-#'   --- to a family of functionals. Its family-wise coverage is
-#'   likewise validated near-nominally (Theorem `debiased.highdim.joint.thm`):
-#'   ~0.92 over the **event-study** family (`K = 7`) at the `p >= NT` anchor of
-#'   Faletto (2025), the band sibling of the scalar result (~0.94); the cohort and
-#'   all-post-treatment families are covered by the same theorem but were not
+#'   near-nominally in simulation --- to a family of functionals. Its
+#'   family-wise coverage is likewise validated near-nominally (shown in a
+#'   revision of Faletto (2025) in preparation; see
+#'   `vignette("inference_vignette")`):
+#'   ~0.92 over the **event-study** family (`K = 7`) at the `p >= NT`
+#'   simulation anchor in `vignette("simultaneous_cis_vignette")`, the band
+#'   sibling of the scalar result (~0.94); the cohort and
+#'   all-post-treatment families use the same construction but were not
 #'   separately simulated. As with the scalar, validity rests on the sparsity /
 #'   restricted-eigenvalue primitives (assumed, not proved), so inspect the
 #'   returned `feasibility` / `converged` diagnostics. The
@@ -144,7 +148,7 @@ utils::globalVariables(c(
 #'   #295). **Smaller
 #'   fixed values can leave directions infeasible (a warning fires and those bands
 #'   are unreliable).** Ignored when `p < NT` or `method = "analytic"`. The default
-#'   stays the fixed `1.0`; the family-wise coverage validated in Faletto (2025)
+#'   stays the fixed `1.0`; the family-wise coverage validated in simulation
 #'   used the `"cv"` selector (`lambda_c` ~ 0.54, feasibility 1.0).
 #' @param cv_time_budget Numeric; a wall-clock backstop (in seconds) for the
 #'   `lambda_c = "cv"` cross-validation. `Inf` (the default) leaves selection
@@ -221,9 +225,10 @@ utils::globalVariables(c(
 #'
 #' **High-dimensional (`p >= NT`) bands.** One route out of the four is
 #' uniformly valid: a `fetwfe()` fit under
-#' `method = "bootstrap"`. That is the full-design desparsified band of
-#' Theorem `debiased.highdim.joint.thm` (Faletto 2025), whose family-wise
-#' coverage is validated near-nominally in simulation.
+#' `method = "bootstrap"`. That is the full-design desparsified multiplier
+#' bootstrap band, whose family-wise coverage is validated near-nominally in
+#' simulation (shown in a revision of Faletto (2025) in preparation; see
+#' `vignette("inference_vignette")`).
 #'
 #' Every other `p >= NT` combination returns the fixed-`p` **post-selection**
 #' band on the selected support instead, and that band is not valid there: a
@@ -262,10 +267,15 @@ utils::globalVariables(c(
 #' than warning; `method = "bootstrap"` still works, because the desparsified
 #' band is built from the empirical per-unit influence function.
 #'
-#' **Paper grounding.** Theorem 6.4(c') tight Gaussianity (Faletto 2025)
-#' guarantees the joint asymptotic normality; Assumption (Psi-IF) is the
-#' influence-function condition the package's default
-#' cohort-sample-proportions estimator satisfies.
+#' **Theoretical grounding.** Fixed-dimensional asymptotic Gaussianity
+#' guarantees joint asymptotic normality (for fixed-weight and two-sample
+#' cohort-weight linear combinations, scalar results are Theorems 6.4(a)--(b)
+#' and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
+#' device), and the package's default cohort sample-proportions estimator
+#' satisfies the outcome-free influence-function condition under which
+#' regression and propensity-score noise are asymptotically orthogonal (shown
+#' in a revision of Faletto (2025) in preparation; see
+#' `vignette("inference_vignette")`).
 #'
 #' **Conservative fallback.** The function falls back to Bonferroni-corrected
 #' pointwise CIs only when the fit was made with `se_type = "conservative"`
@@ -1290,7 +1300,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			"Schwarz upper bound does not extend to a joint K x K covariance ",
 			"matrix; falling back to Bonferroni-corrected pointwise CIs. To ",
 			"use the tight simultaneous critical value, re-fit with the ",
-			"default se_type (which is valid under (Psi-IF))."
+			"default se_type (which uses the tight additive variance for ",
+			"sample-proportion cohort weights)."
 		)
 	}
 
@@ -2523,15 +2534,14 @@ print.simultaneous_cis <- function(x, ...) {
 		cat(
 			"High-dimensional (p >= NT) desparsified band\n",
 			"  [family-wise coverage validated near-nominally over the event-study\n",
-			"  family (Theorem debiased.highdim.joint.thm, Faletto 2025); diagnostics\n",
-			"  below]\n",
+			"  family in simulation; diagnostics below]\n",
 			sep = ""
 		)
 	} else {
 		cat(
 			"High-dimensional (p >= NT) desparsified interval\n",
-			"  [overall-ATT coverage validated near-nominally in simulation\n",
-			"  (Theorem debiased.highdim.thm, Faletto 2025); diagnostics below]\n",
+			"  [overall-ATT coverage validated near-nominally in simulation;\n",
+			"  diagnostics below]\n",
 			sep = ""
 		)
 	}

@@ -1,4 +1,4 @@
-## Version 1.56.18.9000
+## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes
 
@@ -82,10 +82,9 @@
   the estimates, not only their standard errors.
   `fetwfe(gls = FALSE)` fits, which estimate no
   noise variance, are not standardized and still depend on the units (#490). The
-  `q = 1` nuisance behind `debiasedATT()` and the high-dimensional bootstrap
-  band of `simultaneousCIs()` is standardized too, by the response's standard
-  deviation, so it no longer depends on the units either. Existing estimates
-  move.
+  `q = 1` nuisance behind the high-dimensional bootstrap band of
+  `simultaneousCIs()` is standardized too, by the response's standard deviation,
+  so it no longer depends on the units either. Existing estimates move.
 
 - **`add_ridge = TRUE` no longer inflates the estimates of a response with
   large values** (#428). The ridge penalty was proportional to the variance
@@ -104,7 +103,7 @@
   cross-validation selects, except through REML's small dependence on unit
   order when the noise variances are estimated (#535).
 
-- `debiasedATT()` and `debiasedATTWithSimulatedData()` were withheld from the
+- `debiasedATT` and `debiasedATTWithSimulatedData` were withheld from the
   exported API; #527 tracks their re-export.
 
 - `eventStudy()` and `simultaneousCIs(family = "event_study")` omit event times no
@@ -170,8 +169,8 @@
   (and their `*WithSimulatedData()` wrappers), which now fails during input
   validation alongside any other bad argument in the same call instead of
   part-way through the fit at the cross-validation fold seeding; and `B` and
-  `seed` on `simultaneousCIs(method = "bootstrap")` and
-  `debiasedATT(method = "bootstrap")`. An out-of-range `B` previously became
+  `seed` on `simultaneousCIs(method = "bootstrap")`. An out-of-range `B`
+  previously became
   `NA_integer_` and surfaced several frames later as the cryptic `vector size
   cannot be NA`. The boundary is strict, so exactly `.Machine$integer.max` is
   still accepted. On the four data-generation doors, `NULL` / `NA` / `NaN` still
@@ -336,16 +335,10 @@
   some adjusted p-values, because those rows counted as zero-variance; each row
   is now judged relative to its own weights (#501).
 
-- `debiasedATT()` now builds its fixed-p (`p < NT`) debiasing direction from
-  the centered design, as the paper specifies, so when that centered design has
-  full rank its estimate is the unrestricted ETWFE (OLS) estimate of the overall
-  ATT up to its numerical ridge, as documented; its standard errors and
-  intervals change too (#507).
-
 - `plot(type = "catt")` stopped with
   `Discrete values supplied to continuous scale` under `ggplot2` 3.5.x on a fit
   without standard errors, such as a `fetwfe()` or `betwfe()` fit with
-  `q >= 1` or a `fetwfe(gls = FALSE)` fit, and now plots it, including such a
+  `q = 1` or a `fetwfe(gls = FALSE)` fit, and now plots it, including such a
   fit saved before this change; `ggplot2` 4.0.3 was not affected (#505). On
   such fits made with this version, the `se`, `ci_low` and `ci_high` columns
   of `catt_df` and of `cohortStudy()`, and `tidy()`'s `std.error`, are numeric
@@ -435,9 +428,9 @@
   both the simulated and the real-data examples.
 
 - The high-dimensional nodewise (desparsified-lasso) solve is now single-sourced
-  in one internal primitive shared by `debiasedATT()` and both simultaneous-band
-  bootstrap channels, so the point estimate and the bands cannot drift apart on
-  the penalty scale or the convergence diagnostics (#366).
+  in one internal primitive shared by both simultaneous-band bootstrap channels,
+  so the regression and propensity channels cannot drift apart on the penalty
+  scale or the convergence diagnostics (#366).
 
 - The five rendering pieces shared by `print()` and `print(summary())` --- the
   standard-error qualifier, the simultaneous-versus-pointwise band label, the
@@ -461,11 +454,10 @@
   copy only and the value-formatting guards cannot be applied to some sites but
   not others (#440).
 
-- `simultaneousCIs()` and `debiasedATT()` now report the `B` error ahead of the
-  `seed` error when both arguments are invalid, because the new `B` range check
-  precedes the pre-existing whole-number check on `seed`. Previously a call with
-  an out-of-range `B` and a non-integral `seed` reported the `seed` message
-  (#440).
+- `simultaneousCIs()` now reports the `B` error ahead of the `seed` error when
+  both arguments are invalid, because the new `B` range check precedes the
+  pre-existing whole-number check on `seed`. Previously a call with an
+  out-of-range `B` and a non-integral `seed` reported the `seed` message (#440).
 
 - The four `*WithSimulatedData()` wrappers no longer repeat the `match.arg()`
   calls their estimator cores already perform --- nine deletions across
