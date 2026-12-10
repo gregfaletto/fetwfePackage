@@ -13,17 +13,31 @@ library(fetwfe)
 	simulateData(coefs, N = 60, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = NA)
 }
 
+.plot_fit_cache <- new.env(parent = emptyenv())
+.plot_fit <- function(est) {
+	if (!exists(est, envir = .plot_fit_cache, inherits = FALSE)) {
+		sim <- .plot_setup()
+		fit <- switch(
+			est,
+			fetwfe = fetwfeWithSimulatedData(sim),
+			etwfe = etwfeWithSimulatedData(sim),
+			betwfe = betwfeWithSimulatedData(sim)
+		)
+		assign(est, fit, envir = .plot_fit_cache)
+	}
+	get(est, envir = .plot_fit_cache, inherits = FALSE)
+}
+
 # ----------------------------------------------------------------------
 # 1) All three plot methods return a ggplot object for both `type` values.
 # ----------------------------------------------------------------------
 
 test_that("plot.fetwfe / .fetwfe_etwfe / .betwfe return ggplot objects (both types)", {
 	skip_if_not_installed("ggplot2")
-	sim <- .plot_setup()
 	cases <- list(
-		fetwfe = fetwfeWithSimulatedData(sim),
-		etwfe = etwfeWithSimulatedData(sim),
-		betwfe = betwfeWithSimulatedData(sim)
+		fetwfe = .plot_fit("fetwfe"),
+		etwfe = .plot_fit("etwfe"),
+		betwfe = .plot_fit("betwfe")
 	)
 	for (cls in names(cases)) {
 		for (ty in c("catt", "event_study")) {
@@ -44,8 +58,7 @@ test_that("plot.fetwfe / .fetwfe_etwfe / .betwfe return ggplot objects (both typ
 
 test_that("default type is 'event_study'", {
 	skip_if_not_installed("ggplot2")
-	sim <- .plot_setup()
-	res <- fetwfeWithSimulatedData(sim)
+	res <- .plot_fit("fetwfe")
 	# Compare the build-time data shape to detect which view we got.
 	# "event_study" view uses eventStudy() output (one row per event_time);
 	# "catt" view uses catt_df (one row per cohort = R rows).
@@ -62,8 +75,7 @@ test_that("default type is 'event_study'", {
 
 test_that("conf_int = FALSE drops the error-bar layer", {
 	skip_if_not_installed("ggplot2")
-	sim <- .plot_setup()
-	res <- fetwfeWithSimulatedData(sim)
+	res <- .plot_fit("fetwfe")
 	for (ty in c("event_study", "catt")) {
 		p_with <- plot(res, type = ty)
 		p_without <- plot(res, type = ty, conf_int = FALSE)
@@ -94,7 +106,6 @@ test_that("conf_int = FALSE drops the error-bar layer", {
 
 test_that("selection encoding appears only for fetwfe / betwfe", {
 	skip_if_not_installed("ggplot2")
-	sim <- .plot_setup()
 	# Helper: does the plot have ANY scale named "Selected"? ggplot2
 	# normalizes the `color` aesthetic to British `colour` internally,
 	# so we check by scale name (set via `name = "Selected"` in the
@@ -111,14 +122,14 @@ test_that("selection encoding appears only for fetwfe / betwfe", {
 	# doesn't carry a `selected` encoding), so we explicitly pass
 	# `type = "catt"` to exercise the selection path.
 	expect_true(
-		has_selected_scale(plot(fetwfeWithSimulatedData(sim), type = "catt"))
+		has_selected_scale(plot(.plot_fit("fetwfe"), type = "catt"))
 	)
 	expect_true(
-		has_selected_scale(plot(betwfeWithSimulatedData(sim), type = "catt"))
+		has_selected_scale(plot(.plot_fit("betwfe"), type = "catt"))
 	)
 	# etwfe in the CATT view: FALSE (no selection -> no `Selected` scale).
 	expect_false(
-		has_selected_scale(plot(etwfeWithSimulatedData(sim), type = "catt"))
+		has_selected_scale(plot(.plot_fit("etwfe"), type = "catt"))
 	)
 })
 
@@ -128,8 +139,7 @@ test_that("selection encoding appears only for fetwfe / betwfe", {
 
 test_that("invalid `type` is rejected", {
 	skip_if_not_installed("ggplot2")
-	sim <- .plot_setup()
-	res <- fetwfeWithSimulatedData(sim)
+	res <- .plot_fit("fetwfe")
 	expect_error(plot(res, type = "wrong"), "should be one of")
 })
 
@@ -140,11 +150,10 @@ test_that("invalid `type` is rejected", {
 # ----------------------------------------------------------------------
 
 test_that("plot() stops with its method's message when ggplot2 is missing", {
-	sim <- .plot_setup()
 	fits <- list(
-		fetwfe = fetwfeWithSimulatedData(sim),
-		fetwfe_etwfe = etwfeWithSimulatedData(sim),
-		betwfe = betwfeWithSimulatedData(sim)
+		fetwfe = .plot_fit("fetwfe"),
+		fetwfe_etwfe = .plot_fit("etwfe"),
+		betwfe = .plot_fit("betwfe")
 	)
 	sci <- simultaneousCIs(fits$fetwfe)
 	msg_est <- paste0(
@@ -301,8 +310,7 @@ test_that("the catt plot converts only logical bounds", {
 
 test_that("on a fit with standard errors the catt plot draws the fit's own bounds", {
 	skip_if_not_installed("ggplot2")
-	sim <- .plot_setup()
-	fit <- fetwfeWithSimulatedData(sim)
+	fit <- .plot_fit("fetwfe")
 	expect_true(fit$calc_ses)
 	p <- plot(fit, type = "catt")
 	for (b in c("ci_low", "ci_high")) {

@@ -2,7 +2,7 @@
 
 **Package:** fetwfe
 **Version:** 1.57.0
-**Date:** 2026-12-08
+**Date:** 2026-12-09
 
 This is a feature-and-bugfix update. The previous CRAN release is 1.10.1
 (published 2026-11-20, a test-only patch carrying 1.10.0's May 2026 code plus
@@ -60,7 +60,7 @@ listed in `NEWS.md` are unreleased development.
 - Local: macOS 27.2.1 (Apple Silicon), R 4.5.0 (`devtools::check(error_on = "note")`).
 - R-hub (`mkl`): Fedora Linux 44 container, R-devel (4.7.0) with Intel MKL.
 - macOS builder (`devtools::check_mac_release()`): macOS 26.6 (arm64), R 4.6.1 Patched.
-- win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-11-17 r90926 ucrt).
+- win-builder (`devtools::check_win_devel()`): Windows Server 2022 (x64), R-devel (2026-12-09 r91045 ucrt).
 
 ## R CMD check results
 - Local macOS (R 4.5.0): `0 errors | 0 warnings | 0 notes`.
@@ -77,7 +77,8 @@ listed in `NEWS.md` are unreleased development.
   multiplicity-adjusted p-values).
 - `etwfe` and `fixest` added to `Suggests` (used in cross-package tests in
   `tests/testthat/test-known-answer-528.R`, guarded with
-  `testthat::skip_if_not_installed()`).
+  `testthat::skip_if_not_installed()` and `testthat::skip_on_cran()`, so they
+  run on CI rather than CRAN).
 - `testthat` minimum raised from `>= 3.0.0` to `>= 3.2.0` (`Suggests`).
 - `Depends` raised from `R (>= 4.1.0)` to `R (>= 4.4.0)` (matching CRAN's
   `Matrix` requirement; verified on CI `oldrel-2`).
@@ -91,6 +92,9 @@ listed in `NEWS.md` are unreleased development.
 - Parallel `testthat` execution (`Config/testthat/parallel: true`) is disabled
   automatically in `tests/testthat.R` whenever `NOT_CRAN` is unset, so CRAN
   runs single-process.
+- Longer-running regression and high-dimensional stress tests are guarded with
+  `skip_on_cran()` (and run in full on CI where `NOT_CRAN=true`) to keep CRAN
+  single-process check time below 10 minutes.
 
 ---
 Thank you for your time reviewing this submission.

@@ -6,6 +6,9 @@
 # (e) the package's own pipeline never self-triggers the deprecation
 # warning. See PLAN.md Edit 10.
 
+# Deprecated R-to-G argument rename regression suite (#495).
+skip_on_cran()
+
 # ------------------------------------------------------------------------------
 # Argument deprecation: genCoefs / genCoefsCore / simulateDataCore
 # ------------------------------------------------------------------------------

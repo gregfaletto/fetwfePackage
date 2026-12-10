@@ -7,6 +7,9 @@
 # degradation, the K = 1 bypass, the event-study NA mask,
 # and the Option-B tidy pass-through. Seeds are pinned; no PASS total pinned.
 
+# Cross-estimator ci_type interaction-matrix stress suite (#495).
+skip_on_cran()
+
 # Shared consecutive-cohort fixture (no degenerate event time): used by most
 # tests. R = 4 so the cohort family has K = 4 >= 2 non-degenerate cohorts when
 # eff_size is large enough that selection keeps them.
@@ -587,8 +590,7 @@ test_that("ci_type honors a non-default alpha and suppresses the conservative me
 # (1) the fit runs under the simultaneous default; (2) ci_type slot set +
 # catt_df well-formed; (3) >= 2 finite-SE cohorts -> wider-or-equal vs
 # pointwise; (4) a pointwise refit reverts. Behavioral locks (widen + revert),
-# not well-formedness-only. Seeds pinned; the cluster cross-estimator cell
-# (most refits) is skip_on_cran-gated.
+# not well-formedness-only. Seeds pinned.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------

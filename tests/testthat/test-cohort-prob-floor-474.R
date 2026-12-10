@@ -104,6 +104,9 @@ library(fetwfe)
 #     about.)
 # ------------------------------------------------------------------------------
 
+# Cohort-probability variance-floor regression suite (#495).
+skip_on_cran()
+
 # The anchored site labels, written once. Every assertion below uses these.
 .CPF474_SIGMA2 <- "site 'assemble_joint_cov_var2/Sigma_2'"
 .CPF474_OLS <- "site 'getSecondVarTermOLS/att_var_2'"

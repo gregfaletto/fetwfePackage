@@ -36,19 +36,30 @@ if (!requireNamespace("broom", quietly = TRUE)) {
 	list(coefs = coefs, sim = sim)
 }
 
+.broom_fixture_cache <- new.env(parent = emptyenv())
+.broom_cached <- function(key, builder) {
+	if (!exists(key, envir = .broom_fixture_cache, inherits = FALSE)) {
+		assign(key, builder(), envir = .broom_fixture_cache)
+	}
+	get(key, envir = .broom_fixture_cache, inherits = FALSE)
+}
+
 .fetwfe_fixture <- function() {
-	setup <- .simulated_setup()
-	fetwfeWithSimulatedData(setup$sim)
+	.broom_cached("fetwfe", function() {
+		fetwfeWithSimulatedData(.simulated_setup()$sim)
+	})
 }
 
 .etwfe_fixture <- function() {
-	setup <- .simulated_setup()
-	etwfeWithSimulatedData(setup$sim)
+	.broom_cached("etwfe", function() {
+		etwfeWithSimulatedData(.simulated_setup()$sim)
+	})
 }
 
 .betwfe_fixture <- function() {
-	setup <- .simulated_setup()
-	betwfeWithSimulatedData(setup$sim)
+	.broom_cached("betwfe", function() {
+		betwfeWithSimulatedData(.simulated_setup()$sim)
+	})
 }
 
 # ------------------------------------------------------------------------------
@@ -236,12 +247,7 @@ test_that("glance.betwfe matches fetwfe schema (16 columns)", {
 
 test_that("fitted objects carry y_mean and response_col_name slots", {
 	setup <- .simulated_setup()
-	for (fit_fn in list(
-		fetwfeWithSimulatedData,
-		etwfeWithSimulatedData,
-		betwfeWithSimulatedData
-	)) {
-		res <- fit_fn(setup$sim)
+	for (res in list(.fetwfe_fixture(), .etwfe_fixture(), .betwfe_fixture())) {
 		expect_true(is.numeric(res$y_mean))
 		expect_equal(length(res$y_mean), 1L)
 		expect_equal(res$y_mean, mean(setup$sim$pdata$y))
@@ -251,7 +257,7 @@ test_that("fitted objects carry y_mean and response_col_name slots", {
 
 test_that("augment.fetwfe returns data + .fitted + .resid with reconstruction", {
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	aug <- broom::augment(res, data = setup$sim$pdata)
 	expect_s3_class(aug, "data.frame")
 	expect_equal(nrow(aug), nrow(setup$sim$pdata))
@@ -276,7 +282,7 @@ test_that("augment errors without data argument", {
 
 test_that("augment errors when fitted object lacks response_col_name slot", {
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	# Simulate a fitted object from a pre-1.9.0 dev build (no slot).
 	res$response_col_name <- NULL
 	expect_error(
@@ -287,7 +293,7 @@ test_that("augment errors when fitted object lacks response_col_name slot", {
 
 test_that("augment errors when response column is missing from data", {
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	# Drop the response column from `data` so the lookup fails.
 	data_without_y <- setup$sim$pdata
 	data_without_y$y <- NULL
@@ -299,7 +305,7 @@ test_that("augment errors when response column is missing from data", {
 
 test_that("augment errors when data row count cannot be reconciled with fit", {
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	# 10 arbitrary rows from the panel won't form a balanced panel idCohorts
 	# can process; the error propagates out of idCohorts.
 	bad_data <- setup$sim$pdata[1:10, , drop = FALSE]
@@ -315,7 +321,7 @@ test_that("augment aligns rows to X_ints regardless of input row order", {
 	# (The `.fitted + .resid == y` round-trip holds by construction even
 	# under misalignment, so a stronger check is needed.)
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	aug_orig <- broom::augment(res, data = setup$sim$pdata)
 	set.seed(99)
 	shuf_idx <- sample(nrow(setup$sim$pdata))
@@ -497,7 +503,7 @@ test_that("augment row order is invariant after auto-trim of first-period-treate
 
 test_that("augment.fetwfe_etwfe and augment.betwfe work with flat X_ints slot", {
 	setup <- .simulated_setup()
-	res_etwfe <- etwfeWithSimulatedData(setup$sim)
+	res_etwfe <- .etwfe_fixture()
 	aug_etwfe <- broom::augment(res_etwfe, data = setup$sim$pdata)
 	expect_equal(
 		aug_etwfe$.fitted + aug_etwfe$.resid,
@@ -505,7 +511,7 @@ test_that("augment.fetwfe_etwfe and augment.betwfe work with flat X_ints slot", 
 		tolerance = 1e-8
 	)
 
-	res_betwfe <- betwfeWithSimulatedData(setup$sim)
+	res_betwfe <- .betwfe_fixture()
 	aug_betwfe <- broom::augment(res_betwfe, data = setup$sim$pdata)
 	expect_equal(
 		aug_betwfe$.fitted + aug_betwfe$.resid,
@@ -515,6 +521,8 @@ test_that("augment.fetwfe_etwfe and augment.betwfe work with flat X_ints slot", 
 })
 
 test_that("augment restores the fitted intercept with zero-mean residuals across estimators (#591)", {
+	# Slow multi-estimator augment intercept check (#495).
+	skip_on_cran()
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -787,7 +795,7 @@ test_that("FETWFE_tes cohort_times agree with simulateData()'s actual cohort ass
 	# fails and `getTes()` needs to be updated to derive `cohort_times` from
 	# whatever new convention the simulator uses.
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	tes <- getTes(setup$coefs)
 	# `catt_df$cohort` is character ("2", "3", ...); coerce to integer for
 	# comparison.
@@ -848,9 +856,9 @@ test_that("broom S3 methods dispatch correctly for fetwfe / fetwfe_etwfe / betwf
 	# assertion fails.
 	setup <- .simulated_setup()
 	fits <- list(
-		fetwfe = fetwfeWithSimulatedData(setup$sim),
-		etwfe = etwfeWithSimulatedData(setup$sim),
-		betwfe = betwfeWithSimulatedData(setup$sim)
+		fetwfe = .fetwfe_fixture(),
+		etwfe = .etwfe_fixture(),
+		betwfe = .betwfe_fixture()
 	)
 	for (cls in names(fits)) {
 		res <- fits[[cls]]
@@ -959,7 +967,7 @@ test_that("augment.fetwfe dispatches when indep_counts was supplied", {
 	expect_true(is.numeric(setup$sim$indep_counts))
 	expect_true(all(setup$sim$indep_counts >= 0))
 
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .fetwfe_fixture()
 	# The fit carries the indep-counts-used flag set to TRUE.
 	expect_true(isTRUE(res$indep_counts_used))
 

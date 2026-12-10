@@ -7,6 +7,9 @@
 #   Item 2  -- simultaneousCIs() gains `cv_time_budget` (the #384 wall-clock
 #             backstop debiasedATT() already offered) and surfaces `$lambda_cv`.
 
+# Bootstrap accessor alignment regression suite (#495).
+skip_on_cran()
+
 # ---- Fixtures (built once; the fetwfe fits are the expensive part) ---------
 
 # A two-sample fit: fetwfeWithSimulatedData() unconditionally forwards the

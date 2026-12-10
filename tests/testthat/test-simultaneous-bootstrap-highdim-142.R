@@ -5,6 +5,9 @@
 # valid, NOT post-selection). The simulator can make full p > NT
 # panels since #293 (small cohorts).
 
+# High-dimensional (p >= NT) bootstrap stress suite (#495).
+skip_on_cran()
+
 .make_highdim_sim_fit <- function() {
 	# G=3, T=5, d=22 => full p = 390 > NT = 200 at N = 40.
 	coefs <- genCoefs(

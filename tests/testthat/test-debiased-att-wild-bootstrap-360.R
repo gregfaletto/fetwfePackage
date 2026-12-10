@@ -13,6 +13,9 @@ library(fetwfe)
 # under heterogeneous cluster influence).
 # ------------------------------------------------------------------------------
 
+# Withheld internal debiasedATT() wild-bootstrap stress suite (#495).
+skip_on_cran()
+
 # Single-sample fixtures (the wild bootstrap requires single-sample fits;
 # fetwfeWithSimulatedData() uses indep_counts, which is unsupported -- see below).
 skip_if_not_installed("lme4")

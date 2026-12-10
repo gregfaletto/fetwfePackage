@@ -5,6 +5,9 @@
 # fit, the bootstrap per-effect SEs equal the analytic cluster per-effect SEs to
 # machine precision.
 
+# Simultaneous multiplier bootstrap stress suite (#495).
+skip_on_cran()
+
 .boot_fit <- function(
 	se_type = "cluster",
 	G = 3,

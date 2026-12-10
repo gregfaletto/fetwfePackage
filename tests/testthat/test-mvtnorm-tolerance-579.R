@@ -3,6 +3,9 @@
 # checks with single retry, classed fetwfe_mvtnorm_tolerance warning, and
 # deferral past .fit_band_for_family()'s tryCatch().
 
+# High-precision mvtnorm tolerance stress suite (#495).
+skip_on_cran()
+
 .mvtnorm579_cache <- new.env(parent = emptyenv())
 
 make_divorce_fit_579 <- function() {

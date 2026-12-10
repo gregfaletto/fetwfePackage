@@ -753,6 +753,8 @@ test_that("Estimator works with no covariates again", {
 # Test 27: Test that adding ridge regularization works
 # ------------------------------------------------------------------------------
 test_that("adding ridge regularization to fetwfe works", {
+	# Slow multi-cohort ridge-regularization fit check (#495).
+	skip_on_cran()
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 202)
 
@@ -787,6 +789,8 @@ test_that("adding ridge regularization to fetwfe works", {
 })
 
 test_that("data application works with ridge penalty", {
+	# Slow real-data divorce ridge-penalty check (#495).
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	set.seed(23451)
 
@@ -1070,6 +1074,8 @@ test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 # Test: fetwfe auto-truncates a no-never-treated panel (default)
 # ------------------------------------------------------------------------------
 test_that("fetwfe auto-truncates a panel with no never-treated units (default)", {
+	# Slow auto-truncation fit check (#495).
+	skip_on_cran()
 	skip_if_not_installed("lme4")
 	df_bad <- generate_bad_panel_data(N = 200, T = 10, seed = 123)
 

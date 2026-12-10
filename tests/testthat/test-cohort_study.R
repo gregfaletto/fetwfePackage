@@ -34,17 +34,28 @@ library(fetwfe)
 	list(coefs = coefs, sim = sim)
 }
 
+.cs_fit_cache <- new.env(parent = emptyenv())
+.cs_fit <- function(est) {
+	if (!exists(est, envir = .cs_fit_cache, inherits = FALSE)) {
+		sim <- .cs_setup()$sim
+		fit <- switch(
+			est,
+			fetwfe = fetwfeWithSimulatedData(sim),
+			etwfe = etwfeWithSimulatedData(sim),
+			betwfe = betwfeWithSimulatedData(sim),
+			twfeCovs = suppressWarnings(twfeCovsWithSimulatedData(sim))
+		)
+		assign(est, fit, envir = .cs_fit_cache)
+	}
+	get(est, envir = .cs_fit_cache, inherits = FALSE)
+}
+
 # ------------------------------------------------------------------------
 # 1) Class hierarchy: cohortStudy returns the chained class vector.
 # ------------------------------------------------------------------------
 test_that("cohortStudy returns class c('cohortStudy', 'catt_df', 'data.frame')", {
-	setup <- .cs_setup()
-	for (fit_fn in list(
-		fetwfeWithSimulatedData,
-		etwfeWithSimulatedData,
-		betwfeWithSimulatedData
-	)) {
-		res <- fit_fn(setup$sim)
+	for (est in c("fetwfe", "etwfe", "betwfe")) {
+		res <- .cs_fit(est)
 		cs <- cohortStudy(res)
 		expect_s3_class(cs, "cohortStudy")
 		expect_s3_class(cs, "catt_df")
@@ -62,8 +73,7 @@ test_that("cohortStudy returns class c('cohortStudy', 'catt_df', 'data.frame')",
 #    etwfe / twfeCovs do not.
 # ------------------------------------------------------------------------
 test_that("cohortStudy column shape: fetwfe and betwfe include `selected`", {
-	setup <- .cs_setup()
-	res_f <- fetwfeWithSimulatedData(setup$sim)
+	res_f <- .cs_fit("fetwfe")
 	cs_f <- cohortStudy(res_f)
 	expect_named(
 		cs_f,
@@ -78,7 +88,7 @@ test_that("cohortStudy column shape: fetwfe and betwfe include `selected`", {
 		)
 	)
 
-	res_b <- betwfeWithSimulatedData(setup$sim)
+	res_b <- .cs_fit("betwfe")
 	cs_b <- cohortStudy(res_b)
 	expect_named(
 		cs_b,
@@ -95,8 +105,7 @@ test_that("cohortStudy column shape: fetwfe and betwfe include `selected`", {
 })
 
 test_that("cohortStudy column shape: etwfe has no `selected`", {
-	setup <- .cs_setup()
-	res_e <- etwfeWithSimulatedData(setup$sim)
+	res_e <- .cs_fit("etwfe")
 	cs_e <- cohortStudy(res_e)
 	expect_named(
 		cs_e,
@@ -110,13 +119,8 @@ test_that("cohortStudy column shape: etwfe has no `selected`", {
 #    are unchanged.
 # ------------------------------------------------------------------------
 test_that("cohortStudy preserves content of result$catt_df", {
-	setup <- .cs_setup()
-	for (fit_fn in list(
-		fetwfeWithSimulatedData,
-		etwfeWithSimulatedData,
-		betwfeWithSimulatedData
-	)) {
-		res <- fit_fn(setup$sim)
+	for (est in c("fetwfe", "etwfe", "betwfe")) {
+		res <- .cs_fit(est)
 		cs <- cohortStudy(res)
 		# Identical row count.
 		expect_equal(nrow(cs), nrow(res$catt_df))
@@ -132,8 +136,7 @@ test_that("cohortStudy preserves content of result$catt_df", {
 # 4) Column types are well-formed.
 # ------------------------------------------------------------------------
 test_that("cohortStudy column types are well-formed", {
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	# Precondition: this fixture carries standard errors (#505).
 	expect_true(res$calc_ses)
 	cs <- cohortStudy(res)
@@ -250,8 +253,7 @@ test_that("zeroed-out cohorts carry se 0 on a fit with SEs; on a fit without SEs
 # ------------------------------------------------------------------------
 test_that("tidy.cohortStudy produces broom-shape output (fetwfe with selected)", {
 	skip_if_not_installed("broom")
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	cs <- cohortStudy(res)
 	td <- broom::tidy(cs)
 	expect_s3_class(td, "data.frame")
@@ -290,8 +292,7 @@ test_that("tidy.cohortStudy produces broom-shape output (fetwfe with selected)",
 
 test_that("tidy.cohortStudy omits `selected` for etwfe (no selection step)", {
 	skip_if_not_installed("broom")
-	setup <- .cs_setup()
-	res <- etwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("etwfe")
 	cs <- cohortStudy(res)
 	td <- broom::tidy(cs)
 	expect_false("selected" %in% names(td))
@@ -311,8 +312,7 @@ test_that("tidy.cohortStudy omits `selected` for etwfe (no selection step)", {
 
 test_that("tidy.cohortStudy is registered and dispatches via broom::tidy", {
 	skip_if_not_installed("broom")
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	# Method-name lookup succeeds (registration in NAMESPACE).
 	expect_false(
 		is.null(getS3method("tidy", "cohortStudy", optional = TRUE))
@@ -330,8 +330,7 @@ test_that("tidy.cohortStudy is registered and dispatches via broom::tidy", {
 #    intercept pre-1.11.0 Title-Case column names.
 # ------------------------------------------------------------------------
 test_that("cohortStudy()$Cohort (old name) fires the migration error", {
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	cs <- cohortStudy(res)
 	expect_error(
 		cs[["Cohort"]],
@@ -356,8 +355,7 @@ test_that("cohortStudy()$Cohort (old name) fires the migration error", {
 })
 
 test_that("cohortStudy()$cohort (new name) works without firing the migration error", {
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	cs <- cohortStudy(res)
 	# New-name access succeeds and returns the column unchanged.
 	expect_equal(cs$cohort, res$catt_df$cohort)
@@ -401,8 +399,7 @@ test_that("cohortStudy() errors when catt_df slot is missing", {
 	)
 
 	# Also fires when catt_df is explicitly NULL on an otherwise-valid fit.
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	res$catt_df <- NULL
 	expect_error(
 		cohortStudy(res),
@@ -415,8 +412,7 @@ test_that("cohortStudy() errors when catt_df slot is missing", {
 # 9) cohortStudy works on twfeCovs fits.
 # ------------------------------------------------------------------------
 test_that("cohortStudy works on a twfeCovs fit", {
-	setup <- .cs_setup()
-	res_t <- suppressWarnings(twfeCovsWithSimulatedData(setup$sim))
+	res_t <- .cs_fit("twfeCovs")
 	cs_t <- cohortStudy(res_t)
 	expect_s3_class(cs_t, "cohortStudy")
 	expect_s3_class(cs_t, "catt_df")
@@ -434,8 +430,7 @@ test_that("cohortStudy works on a twfeCovs fit", {
 #     dim, dplyr::filter-like row selection by logical index).
 # ------------------------------------------------------------------------
 test_that("standard data.frame operations work on cohortStudy output", {
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	cs <- cohortStudy(res)
 	# nrow / ncol / dim.
 	expect_equal(nrow(cs), 3L)
@@ -460,8 +455,7 @@ test_that("standard data.frame operations work on cohortStudy output", {
 #     them, but the guards localize an otherwise cryptic failure.
 # ------------------------------------------------------------------------
 test_that("cohortStudy() rejects a non-data.frame catt_df slot", {
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	# Mutate the slot to a list; verify the helpful stop fires.
 	res$catt_df <- list(estimate = 1, se = 0.1)
 	expect_error(
@@ -478,8 +472,7 @@ test_that("cohortStudy() rejects a non-data.frame catt_df slot", {
 
 test_that("tidy.cohortStudy() localizes error when required columns are missing", {
 	skip_if_not_installed("broom")
-	setup <- .cs_setup()
-	res <- fetwfeWithSimulatedData(setup$sim)
+	res <- .cs_fit("fetwfe")
 	cs <- cohortStudy(res)
 	# Drop a required column; the tidy translation should report which
 	# column is missing rather than producing a cryptic "differing number

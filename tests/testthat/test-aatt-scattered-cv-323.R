@@ -17,6 +17,9 @@
 # overall-ATT band center no longer equals debiasedATT(lambda_c = "cv")$att (the #295
 # "one constant for point + band" identity) -> the final expect_equal FAILs.
 
+# High-dimensional scattered-adoption CV stress suite (#495).
+skip_on_cran()
+
 .mk_panel_323 <- function(
 	adopt = c(2L, 4L, 7L),
 	d = 10L,

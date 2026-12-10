@@ -1,6 +1,9 @@
 # The simultaneous band's degeneracy rule, `.band_nondegenerate()`, and the
 # routes that apply it (#489, #501).
 
+# Band degeneracy-floor regression suite (#495).
+skip_on_cran()
+
 test_that(".band_nondegenerate()'s tolerance is eps times the larger of the family's largest variance per unit of squared weight and the reference (#489)", {
 	nondeg <- fetwfe:::.band_nondegenerate
 	tol <- .Machine$double.eps

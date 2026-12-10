@@ -10,6 +10,9 @@
 # column — asymmetric with the no-trim path and surprising for users who
 # rely on `(unit, time, treatment)` downstream. See GitHub issue #51.
 
+# Augment auto-trim treatment-parity regression suite (#495).
+skip_on_cran()
+
 if (!requireNamespace("broom", quietly = TRUE)) {
 	testthat::skip("broom not installed")
 }

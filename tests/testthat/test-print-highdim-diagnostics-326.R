@@ -9,7 +9,7 @@
 # Output is checked by substring (not snapshot) so the seed-dependent numbers in
 # the diagnostics aren't a source of fragility.
 
-# Shared fixtures (built once): a fixed-p fit and a high-dim scattered fit.
+# Shared fixtures: a fixed-p fit and a lazy high-dim scattered fit (#495).
 skip_if_not_installed("lme4")
 .fp_fit_326 <- local({
 	cf <- genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 1)
@@ -32,54 +32,60 @@ skip_if_not_installed("lme4")
 	)
 })
 
-.hd_fit_326 <- local({
-	set.seed(5)
-	d <- 10L
-	N <- 24L
-	T <- 8L
-	adopt <- c(2L, 4L, 7L)
-	covs <- matrix(stats::rnorm(N * d), N, d)
-	cou <- c(
-		rep(0L, N - 18L),
-		rep(adopt[1], 6),
-		rep(adopt[2], 6),
-		rep(adopt[3], 6)
-	)
-	eff <- stats::setNames(c(0.5, 2, 3.5), as.character(adopt))
-	panel <- do.call(
-		rbind,
-		lapply(seq_len(N), function(i) {
-			g <- cou[i]
-			df <- data.frame(
-				unit = sprintf("u%02d", i),
-				year = 1:T,
-				treat = as.integer(g > 0 & (1:T) >= g)
+.hd_fit_326_cache <- new.env(parent = emptyenv())
+.get_hd_fit_326 <- function() {
+	if (!exists("fit", envir = .hd_fit_326_cache, inherits = FALSE)) {
+		fit <- fetwfe:::.with_preserved_rng(5L, {
+			d <- 10L
+			N <- 24L
+			T <- 8L
+			adopt <- c(2L, 4L, 7L)
+			covs <- matrix(stats::rnorm(N * d), N, d)
+			cou <- c(
+				rep(0L, N - 18L),
+				rep(adopt[1], 6),
+				rep(adopt[2], 6),
+				rep(adopt[3], 6)
 			)
-			for (j in 1:d) {
-				df[[paste0("x", j)]] <- covs[i, j]
-			}
-			df$y <- 0.3 *
-				(1:T) /
-				T +
-				(if (g > 0) eff[[as.character(g)]] else 0) *
-					df$treat +
-				0.2 * covs[i, 1] +
-				stats::rnorm(T, 0, 0.4)
-			df
+			eff <- stats::setNames(c(0.5, 2, 3.5), as.character(adopt))
+			panel <- do.call(
+				rbind,
+				lapply(seq_len(N), function(i) {
+					g <- cou[i]
+					df <- data.frame(
+						unit = sprintf("u%02d", i),
+						year = 1:T,
+						treat = as.integer(g > 0 & (1:T) >= g)
+					)
+					for (j in 1:d) {
+						df[[paste0("x", j)]] <- covs[i, j]
+					}
+					df$y <- 0.3 *
+						(1:T) /
+						T +
+						(if (g > 0) eff[[as.character(g)]] else 0) *
+							df$treat +
+						0.2 * covs[i, 1] +
+						stats::rnorm(T, 0, 0.4)
+					df
+				})
+			)
+			fetwfe(
+				pdata = panel,
+				time_var = "year",
+				unit_var = "unit",
+				treatment = "treat",
+				covs = paste0("x", 1:10),
+				response = "y",
+				q = 0.5,
+				verbose = FALSE,
+				gls = FALSE
+			)
 		})
-	)
-	fetwfe(
-		pdata = panel,
-		time_var = "year",
-		unit_var = "unit",
-		treatment = "treat",
-		covs = paste0("x", 1:10),
-		response = "y",
-		q = 0.5,
-		verbose = FALSE,
-		gls = FALSE
-	)
-})
+		assign("fit", fit, envir = .hd_fit_326_cache)
+	}
+	get("fit", envir = .hd_fit_326_cache, inherits = FALSE)
+}
 
 test_that("debiasedATT() returns a classed, back-compat 'debiased_att' object (#326)", {
 	db <- debiasedATT(.fp_fit_326)
@@ -113,7 +119,9 @@ test_that("print.debiased_att shows the high-dim diagnostics only in the high-di
 	# fixed-p: NO high-dim diagnostics block.
 	expect_false(any(grepl("EXPERIMENTAL|nodewise", out_fp)))
 
-	db_hd <- suppressWarnings(debiasedATT(.hd_fit_326, lambda_c = "cv"))
+	# High-dimensional (p >= NT) debiasedATT() print check (#495).
+	skip_on_cran()
+	db_hd <- suppressWarnings(debiasedATT(.get_hd_fit_326(), lambda_c = "cv"))
 	expect_s3_class(db_hd, "debiased_att")
 	out_hd <- capture.output(print(db_hd))
 	expect_true(any(grepl("high-dimensional regime", out_hd)))
@@ -149,8 +157,10 @@ test_that("print.simultaneous_cis shows the high-dim diagnostics block only in t
 	# fixed-p analytic band: unchanged print, no diagnostics block.
 	expect_false(any(grepl("EXPERIMENTAL|nodewise penalty", out_fp)))
 
+	# High-dimensional (p >= NT) simultaneousCIs() print check (#495).
+	skip_on_cran()
 	sc_hd <- suppressWarnings(simultaneousCIs(
-		.hd_fit_326,
+		.get_hd_fit_326(),
 		family = "cohort",
 		method = "bootstrap",
 		B = 200,
@@ -182,6 +192,8 @@ test_that("print.simultaneous_cis shows the high-dim diagnostics block only in t
 })
 
 test_that("the high-dim event_study propensity-channel feasibility count uses the gate's slack (#326)", {
+	# High-dimensional (p >= NT) event-study propensity-channel check (#495).
+	skip_on_cran()
 	# The propensity (#309) channel's KKT-feasible count must use the same
 	# feasibility tolerance (via `.riesz_feasible()`) as the per-effect line and
 	# the band's warning gate. The
@@ -189,7 +201,7 @@ test_that("the high-dim event_study propensity-channel feasibility count uses th
 	# 0/K feasible exactly when no feasibility warning fired -- the most alarming
 	# possible output, shown when everything is fine.
 	sc_es <- suppressWarnings(simultaneousCIs(
-		.hd_fit_326,
+		.get_hd_fit_326(),
 		family = "event_study",
 		method = "bootstrap",
 		B = 200,

@@ -11,20 +11,33 @@
 # Shared fixture
 # ------------------------------------------------------------------------------
 
+.precond_fixture_cache <- new.env(parent = emptyenv())
 .precond_fixture <- function(q = 0.5, seed = 1) {
-	sim <- simulateData(
-		genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = seed),
-		N = 120,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = seed
-	)
-	list(
-		sim = sim,
-		fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = q)),
-		etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
-		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = q))
-	)
+	key <- paste(q, seed, sep = ":")
+	if (!exists(key, envir = .precond_fixture_cache, inherits = FALSE)) {
+		sim <- simulateData(
+			genCoefs(
+				G = 3,
+				T = 6,
+				d = 2,
+				density = 0.5,
+				eff_size = 2,
+				seed = seed
+			),
+			N = 120,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = seed
+		)
+		fx <- list(
+			sim = sim,
+			fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = q)),
+			etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
+			betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = q))
+		)
+		assign(key, fx, envir = .precond_fixture_cache)
+	}
+	get(key, envir = .precond_fixture_cache, inherits = FALSE)
 }
 
 # ------------------------------------------------------------------------------

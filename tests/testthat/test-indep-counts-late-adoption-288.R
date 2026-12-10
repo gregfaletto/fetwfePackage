@@ -20,6 +20,9 @@
 # genCoefs fixtures do NOT expose the bug: their cohorts adopt consecutively
 # from period 2, where the earliest-timing fallback is already correct.
 
+# Late-adoption indep_counts regression suite (#495).
+skip_on_cran()
+
 # A balanced panel whose cohorts adopt at t = 6, 7, 8, 9 in a 1..11 panel
 # (earliest offset 6 > 2 = the trigger), plus never-treated units. d = 0.
 .make_late_adoption_panel <- function() {

@@ -7,6 +7,9 @@
 # response when it is rescaled, shifted or negated. `.cv_unit_order()`'s
 # roxygen describes the key.
 
+# CV fold-order invariance stress suite (#495).
+skip_on_cran()
+
 # ---- Helpers ------------------------------------------------------------------
 
 # A constant one-column design: every unit's first design row ties, so the

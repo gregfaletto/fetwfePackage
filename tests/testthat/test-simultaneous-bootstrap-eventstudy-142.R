@@ -4,6 +4,9 @@
 # the selected-support regression channel; since #299 it also composes with the
 # high-dim desparsified regression channel (high-dim event_study uses both).
 
+# Event-study simultaneous bootstrap stress suite (#495).
+skip_on_cran()
+
 .es_boot_fit <- function(
 	se_type = "cluster",
 	G = 3,

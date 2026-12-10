@@ -11,6 +11,9 @@ library(fetwfe)
 # and recoded three ways: in steps of 2, with a gap, and as YYYYMM across a year
 # boundary. Every recoded fit is compared with the reference fit.
 
+# Multi-coding time-label position stress suite (#495).
+skip_on_cran()
+
 .coefs506 <- genCoefs(
 	G = 3,
 	T = 8,

@@ -4,6 +4,9 @@
 # event-study loops (`.event_study_fetwfe()` / `.event_study_etwfe_betwfe()`) are
 # folded onto this helper (single source of truth).
 
+# Multi-DGP event-time getTes() stress suite (#495).
+skip_on_cran()
+
 # Helper: the event-time effects the estimator targets, computed from a fit's
 # estimated cells + resolved cohort structure.
 .helper_est_from_fit <- function(fit) {

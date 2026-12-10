@@ -3,6 +3,9 @@
 # default) the catt_df / eventStudy() `p_value` is the family-wise max-T
 # adjusted p-value; under "pointwise" it stays the per-effect Wald p-value.
 
+# Multi-fit max-T adjusted p-value stress suite (#495).
+skip_on_cran()
+
 # ---------------------------------------------------------------------------
 # 1. The wrapper `.maxt_adjusted_p_nd` matches direct mvtnorm::pmvnorm() under
 #    the same per-effect seed, and the adjustment strictly inflates the pointwise p.

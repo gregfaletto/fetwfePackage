@@ -10,6 +10,9 @@
 # debiasedATT() point estimate and every simultaneousCIs() band effect, so one
 # constant is shared and the selection is deterministic.
 
+# High-dim CV lambda_node and helper tests; skipped on CRAN for runtime (#495).
+skip_on_cran()
+
 # ---- A fast synthetic high-dim case for direct .cv_lambda_node() tests --------
 # p > n so Sig = X'X/n is singular (the regime the nodewise solve exists for).
 .cv295_synth <- function() {

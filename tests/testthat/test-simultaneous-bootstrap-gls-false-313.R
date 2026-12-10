@@ -11,6 +11,9 @@
 # path through while STILL erroring for method = "analytic" (needs sig_eps_sq) and
 # for fixed-p / non-fetwfe.
 
+# High-dimensional gls = FALSE bootstrap stress suite (#495).
+skip_on_cran()
+
 # ---- gls = FALSE high-dim fixture (raw panel, no supplied variances) ----------
 # N=20, T=8, d=12 => p = 376 >> NT = 160 (mirrors test-debiased-att-highdim.R).
 .make_hd_panel_313 <- function() {

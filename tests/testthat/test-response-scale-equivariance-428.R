@@ -13,6 +13,9 @@
 # wrappers, which pass the simulator's true variances through and would skip
 # the variance estimation that is part of the pipeline under test.
 
+# Multi-scale response-scale equivariance stress suite (#495).
+skip_on_cran()
+
 .RSE428_TOL <- 1e-6
 # Scales at which quantities are compared with k = 1.
 .RSE428_SCALES <- c(1e-9, 1e-6, 1e-3, 1e3, 1e6)

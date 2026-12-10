@@ -1,6 +1,9 @@
 # Regression tests for #589: factor covariate preprocessing in `processFactors()`
 # and `prepXints()` across `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()`.
 
+# Multi-estimator factor-covariate regression suite (#495).
+skip_on_cran()
+
 .make_factor_panel_589 <- function(seed = 589L, N = 90L) {
 	set.seed(seed)
 	coefs <- genCoefs(G = 3, T = 5, density = 0.5, eff_size = 1, d = 1)
