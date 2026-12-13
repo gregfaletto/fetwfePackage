@@ -4,24 +4,28 @@
 \alias{tidy.cohortStudy}
 \title{Tidy a \code{cohortStudy} object}
 \usage{
-\method{tidy}{cohortStudy}(x, ...)
+\method{tidy}{cohortStudy}(x, conf.int = TRUE, ...)
 }
 \arguments{
 \item{x}{A \code{cohortStudy} object returned by \code{\link[=cohortStudy]{cohortStudy()}}.}
+
+\item{conf.int}{Logical; include \code{conf.low} / \code{conf.high} columns (default
+\code{TRUE}).}
 
 \item{...}{Unused; present for S3 compatibility.}
 }
 \value{
 A data frame with one row per treated cohort and columns
-\code{term}, \code{estimate}, \code{std.error}, \code{statistic}, \code{p.value}, \code{conf.low},
-\code{conf.high}, and (if present in the input) \code{selected}.
+\code{term}, \code{estimate}, \code{std.error}, \code{statistic}, \code{p.value}, (when
+\code{conf.int = TRUE}) \code{conf.low} / \code{conf.high}, and (if present in the
+input) \code{selected}.
 }
 \description{
 Returns a \code{broom}-style tidy data frame for the output of
 \code{\link[=cohortStudy]{cohortStudy()}}. Renames the snake_case columns of \code{catt_df} to broom
-conventions (\code{se} -> \code{std.error}, \code{p_value} -> \code{p.value},
-\code{ci_low} / \code{ci_high} -> \code{conf.low} / \code{conf.high}) and adds a \code{term}
-column (\code{"cohort_<cohort label>"}) plus a \code{statistic} column
+conventions (\code{se} -> \code{std.error}, \code{p_value} -> \code{p.value}, and when
+\code{conf.int = TRUE}, \code{ci_low} / \code{ci_high} -> \code{conf.low} / \code{conf.high}) and
+adds a \code{term} column (\code{"cohort_<cohort label>"}) plus a \code{statistic} column
 (\code{estimate / std.error}) so the schema matches \code{tidy.eventStudy()}
 for downstream \code{bind_rows()} consumers. When the input carries a
 \code{selected} column (\code{fetwfe} / \code{betwfe}), it is passed through as the
@@ -33,7 +37,8 @@ encode the alpha passed at fit time); like \code{\link[=tidy.eventStudy]{tidy.ev
 method does not recompute the CIs at a custom \code{conf.level} because the
 standard errors in \code{catt_df} are already paired with the fit-time
 bounds (\code{ci_low} / \code{ci_high}), so re-emitting those is the
-minimum-surprise behavior.
+minimum-surprise behavior. When \code{conf.int = FALSE}, \code{conf.low} and
+\code{conf.high} are omitted.
 }
 \examples{
 \dontrun{

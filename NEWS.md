@@ -1,3 +1,13 @@
+## Version 1.57.0.9000
+
+### Bug fixes
+
+- `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` now honor `conf.int = FALSE`
+  (omitting `conf.low` and `conf.high` while preserving `selected` as the final
+  column when present), and `tidy.eventStudy()`, `tidy.cohortStudy()`, and
+  `tidy.cohortTimeATTs()` now validate `conf.int` as a single non-`NA` logical
+  and handle zero-row inputs cleanly (#614).
+
 ## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes

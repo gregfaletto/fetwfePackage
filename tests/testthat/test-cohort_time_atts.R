@@ -290,6 +290,71 @@ test_that("tidy.cohortTimeATTs guards against a mutated frame", {
 	expect_error(broom::tidy(bad), "missing required columns")
 })
 
+test_that("tidy.cohortTimeATTs respects conf.int = FALSE and preserves column order", {
+	cta_fet <- cohortTimeATTs(.cta_fits$fetwfe)
+	td_fet_full <- generics::tidy(cta_fet, conf.int = TRUE)
+	td_fet_no_ci <- generics::tidy(cta_fet, conf.int = FALSE)
+	expect_identical(class(td_fet_no_ci), "data.frame")
+	expect_named(
+		td_fet_no_ci,
+		c(
+			"term",
+			"time",
+			"estimate",
+			"std.error",
+			"statistic",
+			"p.value",
+			"selected"
+		)
+	)
+	expect_equal(td_fet_no_ci, td_fet_full[names(td_fet_no_ci)])
+
+	cta_et <- cohortTimeATTs(.cta_fits$etwfe)
+	td_et_full <- generics::tidy(cta_et, conf.int = TRUE)
+	td_et_no_ci <- generics::tidy(cta_et, conf.int = FALSE)
+	expect_identical(class(td_et_no_ci), "data.frame")
+	expect_named(
+		td_et_no_ci,
+		c("term", "time", "estimate", "std.error", "statistic", "p.value")
+	)
+	expect_equal(td_et_no_ci, td_et_full[names(td_et_no_ci)])
+})
+
+test_that("tidy.cohortTimeATTs validates conf.int", {
+	cta <- cohortTimeATTs(.cta_fits$fetwfe)
+	for (bad in list(NA, "yes", c(TRUE, FALSE), 1)) {
+		expect_error(
+			generics::tidy(cta, conf.int = bad),
+			"`conf.int`",
+			fixed = TRUE
+		)
+	}
+})
+
+test_that("tidy.cohortTimeATTs handles zero-row inputs", {
+	for (est in c("fetwfe", "etwfe")) {
+		cta0 <- cohortTimeATTs(.cta_fits[[est]])[0, , drop = FALSE]
+		for (ci in c(TRUE, FALSE)) {
+			td0 <- generics::tidy(cta0, conf.int = ci)
+			expected_cols <- c(
+				"term",
+				"time",
+				"estimate",
+				"std.error",
+				"statistic",
+				"p.value",
+				if (ci) c("conf.low", "conf.high"),
+				if (est == "fetwfe") "selected"
+			)
+			expect_identical(class(td0), "data.frame")
+			expect_identical(nrow(td0), 0L)
+			expect_named(td0, expected_cols)
+			expect_identical(td0$term, character(0))
+			expect_identical(td0$statistic, numeric(0))
+		}
+	}
+})
+
 test_that("twfeCovs and non-estimator inputs are rejected helpfully", {
 	tc <- twfeCovsWithSimulatedData(.cta_dat)
 	expect_error(cohortTimeATTs(tc), "twfeCovs")

@@ -502,6 +502,87 @@ tidy.betwfe <- function(
 	.tidy_estimator_output(x, conf.int, conf.level, include_selected = TRUE)
 }
 
+#' @title Assemble a broom-style tidy data frame from an effect table
+#'
+#' @description
+#' Shared implementation behind [tidy.eventStudy()], [tidy.cohortStudy()],
+#' and [tidy.cohortTimeATTs()]. Validates `conf.int`, checks required
+#' columns, reads columns via `.subset2()`, computes Wald `statistic`, and
+#' assembles the tidy data frame.
+#'
+#' @inheritParams tidy.eventStudy
+#' @param x An effect-table data frame (`eventStudy`, `cohortStudy`, or
+#'   `cohortTimeATTs`).
+#' @param caller Character scalar naming the calling S3 method for error
+#'   messages.
+#' @param object_label Character scalar naming the input object in
+#'   missing-column error messages.
+#' @param required Character vector of required column names in `x`.
+#' @param term_fn Function taking `x` and returning the character `term`
+#'   column.
+#' @param leading_cols Character vector of additional columns to copy from
+#'   `x` between `term` and `estimate`.
+#' @param include_selected Logical scalar; when `TRUE` and `"selected"` is
+#'   present in `names(x)`, append `selected` as the final column.
+#' @return A plain `data.frame` in broom schema.
+#' @keywords internal
+#' @noRd
+.tidy_effect_table <- function(
+	x,
+	caller,
+	object_label,
+	required,
+	term_fn,
+	leading_cols = character(0),
+	conf.int = TRUE,
+	include_selected = FALSE
+) {
+	if (!is.logical(conf.int) || length(conf.int) != 1L || is.na(conf.int)) {
+		stop(
+			"`conf.int` must be a single non-NA logical (`TRUE` or `FALSE`); got ",
+			deparse1(conf.int),
+			call. = FALSE
+		)
+	}
+	missing_cols <- setdiff(required, names(x))
+	if (length(missing_cols) > 0L) {
+		stop(
+			caller,
+			"(): input is missing required columns: ",
+			paste(missing_cols, collapse = ", "),
+			". If you have mutated ",
+			object_label,
+			", restore the original data frame; otherwise please file an issue.",
+			call. = FALSE
+		)
+	}
+	estimate <- .subset2(x, "estimate")
+	se <- .subset2(x, "se")
+	p_value <- .subset2(x, "p_value")
+	statistic <- if (length(se) == 0L) {
+		numeric(0)
+	} else {
+		ifelse(!is.na(se) & se > 0, estimate / se, NA_real_)
+	}
+	term <- term_fn(x)
+	cols <- list(term = term)
+	for (col in leading_cols) {
+		cols[[col]] <- .subset2(x, col)
+	}
+	cols$estimate <- estimate
+	cols$std.error <- se
+	cols$statistic <- statistic
+	cols$p.value <- p_value
+	if (isTRUE(conf.int)) {
+		cols$conf.low <- .subset2(x, "ci_low")
+		cols$conf.high <- .subset2(x, "ci_high")
+	}
+	if (isTRUE(include_selected) && ("selected" %in% names(x))) {
+		cols$selected <- .subset2(x, "selected")
+	}
+	as.data.frame(cols, stringsAsFactors = FALSE, optional = TRUE)
+}
+
 #' Tidy an `eventStudy` object
 #'
 #' Returns a `broom`-style tidy data frame for the output of
@@ -549,64 +630,35 @@ tidy.eventStudy <- function(
 	...
 ) {
 	.validate_conf_level(conf.level)
-	# Guard against a user-mutated `eventStudy` frame that's missing a
-	# required column: localizes the error message rather than the cryptic
-	# "arguments imply differing number of rows" from `data.frame()` when
-	# `x$<col>` returns NULL on an absent column. Parallels the guard added
-	# to `tidy.cohortStudy()` in PR #150. The CI columns `ci_low` / `ci_high`
-	# ARE required now (#197, Option B): the method passes them through
-	# rather than recomputing from `estimate +/- z * se`.
-	required <- c(
-		"event_time",
-		"n_cohorts",
-		"estimate",
-		"se",
-		"ci_low",
-		"ci_high",
-		"p_value"
+	.tidy_effect_table(
+		x = x,
+		caller = "tidy.eventStudy",
+		object_label = "the `eventStudy` object",
+		required = c(
+			"event_time",
+			"n_cohorts",
+			"estimate",
+			"se",
+			"ci_low",
+			"ci_high",
+			"p_value"
+		),
+		term_fn = function(df) {
+			paste0("e", .subset2(df, "event_time"), recycle0 = TRUE)
+		},
+		leading_cols = c("event_time", "n_cohorts"),
+		conf.int = conf.int,
+		include_selected = FALSE
 	)
-	missing_cols <- setdiff(required, names(x))
-	if (length(missing_cols) > 0L) {
-		stop(
-			"tidy.eventStudy(): input is missing required columns: ",
-			paste(missing_cols, collapse = ", "),
-			". If you have mutated the `eventStudy` object, restore the ",
-			"original data frame; otherwise please file an issue.",
-			call. = FALSE
-		)
-	}
-	statistic <- ifelse(
-		!is.na(x$se) & x$se > 0,
-		x$estimate / x$se,
-		NA_real_
-	)
-	out <- data.frame(
-		term = paste0("e", x$event_time),
-		event_time = x$event_time,
-		n_cohorts = x$n_cohorts,
-		estimate = x$estimate,
-		std.error = x$se,
-		statistic = statistic,
-		p.value = x$p_value,
-		stringsAsFactors = FALSE
-	)
-	if (conf.int) {
-		# Pass through the eventStudy object's stored bounds (#197, Option B).
-		# This is a SIMPLIFICATION of the prior `estimate +/- z * se` recompute;
-		# `conf.level` no longer governs these columns (see the roxygen note).
-		out$conf.low <- x$ci_low
-		out$conf.high <- x$ci_high
-	}
-	out
 }
 
 #' Tidy a `cohortStudy` object
 #'
 #' Returns a `broom`-style tidy data frame for the output of
 #' [cohortStudy()]. Renames the snake_case columns of `catt_df` to broom
-#' conventions (`se` -> `std.error`, `p_value` -> `p.value`,
-#' `ci_low` / `ci_high` -> `conf.low` / `conf.high`) and adds a `term`
-#' column (`"cohort_<cohort label>"`) plus a `statistic` column
+#' conventions (`se` -> `std.error`, `p_value` -> `p.value`, and when
+#' `conf.int = TRUE`, `ci_low` / `ci_high` -> `conf.low` / `conf.high`) and
+#' adds a `term` column (`"cohort_<cohort label>"`) plus a `statistic` column
 #' (`estimate / std.error`) so the schema matches `tidy.eventStudy()`
 #' for downstream `bind_rows()` consumers. When the input carries a
 #' `selected` column (`fetwfe` / `betwfe`), it is passed through as the
@@ -617,13 +669,17 @@ tidy.eventStudy <- function(
 #' method does not recompute the CIs at a custom `conf.level` because the
 #' standard errors in `catt_df` are already paired with the fit-time
 #' bounds (`ci_low` / `ci_high`), so re-emitting those is the
-#' minimum-surprise behavior.
+#' minimum-surprise behavior. When `conf.int = FALSE`, `conf.low` and
+#' `conf.high` are omitted.
 #'
 #' @param x A `cohortStudy` object returned by [cohortStudy()].
+#' @param conf.int Logical; include `conf.low` / `conf.high` columns (default
+#'   `TRUE`).
 #' @param ... Unused; present for S3 compatibility.
 #' @return A data frame with one row per treated cohort and columns
-#'   `term`, `estimate`, `std.error`, `statistic`, `p.value`, `conf.low`,
-#'   `conf.high`, and (if present in the input) `selected`.
+#'   `term`, `estimate`, `std.error`, `statistic`, `p.value`, (when
+#'   `conf.int = TRUE`) `conf.low` / `conf.high`, and (if present in the
+#'   input) `selected`.
 #' @examples
 #' \dontrun{
 #'   res <- fetwfeWithSimulatedData(
@@ -633,71 +689,54 @@ tidy.eventStudy <- function(
 #'   broom::tidy(cohortStudy(res))
 #' }
 #' @export
-tidy.cohortStudy <- function(x, ...) {
-	# Guard against a user-mutated `catt_df` slot that's missing required
-	# columns: localizes the error to a clear message rather than the
-	# cryptic "arguments imply differing number of rows" from `data.frame()`
-	# when `.subset2()` returns NULL on an absent column.
-	required <- c("cohort", "estimate", "se", "ci_low", "ci_high", "p_value")
-	missing_cols <- setdiff(required, names(x))
-	if (length(missing_cols) > 0L) {
-		stop(
-			"tidy.cohortStudy(): input is missing required columns: ",
-			paste(missing_cols, collapse = ", "),
-			". If you have mutated the `catt_df` slot, restore the original ",
-			"data frame; otherwise please file an issue.",
-			call. = FALSE
-		)
-	}
-	# Read the source columns via `.subset2()` to bypass the `catt_df`
-	# helpful-error S3 layer on `$` / `[[` (which is keyed on old-name
-	# access; new-name access falls through harmlessly, but `.subset2()`
-	# is the most direct route and documents intent).
-	estimate <- .subset2(x, "estimate")
-	se <- .subset2(x, "se")
-	statistic <- ifelse(
-		!is.na(se) & se > 0,
-		estimate / se,
-		NA_real_
+tidy.cohortStudy <- function(x, conf.int = TRUE, ...) {
+	.tidy_effect_table(
+		x = x,
+		caller = "tidy.cohortStudy",
+		object_label = "the `catt_df` slot",
+		required = c(
+			"cohort",
+			"estimate",
+			"se",
+			"ci_low",
+			"ci_high",
+			"p_value"
+		),
+		term_fn = function(df) {
+			paste0("cohort_", .subset2(df, "cohort"), recycle0 = TRUE)
+		},
+		leading_cols = character(0),
+		conf.int = conf.int,
+		include_selected = TRUE
 	)
-	out <- data.frame(
-		term = paste0("cohort_", .subset2(x, "cohort")),
-		estimate = estimate,
-		std.error = se,
-		statistic = statistic,
-		p.value = .subset2(x, "p_value"),
-		conf.low = .subset2(x, "ci_low"),
-		conf.high = .subset2(x, "ci_high"),
-		stringsAsFactors = FALSE
-	)
-	if ("selected" %in% names(x)) {
-		out$selected <- .subset2(x, "selected")
-	}
-	out
 }
 
 #' Tidy a `cohortTimeATTs` object
 #'
 #' Returns a `broom`-style tidy data frame for the output of
 #' [cohortTimeATTs()]. Renames the snake_case columns to broom conventions
-#' (`se` -> `std.error`, `p_value` -> `p.value`, `ci_low` / `ci_high` ->
-#' `conf.low` / `conf.high`), keeps the `time` column, and adds a `term`
-#' column (`"cohort_<cohort label>_time_<time>"`) plus a `statistic` column
-#' (`estimate / std.error`) so the schema parallels [tidy.cohortStudy()] and
-#' [tidy.eventStudy()] for downstream `bind_rows()` consumers. When the input
-#' carries a `selected` column (`fetwfe` / `betwfe`), it is passed through as
-#' the final column.
+#' (`se` -> `std.error`, `p_value` -> `p.value`, and when `conf.int = TRUE`,
+#' `ci_low` / `ci_high` -> `conf.low` / `conf.high`), keeps the `time`
+#' column, and adds a `term` column (`"cohort_<cohort label>_time_<time>"`)
+#' plus a `statistic` column (`estimate / std.error`) so the schema
+#' parallels [tidy.cohortStudy()] and [tidy.eventStudy()] for downstream
+#' `bind_rows()` consumers. When the input carries a `selected` column
+#' (`fetwfe` / `betwfe`), it is passed through as the final column.
 #'
 #' Confidence intervals are the pointwise `1 - alpha` Wald bounds
 #' [cohortTimeATTs()] computed (encoding the `alpha` passed there); like
 #' [tidy.cohortStudy()] this method passes them through rather than
-#' recomputing at a custom `conf.level`.
+#' recomputing at a custom `conf.level`. When `conf.int = FALSE`, `conf.low`
+#' and `conf.high` are omitted.
 #'
 #' @param x A `cohortTimeATTs` object returned by [cohortTimeATTs()].
+#' @param conf.int Logical; include `conf.low` / `conf.high` columns (default
+#'   `TRUE`).
 #' @param ... Unused; present for S3 compatibility.
 #' @return A data frame with one row per `(cohort, time)` cell and columns
-#'   `term`, `time`, `estimate`, `std.error`, `statistic`, `p.value`,
-#'   `conf.low`, `conf.high`, and (if present in the input) `selected`.
+#'   `term`, `time`, `estimate`, `std.error`, `statistic`, `p.value`, (when
+#'   `conf.int = TRUE`) `conf.low` / `conf.high`, and (if present in the
+#'   input) `selected`.
 #' @examples
 #' \dontrun{
 #'   res <- fetwfeWithSimulatedData(
@@ -707,55 +746,33 @@ tidy.cohortStudy <- function(x, ...) {
 #'   broom::tidy(cohortTimeATTs(res))
 #' }
 #' @export
-tidy.cohortTimeATTs <- function(x, ...) {
-	# Localize the error when a user-mutated frame is missing a required
-	# column (mirrors tidy.cohortStudy()).
-	required <- c(
-		"cohort",
-		"time",
-		"estimate",
-		"se",
-		"ci_low",
-		"ci_high",
-		"p_value"
-	)
-	missing_cols <- setdiff(required, names(x))
-	if (length(missing_cols) > 0L) {
-		stop(
-			"tidy.cohortTimeATTs(): input is missing required columns: ",
-			paste(missing_cols, collapse = ", "),
-			". If you have mutated the `cohortTimeATTs` object, restore the ",
-			"original data frame; otherwise please file an issue.",
-			call. = FALSE
-		)
-	}
-	estimate <- .subset2(x, "estimate")
-	se <- .subset2(x, "se")
-	statistic <- ifelse(
-		!is.na(se) & se > 0,
-		estimate / se,
-		NA_real_
-	)
-	out <- data.frame(
-		term = paste0(
-			"cohort_",
-			.subset2(x, "cohort"),
-			"_time_",
-			.subset2(x, "time")
+tidy.cohortTimeATTs <- function(x, conf.int = TRUE, ...) {
+	.tidy_effect_table(
+		x = x,
+		caller = "tidy.cohortTimeATTs",
+		object_label = "the `cohortTimeATTs` object",
+		required = c(
+			"cohort",
+			"time",
+			"estimate",
+			"se",
+			"ci_low",
+			"ci_high",
+			"p_value"
 		),
-		time = .subset2(x, "time"),
-		estimate = estimate,
-		std.error = se,
-		statistic = statistic,
-		p.value = .subset2(x, "p_value"),
-		conf.low = .subset2(x, "ci_low"),
-		conf.high = .subset2(x, "ci_high"),
-		stringsAsFactors = FALSE
+		term_fn = function(df) {
+			paste0(
+				"cohort_",
+				.subset2(df, "cohort"),
+				"_time_",
+				.subset2(df, "time"),
+				recycle0 = TRUE
+			)
+		},
+		leading_cols = "time",
+		conf.int = conf.int,
+		include_selected = TRUE
 	)
-	if ("selected" %in% names(x)) {
-		out$selected <- .subset2(x, "selected")
-	}
-	out
 }
 
 #' Tidy a `FETWFE_tes` simulation truth object

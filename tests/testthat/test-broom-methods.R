@@ -778,6 +778,100 @@ test_that("tidy.eventStudy localizes error when required columns are missing", {
 	)
 })
 
+test_that("tidy.eventStudy validates conf.int and conf.level", {
+	es <- eventStudy(.fetwfe_fixture())
+	for (bad_ci in list(NA, "yes", c(TRUE, FALSE), 1)) {
+		expect_error(
+			broom::tidy(es, conf.int = bad_ci),
+			"`conf.int`",
+			fixed = TRUE
+		)
+	}
+	for (bad_lvl in c(1.5, 0)) {
+		expect_error(
+			broom::tidy(es, conf.level = bad_lvl),
+			"`conf.level`",
+			fixed = TRUE
+		)
+	}
+})
+
+test_that("tidy.eventStudy and .tidy_effect_table handle zero-row inputs", {
+	es0 <- eventStudy(.fetwfe_fixture())[0, , drop = FALSE]
+	for (ci in c(TRUE, FALSE)) {
+		td0 <- broom::tidy(es0, conf.int = ci)
+		expected_cols <- c(
+			"term",
+			"event_time",
+			"n_cohorts",
+			"estimate",
+			"std.error",
+			"statistic",
+			"p.value",
+			if (ci) c("conf.low", "conf.high")
+		)
+		expect_identical(class(td0), "data.frame")
+		expect_identical(nrow(td0), 0L)
+		expect_named(td0, expected_cols)
+		expect_identical(td0$term, character(0))
+		expect_identical(td0$statistic, numeric(0))
+
+		direct0 <- fetwfe:::.tidy_effect_table(
+			x = es0,
+			caller = "tidy.eventStudy",
+			object_label = "the `eventStudy` object",
+			required = c(
+				"event_time",
+				"n_cohorts",
+				"estimate",
+				"se",
+				"ci_low",
+				"ci_high",
+				"p_value"
+			),
+			term_fn = function(df) {
+				paste0("e", .subset2(df, "event_time"), recycle0 = TRUE)
+			},
+			leading_cols = c("event_time", "n_cohorts"),
+			conf.int = ci,
+			include_selected = FALSE
+		)
+		expect_identical(class(direct0), "data.frame")
+		expect_identical(nrow(direct0), 0L)
+		expect_named(direct0, expected_cols)
+		expect_identical(direct0$term, character(0))
+		expect_identical(direct0$statistic, numeric(0))
+	}
+})
+
+test_that("effect-table tidy methods delegate through .tidy_effect_table() (#614)", {
+	fit <- .fetwfe_fixture()
+	objects <- list(
+		eventStudy = eventStudy(fit),
+		cohortStudy = cohortStudy(fit),
+		cohortTimeATTs = cohortTimeATTs(fit)
+	)
+	helper <- fetwfe:::.tidy_effect_table
+	for (nm in names(objects)) {
+		obj <- objects[[nm]]
+		plain <- broom::tidy(obj)
+		expect_true(
+			nrow(plain) > 0L && all(is.finite(plain$estimate)),
+			info = nm
+		)
+		shifted <- with_mocked_bindings(
+			broom::tidy(obj),
+			.tidy_effect_table = function(...) {
+				out <- helper(...)
+				out$estimate <- out$estimate + 1000
+				out
+			},
+			.package = "fetwfe"
+		)
+		expect_equal(shifted$estimate, plain$estimate + 1000, info = nm)
+	}
+})
+
 test_that("FETWFE_tes carries cohort_times slot (simulator convention)", {
 	setup <- .simulated_setup()
 	tes <- getTes(setup$coefs)
