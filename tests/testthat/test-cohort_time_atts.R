@@ -287,7 +287,11 @@ test_that("tidy.cohortTimeATTs guards against a mutated frame", {
 	cta <- cohortTimeATTs(.cta_fits$etwfe)
 	bad <- cta
 	bad$time <- NULL
-	expect_error(broom::tidy(bad), "missing required columns")
+	expect_error(
+		broom::tidy(bad),
+		"tidy.cohortTimeATTs(): input is missing required columns: time. If you have mutated the `cohortTimeATTs` object",
+		fixed = TRUE
+	)
 })
 
 test_that("tidy.cohortTimeATTs respects conf.int = FALSE and preserves column order", {

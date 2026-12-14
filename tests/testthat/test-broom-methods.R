@@ -712,6 +712,7 @@ test_that("tidy.eventStudy returns broom-schema columns", {
 	)
 	expect_equal(nrow(td), nrow(es))
 	expect_match(td$term, "^e\\d+$")
+	expect_identical(td$term, paste0("e", es$event_time))
 })
 
 test_that("tidy.eventStudy respects conf.int = FALSE", {
@@ -756,7 +757,8 @@ test_that("tidy.eventStudy localizes error when required columns are missing", {
 	es_broken$se <- NULL
 	expect_error(
 		broom::tidy(es_broken),
-		"missing required columns: se"
+		"tidy.eventStudy(): input is missing required columns: se. If you have mutated the `eventStudy` object",
+		fixed = TRUE
 	)
 	# Drop two required columns; both are listed in the error message.
 	es_broken2 <- es

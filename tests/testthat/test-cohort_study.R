@@ -481,7 +481,8 @@ test_that("tidy.cohortStudy() localizes error when required columns are missing"
 	cs_broken$ci_low <- NULL
 	expect_error(
 		broom::tidy(cs_broken),
-		"missing required columns: ci_low"
+		"tidy.cohortStudy(): input is missing required columns: ci_low. If you have mutated the `catt_df` slot",
+		fixed = TRUE
 	)
 	# Drop two required columns; both are listed in the error message.
 	cs_broken2 <- cs
