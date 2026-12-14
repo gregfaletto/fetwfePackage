@@ -167,14 +167,19 @@ simultaneousCIs(
   effect's debiasing direction is a nodewise (desparsified-lasso)
   `riesz_lasso()` solve. `lambda_c` is the leading constant of the
   penalty `lambda_node = lambda_c * max(|a|) * sqrt(log p / N)`: either
-  a single positive number (the default `1.0` = theory scale) or the
-  string `"cv"`, which selects the constant **per fit** by
+  a single finite positive number (the default `1.0` = theory scale) or
+  the string `"cv"`, which selects the constant **per fit** by
   cross-validation (on the overall-ATT direction, so one constant serves
   every band effect; \#295). **Smaller fixed values can leave directions
-  infeasible (a warning fires and those bands are unreliable).** Ignored
-  when `p < NT` or `method = "analytic"`. The default stays the fixed
-  `1.0`; the family-wise coverage validated in simulation used the
-  `"cv"` selector (`lambda_c` ~ 0.54, feasibility 1.0).
+  infeasible (a warning fires and those bands are unreliable).** The
+  default stays the fixed `1.0`; the family-wise coverage validated in
+  simulation used the `"cv"` selector (`lambda_c` ~ 0.54, feasibility
+  1.0). `riesz_max_iter` must be a single positive integer no greater
+  than `.Machine$integer.max` (default `5000L`), and `riesz_tol` must be
+  a single finite positive number (default `1e-9`). All three are
+  unused, but still validated, unless `result` is a
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fit with `p >= NT` and `method = "bootstrap"`.
 
 - cv_time_budget:
 
@@ -184,7 +189,9 @@ simultaneousCIs(
   falls back to the theory scale (`lambda_c = 1.0`) with a warning, so
   an adversarial high-dimensional draw cannot spin indefinitely. Whether
   a finite budget fires depends on machine speed, so the result can too.
-  Ignored unless `lambda_c = "cv"` and `p >= NT`.
+  Unused, but still validated, unless `result` is a
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fit with `p >= NT`, `method = "bootstrap"`, and `lambda_c = "cv"`.
 
 ## Value
 

@@ -4,6 +4,29 @@
 
 ### Defensive improvements
 
+- [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  now rejects `riesz_tol = Inf` as well as `riesz_max_iter` values that
+  are `Inf`, non-integer, or above `.Machine$integer.max` (preserving
+  `cv_time_budget = Inf`)
+  ([\#614](https://github.com/gregfaletto/fetwfePackage/issues/614),
+  [\#612](https://github.com/gregfaletto/fetwfePackage/issues/612)).
+  Previously, on
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fits with `p >= NT` under `method = "bootstrap"`,
+  `riesz_max_iter = Inf` threw a base-R
+  [`seq_len()`](https://rdrr.io/r/base/seq.html) error and finite values
+  `>= .Machine$integer.max + 1` (`2147483648`, integer or fractional)
+  under `lambda_c = "cv"` triggered an
+  [`as.integer()`](https://rdrr.io/r/base/integer.html) coercion warning
+  before failing; calls on
+  non-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fits or with `p < NT` or `method = "analytic"`, as well as
+  `riesz_tol = Inf`, non-integer
+  `riesz_max_iter < .Machine$integer.max + 1` (such as `1.5` or
+  `2147483647.5`) under fixed `lambda_c` or `lambda_c = "cv"`, and
+  fixed-`lambda_c` finite `riesz_max_iter > .Machine$integer.max`,
+  previously returned results without erroring.
+
 - [`tidy.eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.eventStudy.md),
   [`tidy.cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.cohortStudy.md),
   and
@@ -22,6 +45,19 @@
   silently swallowed any `conf.int` value via `...`.
 
 ### Bug fixes
+
+- [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  now rejects `lambda_c = Inf` instead of silently computing identically
+  zero high-dimensional nodewise directions (which omitted the debiasing
+  correction, dropped the regression variance term, and could produce
+  zero-width bands with `NA` adjusted p-values on
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fits with `p >= NT` under `method = "bootstrap"`, while returning
+  unchanged results on
+  non-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fits or when `p < NT` or `method = "analytic"`)
+  ([\#614](https://github.com/gregfaletto/fetwfePackage/issues/614),
+  [\#612](https://github.com/gregfaletto/fetwfePackage/issues/612)).
 
 - [`tidy.cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.cohortStudy.md)
   and

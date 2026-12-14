@@ -125,24 +125,27 @@ debiasedATT(
 
   The leading constant of the high-dimensional (`p >= NT`) nodewise
   penalty `lambda_node = lambda_c * max(|a|) * sqrt(log(p) / N)` (`N` =
-  number of units). Either a single positive number (a fixed constant;
-  default `1.0` = the theory scale) or the string `"cv"`, which selects
-  the constant **per fit** by cross-validating the unit-level Riesz loss
-  `0.5 v'Sigma v - a'v` over the KKT-feasible region (the
-  desparsified-lasso / auto-DML standard; van de Geer;
+  number of units). Either a single finite positive number (a fixed
+  constant; default `1.0` = the theory scale) or the string `"cv"`,
+  which selects the constant **per fit** by cross-validating the
+  unit-level Riesz loss `0.5 v'Sigma v - a'v` over the KKT-feasible
+  region (the desparsified-lasso / auto-DML standard; van de Geer;
   Chernozhukov-Newey-Singh), falling back to the theory scale `1.0` when
   no grid penalty is feasible (#295). Larger values shrink the debiasing
-  direction more. **Ignored when `p < NT`.** The default stays the fixed
-  `1.0` (the theory scale); the high-dimensional coverage validated in
-  Faletto (2025) is robust across the penalty values studied — a
-  cross-validated selector below the theory scale and a fixed constant
-  above it, which bracket the default `1.0` — so it needs no tuning for
-  valid inference.
+  direction more. **Unused, but still validated, when `p < NT`.** The
+  default stays the fixed `1.0` (the theory scale); the high-dimensional
+  coverage validated in Faletto (2025) is robust across the penalty
+  values studied — a cross-validated selector below the theory scale and
+  a fixed constant above it, which bracket the default `1.0` — so it
+  needs no tuning for valid inference.
 
 - riesz_max_iter, riesz_tol:
 
   Integer / numeric; coordinate-descent controls for the
-  high-dimensional nodewise solver. **Ignored when `p < NT`.**
+  high-dimensional nodewise solver. `riesz_max_iter` must be a single
+  positive integer no greater than `.Machine$integer.max` (default
+  `5000L`), and `riesz_tol` must be a single finite positive number
+  (default `1e-9`). **Unused, but still validated, when `p < NT`.**
 
 - cv_time_budget:
 
@@ -152,7 +155,8 @@ debiasedATT(
   falls back to the theory scale (`lambda_c = 1.0`) with a warning, so
   an adversarial high-dimensional draw cannot spin indefinitely (#384).
   Whether a finite budget fires depends on machine speed, so the result
-  can too. Ignored unless `lambda_c = "cv"`.
+  can too. Unused, but still validated, unless `lambda_c = "cv"` and
+  `p >= NT`.
 
 ## Value
 

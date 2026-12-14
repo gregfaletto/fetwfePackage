@@ -198,13 +198,14 @@ of the weight. Ignored unless <code>method = "bootstrap"</code>.</p></dd>
 <dt id="arg-lambda-c">lambda_c<a class="anchor" aria-label="anchor" href="#arg-lambda-c"></a></dt>
 <dd><p>The leading constant of the high-dimensional (<code>p &gt;= NT</code>)
 nodewise penalty <code>lambda_node = lambda_c * max(|a|) * sqrt(log(p) / N)</code> (<code>N</code> =
-number of units). Either a single positive number (a fixed constant; default
-<code>1.0</code> = the theory scale) or the string <code>"cv"</code>, which selects the constant
-<strong>per fit</strong> by cross-validating the unit-level Riesz loss
+number of units). Either a single finite positive number (a fixed constant;
+default <code>1.0</code> = the theory scale) or the string <code>"cv"</code>, which selects the
+constant <strong>per fit</strong> by cross-validating the unit-level Riesz loss
 <code>0.5 v'Sigma v - a'v</code> over the KKT-feasible region (the desparsified-lasso /
 auto-DML standard; van de Geer; Chernozhukov-Newey-Singh), falling back to
 the theory scale <code>1.0</code> when no grid penalty is feasible (#295). Larger values
-shrink the debiasing direction more. <strong>Ignored when <code>p &lt; NT</code>.</strong> The default
+shrink the debiasing direction more. <strong>Unused, but still validated, when
+<code>p &lt; NT</code>.</strong> The default
 stays the fixed <code>1.0</code> (the theory scale); the high-dimensional coverage
 validated in Faletto (2025) is robust across the penalty values studied —
 a cross-validated selector below the theory scale and a fixed constant above
@@ -214,7 +215,10 @@ inference.</p></dd>
 
 <dt id="arg-riesz-max-iter-riesz-tol">riesz_max_iter, riesz_tol<a class="anchor" aria-label="anchor" href="#arg-riesz-max-iter-riesz-tol"></a></dt>
 <dd><p>Integer / numeric; coordinate-descent controls
-for the high-dimensional nodewise solver. <strong>Ignored when <code>p &lt; NT</code>.</strong></p></dd>
+for the high-dimensional nodewise solver. <code>riesz_max_iter</code> must be a single
+positive integer no greater than <code>.Machine$integer.max</code> (default <code>5000L</code>),
+and <code>riesz_tol</code> must be a single finite positive number (default <code>1e-9</code>).
+<strong>Unused, but still validated, when <code>p &lt; NT</code>.</strong></p></dd>
 
 
 <dt id="arg-cv-time-budget">cv_time_budget<a class="anchor" aria-label="anchor" href="#arg-cv-time-budget"></a></dt>
@@ -223,8 +227,8 @@ for the high-dimensional nodewise solver. <strong>Ignored when <code>p &lt; NT</
 fully deterministic / reproducible; a finite value stops the CV early and
 falls back to the theory scale (<code>lambda_c = 1.0</code>) with a warning, so an
 adversarial high-dimensional draw cannot spin indefinitely (#384). Whether a
-finite budget fires depends on machine speed, so the result can too. Ignored
-unless <code>lambda_c = "cv"</code>.</p></dd>
+finite budget fires depends on machine speed, so the result can too. Unused,
+but still validated, unless <code>lambda_c = "cv"</code> and <code>p &gt;= NT</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

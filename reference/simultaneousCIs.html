@@ -238,14 +238,19 @@ preferred with very few clusters). Ignored when <code>method = "analytic"</code>
 (<code>p &gt;= NT</code>) bootstrap, where each effect's debiasing direction is a nodewise
 (desparsified-lasso) <code>riesz_lasso()</code> solve. <code>lambda_c</code> is the leading
 constant of the penalty <code>lambda_node = lambda_c * max(|a|) * sqrt(log p / N)</code>:
-either a single positive number (the default <code>1.0</code> = theory scale) or the
-string <code>"cv"</code>, which selects the constant <strong>per fit</strong> by cross-validation
+either a single finite positive number (the default <code>1.0</code> = theory scale) or
+the string <code>"cv"</code>, which selects the constant <strong>per fit</strong> by cross-validation
 (on the overall-ATT direction, so one constant serves every band effect;
 #295). <strong>Smaller
 fixed values can leave directions infeasible (a warning fires and those bands
-are unreliable).</strong> Ignored when <code>p &lt; NT</code> or <code>method = "analytic"</code>. The default
+are unreliable).</strong> The default
 stays the fixed <code>1.0</code>; the family-wise coverage validated in simulation
-used the <code>"cv"</code> selector (<code>lambda_c</code> ~ 0.54, feasibility 1.0).</p></dd>
+used the <code>"cv"</code> selector (<code>lambda_c</code> ~ 0.54, feasibility 1.0).
+<code>riesz_max_iter</code> must be a single positive integer no greater than
+<code>.Machine$integer.max</code> (default <code>5000L</code>), and <code>riesz_tol</code> must be a single
+finite positive number (default <code>1e-9</code>). All three are unused, but still
+validated, unless <code>result</code> is a <code><a href="fetwfe.html">fetwfe()</a></code> fit with <code>p &gt;= NT</code> and
+<code>method = "bootstrap"</code>.</p></dd>
 
 
 <dt id="arg-cv-time-budget">cv_time_budget<a class="anchor" aria-label="anchor" href="#arg-cv-time-budget"></a></dt>
@@ -255,8 +260,9 @@ fully deterministic /
 reproducible; a finite value stops the CV early and falls back to the theory
 scale (<code>lambda_c = 1.0</code>) with a warning, so an adversarial high-dimensional
 draw cannot spin indefinitely. Whether a finite budget fires depends
-on machine speed, so the result can too. Ignored unless <code>lambda_c = "cv"</code> and
-<code>p &gt;= NT</code>.</p></dd>
+on machine speed, so the result can too. Unused, but still validated,
+unless <code>result</code> is a <code><a href="fetwfe.html">fetwfe()</a></code> fit with <code>p &gt;= NT</code>, <code>method = "bootstrap"</code>,
+and <code>lambda_c = "cv"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
