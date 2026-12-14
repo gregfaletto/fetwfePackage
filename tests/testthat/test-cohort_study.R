@@ -481,7 +481,8 @@ test_that("tidy.cohortStudy() localizes error when required columns are missing"
 	cs_broken$ci_low <- NULL
 	expect_error(
 		broom::tidy(cs_broken),
-		"missing required columns: ci_low"
+		"tidy.cohortStudy(): input is missing required columns: ci_low. If you have mutated the `catt_df` slot",
+		fixed = TRUE
 	)
 	# Drop two required columns; both are listed in the error message.
 	cs_broken2 <- cs
@@ -491,4 +492,60 @@ test_that("tidy.cohortStudy() localizes error when required columns are missing"
 		broom::tidy(cs_broken2),
 		"missing required columns: ci_low, ci_high"
 	)
+})
+
+test_that("tidy.cohortStudy() respects conf.int = FALSE and preserves column order", {
+	cs_fet <- cohortStudy(.cs_fit("fetwfe"))
+	td_fet_full <- generics::tidy(cs_fet, conf.int = TRUE)
+	td_fet_no_ci <- generics::tidy(cs_fet, conf.int = FALSE)
+	expect_identical(class(td_fet_no_ci), "data.frame")
+	expect_named(
+		td_fet_no_ci,
+		c("term", "estimate", "std.error", "statistic", "p.value", "selected")
+	)
+	expect_equal(td_fet_no_ci, td_fet_full[names(td_fet_no_ci)])
+
+	cs_et <- cohortStudy(.cs_fit("etwfe"))
+	td_et_full <- generics::tidy(cs_et, conf.int = TRUE)
+	td_et_no_ci <- generics::tidy(cs_et, conf.int = FALSE)
+	expect_identical(class(td_et_no_ci), "data.frame")
+	expect_named(
+		td_et_no_ci,
+		c("term", "estimate", "std.error", "statistic", "p.value")
+	)
+	expect_equal(td_et_no_ci, td_et_full[names(td_et_no_ci)])
+})
+
+test_that("tidy.cohortStudy() validates conf.int", {
+	cs <- cohortStudy(.cs_fit("fetwfe"))
+	for (bad in list(NA, "yes", c(TRUE, FALSE), 1)) {
+		expect_error(
+			generics::tidy(cs, conf.int = bad),
+			"`conf.int`",
+			fixed = TRUE
+		)
+	}
+})
+
+test_that("tidy.cohortStudy() handles zero-row inputs", {
+	for (est in c("fetwfe", "etwfe")) {
+		cs0 <- cohortStudy(.cs_fit(est))[0, , drop = FALSE]
+		for (ci in c(TRUE, FALSE)) {
+			td0 <- generics::tidy(cs0, conf.int = ci)
+			expected_cols <- c(
+				"term",
+				"estimate",
+				"std.error",
+				"statistic",
+				"p.value",
+				if (ci) c("conf.low", "conf.high"),
+				if (est == "fetwfe") "selected"
+			)
+			expect_identical(class(td0), "data.frame")
+			expect_identical(nrow(td0), 0L)
+			expect_named(td0, expected_cols)
+			expect_identical(td0$term, character(0))
+			expect_identical(td0$statistic, numeric(0))
+		}
+	}
 })
