@@ -2,11 +2,23 @@
 
 ### Bug fixes
 
-- `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` now honor `conf.int = FALSE`
-  (omitting `conf.low` and `conf.high` while preserving `selected` as the final
-  column when present), and `tidy.eventStudy()`, `tidy.cohortStudy()`, and
-  `tidy.cohortTimeATTs()` now validate `conf.int` as a single non-`NA` logical
-  and handle zero-row inputs cleanly (#614).
+- `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` now accept `conf.int = TRUE`
+  and omit `conf.low` and `conf.high` when `conf.int = FALSE`, keeping
+  `selected` as the final column when present (#614, #613).
+
+- `tidy.eventStudy()`, `tidy.cohortStudy()`, and `tidy.cohortTimeATTs()` now
+  return 0-row plain data frames with `character(0)` `term` and `numeric(0)`
+  `statistic` on zero-row inputs instead of failing in `data.frame()` (#614).
+
+### Defensive improvements
+
+- `tidy.eventStudy()`, `tidy.cohortStudy()`, and `tidy.cohortTimeATTs()` now
+  validate `conf.int` as a single non-`NA` logical (`TRUE` or `FALSE`) and
+  error on invalid inputs instead of coercing or ignoring them (#614).
+  Previously, `tidy.eventStudy()` coerced values such as `1`, `0`, `1L`,
+  `"TRUE"`, `"F"`, and `factor("TRUE")` in `if (conf.int)`, while
+  `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` silently swallowed any
+  `conf.int` value via `...`.
 
 ## Version 1.57.0 (2026-12-08)
 
