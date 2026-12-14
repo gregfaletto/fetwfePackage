@@ -153,7 +153,8 @@ utils::globalVariables(c(
 #'   `riesz_max_iter` must be a single positive integer no greater than
 #'   `.Machine$integer.max` (default `5000L`), and `riesz_tol` must be a single
 #'   finite positive number (default `1e-9`). All three are unused, but still
-#'   validated, when `p < NT` or `method = "analytic"`.
+#'   validated, unless `result` is a `fetwfe()` fit with `p >= NT` and
+#'   `method = "bootstrap"`.
 #' @param cv_time_budget Numeric; a wall-clock backstop (in seconds) for the
 #'   `lambda_c = "cv"` cross-validation. `Inf` (the default) leaves selection
 #'   fully deterministic /
@@ -161,7 +162,8 @@ utils::globalVariables(c(
 #'   scale (`lambda_c = 1.0`) with a warning, so an adversarial high-dimensional
 #'   draw cannot spin indefinitely. Whether a finite budget fires depends
 #'   on machine speed, so the result can too. Unused, but still validated,
-#'   unless `lambda_c = "cv"`, `p >= NT`, and `method = "bootstrap"`.
+#'   unless `result` is a `fetwfe()` fit with `p >= NT`, `method = "bootstrap"`,
+#'   and `lambda_c = "cv"`.
 #' @return An object of S3 class `"simultaneous_cis"`: a list with
 #'   \describe{
 #'     \item{ci}{A data frame with columns `effect`, `estimate`,

@@ -4,24 +4,27 @@
 
 - `simultaneousCIs()` now rejects `riesz_tol = Inf` as well as `riesz_max_iter`
   values that are `Inf`, non-integer, or above `.Machine$integer.max`
-  (preserving `cv_time_budget = Inf`) (#614, #612). Previously, on fits with
-  `p >= NT` under `method = "bootstrap"`, `riesz_max_iter = Inf` threw a base-R
-  `seq_len()` error and values above `.Machine$integer.max` under
+  (preserving `cv_time_budget = Inf`) (#614, #612). Previously, on `fetwfe()`
+  fits with `p >= NT` under `method = "bootstrap"`, `riesz_max_iter = Inf`
+  threw a base-R `seq_len()` error and finite values
+  `>= .Machine$integer.max + 1` (`2147483648`, integer or fractional) under
   `lambda_c = "cv"` triggered an `as.integer()` coercion warning before
-  failing; calls with `p < NT` or `method = "analytic"`, as well as
-  `riesz_tol = Inf` or non-integer `riesz_max_iter` (such as `1.5` or
-  `2147483647.5`) under either fixed `lambda_c` or `lambda_c = "cv"` and
-  fixed-`lambda_c` `riesz_max_iter > .Machine$integer.max`, previously returned
-  results without erroring.
+  failing; calls on non-`fetwfe()` fits or with `p < NT` or
+  `method = "analytic"`, as well as `riesz_tol = Inf`, non-integer
+  `riesz_max_iter < .Machine$integer.max + 1` (such as `1.5` or
+  `2147483647.5`) under fixed `lambda_c` or `lambda_c = "cv"`, and
+  fixed-`lambda_c` finite `riesz_max_iter > .Machine$integer.max`, previously
+  returned results without erroring.
 
 ### Bug fixes
 
 - `simultaneousCIs()` now rejects `lambda_c = Inf` instead of silently
   computing identically zero high-dimensional nodewise directions (which
   omitted the debiasing correction, dropped the regression variance term, and
-  could produce zero-width bands with `NA` adjusted p-values on fits with
-  `p >= NT` under `method = "bootstrap"`, while returning unchanged results
-  when `p < NT` or `method = "analytic"`) (#614, #612).
+  could produce zero-width bands with `NA` adjusted p-values on `fetwfe()` fits
+  with `p >= NT` under `method = "bootstrap"`, while returning unchanged
+  results on non-`fetwfe()` fits or when `p < NT` or `method = "analytic"`)
+  (#614, #612).
 
 ## Version 1.57.0 (2026-12-08)
 
