@@ -468,6 +468,9 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 }
 
 test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe and betwfe", {
+	# Multi-fit cross-validated SE parity regression block (#495).
+	skip_on_cran()
+
 	sim <- make_es_panel(seed = 101, R = 4, T = 6, d = 0, N = 160)
 	se_types <- c("default", "conservative", "cluster")
 
@@ -485,7 +488,8 @@ test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe
 					indep_counts = NA,
 					sig_eps_sq = sim$sig_eps_sq,
 					sig_eps_c_sq = sim$sig_eps_c_sq,
-					se_type = st
+					se_type = st,
+					ci_type = "pointwise"
 				)
 			} else {
 				betwfe(
@@ -500,6 +504,7 @@ test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe
 					sig_eps_c_sq = sim$sig_eps_c_sq,
 					q = 0.5,
 					se_type = st,
+					ci_type = "pointwise",
 					cv_seed = 101L
 				)
 			}
@@ -539,8 +544,16 @@ test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe
 		))
 	}
 
-	fit_indep_def <- etwfeWithSimulatedData(sim, se_type = "default")
-	fit_indep_cons <- etwfeWithSimulatedData(sim, se_type = "conservative")
+	fit_indep_def <- etwfeWithSimulatedData(
+		sim,
+		se_type = "default",
+		ci_type = "pointwise"
+	)
+	fit_indep_cons <- etwfeWithSimulatedData(
+		sim,
+		se_type = "conservative",
+		ci_type = "pointwise"
+	)
 	expect_true(isTRUE(fit_indep_def$indep_counts_used))
 	expect_true(isTRUE(fit_indep_cons$indep_counts_used))
 	es_indep_def <- eventStudy(fit_indep_def, ci_type = "pointwise")
