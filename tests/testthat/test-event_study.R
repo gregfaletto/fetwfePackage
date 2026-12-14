@@ -175,7 +175,7 @@ test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates",
 	res <- fetwfeWithSimulatedData(sim, q = 0.5)
 	# Construct the all-zero case deterministically by post-patching BOTH
 	# theta_hat (the bridge-space coefficient) AND beta_hat (the
-	# back-transformed coefficient that .event_study_fetwfe() actually
+	# back-transformed coefficient that .event_study_core() actually
 	# reads inside R/event_study.R). The fit-time all-zero early-exit
 	# inside `fetwfe_core()` (R/fetwfe_core.R) zeroes both representations
 	# together; the test mirrors that. Previously this block conditionally
@@ -346,4 +346,219 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 	# holds, the assertion fires and the seed must be updated).
 	expect_true(res$R >= 2L)
 	expect_true(all(es$n_cohorts >= 1L))
+})
+
+# ------------------------------------------------------------------------------
+# Independent OLS-family event-study SE reference using getGramInv() /
+# .assemble_cluster_robust_sandwich(), getSecondVarTermOLS(), and
+# .combine_att_variance().
+# ------------------------------------------------------------------------------
+.ref_ols_event_study_se <- function(fit) {
+	beta_hat <- fit$beta_hat
+	treat_inds <- fit$treat_inds
+	num_treats <- length(treat_inds)
+	N <- fit$N
+	T <- fit$T
+	G <- fit$G
+	sig_eps_sq <- fit$sig_eps_sq
+	cohort_probs_overall <- fit$cohort_probs_overall
+	se_type <- if (is.null(fit$se_type)) "default" else fit$se_type
+	is_indep <- isTRUE(fit$indep_counts_used)
+	tes <- beta_hat[treat_inds]
+
+	offs <- fetwfe:::.resolve_cohort_offsets_and_first_inds(fit, G = G, T = T)
+	cohort_offsets_int <- offs$cohort_offsets_int
+	first_inds <- offs$first_inds
+
+	if (inherits(fit, "betwfe")) {
+		sel_feat_inds <- which(beta_hat != 0)
+		sel_treat_inds_shifted <- which(beta_hat[treat_inds] != 0)
+	} else {
+		sel_feat_inds <- NA
+		sel_treat_inds_shifted <- seq_len(num_treats)
+	}
+
+	if (identical(se_type, "cluster")) {
+		sel_arg <- if (length(sel_feat_inds) == 1L && is.na(sel_feat_inds)) {
+			NULL
+		} else {
+			sel_feat_inds
+		}
+		sw <- fetwfe:::.assemble_cluster_robust_sandwich(
+			X_final = fit$X_final,
+			y_final = fit$y_final,
+			N = N,
+			T = T,
+			treat_inds = treat_inds,
+			sel_feat_inds = sel_arg
+		)
+		sandwich_full <- sw$sandwich_full
+		treat_block_mask <- sw$treat_block_mask
+		gram_inv <- NULL
+	} else {
+		gram_inv <- fetwfe:::getGramInv(
+			N = N,
+			T = T,
+			X_final = fit$X_final,
+			sel_feat_inds = sel_feat_inds,
+			treat_inds = treat_inds,
+			num_treats = num_treats,
+			sel_treat_inds_shifted = sel_treat_inds_shifted,
+			calc_ses = TRUE
+		)$gram_inv
+		sandwich_full <- NULL
+		treat_block_mask <- NULL
+	}
+
+	event_times <- fetwfe:::.reached_event_times(cohort_offsets_int, T)
+	ses <- numeric(length(event_times))
+	for (k in seq_along(event_times)) {
+		e <- event_times[k]
+		V_e <- which(cohort_offsets_int <= T - e)
+		probs_Ve <- cohort_probs_overall[V_e]
+		weights_Ve <- probs_Ve / sum(probs_Ve)
+
+		psi_e_tes <- numeric(num_treats)
+		for (j in seq_along(V_e)) {
+			psi_e_tes[first_inds[V_e[j]] + e] <- weights_Ve[j]
+		}
+		psi_e_sel <- psi_e_tes[sel_treat_inds_shifted]
+
+		if (identical(se_type, "cluster")) {
+			psi_full <- numeric(ncol(sandwich_full))
+			psi_full[treat_block_mask] <- psi_e_sel
+			var_1_e <- max(
+				0,
+				as.numeric(t(psi_full) %*% sandwich_full %*% psi_full)
+			)
+		} else {
+			var_1_e <- sig_eps_sq *
+				as.numeric(t(psi_e_sel) %*% gram_inv %*% psi_e_sel) /
+				(N * T)
+		}
+
+		if (length(V_e) == 1L) {
+			var_2_e <- 0
+		} else {
+			psi_e_mat <- matrix(0, nrow = num_treats, ncol = G)
+			for (g in V_e) {
+				psi_e_mat[first_inds[g] + e, g] <- 1
+			}
+			masked_probs <- numeric(G)
+			masked_probs[V_e] <- cohort_probs_overall[V_e]
+			var_2_e <- fetwfe:::getSecondVarTermOLS(
+				psi_mat = psi_e_mat,
+				tes = tes,
+				cohort_probs_overall = masked_probs,
+				num_treats = num_treats,
+				N = N,
+				T = T,
+				G = G
+			)
+		}
+
+		ses[k] <- sqrt(fetwfe:::.combine_att_variance(
+			var_1_e,
+			var_2_e,
+			is_indep,
+			se_type
+		))
+	}
+	ses
+}
+
+test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe and betwfe", {
+	# Multi-fit cross-validated SE parity regression block (#495).
+	skip_on_cran()
+
+	sim <- make_es_panel(seed = 101, R = 4, T = 6, d = 0, N = 160)
+	se_types <- c("default", "conservative", "cluster")
+
+	for (est in c("etwfe", "betwfe")) {
+		es_by_type <- list()
+		for (st in se_types) {
+			fit <- if (est == "etwfe") {
+				etwfe(
+					pdata = sim$pdata,
+					time_var = sim$time_var,
+					unit_var = sim$unit_var,
+					treatment = sim$treatment,
+					response = sim$response,
+					covs = sim$covs,
+					indep_counts = NA,
+					sig_eps_sq = sim$sig_eps_sq,
+					sig_eps_c_sq = sim$sig_eps_c_sq,
+					se_type = st,
+					ci_type = "pointwise"
+				)
+			} else {
+				betwfe(
+					pdata = sim$pdata,
+					time_var = sim$time_var,
+					unit_var = sim$unit_var,
+					treatment = sim$treatment,
+					response = sim$response,
+					covs = sim$covs,
+					indep_counts = NA,
+					sig_eps_sq = sim$sig_eps_sq,
+					sig_eps_c_sq = sim$sig_eps_c_sq,
+					q = 0.5,
+					se_type = st,
+					ci_type = "pointwise",
+					cv_seed = 101L
+				)
+			}
+
+			expect_false(isTRUE(fit$indep_counts_used))
+			if (est == "betwfe") {
+				sel_treat <- which(fit$beta_hat[fit$treat_inds] != 0)
+				num_treats <- length(fit$treat_inds)
+				expect_gt(length(sel_treat), 0L)
+				expect_lt(length(sel_treat), num_treats)
+			}
+
+			expected_se <- .ref_ols_event_study_se(fit)
+			expect_true(all(is.finite(expected_se)))
+			expect_true(all(expected_se > 0))
+
+			es_pw <- eventStudy(fit, ci_type = "pointwise")
+			z <- stats::qnorm(1 - fit$alpha / 2)
+			expect_equal(es_pw$se, expected_se, tolerance = 1e-10)
+			expect_equal(
+				es_pw$ci_low,
+				es_pw$estimate - z * expected_se,
+				tolerance = 1e-10
+			)
+			expect_equal(
+				es_pw$ci_high,
+				es_pw$estimate + z * expected_se,
+				tolerance = 1e-10
+			)
+			es_by_type[[st]] <- es_pw
+		}
+
+		pooled <- es_by_type$default$n_cohorts > 1L
+		expect_true(any(pooled))
+		expect_true(all(
+			es_by_type$conservative$se[pooled] > es_by_type$default$se[pooled]
+		))
+	}
+
+	fit_indep_def <- etwfeWithSimulatedData(
+		sim,
+		se_type = "default",
+		ci_type = "pointwise"
+	)
+	fit_indep_cons <- etwfeWithSimulatedData(
+		sim,
+		se_type = "conservative",
+		ci_type = "pointwise"
+	)
+	expect_true(isTRUE(fit_indep_def$indep_counts_used))
+	expect_true(isTRUE(fit_indep_cons$indep_counts_used))
+	es_indep_def <- eventStudy(fit_indep_def, ci_type = "pointwise")
+	es_indep_cons <- eventStudy(fit_indep_cons, ci_type = "pointwise")
+	expect_equal(es_indep_cons$se, es_indep_def$se, tolerance = 1e-10)
+	expect_equal(es_indep_cons$ci_low, es_indep_def$ci_low, tolerance = 1e-10)
+	expect_equal(es_indep_cons$ci_high, es_indep_def$ci_high, tolerance = 1e-10)
 })

@@ -280,7 +280,7 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 				psi_full <- numeric(ncol(sandwich_full))
 				psi_full[treat_block_mask] <- psi_cell
 				# Floor the cluster-sandwich quadratic form at zero before
-				# sqrt(); see the matching guard in .event_study_fetwfe().
+				# sqrt(); see the matching guard in .event_study_core().
 				var_1 <- .floor_cluster_quad(
 					as.numeric(t(psi_full) %*% sandwich_full %*% psi_full),
 					"cohort_time_atts/var_1"

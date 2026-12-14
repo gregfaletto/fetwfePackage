@@ -609,7 +609,7 @@
 #       method can use rather than re-deriving them.
 #
 # This is what fixes #73: .check_for_event_study(x) returns
-# `has_valid_ses`, and the .event_study_* dispatchers AND-gate their
+# `has_valid_ses`, and `.event_study_core()` AND-gates its
 # SE-computation branch on it.
 #-------------------------------------------------------------------------------
 

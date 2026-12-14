@@ -131,8 +131,8 @@ test_that("the #304 policy keeps the fit silent while simultaneousCIs() warns (#
 		# The other route into the same mutated line. Do NOT write
 		# expect_no_warning(eventStudy(fit)) here: measured, eventStudy() calls
 		# .fit_band_for_family() ZERO times on this fixture and can never reach
-		# the degenerate arm. An all-zeroed bridge makes .event_study_fetwfe()
-		# force its local calc_ses <- FALSE (.event_study_fetwfe(),
+		# the degenerate arm. An all-zeroed bridge makes .event_study_core()
+		# force its local calc_ses <- FALSE (.event_study_core(),
 		# R/event_study.R), which closes .finish_event_study()'s
 		# `identical(ci_type, "simultaneous") && calc_ses` gate -- and that is
 		# the SAME condition as the step-7 degenerate branch in
