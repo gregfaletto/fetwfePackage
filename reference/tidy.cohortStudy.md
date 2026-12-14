@@ -3,9 +3,9 @@
 Returns a `broom`-style tidy data frame for the output of
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md).
 Renames the snake_case columns of `catt_df` to broom conventions (`se`
--\> `std.error`, `p_value` -\> `p.value`, `ci_low` / `ci_high` -\>
-`conf.low` / `conf.high`) and adds a `term` column
-(`"cohort_<cohort label>"`) plus a `statistic` column
+-\> `std.error`, `p_value` -\> `p.value`, and when `conf.int = TRUE`,
+`ci_low` / `ci_high` -\> `conf.low` / `conf.high`) and adds a `term`
+column (`"cohort_<cohort label>"`) plus a `statistic` column
 (`estimate / std.error`) so the schema matches
 [`tidy.eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.eventStudy.md)
 for downstream `bind_rows()` consumers. When the input carries a
@@ -16,7 +16,7 @@ final column.
 
 ``` r
 # S3 method for class 'cohortStudy'
-tidy(x, ...)
+tidy(x, conf.int = TRUE, ...)
 ```
 
 ## Arguments
@@ -26,6 +26,10 @@ tidy(x, ...)
   A `cohortStudy` object returned by
   [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md).
 
+- conf.int:
+
+  Logical; include `conf.low` / `conf.high` columns (default `TRUE`).
+
 - ...:
 
   Unused; present for S3 compatibility.
@@ -33,8 +37,9 @@ tidy(x, ...)
 ## Value
 
 A data frame with one row per treated cohort and columns `term`,
-`estimate`, `std.error`, `statistic`, `p.value`, `conf.low`,
-`conf.high`, and (if present in the input) `selected`.
+`estimate`, `std.error`, `statistic`, `p.value`, (when
+`conf.int = TRUE`) `conf.low` / `conf.high`, and (if present in the
+input) `selected`.
 
 ## Details
 
@@ -44,7 +49,8 @@ encode the alpha passed at fit time); like
 this method does not recompute the CIs at a custom `conf.level` because
 the standard errors in `catt_df` are already paired with the fit-time
 bounds (`ci_low` / `ci_high`), so re-emitting those is the
-minimum-surprise behavior.
+minimum-surprise behavior. When `conf.int = FALSE`, `conf.low` and
+`conf.high` are omitted.
 
 ## Examples
 

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">fetwfe</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.57.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,7 +36,20 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.57.0" id="version-1570-2026-12-08">Version 1.57.0 (2026-12-08)<a class="anchor" aria-label="anchor" href="#version-1570-2026-12-08"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.57.0.9000" id="version-15709000">Version 1.57.0.9000<a class="anchor" aria-label="anchor" href="#version-15709000"></a></h2>
+<div class="section level3">
+<h3 id="defensive-improvements-1-57-0-9000">Defensive improvements<a class="anchor" aria-label="anchor" href="#defensive-improvements-1-57-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/tidy.eventStudy.html">tidy.eventStudy()</a></code>, <code><a href="../reference/tidy.cohortStudy.html">tidy.cohortStudy()</a></code>, and <code><a href="../reference/tidy.cohortTimeATTs.html">tidy.cohortTimeATTs()</a></code> now validate <code>conf.int</code> as a single non-<code>NA</code> logical (<code>TRUE</code> or <code>FALSE</code>) and raise a named error on invalid inputs (<a href="https://github.com/gregfaletto/fetwfePackage/issues/614" class="external-link">#614</a>). Previously, <code><a href="../reference/tidy.eventStudy.html">tidy.eventStudy()</a></code> coerced values such as <code>1</code>, <code>0</code>, <code>1L</code>, <code>"TRUE"</code>, <code>"F"</code>, and <code>factor("TRUE")</code> in <code>if (conf.int)</code> (and raised base-R condition errors on <code>NA</code>, <code>"yes"</code>, or length &gt; 1), while <code><a href="../reference/tidy.cohortStudy.html">tidy.cohortStudy()</a></code> and <code><a href="../reference/tidy.cohortTimeATTs.html">tidy.cohortTimeATTs()</a></code> silently swallowed any <code>conf.int</code> value via <code>...</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-1-57-0-9000">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-57-0-9000"></a></h3>
+<ul><li><p><code><a href="../reference/tidy.cohortStudy.html">tidy.cohortStudy()</a></code> and <code><a href="../reference/tidy.cohortTimeATTs.html">tidy.cohortTimeATTs()</a></code> now honor <code>conf.int = FALSE</code> (default <code>conf.int = TRUE</code>), omitting <code>conf.low</code> and <code>conf.high</code> while keeping <code>selected</code> as the final column when present (<a href="https://github.com/gregfaletto/fetwfePackage/issues/614" class="external-link">#614</a>, <a href="https://github.com/gregfaletto/fetwfePackage/issues/613" class="external-link">#613</a>).</p></li>
+<li><p><code><a href="../reference/tidy.eventStudy.html">tidy.eventStudy()</a></code>, <code><a href="../reference/tidy.cohortStudy.html">tidy.cohortStudy()</a></code>, and <code><a href="../reference/tidy.cohortTimeATTs.html">tidy.cohortTimeATTs()</a></code> now return 0-row plain data frames with <code>character(0)</code> <code>term</code> and <code>numeric(0)</code> <code>statistic</code> on zero-row inputs instead of failing in <code><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame()</a></code> (<a href="https://github.com/gregfaletto/fetwfePackage/issues/614" class="external-link">#614</a>).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.57.0" id="version-1570-2026-12-08">Version 1.57.0 (2026-12-08)<a class="anchor" aria-label="anchor" href="#version-1570-2026-12-08"></a></h2><p class="text-muted">CRAN release: 2026-12-14</p>
 <div class="section level3">
 <h3 id="breaking-changes-1-57-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-1-57-0"></a></h3>
 <ul><li><p><code><a href="../reference/fetwfe.html">fetwfe()</a></code>, <code><a href="../reference/betwfe.html">betwfe()</a></code>, and their <code>*WithSimulatedData()</code> wrappers now require finite <code>q</code> in <code>(0, 1]</code> (instead of <code>(0, 2]</code>) and accept integer <code>q = 1L</code> without a C-level error, leaving fits for double <code>q</code> in <code>(0, 1]</code> unchanged; <code>q &gt; 1</code> is no longer accepted because <code><a href="https://pbreheny.github.io/grpreg/reference/gBridge.html" class="external-link">grpreg::gBridge()</a></code>’s locally-linear-approximation solver can spuriously zero coefficients or collapse to zero when <code>q &gt; 1</code> (<a href="https://github.com/gregfaletto/fetwfePackage/issues/606" class="external-link">#606</a>).</p></li>
