@@ -537,6 +537,21 @@ tidy.betwfe <- function(
 	conf.int = TRUE,
 	include_selected = FALSE
 ) {
+	read_cols <- c(
+		"estimate",
+		"se",
+		"p_value",
+		"ci_low",
+		"ci_high",
+		leading_cols
+	)
+	if (!all(read_cols %in% required)) {
+		stop(
+			".tidy_effect_table(): `required` must cover all read columns; missing: ",
+			paste(setdiff(read_cols, required), collapse = ", "),
+			call. = FALSE
+		)
+	}
 	if (!is.logical(conf.int) || length(conf.int) != 1L || is.na(conf.int)) {
 		stop(
 			"`conf.int` must be a single non-NA logical (`TRUE` or `FALSE`); got ",

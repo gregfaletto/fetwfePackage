@@ -796,7 +796,7 @@ test_that("tidy.eventStudy validates conf.int and conf.level", {
 	}
 })
 
-test_that("tidy.eventStudy and .tidy_effect_table handle zero-row inputs", {
+test_that("tidy.eventStudy handles zero-row inputs", {
 	es0 <- eventStudy(.fetwfe_fixture())[0, , drop = FALSE]
 	for (ci in c(TRUE, FALSE)) {
 		td0 <- broom::tidy(es0, conf.int = ci)
@@ -815,33 +815,40 @@ test_that("tidy.eventStudy and .tidy_effect_table handle zero-row inputs", {
 		expect_named(td0, expected_cols)
 		expect_identical(td0$term, character(0))
 		expect_identical(td0$statistic, numeric(0))
+	}
+})
 
-		direct0 <- fetwfe:::.tidy_effect_table(
-			x = es0,
+test_that(".tidy_effect_table() rejects callers whose required omits read columns", {
+	es <- eventStudy(.fetwfe_fixture())
+	expect_error(
+		fetwfe:::.tidy_effect_table(
+			x = es,
 			caller = "tidy.eventStudy",
 			object_label = "the `eventStudy` object",
 			required = c(
 				"event_time",
-				"n_cohorts",
 				"estimate",
-				"se",
 				"ci_low",
 				"ci_high",
 				"p_value"
 			),
-			term_fn = function(df) {
-				paste0("e", .subset2(df, "event_time"), recycle0 = TRUE)
-			},
-			leading_cols = c("event_time", "n_cohorts"),
-			conf.int = ci,
-			include_selected = FALSE
-		)
-		expect_identical(class(direct0), "data.frame")
-		expect_identical(nrow(direct0), 0L)
-		expect_named(direct0, expected_cols)
-		expect_identical(direct0$term, character(0))
-		expect_identical(direct0$statistic, numeric(0))
-	}
+			term_fn = function(df) paste0("e", .subset2(df, "event_time"))
+		),
+		"missing: se",
+		fixed = TRUE
+	)
+	expect_error(
+		fetwfe:::.tidy_effect_table(
+			x = es,
+			caller = "tidy.eventStudy",
+			object_label = "the `eventStudy` object",
+			required = c("estimate", "se", "ci_low", "ci_high", "p_value"),
+			term_fn = function(df) paste0("e", .subset2(df, "event_time")),
+			leading_cols = "event_time"
+		),
+		"missing: event_time",
+		fixed = TRUE
+	)
 })
 
 test_that("effect-table tidy methods delegate through .tidy_effect_table() (#614)", {
