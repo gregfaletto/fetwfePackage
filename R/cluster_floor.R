@@ -534,7 +534,7 @@
 #     path;
 #   * `getSecondVarTermOLS()`        (`R/variance_machinery.R`) -- scalar;
 #   * `getSecondVarTermDataApp()`    (`R/variance_machinery.R`) -- scalar;
-#   * `.event_study_var2_fetwfe()`   (`R/event_study.R`) -- scalar, per event
+#   * `.event_study_var2()`          (`R/event_study.R`) -- scalar, per event
 #     time.
 #
 # ONE wrapper rather than a scalar/vector pair, even though the family spans
@@ -568,8 +568,8 @@
 #
 # THE CORE'S AGGREGATION IS PER CALL, NOT PER FIT. Its header advertises "at
 # most ONE aggregated condition per call" as the thing that stops `K` warnings
-# burying the signal, and that contract holds -- but `.event_study_var2_fetwfe()`
-# is called once per event time inside `.event_study_fetwfe()`'s loop, and the
+# burying the signal, and that contract holds -- but `.event_study_var2()`
+# is called once per event time inside `.event_study_core()`'s loop, and the
 # two scalar `att_var_2` sites fire more than once per fit, so a user can see
 # several identical conditions from one `eventStudy()` or one `print()`. That is
 # expected, not a bug. Flooring the whole per-event vector once after the loop

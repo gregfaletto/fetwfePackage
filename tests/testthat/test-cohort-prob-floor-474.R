@@ -21,8 +21,8 @@ library(fetwfe)
 #      OLS family (`etwfe` / `betwfe` / `twfeCovs`).
 #   3. `getSecondVarTermDataApp()`   (`R/variance_machinery.R`) -- scalar,
 #      FETWFE family.
-#   4. `.event_study_var2_fetwfe()`  (`R/event_study.R`) -- scalar, per event
-#      time. THE ONE THAT HAD NO FLOOR: a negative reached `sqrt()` and gave
+#   4. `.event_study_var2()`         (`R/event_study.R`) -- scalar, per event
+#      time across `fetwfe` / `etwfe` / `betwfe`. THE ONE THAT HAD NO FLOOR: a negative reached `sqrt()` and gave
 #      `NaN`, or -- when `var_1(e)` kept the sum positive -- a silently
 #      UNDERSTATED event-study standard error. Blocks 6 and 7 below are that
 #      defect's regression tests, and they pin the VALUE, not just its
@@ -68,8 +68,8 @@ library(fetwfe)
 #      the parentheses stripped.
 #   2. Every site label is ANCHORED with its closing quote --
 #      `site 'getSecondVarTermOLS/att_var_2'`, never the bare label. There is
-#      no prefix collision among the four new labels or against the six
-#      existing ones, but `getSecondVarTermOLS/att_var_2` and
+#      no prefix collision among the four new labels or against the existing
+#      cluster-floor labels, but `getSecondVarTermOLS/att_var_2` and
 #      `getSecondVarTermDataApp/att_var_2` share the `att_var_2` SUFFIX, so an
 #      assertion keyed on that alone cannot tell the two scalar sites apart --
 #      and the coverage predicate here is per-site. The two blocks that cover
@@ -111,7 +111,7 @@ skip_on_cran()
 .CPF474_SIGMA2 <- "site 'assemble_joint_cov_var2/Sigma_2'"
 .CPF474_OLS <- "site 'getSecondVarTermOLS/att_var_2'"
 .CPF474_DATAAPP <- "site 'getSecondVarTermDataApp/att_var_2'"
-.CPF474_ES <- "site 'event_study_var2_fetwfe/var_2_e'"
+.CPF474_ES <- "site 'event_study_var2/var_2_e'"
 # The remedy clause, and the family's own subject noun.
 .CPF474_REMEDY <- "refit with ci_type = \"pointwise\""
 .CPF474_SUBJECT <- "cohort-probability variance"
@@ -407,41 +407,54 @@ test_that("site 3 fires at fit time on se_type = default, ci_type = pointwise (#
 })
 
 # ------------------------------------------------------------------------------
-# 3. (red) SITE 2 via `eventStudy()` -- the OLS-family event-study route,
-#    through `.event_study_etwfe_betwfe()`. A different route to the same
-#    site, which is what the per-route half of the coverage predicate is
-#    about.
+# 3. SITE 4 via `eventStudy()` on `etwfe` and `betwfe` fits -- both routes flow
+#    through `.event_study_core()` and `.event_study_var2()` (not
+#    `getSecondVarTermOLS()`). Verifies warning and catastrophic tiers,
+#    per-pooled-event-time warning count, and absence of the Site 2 label and
+#    the simultaneous-band remedy clause.
 # ------------------------------------------------------------------------------
-test_that("site 2 fires both tiers via eventStudy on an etwfe fit (#474)", {
+test_that("site 4 fires both tiers via eventStudy on etwfe and betwfe fits (#474)", {
 	.cpf474_skip()
-	fit <- .cpf474("etwfe")
 
-	r <- .cpf474_run(
-		.cpf474_neg("getSecondVarTermOLS", .CPF474_WARN_SCALE),
-		function() eventStudy(fit)
-	)
-	fws <- .cpf474_floor_ws(r)
-	expect_gt(length(fws), 0L)
-	expect_s3_class(fws[[1]], "fetwfe_negative_variance_floored")
-	expect_true(grepl(.CPF474_OLS, conditionMessage(fws[[1]]), fixed = TRUE))
+	for (nm in c("etwfe", "betwfe")) {
+		fit <- .cpf474(nm)
 
-	r <- .cpf474_run(
-		.cpf474_neg("getSecondVarTermOLS", .CPF474_ERR_SCALE),
-		function() eventStudy(fit)
-	)
-	expect_s3_class(r$err, "fetwfe_negative_variance_catastrophic")
-	expect_true(grepl(.CPF474_OLS, conditionMessage(r$err), fixed = TRUE))
-	expect_false(grepl(.CPF474_REMEDY, conditionMessage(r$err), fixed = TRUE))
+		clean <- eventStudy(fit)
+		n_pooled <- sum(clean$n_cohorts > 1L)
+		expect_gt(n_pooled, 0L)
+
+		r <- .cpf474_run(
+			.cpf474_neg(".event_study_var2", .CPF474_WARN_SCALE),
+			function() eventStudy(fit)
+		)
+		fws <- .cpf474_floor_ws(r)
+		expect_length(fws, n_pooled)
+		msg <- conditionMessage(fws[[1]])
+		expect_s3_class(fws[[1]], "fetwfe_negative_variance_floored")
+		expect_true(grepl(.CPF474_ES, msg, fixed = TRUE))
+		expect_true(grepl(.CPF474_SUBJECT, msg, fixed = TRUE))
+		expect_false(grepl(.CPF474_OLS, msg, fixed = TRUE))
+
+		r <- .cpf474_run(
+			.cpf474_neg(".event_study_var2", .CPF474_ERR_SCALE),
+			function() eventStudy(fit)
+		)
+		expect_s3_class(r$err, "fetwfe_negative_variance_catastrophic")
+		emsg <- conditionMessage(r$err)
+		expect_true(grepl(.CPF474_ES, emsg, fixed = TRUE))
+		expect_false(grepl(.CPF474_OLS, emsg, fixed = TRUE))
+		expect_false(grepl(.CPF474_REMEDY, emsg, fixed = TRUE))
+	}
 })
 
 # ------------------------------------------------------------------------------
-# 4. (red) SITE 4 -- `.event_study_var2_fetwfe()` via `eventStudy()` on a
+# 4. (red) SITE 4 -- `.event_study_var2()` via `eventStudy()` on a
 #    `fetwfe` fit, both tiers, plus the AGGREGATION BOUNDARY.
 #
 #    `.floor_psd_diag_core()`'s header advertises "at most ONE aggregated
 #    condition per CALL" as the thing that stops K warnings burying the
 #    signal. That contract holds -- and this site is called once per event
-#    time inside `.event_study_fetwfe()`'s loop, so the aggregation does not
+#    time inside `.event_study_core()`'s loop, so the aggregation does not
 #    span the loop and a user sees one warning per event time that pools more
 #    than one cohort. Asserted as the derived predicate (one warning per event
 #    time with `n_cohorts > 1`) rather than as a hardcoded count, so the
@@ -465,7 +478,7 @@ test_that("site 4 fires both tiers via eventStudy on a fetwfe fit (#474)", {
 	expect_gt(n_pooled, 0L)
 
 	r <- .cpf474_run(
-		.cpf474_neg(".event_study_var2_fetwfe", .CPF474_WARN_SCALE),
+		.cpf474_neg(".event_study_var2", .CPF474_WARN_SCALE),
 		function() eventStudy(fit)
 	)
 	fws <- .cpf474_floor_ws(r)
@@ -477,7 +490,7 @@ test_that("site 4 fires both tiers via eventStudy on a fetwfe fit (#474)", {
 	expect_true(grepl(.CPF474_SUBJECT, msg, fixed = TRUE))
 
 	r <- .cpf474_run(
-		.cpf474_neg(".event_study_var2_fetwfe", .CPF474_ERR_SCALE),
+		.cpf474_neg(".event_study_var2", .CPF474_ERR_SCALE),
 		function() eventStudy(fit)
 	)
 	expect_s3_class(r$err, "fetwfe_negative_variance_catastrophic")
@@ -517,7 +530,7 @@ test_that("site 4 reaches print/summary through eventStudy (#474)", {
 		function() capture.output(print(summary(fit)))
 	)) {
 		r <- .cpf474_run(
-			.cpf474_neg(".event_study_var2_fetwfe", .CPF474_ERR_SCALE),
+			.cpf474_neg(".event_study_var2", .CPF474_ERR_SCALE),
 			render
 		)
 		expect_s3_class(r$err, "fetwfe_negative_variance_catastrophic")
@@ -538,7 +551,7 @@ test_that("site 4 reaches print/summary through eventStudy (#474)", {
 		err <- testthat::with_mocked_bindings(
 			tryCatch(render(), error = function(e) e),
 			.multinomial_cov = .cpf474_neg(
-				".event_study_var2_fetwfe",
+				".event_study_var2",
 				.CPF474_WARN_SCALE
 			),
 			.package = "fetwfe"
@@ -573,7 +586,7 @@ test_that("a negative var_2(e) is floored, not NaN'd, on the default branch (#47
 
 	ref <- testthat::with_mocked_bindings(
 		eventStudy(fit),
-		.multinomial_cov = .cpf474_zero(".event_study_var2_fetwfe"),
+		.multinomial_cov = .cpf474_zero(".event_study_var2"),
 		.package = "fetwfe"
 	)
 	# ANTI-VACUITY: `var_2(e)` is genuinely non-zero on this fixture, so the
@@ -588,7 +601,7 @@ test_that("a negative var_2(e) is floored, not NaN'd, on the default branch (#47
 	got <- testthat::with_mocked_bindings(
 		suppressWarnings(eventStudy(fit)),
 		.multinomial_cov = .cpf474_neg(
-			".event_study_var2_fetwfe",
+			".event_study_var2",
 			.CPF474_WARN_SCALE
 		),
 		.package = "fetwfe"
@@ -617,7 +630,7 @@ test_that("a negative var_2(e) does not NaN the conservative branch (#474)", {
 
 	ref <- testthat::with_mocked_bindings(
 		eventStudy(fit),
-		.multinomial_cov = .cpf474_zero(".event_study_var2_fetwfe"),
+		.multinomial_cov = .cpf474_zero(".event_study_var2"),
 		.package = "fetwfe"
 	)
 	clean <- eventStudy(fit)
@@ -628,7 +641,7 @@ test_that("a negative var_2(e) does not NaN the conservative branch (#474)", {
 	got <- testthat::with_mocked_bindings(
 		suppressWarnings(eventStudy(fit)),
 		.multinomial_cov = .cpf474_neg(
-			".event_study_var2_fetwfe",
+			".event_study_var2",
 			.CPF474_WARN_SCALE
 		),
 		.package = "fetwfe"
@@ -773,7 +786,7 @@ test_that("plot() stays loud on the cohort-probability breakdown (#474)", {
 	expect_true(grepl(.CPF474_REMEDY, conditionMessage(r$err), fixed = TRUE))
 
 	r <- .cpf474_run(
-		.cpf474_neg(".event_study_var2_fetwfe", .CPF474_ERR_SCALE),
+		.cpf474_neg(".event_study_var2", .CPF474_ERR_SCALE),
 		function() print(plot(fit, type = "event"))
 	)
 	expect_s3_class(r$err, "fetwfe_negative_variance_catastrophic")

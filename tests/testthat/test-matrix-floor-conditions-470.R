@@ -78,14 +78,14 @@ library(fetwfe)
 #
 # WHY THE MOCK IS CALLER-GATED, and why that gate is not decoration.
 # `.recompute_gram_and_sandwich()` is called twice per public call: once for
-# `.event_study_fetwfe()` / `getCohortATTsFinal()`, which already carry the
+# `.event_study_core()` / `getCohortATTsFinal()`, which already carry the
 # #139 SCALAR diagnostic, and once from inside `.simultaneous_cis_impl()`.
 # An UNGATED mock fires the 2024 diagnostic first, so `expect_error()` passes
 # on the unmodified tree for reasons that have nothing to do with #470 --
 # measured, and it invalidated an earlier draft of two of these blocks. If a
 # block here ever passes on a base tree, suspect the gate before the
 # assertion, and read the message: a base-tree pass names
-# `getCohortATTsFinal/cohort_te_se` or `event_study_fetwfe/var_1_e`, never
+# `getCohortATTsFinal/cohort_te_se` or `event_study/var_1_e`, never
 # `assemble_joint_cov_var1/Sigma_1`.
 #
 # `cohortTimeATTs()` and `cohortStudy()` also call
@@ -539,9 +539,8 @@ test_that("the model-based floors warn and still return a band (#470)", {
 # 6. (red) ONE CROSS-ESTIMATOR BLOCK. Everything above is `fetwfe`. `etwfe()`,
 #    `betwfe()` and `twfeCovs()` reach the same `.finalize_ci_type()` ->
 #    `.fit_band_for_family()` -> `.assemble_joint_cov_var1()` code, which is
-#    estimator-agnostic, but `betwfe` / `twfeCovs` route through
-#    `.event_study_etwfe_betwfe()` rather than `.event_study_fetwfe()`. This
-#    checks the ROUTE, not the arithmetic.
+#    estimator-agnostic, via `betwfe_core()` / `.ols_estimator_core()` rather
+#    than `fetwfe_core()`. This checks the ROUTE, not the arithmetic.
 # ------------------------------------------------------------------------------
 test_that("the catastrophic tier propagates on a non-fetwfe fit too (#470)", {
 	.mfc470_skip()

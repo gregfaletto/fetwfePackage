@@ -7,9 +7,8 @@
 #'   non-(Psi-IF) case via `se_type = "conservative"`). Returns a VARIANCE;
 #'   callers apply `sqrt()` for a standard error. Theorem 6.4(c') / (c),
 #'   Assumption (Psi-IF).
-#'   Consolidates five copies of this selection (#209): `getTeResultsOLS()`,
-#'   `getTeResults2()`, `.build_variance_components()`, and the two
-#'   `.event_study_*` helpers.
+#'   Used by `getTeResultsOLS()`, `getTeResults2()`,
+#'   `.build_variance_components()`, and `.event_study_core()` (#209).
 #' @param att_var_1,att_var_2 Numeric; the regression-coefficient and
 #'   cohort-probability variance pieces (applied elementwise).
 #' @param indep Logical; `TRUE` in the independent-sample case (each caller's
@@ -424,9 +423,8 @@ getPsiGUnfused <- function(
 
 #' @title Assemble the cluster-robust sandwich for the OLS-selected support
 #' @description
-#' Wraps the 4-step assembly ritual used by `getCohortATTsFinal()` and the
-#' two `.event_study_*` dispatchers
-#' (`.event_study_etwfe_betwfe`, `.event_study_fetwfe`): extract `X_S`
+#' Wraps the 4-step assembly ritual used by `getCohortATTsFinal()` and
+#' `.event_study_core()`: extract `X_S`
 #' from `X_final` (optionally filtered by `sel_feat_inds`), run
 #' `stats::lm.fit(cbind(1, X_S), y_final[seq_len(N * T)])`, compute the
 #' cluster-robust sandwich via `.compute_cluster_robust_sandwich()`, and
@@ -498,11 +496,11 @@ getPsiGUnfused <- function(
 #'   space and carries the treatment block of the inverse fusion transform
 #'   `D^{-1}`; BETWFE selects in beta space with the identity map restricted to
 #'   the selected cells; the OLS family (etwfe / twfeCovs) is unpenalized (all
-#'   cells selected, identity map). This returns the `simultaneousCIs()`
-#'   SUPERSET, so each caller takes the subset it needs (the event-study /
-#'   cohort-time paths ignore `theta_sel`; the beta-space paths that index cells
-#'   with a unit selector ignore `d_inv_treat_sel`, while `simultaneousCIs()`
-#'   consumes it for every class via the identity map). Returns only the SELECTION
+#'   cells selected, identity map). This returns the superset consumed across
+#'   accessors: `.event_study_core()` and `simultaneousCIs()` consume both
+#'   `theta_sel` and `d_inv_treat_sel` for every class, while
+#'   `cohortTimeATTs()` ignores `theta_sel` and beta-space `d_inv_treat_sel`.
+#'   Returns only the SELECTION
 #'   fields -- callers keep their own `X_final` / `y_final` slot reads (those are
 #'   needed before `first_inds` is resolved, so folding them would reorder reads).
 #' @param x A validated fitted estimator object.
@@ -1454,11 +1452,10 @@ getSecondVarTermDataApp <- function(
 #' @title Unified multinomial-weight Jacobian builder
 #' @description
 #' Single home for the cohort-weight-function Jacobian \eqn{J} used by the
-#' package's Term-2 (cohort-probability) variance machinery. Consolidates the
-#' three pre-#192 inline Jacobian-build sites
-#' (`getSecondVarTermOLS()`, `getSecondVarTermDataApp()`, and
-#' `.event_study_var2_fetwfe()` in `R/event_study.R`) plus the new
-#' `simultaneousCIs()` call site into one helper. All four sites implement the same
+#' package's Term-2 (cohort-probability) variance machinery across
+#' `getSecondVarTermOLS()`, `getSecondVarTermDataApp()`,
+#' `.event_study_var2()` in `R/event_study.R`, and `simultaneousCIs()` (#192).
+#' All four sites implement the same
 #' delta-method gradient of \eqn{f_g(\pi)=\pi_g/\sum_k \pi_k}; the column-index
 #' off-diagonal coefficient \eqn{J_{rs}=-\pi_s/S^2} matches the explicit Jacobian
 #' in the proof of paper Theorem 6.1 (label `main.te.cons.thm`).
@@ -1467,19 +1464,21 @@ getSecondVarTermDataApp <- function(
 #'   the full (un-masked) vector; this helper masks to `V_e` internally.
 #' @param G Integer; number of treated cohorts.
 #' @param d_inv_treat_sel Numeric matrix (`num_treats` x `p_sel`) or `NULL`.
-#'   `NULL` selects the OLS-family G x G identity path (reproduces
-#'   `getSecondVarTermOLS()`); non-`NULL` selects the FETWFE G x p_sel path
-#'   (block-averaged for `scalar_block_avg`, single-row for
-#'   `per_effect_masked`).
+#'   `NULL` selects the OLS-family G x G identity path (`getSecondVarTermOLS()`);
+#'   non-`NULL` selects the G x `p_sel` path (block-averaged for
+#'   `scalar_block_avg` in `getSecondVarTermDataApp()`, single-row for
+#'   `per_effect_masked` across `fetwfe`/`etwfe`/`betwfe` in
+#'   `.event_study_var2()` and `simultaneousCIs()`).
 #' @param mode Character; one of `"scalar_block_avg"` (cohort-block averaging,
 #'   used by the two overall-ATT Term-2 helpers) or `"per_effect_masked"`
 #'   (per-event-time single-row masked construction, used by the event-study
 #'   Term-2 helper and `simultaneousCIs()`).
 #' @param V_e Integer vector; required for `mode = "per_effect_masked"`. The
 #'   cohorts valid at the event time (`which(cohort_offsets_int <= T - e)`).
-#' @param first_inds Integer vector of length `G`; required for FETWFE paths.
-#'   Index of the first treatment effect for each cohort within the
-#'   `num_treats` block.
+#' @param first_inds Integer vector of length `G`; required for all
+#'   `mode = "per_effect_masked"` paths (`fetwfe`, `etwfe`, `betwfe`) and for
+#'   the FETWFE `scalar_block_avg` path. Index of the first treatment effect
+#'   for each cohort within the `num_treats` block.
 #' @param e Integer; required for `mode = "per_effect_masked"`. The event-time
 #'   offset.
 #' @param num_treats Integer; total number of base treatment effect parameters.
@@ -1571,8 +1570,7 @@ getSecondVarTermDataApp <- function(
 		return(jacobian_mat)
 	}
 
-	# mode == "per_effect_masked" (reproduces .event_study_var2_fetwfe
-	# L572-581): G x p_sel Jacobian for a specific event-time `e`'s V_e,
+	# mode == "per_effect_masked": G x p_sel Jacobian for event-time `e`'s V_e,
 	# with cohort_probs_overall masked to zero outside V_e. Rows for
 	# g not in V_e are left at zero.
 	stopifnot(

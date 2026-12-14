@@ -949,8 +949,7 @@ test_that("every cluster-sandwich floor routes through .floor_cluster_quad", {
 		"getTeResultsOLS/att_var_1",
 		"getTeResults2/att_var_1",
 		"getCohortATTsFinal/cohort_te_se",
-		"event_study_etwfe_betwfe/var_1_e",
-		"event_study_fetwfe/var_1_e",
+		"event_study/var_1_e",
 		"cohort_time_atts/var_1",
 		"assemble_joint_cov_var1/Sigma_1"
 	)
@@ -1033,8 +1032,7 @@ test_that("every cluster-sandwich floor routes through .floor_cluster_quad", {
 	expected_floor_call_fns <- c(
 		".assemble_joint_cov_var1",
 		".compute_att_var1",
-		".event_study_etwfe_betwfe",
-		".event_study_fetwfe",
+		".event_study_core",
 		"cohortTimeATTs",
 		"getCohortATTsFinal"
 	)
@@ -1082,8 +1080,7 @@ test_that("every cluster-sandwich floor routes through .floor_cluster_quad", {
 	expected_floor_callees <- c(
 		".assemble_joint_cov_var1 -> .floor_cluster_quad_diag",
 		".compute_att_var1 -> .floor_cluster_quad",
-		".event_study_etwfe_betwfe -> .floor_cluster_quad",
-		".event_study_fetwfe -> .floor_cluster_quad",
+		".event_study_core -> .floor_cluster_quad",
 		"cohortTimeATTs -> .floor_cluster_quad",
 		"getCohortATTsFinal -> .floor_cluster_quad"
 	)
@@ -1115,8 +1112,7 @@ test_that("every cluster-sandwich floor routes through .floor_cluster_quad", {
 		".assemble_cluster_robust_sandwich",
 		".assemble_joint_cov_var1",
 		".compute_att_var1",
-		".event_study_etwfe_betwfe",
-		".event_study_fetwfe",
+		".event_study_core",
 		".ols_estimator_core",
 		".recompute_gram_and_sandwich",
 		".simultaneous_cis_impl",

@@ -31,7 +31,7 @@ library(fetwfe)
 }
 
 # Failure mode: blank-out the cohort_probs_overall slot. The
-# `.event_study_etwfe_betwfe()` body explicitly errors with a stable
+# `.event_study_core()` body explicitly errors with a stable
 # message when `cohort_probs_overall` is NULL (see R/event_study.R
 # `eventStudy(): cohort_probs_overall missing from object.`); the
 # fetwfe path has a parallel guard on `internal$theta_hat`. Both are

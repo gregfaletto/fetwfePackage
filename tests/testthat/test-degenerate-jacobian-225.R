@@ -12,8 +12,10 @@ library(fetwfe)
 #     adjusted p-values. No test reached it.
 #
 #   Item 2 -- the K=1 second-variance ("Sigma_2") term computed two ways: the
-#     joint .assemble_joint_cov_var2() (used by the simultaneous-CI worker) vs
-#     the scalar getSecondVarTermOLS() (used by eventStudy()). They are the same
+#     joint .assemble_joint_cov_var2() (used by the simultaneous-CI worker,
+#     sharing .build_jacobian(..., mode = "per_effect_masked") with
+#     eventStudy()'s .event_study_var2()) vs the scalar getSecondVarTermOLS()
+#     (fit-time overall-ATT OLS-family helper). They are the same
 #     quantity in different parameterizations; nothing cross-checked them.
 #
 # References here are by FUNCTION NAME, not by R/ line number: all three of the
@@ -122,7 +124,8 @@ test_that("simultaneousCIs() K=0 degenerate branch returns collapsed point bands
 # For a single event time e (valid cohort set V_e, |V_e| > 1), the second
 # variance term is computed two ways that must agree exactly:
 #   PATH A getSecondVarTermOLS(): scalar, via a psi_e_mat selector + V_e-masked
-#          cohort probabilities (the eventStudy() construction).
+#          cohort probabilities (fit-time overall-ATT OLS-family helper,
+#          applied to a single event time).
 #   PATH B .assemble_joint_cov_var2(): the [1,1] entry of the K=1 joint Term-2,
 #          via a per_effect_masked Jacobian (the simultaneous-CI worker's path).
 # Use the OLS family (etwfe): theta_sel = tes and d_inv = identity, so the two
@@ -169,7 +172,7 @@ test_that(".assemble_joint_cov_var2 (K=1) matches getSecondVarTermOLS on an even
 	V_e <- which(coi <= T_ - e)
 	expect_gt(length(V_e), 1L)
 
-	# PATH A: scalar Term-2 via getSecondVarTermOLS (the eventStudy() construction).
+	# PATH A: scalar Term-2 via getSecondVarTermOLS (applied to a single event time).
 	psi_e_mat <- matrix(0, nrow = num_treats, ncol = G)
 	for (g in V_e) {
 		psi_e_mat[first_inds[g] + e, g] <- 1

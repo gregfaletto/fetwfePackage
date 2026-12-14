@@ -175,7 +175,7 @@ test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates",
 	res <- fetwfeWithSimulatedData(sim, q = 0.5)
 	# Construct the all-zero case deterministically by post-patching BOTH
 	# theta_hat (the bridge-space coefficient) AND beta_hat (the
-	# back-transformed coefficient that .event_study_fetwfe() actually
+	# back-transformed coefficient that .event_study_core() actually
 	# reads inside R/event_study.R). The fit-time all-zero early-exit
 	# inside `fetwfe_core()` (R/fetwfe_core.R) zeroes both representations
 	# together; the test mirrors that. Previously this block conditionally

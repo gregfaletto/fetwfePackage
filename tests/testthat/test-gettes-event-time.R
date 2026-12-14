@@ -1,8 +1,7 @@
 # Tests for getTes()'s `actual_event_time_tes` accessor and the internal
 # `.true_event_time_effects()` helper (#388). The load-bearing test binds the
-# helper to the estimator's `eventStudy()` estimand. As of #389 the two estimator
-# event-study loops (`.event_study_fetwfe()` / `.event_study_etwfe_betwfe()`) are
-# folded onto this helper (single source of truth).
+# helper to the estimator's `eventStudy()` estimand. `.event_study_core()` is
+# folded onto this helper (#389; single source of truth).
 
 # Multi-DGP event-time getTes() stress suite (#495).
 skip_on_cran()
