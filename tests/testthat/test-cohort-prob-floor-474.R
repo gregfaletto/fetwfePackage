@@ -22,13 +22,14 @@ library(fetwfe)
 #   3. `getSecondVarTermDataApp()`   (`R/variance_machinery.R`) -- scalar,
 #      FETWFE family.
 #   4. `.event_study_var2()`         (`R/event_study.R`) -- scalar, per event
-#      time across `fetwfe` / `etwfe` / `betwfe`. THE ONE THAT HAD NO FLOOR: a negative reached `sqrt()` and gave
-#      `NaN`, or -- when `var_1(e)` kept the sum positive -- a silently
-#      UNDERSTATED event-study standard error. Blocks 6 and 7 below are that
-#      defect's regression tests, and they pin the VALUE, not just its
-#      finiteness. Measured on the pre-#474 tree, one fixture shows both
-#      shapes at once: `0.0501, 0.0501, NaN, 0.0804, 0.2128` where the
-#      floored answer is `0.0954, 0.0954, 0.1088, 0.1238, 0.2128`.
+#      time across `fetwfe` / `etwfe` / `betwfe`. Before #474, its `fetwfe`
+#      route had no floor: a negative reached `sqrt()` and gave `NaN`, or --
+#      when `var_1(e)` kept the sum positive -- a silently UNDERSTATED
+#      event-study standard error. Blocks 6 and 7 below are that defect's
+#      regression tests, and they pin the VALUE, not just its finiteness.
+#      Measured on the pre-#474 tree, one fixture shows both shapes at once:
+#      `0.0501, 0.0501, NaN, 0.0804, 0.2128` where the floored answer is
+#      `0.0954, 0.0954, 0.1088, 0.1238, 0.2128`.
 #
 # THIS FILE IS THE ENTIRE DETECTOR FOR THE CHANGE. Measured in the
 # pre-implementation pass: with `.floor_cohort_prob_var()`'s body replaced by

@@ -383,12 +383,14 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	if (is_fetwfe) {
 		if (is.null(x$internal) || is.null(x$internal$theta_hat)) {
 			stop(
-				"eventStudy(): theta_hat missing from x$internal. Re-fit with fetwfe() at version 1.7.0 or later."
+				"eventStudy(): theta_hat missing from x$internal. Re-fit with fetwfe() at version 1.7.0 or later.",
+				call. = FALSE
 			)
 		}
 	} else if (is.null(x$cohort_probs_overall)) {
 		stop(
-			"eventStudy(): cohort_probs_overall missing from object. Re-fit with etwfe() / betwfe() at version 1.7.0 or later."
+			"eventStudy(): cohort_probs_overall missing from object. Re-fit with etwfe() / betwfe() at version 1.7.0 or later.",
+			call. = FALSE
 		)
 	}
 

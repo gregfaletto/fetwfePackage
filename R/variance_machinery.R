@@ -6,9 +6,8 @@
 #'   `att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2)` (same-data
 #'   non-(Psi-IF) case via `se_type = "conservative"`). Returns a VARIANCE;
 #'   callers apply `sqrt()` for a standard error. Theorem 6.4(c') / (c),
-#'   Assumption (Psi-IF).
-#'   Used by `getTeResultsOLS()`, `getTeResults2()`,
-#'   `.build_variance_components()`, and `.event_study_core()` (#209).
+#'   Assumption (Psi-IF). Consolidated across estimator and accessor variance
+#'   paths (#209).
 #' @param att_var_1,att_var_2 Numeric; the regression-coefficient and
 #'   cohort-probability variance pieces (applied elementwise).
 #' @param indep Logical; `TRUE` in the independent-sample case (each caller's
@@ -423,8 +422,8 @@ getPsiGUnfused <- function(
 
 #' @title Assemble the cluster-robust sandwich for the OLS-selected support
 #' @description
-#' Wraps the 4-step assembly ritual used by `getCohortATTsFinal()` and
-#' `.event_study_core()`: extract `X_S`
+#' Wraps the 4-step cluster-sandwich assembly (called via
+#' `.recompute_gram_and_sandwich()`): extract `X_S`
 #' from `X_final` (optionally filtered by `sel_feat_inds`), run
 #' `stats::lm.fit(cbind(1, X_S), y_final[seq_len(N * T)])`, compute the
 #' cluster-robust sandwich via `.compute_cluster_robust_sandwich()`, and
