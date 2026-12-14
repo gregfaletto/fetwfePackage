@@ -426,3 +426,90 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 		mult_grid = mult_grid
 	)
 }
+
+#' @title Validate high-dimensional nodewise-solver arguments
+#' @description Shared validator for the high-dimensional nodewise-solver
+#'   controls of [simultaneousCIs()] and [debiasedATT()] (#614, #612).
+#' @inheritParams simultaneousCIs
+#' @param fn_name Character scalar; bare calling function name (without `"()"`)
+#'   for error message prefixes.
+#' @return `riesz_max_iter` coerced to integer.
+#' @keywords internal
+#' @noRd
+.validate_highdim_nodewise_args <- function(
+	lambda_c,
+	riesz_max_iter,
+	riesz_tol,
+	cv_time_budget,
+	fn_name
+) {
+	if (
+		!(identical(lambda_c, "cv") ||
+			(is.numeric(lambda_c) &&
+				length(lambda_c) == 1L &&
+				is.finite(lambda_c) &&
+				lambda_c > 0))
+	) {
+		stop(
+			sprintf(
+				"%s(): `lambda_c` must be a single finite positive number or \"cv\".",
+				fn_name
+			),
+			call. = FALSE
+		)
+	}
+	if (
+		!is.numeric(riesz_max_iter) ||
+			length(riesz_max_iter) != 1L ||
+			is.na(riesz_max_iter) ||
+			riesz_max_iter < 1 ||
+			riesz_max_iter != round(riesz_max_iter)
+	) {
+		stop(
+			sprintf(
+				"%s(): `riesz_max_iter` must be a single positive integer.",
+				fn_name
+			),
+			call. = FALSE
+		)
+	}
+	if (.exceeds_integer_max(riesz_max_iter)) {
+		stop(
+			sprintf(
+				"%s(): `riesz_max_iter` %s.",
+				fn_name,
+				.format_int_max_range(riesz_max_iter)
+			),
+			call. = FALSE
+		)
+	}
+	if (
+		!is.numeric(riesz_tol) ||
+			length(riesz_tol) != 1L ||
+			!is.finite(riesz_tol) ||
+			riesz_tol <= 0
+	) {
+		stop(
+			sprintf(
+				"%s(): `riesz_tol` must be a single finite positive number.",
+				fn_name
+			),
+			call. = FALSE
+		)
+	}
+	if (
+		!is.numeric(cv_time_budget) ||
+			length(cv_time_budget) != 1L ||
+			is.na(cv_time_budget) ||
+			cv_time_budget <= 0
+	) {
+		stop(
+			sprintf(
+				"%s(): `cv_time_budget` must be a single positive number (seconds) or `Inf`.",
+				fn_name
+			),
+			call. = FALSE
+		)
+	}
+	as.integer(riesz_max_iter)
+}

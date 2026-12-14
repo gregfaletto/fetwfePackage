@@ -380,12 +380,64 @@ test_that("debiasedATT() in the high-dim regime does not change when the units a
 })
 
 test_that("debiasedATT validates the high-dim solver arguments", {
-	expect_error(debiasedATT(hd_fix, lambda_c = 0), "lambda_c")
-	expect_error(debiasedATT(hd_fix, lambda_c = -1), "lambda_c")
-	expect_error(debiasedATT(hd_fix, lambda_c = c(1, 2)), "lambda_c")
-	expect_error(debiasedATT(hd_fix, riesz_max_iter = 0), "riesz_max_iter")
-	expect_error(debiasedATT(hd_fix, riesz_tol = 0), "riesz_tol")
-	expect_error(debiasedATT(hd_fix, riesz_tol = -1e-9), "riesz_tol")
+	for (bad in list(0, -1, c(1, 2), Inf, -Inf, NaN, NA_real_, "bad")) {
+		expect_error(
+			debiasedATT(hd_fix, lambda_c = bad),
+			"debiasedATT(): `lambda_c`",
+			fixed = TRUE
+		)
+	}
+	for (bad in list(0, -1, 1.5, 2147483647.5, -Inf, NA_real_, NaN)) {
+		expect_error(
+			debiasedATT(hd_fix, riesz_max_iter = bad),
+			"debiasedATT(): `riesz_max_iter` must be a single positive integer.",
+			fixed = TRUE
+		)
+	}
+	for (bad in list(Inf, 2147483648, 3e9)) {
+		expect_error(
+			debiasedATT(hd_fix, riesz_max_iter = bad),
+			"debiasedATT(): `riesz_max_iter` must be within +/- .Machine$integer.max (2147483647);",
+			fixed = TRUE
+		)
+	}
+	for (bad in list(0, -1e-9, Inf, -Inf, NaN, NA_real_)) {
+		expect_error(
+			debiasedATT(hd_fix, riesz_tol = bad),
+			"debiasedATT(): `riesz_tol`",
+			fixed = TRUE
+		)
+	}
+	for (bad in list(0, -1, NA_real_, NaN, -Inf)) {
+		expect_error(
+			debiasedATT(hd_fix, cv_time_budget = bad),
+			"debiasedATT(): `cv_time_budget`",
+			fixed = TRUE
+		)
+	}
+	expect_no_warning(
+		try(
+			debiasedATT(hd_fix, lambda_c = "cv", riesz_max_iter = 3e9),
+			silent = TRUE
+		)
+	)
+})
+
+test_that("debiasedATT() passes coerced integer riesz_max_iter to .solve_nodewise() (#614)", {
+	real_solve <- fetwfe:::.solve_nodewise
+	received_max_iter <- NULL
+	testthat::with_mocked_bindings(
+		.solve_nodewise = function(..., max_iter) {
+			received_max_iter <<- max_iter
+			real_solve(..., max_iter = max_iter)
+		},
+		{
+			res <- debiasedATT(hd_fix, riesz_max_iter = 123)
+			expect_s3_class(res, "debiased_att")
+		},
+		.package = "fetwfe"
+	)
+	expect_identical(received_max_iter, 123L)
 })
 
 # ==============================================================================

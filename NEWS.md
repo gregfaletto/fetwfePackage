@@ -1,3 +1,12 @@
+## Version 1.57.0.9000
+
+### Defensive improvements
+
+- `simultaneousCIs()` and `debiasedATT()` now reject `Inf` on `lambda_c`,
+  `riesz_tol`, and `riesz_max_iter`, as well as non-integer values and values
+  above `.Machine$integer.max` on `riesz_max_iter` (preserving
+  `cv_time_budget = Inf`), through a shared validator (#614, #612).
+
 ## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes

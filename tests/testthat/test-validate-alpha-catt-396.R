@@ -61,20 +61,234 @@ test_that("plot(type = 'catt') orders the cohort axis numerically, not alphabeti
 	expect_gt(match("10", xl), match("9", xl))
 })
 
-test_that("simultaneousCIs() validates its nodewise (riesz) controls (#396)", {
-	expect_error(
-		simultaneousCIs(.fit_396, riesz_max_iter = 0),
-		"riesz_max_iter"
+test_that("simultaneousCIs() and debiasedATT() validate their nodewise controls (#396, #614, #612)", {
+	doors <- list(
+		list(
+			fn = simultaneousCIs,
+			name = "simultaneousCIs",
+			cls = "simultaneous_cis"
+		),
+		list(
+			fn = debiasedATT,
+			name = "debiasedATT",
+			cls = "debiased_att"
+		)
+	)
+	for (door in doors) {
+		for (bad in list(Inf, -Inf, NaN, NA_real_, 0, -1, "bad", c(1, 2))) {
+			expect_error(
+				door$fn(.fit_396, lambda_c = bad),
+				sprintf("%s(): `lambda_c`", door$name),
+				fixed = TRUE
+			)
+		}
+		for (bad in list(
+			0,
+			-1,
+			1.5,
+			2147483647.5,
+			-Inf,
+			NA_real_,
+			NaN,
+			c(1L, 2L),
+			"5000"
+		)) {
+			expect_error(
+				door$fn(.fit_396, riesz_max_iter = bad),
+				sprintf(
+					"%s(): `riesz_max_iter` must be a single positive integer.",
+					door$name
+				),
+				fixed = TRUE
+			)
+		}
+		for (bad in list(Inf, 3e9, 2147483648)) {
+			expect_error(
+				door$fn(.fit_396, riesz_max_iter = bad),
+				sprintf(
+					"%s(): `riesz_max_iter` must be within +/- .Machine$integer.max (2147483647);",
+					door$name
+				),
+				fixed = TRUE
+			)
+		}
+		for (bad in list(0, -1, NA_real_, NaN, Inf, -Inf, c(1e-9, 1e-8))) {
+			expect_error(
+				door$fn(.fit_396, riesz_tol = bad),
+				sprintf("%s(): `riesz_tol`", door$name),
+				fixed = TRUE
+			)
+		}
+		for (bad in list(0, -1, NA_real_, NaN, -Inf, "10", c(1, 2))) {
+			expect_error(
+				door$fn(.fit_396, cv_time_budget = bad),
+				sprintf("%s(): `cv_time_budget`", door$name),
+				fixed = TRUE
+			)
+		}
+		# Valid controls, including whole-number doubles, "cv", and Inf budget.
+		expect_s3_class(
+			door$fn(
+				.fit_396,
+				lambda_c = "cv",
+				riesz_max_iter = 5000,
+				riesz_tol = 1e-9,
+				cv_time_budget = Inf
+			),
+			door$cls
+		)
+		expect_s3_class(
+			door$fn(
+				.fit_396,
+				lambda_c = 1.5,
+				riesz_max_iter = 5000L,
+				riesz_tol = 1e-6,
+				cv_time_budget = 10
+			),
+			door$cls
+		)
+	}
+})
+
+test_that(".validate_highdim_nodewise_args() returns integer storage across [1, .Machine$integer.max] (#614, #612)", {
+	expect_identical(
+		fetwfe:::.validate_highdim_nodewise_args(1.0, 1, 1e-9, Inf, "fn"),
+		1L
+	)
+	expect_identical(
+		fetwfe:::.validate_highdim_nodewise_args("cv", 5000, 1e-9, Inf, "fn"),
+		5000L
+	)
+	expect_identical(
+		fetwfe:::.validate_highdim_nodewise_args("cv", 5000L, 1e-9, 30, "fn"),
+		5000L
+	)
+	expect_identical(
+		fetwfe:::.validate_highdim_nodewise_args(
+			1.0,
+			as.double(.Machine$integer.max),
+			1e-9,
+			Inf,
+			"fn"
+		),
+		2147483647L
 	)
 	expect_error(
-		simultaneousCIs(.fit_396, riesz_max_iter = c(1L, 2L)),
-		"riesz_max_iter"
+		fetwfe:::.validate_highdim_nodewise_args(
+			1.0,
+			.Machine$integer.max + 0.5,
+			1e-9,
+			Inf,
+			"fn"
+		),
+		"fn(): `riesz_max_iter` must be a single positive integer.",
+		fixed = TRUE
 	)
-	expect_error(simultaneousCIs(.fit_396, riesz_tol = -1), "riesz_tol")
-	expect_error(simultaneousCIs(.fit_396, riesz_tol = NA_real_), "riesz_tol")
-	# Valid controls unaffected.
-	expect_s3_class(
-		simultaneousCIs(.fit_396, riesz_max_iter = 5000L, riesz_tol = 1e-9),
-		"simultaneous_cis"
+	expect_error(
+		fetwfe:::.validate_highdim_nodewise_args(
+			1.0,
+			.Machine$integer.max + 1,
+			1e-9,
+			Inf,
+			"fn"
+		),
+		"fn(): `riesz_max_iter` must be within +/- .Machine$integer.max (2147483647); got 2147483648.",
+		fixed = TRUE
 	)
+})
+
+test_that("simultaneousCIs() and debiasedATT() delegate nodewise validation to .validate_highdim_nodewise_args() (#614)", {
+	real_fn <- fetwfe:::.validate_highdim_nodewise_args
+	seen <- list()
+	testthat::with_mocked_bindings(
+		.validate_highdim_nodewise_args = function(
+			lambda_c,
+			riesz_max_iter,
+			riesz_tol,
+			cv_time_budget,
+			fn_name
+		) {
+			seen[[length(seen) + 1L]] <<- list(
+				lambda_c = lambda_c,
+				riesz_max_iter = riesz_max_iter,
+				riesz_tol = riesz_tol,
+				cv_time_budget = cv_time_budget,
+				fn_name = fn_name
+			)
+			real_fn(
+				lambda_c = lambda_c,
+				riesz_max_iter = riesz_max_iter,
+				riesz_tol = riesz_tol,
+				cv_time_budget = cv_time_budget,
+				fn_name = fn_name
+			)
+		},
+		{
+			expect_s3_class(
+				simultaneousCIs(
+					.fit_396,
+					lambda_c = 2.5,
+					riesz_max_iter = 123,
+					riesz_tol = 1e-7,
+					cv_time_budget = 42
+				),
+				"simultaneous_cis"
+			)
+			expect_s3_class(
+				debiasedATT(
+					.fit_396,
+					lambda_c = 2.5,
+					riesz_max_iter = 123,
+					riesz_tol = 1e-7,
+					cv_time_budget = 42
+				),
+				"debiased_att"
+			)
+		},
+		.package = "fetwfe"
+	)
+	expect_identical(length(seen), 2L)
+	expect_identical(
+		seen[[1L]],
+		list(
+			lambda_c = 2.5,
+			riesz_max_iter = 123,
+			riesz_tol = 1e-7,
+			cv_time_budget = 42,
+			fn_name = "simultaneousCIs"
+		)
+	)
+	expect_identical(
+		seen[[2L]],
+		list(
+			lambda_c = 2.5,
+			riesz_max_iter = 123,
+			riesz_tol = 1e-7,
+			cv_time_budget = 42,
+			fn_name = "debiasedATT"
+		)
+	)
+})
+
+test_that("simultaneousCIs() passes coerced integer riesz_max_iter to .simultaneous_cis_bootstrap() (#614)", {
+	real_boot <- fetwfe:::.simultaneous_cis_bootstrap
+	received_max_iter <- NULL
+	testthat::with_mocked_bindings(
+		.simultaneous_cis_bootstrap = function(..., riesz_max_iter) {
+			received_max_iter <<- riesz_max_iter
+			real_boot(..., riesz_max_iter = riesz_max_iter)
+		},
+		{
+			res <- simultaneousCIs(
+				.fit_396,
+				method = "bootstrap",
+				B = 5L,
+				seed = 1L,
+				riesz_max_iter = 123
+			)
+			expect_s3_class(res, "simultaneous_cis")
+		},
+		.package = "fetwfe"
+	)
+	expect_identical(received_max_iter, 123L)
 })

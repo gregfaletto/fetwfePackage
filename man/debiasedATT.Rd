@@ -69,9 +69,9 @@ of the weight. Ignored unless \code{method = "bootstrap"}.}
 
 \item{lambda_c}{The leading constant of the high-dimensional (\code{p >= NT})
 nodewise penalty \verb{lambda_node = lambda_c * max(|a|) * sqrt(log(p) / N)} (\code{N} =
-number of units). Either a single positive number (a fixed constant; default
-\code{1.0} = the theory scale) or the string \code{"cv"}, which selects the constant
-\strong{per fit} by cross-validating the unit-level Riesz loss
+number of units). Either a single finite positive number (a fixed constant;
+default \code{1.0} = the theory scale) or the string \code{"cv"}, which selects the
+constant \strong{per fit} by cross-validating the unit-level Riesz loss
 \verb{0.5 v'Sigma v - a'v} over the KKT-feasible region (the desparsified-lasso /
 auto-DML standard; van de Geer; Chernozhukov-Newey-Singh), falling back to
 the theory scale \code{1.0} when no grid penalty is feasible (#295). Larger values
@@ -83,7 +83,10 @@ it, which bracket the default \code{1.0} --- so it needs no tuning for valid
 inference.}
 
 \item{riesz_max_iter, riesz_tol}{Integer / numeric; coordinate-descent controls
-for the high-dimensional nodewise solver. \strong{Ignored when \code{p < NT}.}}
+for the high-dimensional nodewise solver. \code{riesz_max_iter} must be a single
+positive integer no greater than \code{.Machine$integer.max} (default \code{5000L}),
+and \code{riesz_tol} must be a single finite positive number (default \code{1e-9}).
+\strong{Ignored when \code{p < NT}.}}
 
 \item{cv_time_budget}{Numeric; a wall-clock backstop (in seconds) for the
 \code{lambda_c = "cv"} cross-validation. \code{Inf} (the default) leaves selection
