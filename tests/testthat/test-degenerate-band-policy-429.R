@@ -15,7 +15,7 @@
 # (test-degenerate-jacobian-225.R now carries the same pin on the fixed-p arm.)
 #
 # THE TWO PINS ARE REDUNDANT TODAY, and the honest reason to keep both is the
-# same one test-c6-toplevel-routing-429.R:20-23 gives for its nine redundant
+# same one test-c6-toplevel-routing-429.R gives for its per-contract routing
 # cells. The step-7 early return's
 # `if (length(sel_treat_inds_shifted) == 0L && !highdim_fetwfe_bootstrap)` is a
 # SINGLE outer guard; the inner if/else below it chooses only between warning()

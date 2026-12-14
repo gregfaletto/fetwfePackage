@@ -3,9 +3,8 @@
 # Three sections:
 #   (a) well-formed objects pass the validator (covers q in {0.5, 1}
 #       and the all-zero-theta fallback);
-#   (b) each contract C1-C8 (and the FETWFE-only C11 calc_ses parity)
-#       catches its target malformation with a clear error message naming
-#       the failed contract;
+#   (b) contracts C1-C8 and C11 (top-level vs. $internal slot parity across
+#       all four classes) error with a message naming the violated contract;
 #   (c) cross-class consistency: the validator's expected-slots list
 #       matches `names(<live fit>)` via expect_setequal (set membership;
 #       order doesn't matter);
@@ -210,6 +209,32 @@ test_that("C8 type sanity: validator catches malformed se_type", {
 	)
 })
 
+test_that("C8 calc_ses: .validate_fetwfe() rejects non-scalar-logical calc_ses (#432)", {
+	fx <- .validator_fixture(q = 1)
+	fit <- fx$fetwfe
+	stopifnot(!isTRUE(fit$internal$calc_ses))
+	expect_silent(fetwfe:::.validate_fetwfe(fit))
+
+	bad_values <- list(
+		list_val = list(TRUE),
+		char_val = "no",
+		num_val = 0,
+		vec_val = c(TRUE, TRUE),
+		empty_val = logical(0)
+	)
+	for (nm in names(bad_values)) {
+		res <- fit
+		res$calc_ses <- bad_values[[nm]]
+		res$internal$calc_ses <- bad_values[[nm]]
+		expect_error(
+			fetwfe:::.validate_fetwfe(res),
+			"C8 calc_ses is length-1 logical",
+			fixed = TRUE,
+			info = nm
+		)
+	}
+})
+
 test_that("C11 calc_ses parity: validator catches top-level calc_ses != internal$calc_ses", {
 	fx <- .validator_fixture(q = 0.5)
 	res <- fx$fetwfe
@@ -225,6 +250,57 @@ test_that("C11 calc_ses parity: validator catches top-level calc_ses != internal
 	)
 })
 
+test_that("C11 slot parity: OLS-family validators check top-level vs $internal on all 5 duplicated slots", {
+	fx <- .validator_fixture(q = 0.5)
+	ols_cases <- list(
+		etwfe = list(fit = fx$etwfe, validate = fetwfe:::.validate_etwfe),
+		betwfe = list(fit = fx$betwfe, validate = fetwfe:::.validate_betwfe),
+		twfeCovs = list(
+			fit = fx$twfeCovs,
+			validate = fetwfe:::.validate_twfeCovs
+		)
+	)
+	dup_slots <- c("X_ints", "y", "X_final", "y_final", "calc_ses")
+
+	for (cls in names(ols_cases)) {
+		fit <- ols_cases[[cls]]$fit
+		validate <- ols_cases[[cls]]$validate
+		expect_silent(validate(fit))
+
+		for (s in dup_slots) {
+			res <- fit
+			if (s == "calc_ses") {
+				res[[s]] <- !fit$internal[[s]]
+			} else if (s %in% c("y", "y_final")) {
+				res[[s]][1] <- res[[s]][1] + 1
+			} else {
+				res[[s]][1, 1] <- res[[s]][1, 1] + 1
+			}
+			expect_error(
+				validate(res),
+				paste0("C11 ", s, " == internal$", s),
+				fixed = TRUE,
+				info = paste(cls, "top-level", s)
+			)
+		}
+
+		for (s in c("X_final", "y_final")) {
+			res <- fit
+			if (s == "y_final") {
+				res$internal[[s]][1] <- res$internal[[s]][1] + 1
+			} else {
+				res$internal[[s]][1, 1] <- res$internal[[s]][1, 1] + 1
+			}
+			expect_error(
+				validate(res),
+				paste0("C11 ", s, " == internal$", s),
+				fixed = TRUE,
+				info = paste(cls, "internal", s)
+			)
+		}
+	}
+})
+
 # ------------------------------------------------------------------------------
 # (c) Cross-class consistency: validator expected slots == live names()
 # ------------------------------------------------------------------------------
@@ -235,10 +311,21 @@ test_that("validator expected-slots lists match live names() for all 4 classes",
 	expect_setequal(names(fx$etwfe), fetwfe:::.EXPECTED_SLOTS_ETWFE)
 	expect_setequal(names(fx$betwfe), fetwfe:::.EXPECTED_SLOTS_BETWFE)
 	expect_setequal(names(fx$twfeCovs), fetwfe:::.EXPECTED_SLOTS_TWFECOVS)
-	# Also: fetwfe internal sub-slots
 	expect_setequal(
 		names(fx$fetwfe$internal),
 		fetwfe:::.EXPECTED_INTERNAL_SLOTS_FETWFE
+	)
+	expect_setequal(
+		names(fx$etwfe$internal),
+		fetwfe:::.EXPECTED_INTERNAL_SLOTS_ETWFE
+	)
+	expect_setequal(
+		names(fx$betwfe$internal),
+		fetwfe:::.EXPECTED_INTERNAL_SLOTS_BETWFE
+	)
+	expect_setequal(
+		names(fx$twfeCovs$internal),
+		fetwfe:::.EXPECTED_INTERNAL_SLOTS_TWFECOVS
 	)
 })
 

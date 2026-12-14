@@ -186,9 +186,8 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	# `selected` column (mirrors getCohortATTsFinal()'s include_selected).
 	do_selected <- is_fetwfe || is_betwfe
 
-	# X_final / y_final live on x$internal for FETWFE, on x$ for the OLS family.
-	X_final <- if (is_fetwfe) x$internal$X_final else x$X_final
-	y_final <- if (is_fetwfe) x$internal$y_final else x$y_final
+	X_final <- x$internal$X_final
+	y_final <- x$internal$y_final
 	# Selected support + treatment-block map, single-sourced across accessors
 	# (#400). cohortTimeATTs indexes per cell, so it ignores theta_sel.
 	sup <- .resolve_selected_support(

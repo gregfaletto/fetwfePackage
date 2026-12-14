@@ -17,8 +17,8 @@ coef.fetwfe <- function(object, ...) {
 # R/class_helpers.R as `.print_estimator_output()`,
 # `.summary_estimator_output()`, `.print_summary_estimator_output()`;
 # each per-class method here is a thin wrapper that pre-resolves the
-# per-class options (header text, gating flags, path-extractor
-# functions, max_cohorts / order_by) and delegates. Issue #77 step 2.
+# per-class options (header text, gating flags, max_cohorts / order_by)
+# and delegates. Issue #77 step 2.
 #—--------------------------------------------------------------------
 #' @export
 print.fetwfe <- function(
@@ -34,9 +34,6 @@ print.fetwfe <- function(
 		header = "Fused Extended Two-Way Fixed Effects Results\n===========================================\n\n",
 		show_att_selected = TRUE,
 		show_lambda = TRUE,
-		X_ints_path = function(x) x$internal$X_ints,
-		y_path = function(x) x$internal$y,
-		calc_ses_path = function(x) x$internal$calc_ses,
 		max_cohorts = max_cohorts,
 		order_by = match.arg(order_by),
 		show_internal = show_internal,
@@ -164,46 +161,14 @@ print.summary.fetwfe <- function(x, ...) {
 		where = "internal"
 	)
 	.check_type_sanity(x, cls, has_alpha = TRUE, has_att_selected = TRUE)
-	.check_se_consistency(x, calc_ses_path = "internal$calc_ses", cls)
+	.check_se_consistency(x, cls)
 	.check_selection_consistency(x, cls)
 	.check_p_value_na(x, cls)
 	.check_catt_df_shape(x, cls)
 	.check_ci_band_width(x, cls)
 	.check_cohort_probs(x, cls)
 	.check_lambda_monotonicity(x, cls)
-	# C6 dimensions (internal-nested for fetwfe)
-	.assert_contract(
-		length(x$beta_hat) == x$p,
-		"C6 length(beta_hat) == p",
-		cls
-	)
-	.assert_contract(
-		length(x$internal$y) == x$N * x$T,
-		"C6 length(internal$y) == N * T",
-		cls
-	)
-	.assert_contract(
-		nrow(x$internal$X_ints) == x$N * x$T,
-		"C6 nrow(internal$X_ints) == N * T",
-		cls
-	)
-	# C11 calc_ses parity: FETWFE mirrors `calc_ses` at the top level (#180) in
-	# addition to the canonical `$internal$calc_ses`. Lock the two together so a
-	# future refactor cannot drift them apart (the #180 post-implementation
-	# sentinel's future-divergence NOTE; #187). Production sets both from the
-	# same `res$calc_ses` (R/fetwfe.R), so this only ever fires on a malformed
-	# hand-built object.
-	.assert_contract(
-		identical(x$calc_ses, x$internal$calc_ses),
-		"C11 calc_ses == internal$calc_ses",
-		cls,
-		detail = paste0(
-			"top-level calc_ses = ",
-			format(x$calc_ses),
-			"; internal$calc_ses = ",
-			format(x$internal$calc_ses),
-			"."
-		)
-	)
+	.check_c6_dims(x, cls)
+	.check_internal_slot_parity(x, "calc_ses", cls)
 	invisible(x)
 }

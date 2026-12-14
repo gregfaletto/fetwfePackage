@@ -167,20 +167,18 @@
 
 #' @title C1 -- SE consistency
 #' @description
-#' When `calc_ses` is FALSE, the estimator cannot produce valid standard
-#' errors, so all SE-bearing slots must be NA. This is the contract whose
-#' violation produced issue #73 (`eventStudy()` reporting finite SEs for
-#' q >= 1). `calc_ses_path` is the string path to read `calc_ses` from
-#' (e.g., `"calc_ses"` or `"internal$calc_ses"`).
+#' When `internal$calc_ses` is FALSE, the estimator cannot produce valid
+#' standard errors, so all SE-bearing slots must be NA. This is the contract
+#' whose violation produced issue #73 (`eventStudy()` reporting finite SEs for
+#' q >= 1).
+#' @param x A fitted estimator object.
+#' @param cls Character scalar naming the estimator class, used in assertion
+#'   messages.
+#' @return `invisible(NULL)`; stops with a contract violation on failure.
 #' @keywords internal
 #' @noRd
-.check_se_consistency <- function(x, calc_ses_path, cls) {
-	# Resolve the calc_ses value via path-string evaluation (covers both
-	# top-level and nested-under-$internal cases).
-	calc_ses <- eval(
-		parse(text = paste0("x$", calc_ses_path)),
-		envir = environment()
-	)
+.check_se_consistency <- function(x, cls) {
+	calc_ses <- x[["internal"]][["calc_ses"]]
 	if (!isTRUE(calc_ses)) {
 		.assert_contract(
 			is.na(x$att_se),
@@ -189,9 +187,7 @@
 			detail = paste0(
 				"att_se = ",
 				format(x$att_se),
-				", ",
-				calc_ses_path,
-				" = ",
+				", internal$calc_ses = ",
 				format(calc_ses)
 			)
 		)
@@ -201,6 +197,7 @@
 			cls
 		)
 	}
+	invisible(NULL)
 }
 
 #' @title C2 -- Selection consistency (fetwfe / betwfe only)
@@ -384,59 +381,75 @@
 	)
 }
 
-#' @title Top-level C6 dimension + C8 calc_ses contract checks (class-invariant)
-#' @description The C6 (length / nrow) and C8 (`calc_ses`) top-level contract
-#'   checks shared byte-identically by the etwfe / betwfe / twfeCovs validators.
-#'   Single-sourced (#401) so a future C6 invariant added to one class cannot
-#'   silently skip the others. fetwfe's variant is nested and adds C11, so it
-#'   stays separate.
-#' @param x A fitted object.
-#' @param cls The object's class label, used in the assertion messages.
+.DUPLICATED_INTERNAL_SLOTS_OLS <- c(
+	"X_ints",
+	"y",
+	"X_final",
+	"y_final",
+	"calc_ses"
+)
+
+#' @title C6 dimension and C8 `calc_ses` contract checks
+#' @description Shared C6 (`beta_hat`, `internal$y`, `internal$X_ints`
+#'   dimensions) and C8 (`internal$calc_ses` length-1 logical) contract checks
+#'   used by all four estimator validators (#401, #432, #614).
+#' @inheritParams .check_se_consistency
+#' @return `invisible(NULL)`; stops with a contract violation on failure.
 #' @keywords internal
 #' @noRd
-.check_c6_dims_toplevel <- function(x, cls) {
-	# #431 item 6: read every slot with `[[`, never `$`. `$` partial-matches on
-	# lists, so a slot that is absent can silently resolve to a longer-named one
-	# -- the trap tests/testthat/test-internal-slot-parity.R:88-90 documents and
-	# mandates `[[` for. All seven reads are converted, not just the four the
-	# issue named, so no `$` remains in this function.
-	#
-	# Be precise about the hazard, because the obvious example does not apply
-	# here: on the three classes this function serves, an absent `y` does NOT
-	# resolve to `y_mean`, because `y_final` is also present and the prefix is
-	# therefore ambiguous -- `$` returns NULL just as `[[` does. The reads that
-	# can diverge are the ones with exactly one longer-named sibling, which is
-	# why the tests build one fixture per read (test-small-fixes-431.R item 6).
-	# So this is behavior-neutral for well-formed etwfe / betwfe / twfeCovs
-	# objects, which carry all seven slots exactly; it matters for a malformed
-	# object and for the class-agnostic future caller this helper's `_toplevel`
-	# name anticipates.
-	#
-	# NOT the only contract-checker in this file, and the others still use `$`
-	# with live prefix collisions (cohort_probs -> cohort_probs_overall on all
-	# four classes, att_se -> att_selected, three lambda.* pairs). Those are
-	# latent because .stop_if_missing_slots() runs an exact setdiff first on
-	# every validator path; converting them is its own change, filed separately.
+.check_c6_dims <- function(x, cls) {
+	# #431 item 6: use exact `[[` indexing rather than `$` to prevent partial
+	# matching on lists.
+	internal <- x[["internal"]]
 	.assert_contract(
 		length(x[["beta_hat"]]) == x[["p"]],
 		"C6 length(beta_hat) == p",
 		cls
 	)
 	.assert_contract(
-		length(x[["y"]]) == x[["N"]] * x[["T"]],
-		"C6 length(y) == N * T",
+		length(internal[["y"]]) == x[["N"]] * x[["T"]],
+		"C6 length(internal$y) == N * T",
 		cls
 	)
 	.assert_contract(
-		nrow(x[["X_ints"]]) == x[["N"]] * x[["T"]],
-		"C6 nrow(X_ints) == N * T",
+		nrow(internal[["X_ints"]]) == x[["N"]] * x[["T"]],
+		"C6 nrow(internal$X_ints) == N * T",
 		cls
 	)
 	.assert_contract(
-		is.logical(x[["calc_ses"]]) && length(x[["calc_ses"]]) == 1L,
+		is.logical(internal[["calc_ses"]]) &&
+			length(internal[["calc_ses"]]) == 1L,
 		"C8 calc_ses is length-1 logical",
 		cls
 	)
+	invisible(NULL)
+}
+
+#' @title C11 -- Top-level vs. `$internal` slot parity
+#' @description Checks that each duplicated slot named in `slots` is identical
+#'   at the top level and under `$internal`, using exact `[[` indexing.
+#' @inheritParams .check_se_consistency
+#' @param slots Character vector of duplicated slot names to check.
+#' @return `invisible(NULL)`; stops with a contract violation on failure.
+#' @keywords internal
+#' @noRd
+.check_internal_slot_parity <- function(x, slots, cls) {
+	internal <- x[["internal"]]
+	for (slot in slots) {
+		.assert_contract(
+			identical(x[[slot]], internal[[slot]]),
+			paste0("C11 ", slot, " == internal$", slot),
+			cls,
+			detail = paste0(
+				"top-level `",
+				slot,
+				"` differs from `internal$",
+				slot,
+				"`."
+			)
+		)
+	}
+	invisible(NULL)
 }
 
 #' @title C7 -- Lambda monotonicity (fetwfe / betwfe only)
@@ -688,12 +701,7 @@
 #' @noRd
 .check_for_event_study <- function(x) {
 	.assert_estimator_object(x)
-	calc_ses <- if (inherits(x, "fetwfe")) {
-		x$internal$calc_ses
-	} else {
-		x$calc_ses
-	}
-	list(has_valid_ses = isTRUE(calc_ses))
+	list(has_valid_ses = isTRUE(x$internal$calc_ses))
 }
 
 #' @title Method precondition: augment
@@ -736,12 +744,7 @@
 #' @noRd
 .check_for_simultaneous_cis <- function(x) {
 	.assert_estimator_object(x)
-	calc_ses <- if (inherits(x, "fetwfe")) {
-		x$internal$calc_ses
-	} else {
-		x$calc_ses
-	}
-	list(has_valid_ses = isTRUE(calc_ses))
+	list(has_valid_ses = isTRUE(x$internal$calc_ses))
 }
 
 #' @title Method precondition: coef
@@ -755,8 +758,8 @@
 #-------------------------------------------------------------------------------
 # Consolidated print/summary/print.summary bodies. Each per-class method
 # is now a thin wrapper that pre-resolves the per-class options
-# (header text, gating flags, path-extractor functions, max_cohorts /
-# order_by) and delegates here. Issue #77 step 2 / PR following PR #90.
+# (header text, gating flags, max_cohorts / order_by) and delegates here.
+# Issue #77 step 2 / PR following PR #90.
 #
 # Byte-identity of the output is enforced by the snapshots at
 # tests/testthat/_snaps/print-method-snapshot.md (PR #90, extended by #439).
@@ -1011,17 +1014,8 @@
 #'   and `.summary_estimator_output()` -- both hold a fit at the point they need
 #'   the notice, and both used to spell the same six-line argument block out by
 #'   hand, differing only in whether the object was called `x` or `object`.
-#' @details **`calc_ses` is derived, not read off the top level.** Where
-#'   `calc_ses` lives is class-dependent -- nested under `$internal` for
-#'   `fetwfe`, top-level for `fetwfe_etwfe` / `betwfe` / `twfeCovs` -- and getting that
-#'   wrong is issue #73, the canonical cross-method contradiction this file's
-#'   preconditions exist for. `.check_for_event_study()` and
-#'   `.check_for_simultaneous_cis()` both implement the same one-line
-#'   derivation; this helper is the third site and uses it rather than the
-#'   top-level slot. Reading `x$calc_ses` directly happens to agree today only
-#'   because `R/fetwfe.R` duplicates the value at top level for parity (#180,
-#'   pinned by `tests/testthat/test-internal-slot-parity.R`) -- an incidental
-#'   duplication, not the derivation the package treats as canonical.
+#' @details Reads `calc_ses` from `x$internal$calc_ses` uniformly across all
+#'   four estimator classes (#614).
 #' @param x A fitted `fetwfe` / `fetwfe_etwfe` / `betwfe` / `twfeCovs` object (never a
 #'   `summary.*` list, which carries no top-level `p` / `N` / `T`).
 #' @return A length-1 character ready to `cat()`, or `NULL` when no notice
@@ -1035,10 +1029,8 @@
 		p = x$p,
 		N = x$N,
 		T_ = x$T,
-		calc_ses = if (is_fetwfe) x$internal$calc_ses else x$calc_ses,
+		calc_ses = x$internal$calc_ses,
 		is_fetwfe = is_fetwfe,
-		# #460: read off the top level for all four classes -- unlike
-		# `calc_ses`, this slot is not class-dependent.
 		band_applied = isTRUE(x$catt_band_applied)
 	)
 }
@@ -1250,10 +1242,9 @@
 #'
 #' @description
 #' The per-class methods differ in (a) the header banner, (b) whether the
-#' `Selected:` row appears under the Overall-ATT block, (c) whether the
-#' `Selected size` / `Lambda*` rows appear in Model Details, and (d) where
-#' `X_ints`, `y`, and `calc_ses` live on the fit object. All four are passed
-#' in by the caller; the helper renders the full output.
+#' `Selected:` row appears under the Overall-ATT block, and (c) whether the
+#' `Selected size` / `Lambda*` rows appear in Model Details. All three are
+#' passed in by the caller; the helper renders the full output.
 #'
 #' @param x The fit object.
 #' @param header Single string containing the title line plus its `====`
@@ -1266,9 +1257,6 @@
 #'   `Selected:` row under the Overall ATT block.
 #' @param show_lambda Logical; if `TRUE`, render `Selected size:` and
 #'   `Lambda*:` rows under Model Details.
-#' @param X_ints_path,y_path,calc_ses_path Path-extractor functions that
-#'   read `X_ints`, `y`, and `calc_ses` off `x`. Functions are passed (not
-#'   path strings) for readability.
 #' @param max_cohorts Integer; the pre-resolved option value. The wrapper
 #'   resolves the per-class option key (`fetwfe.max_cohorts` etc.) and passes
 #'   the integer.
@@ -1287,9 +1275,6 @@
 	header,
 	show_att_selected,
 	show_lambda,
-	X_ints_path,
-	y_path,
-	calc_ses_path,
 	max_cohorts,
 	order_by,
 	show_internal,
@@ -1348,15 +1333,14 @@
 	)
 
 	## High-dimensional post-selection fallback caveat (#433). `x` is the fit,
-	## so `.highdim_notice_from_fit()` can read every ingredient off it (and
-	## derives `calc_ses` per class rather than reading the top-level slot; see
-	## its @details). Rendered here, under the CATT preview, rather than once
-	## per preview. Since #460 the two previews can and routinely DO carry
-	## different `[<label> NN% CI]` headers -- they describe different families,
-	## which fail independently -- so the reason for one caveat per object is
-	## not that they display the same band. It is that the caveat's claim (what
-	## is displayed under-covers at p >= N*T) is true of both previews'
-	## contents, whichever construction each one holds.
+	## so `.highdim_notice_from_fit()` can read every ingredient off it.
+	## Rendered here, under the CATT preview, rather than once per preview.
+	## Since #460 the two previews can and routinely DO carry different
+	## `[<label> NN% CI]` headers -- they describe different families, which
+	## fail independently -- so the reason for one caveat per object is not
+	## that they display the same band. It is that the caveat's claim (what is
+	## displayed under-covers at p >= N*T) is true of both previews' contents,
+	## whichever construction each one holds.
 	highdim_notice <- .highdim_notice_from_fit(x)
 	if (!is.null(highdim_notice)) {
 		cat(highdim_notice)
@@ -1420,11 +1404,11 @@
 		cat("\nInternal Details:\n")
 		cat(
 			"  X dims     :",
-			paste(dim(X_ints_path(x)), collapse = " x "),
+			paste(dim(x$internal$X_ints), collapse = " x "),
 			"\n"
 		)
-		cat("  y length   :", length(y_path(x)), "\n")
-		cat("  SEs computed:", calc_ses_path(x), "\n")
+		cat("  y length   :", length(x$internal$y), "\n")
+		cat("  SEs computed:", x$internal$calc_ses, "\n")
 	}
 
 	invisible(x)

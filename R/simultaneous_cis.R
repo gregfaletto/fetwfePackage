@@ -641,10 +641,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		B <- .validate_boot_args(B, seed, "simultaneousCIs")
 	}
 
-	# --- 2. Read fit slots via class-aware shims. ---
+	# --- 2. Read fit slots. ---
 	is_fetwfe <- inherits(x, "fetwfe")
-	X_final <- if (is_fetwfe) x$internal$X_final else x$X_final
-	y_final <- if (is_fetwfe) x$internal$y_final else x$y_final
+	X_final <- x$internal$X_final
+	y_final <- x$internal$y_final
 	beta_hat <- x$beta_hat
 	treat_inds <- x$treat_inds
 	num_treats <- length(treat_inds)
@@ -2236,7 +2236,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	band <- .apply_simultaneous_catt_band(
 		out,
 		alpha = alpha,
-		has_valid_ses = out$calc_ses
+		has_valid_ses = out$internal$calc_ses
 	)
 	if (!is.null(band)) {
 		# Overwrite the two interval-bound columns AND p_value with the
