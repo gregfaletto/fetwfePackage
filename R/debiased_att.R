@@ -216,27 +216,31 @@
 #'   of the weight. Ignored unless `method = "bootstrap"`.
 #' @param lambda_c The leading constant of the high-dimensional (`p >= NT`)
 #'   nodewise penalty `lambda_node = lambda_c * max(|a|) * sqrt(log(p) / N)` (`N` =
-#'   number of units). Either a single positive number (a fixed constant; default
-#'   `1.0` = the theory scale) or the string `"cv"`, which selects the constant
-#'   **per fit** by cross-validating the unit-level Riesz loss
+#'   number of units). Either a single finite positive number (a fixed constant;
+#'   default `1.0` = the theory scale) or the string `"cv"`, which selects the
+#'   constant **per fit** by cross-validating the unit-level Riesz loss
 #'   `0.5 v'Sigma v - a'v` over the KKT-feasible region (the desparsified-lasso /
 #'   auto-DML standard; van de Geer; Chernozhukov-Newey-Singh), falling back to
 #'   the theory scale `1.0` when no grid penalty is feasible (#295). Larger values
-#'   shrink the debiasing direction more. **Ignored when `p < NT`.** The default
+#'   shrink the debiasing direction more. **Unused, but still validated, when
+#'   `p < NT`.** The default
 #'   stays the fixed `1.0` (the theory scale); the high-dimensional coverage
 #'   validated in Faletto (2025) is robust across the penalty values studied ---
 #'   a cross-validated selector below the theory scale and a fixed constant above
 #'   it, which bracket the default `1.0` --- so it needs no tuning for valid
 #'   inference.
 #' @param riesz_max_iter,riesz_tol Integer / numeric; coordinate-descent controls
-#'   for the high-dimensional nodewise solver. **Ignored when `p < NT`.**
+#'   for the high-dimensional nodewise solver. `riesz_max_iter` must be a single
+#'   positive integer no greater than `.Machine$integer.max` (default `5000L`),
+#'   and `riesz_tol` must be a single finite positive number (default `1e-9`).
+#'   **Unused, but still validated, when `p < NT`.**
 #' @param cv_time_budget Numeric; a wall-clock backstop (in seconds) for the
 #'   `lambda_c = "cv"` cross-validation. `Inf` (the default) leaves selection
 #'   fully deterministic / reproducible; a finite value stops the CV early and
 #'   falls back to the theory scale (`lambda_c = 1.0`) with a warning, so an
 #'   adversarial high-dimensional draw cannot spin indefinitely (#384). Whether a
-#'   finite budget fires depends on machine speed, so the result can too. Ignored
-#'   unless `lambda_c = "cv"`.
+#'   finite budget fires depends on machine speed, so the result can too. Unused,
+#'   but still validated, unless `lambda_c = "cv"` and `p >= NT`.
 #'
 #' @return An object of S3 class `"debiased_att"` (a named list, with a `print`
 #'   and a `tidy` method) with elements:
@@ -317,59 +321,13 @@ debiasedATT <- function(
 		B <- .validate_boot_args(B, seed, "debiasedATT")
 	}
 
-	# High-dimensional nodewise-solver controls. These only affect the p >= NT
-	# path, but validate them unconditionally so a malformed value fails loudly
-	# rather than silently producing a degenerate debiasing direction.
-	# `lambda_c` is either the string "cv" (cross-validate the penalty constant per
-	# fit, #295) or a single positive number (the fixed constant; 1.0 = theory
-	# scale, the default and the CV fallback).
-	if (
-		!(identical(lambda_c, "cv") ||
-			(is.numeric(lambda_c) &&
-				length(lambda_c) == 1L &&
-				!is.na(lambda_c) &&
-				lambda_c > 0))
-	) {
-		stop(
-			"debiasedATT(): `lambda_c` must be \"cv\" (cross-validate) or a single ",
-			"positive number.",
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(riesz_max_iter) ||
-			length(riesz_max_iter) != 1L ||
-			is.na(riesz_max_iter) ||
-			riesz_max_iter < 1
-	) {
-		stop(
-			"debiasedATT(): `riesz_max_iter` must be a single positive integer.",
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(cv_time_budget) ||
-			length(cv_time_budget) != 1L ||
-			is.na(cv_time_budget) ||
-			cv_time_budget <= 0
-	) {
-		stop(
-			"debiasedATT(): `cv_time_budget` must be a single positive number ",
-			"(seconds) or `Inf`.",
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(riesz_tol) ||
-			length(riesz_tol) != 1L ||
-			is.na(riesz_tol) ||
-			riesz_tol <= 0
-	) {
-		stop(
-			"debiasedATT(): `riesz_tol` must be a single positive number.",
-			call. = FALSE
-		)
-	}
+	riesz_max_iter <- .validate_highdim_nodewise_args(
+		lambda_c = lambda_c,
+		riesz_max_iter = riesz_max_iter,
+		riesz_tol = riesz_tol,
+		cv_time_budget = cv_time_budget,
+		fn_name = "debiasedATT"
+	)
 
 	X <- fit$internal$X_final
 	y <- as.numeric(fit$internal$y_final)

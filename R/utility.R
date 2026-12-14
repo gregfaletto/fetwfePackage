@@ -1517,11 +1517,10 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 }
 
 # .exceeds_integer_max
-#' @title Is a numeric scalar outside the range `set.seed()` can represent?
+#' @title Is a numeric scalar outside R's integer range (`+/- .Machine$integer.max`)?
 #' @description The single source of truth for the `+/- .Machine$integer.max`
-#'   range rule, shared by `.apply_seed()` (this file),
-#'   `.validate_boot_args()` (`R/simultaneous_bootstrap.R`), and
-#'   `checkFetwfeInputs()` (`R/fetwfe_core.R`). Named rather than inlined so the
+#'   range rule across integer-valued argument validators (seeds, bootstrap
+#'   counts, and solver iteration limits). Named rather than inlined so the
 #'   boundary cannot later be tightened in one copy only. Note the boundary is
 #'   strict: exactly `.Machine$integer.max` is accepted, because `getBetaCV()`
 #'   and `.fit_q1_nuisance()` (`R/bridge_selection.R`) and `.cv_lambda_node()`
@@ -1546,11 +1545,11 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 
 # .format_int_max_range
 #' @title The shared message tail for an out-of-range integer-valued argument
-#' @description Returns the common middle of the four `.exceeds_integer_max()`
-#'   error messages, so each call site supplies only its own prefix (a bare
-#'   `"seed "`, a `sprintf("%s(): \`B\` ...")` wrapper, or an append to
-#'   `checkFetwfeInputs()`'s `violations` vector). One builder means the
-#'   value-formatting guards below cannot be applied to some sites but not
+#' @description Returns the common middle of the `.exceeds_integer_max()`
+#'   error messages, so each call site supplies only its own prefix (for
+#'   example, `"seed "`, a `sprintf("%s(): \`<arg>\` ...")` wrapper, or an
+#'   append to `checkFetwfeInputs()`'s `violations` vector). One builder means
+#'   the value-formatting guards below cannot be applied to some sites but not
 #'   others. Named to match this file's existing `.format_input_violations()`.
 #'   (#440)
 #' @param value The offending numeric scalar, echoed back to the user.

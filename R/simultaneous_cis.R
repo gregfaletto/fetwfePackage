@@ -142,22 +142,28 @@ utils::globalVariables(c(
 #'   (`p >= NT`) bootstrap, where each effect's debiasing direction is a nodewise
 #'   (desparsified-lasso) `riesz_lasso()` solve. `lambda_c` is the leading
 #'   constant of the penalty `lambda_node = lambda_c * max(|a|) * sqrt(log p / N)`:
-#'   either a single positive number (the default `1.0` = theory scale) or the
-#'   string `"cv"`, which selects the constant **per fit** by cross-validation
+#'   either a single finite positive number (the default `1.0` = theory scale) or
+#'   the string `"cv"`, which selects the constant **per fit** by cross-validation
 #'   (on the overall-ATT direction, so one constant serves every band effect;
 #'   #295). **Smaller
 #'   fixed values can leave directions infeasible (a warning fires and those bands
-#'   are unreliable).** Ignored when `p < NT` or `method = "analytic"`. The default
+#'   are unreliable).** The default
 #'   stays the fixed `1.0`; the family-wise coverage validated in simulation
 #'   used the `"cv"` selector (`lambda_c` ~ 0.54, feasibility 1.0).
+#'   `riesz_max_iter` must be a single positive integer no greater than
+#'   `.Machine$integer.max` (default `5000L`), and `riesz_tol` must be a single
+#'   finite positive number (default `1e-9`). All three are unused, but still
+#'   validated, unless `result` is a `fetwfe()` fit with `p >= NT` and
+#'   `method = "bootstrap"`.
 #' @param cv_time_budget Numeric; a wall-clock backstop (in seconds) for the
 #'   `lambda_c = "cv"` cross-validation. `Inf` (the default) leaves selection
 #'   fully deterministic /
 #'   reproducible; a finite value stops the CV early and falls back to the theory
 #'   scale (`lambda_c = 1.0`) with a warning, so an adversarial high-dimensional
 #'   draw cannot spin indefinitely. Whether a finite budget fires depends
-#'   on machine speed, so the result can too. Ignored unless `lambda_c = "cv"` and
-#'   `p >= NT`.
+#'   on machine speed, so the result can too. Unused, but still validated,
+#'   unless `result` is a `fetwfe()` fit with `p >= NT`, `method = "bootstrap"`,
+#'   and `lambda_c = "cv"`.
 #' @return An object of S3 class `"simultaneous_cis"`: a list with
 #'   \describe{
 #'     \item{ci}{A data frame with columns `effect`, `estimate`,
@@ -624,60 +630,13 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	}
 	.validate_alpha_arg(alpha, "simultaneousCIs")
 	method <- match.arg(method, c("analytic", "bootstrap"))
-	# `lambda_c` is validated unconditionally (symmetric with debiasedATT()). It is
-	# only USED on the high-dim bootstrap path, but a malformed value should error
-	# regardless of `method` rather than be silently ignored under "analytic".
-	if (
-		!(identical(lambda_c, "cv") ||
-			(is.numeric(lambda_c) &&
-				length(lambda_c) == 1L &&
-				!is.na(lambda_c) &&
-				lambda_c > 0))
-	) {
-		stop(
-			"simultaneousCIs(): `lambda_c` must be a single positive number ",
-			"or the string \"cv\".",
-			call. = FALSE
-		)
-	}
-	# `riesz_max_iter` / `riesz_tol` validated unconditionally, symmetric with
-	# debiasedATT() (#396): they only affect the high-dim bootstrap nodewise
-	# solve, but a malformed value should fail loudly rather than error cryptically
-	# inside `seq_len()` or silently yield a degenerate debiasing direction.
-	if (
-		!is.numeric(riesz_max_iter) ||
-			length(riesz_max_iter) != 1L ||
-			is.na(riesz_max_iter) ||
-			riesz_max_iter < 1
-	) {
-		stop(
-			"simultaneousCIs(): `riesz_max_iter` must be a single positive integer.",
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(riesz_tol) ||
-			length(riesz_tol) != 1L ||
-			is.na(riesz_tol) ||
-			riesz_tol <= 0
-	) {
-		stop(
-			"simultaneousCIs(): `riesz_tol` must be a single positive number.",
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(cv_time_budget) ||
-			length(cv_time_budget) != 1L ||
-			is.na(cv_time_budget) ||
-			cv_time_budget <= 0
-	) {
-		stop(
-			"simultaneousCIs(): `cv_time_budget` must be a single positive number ",
-			"(seconds) or `Inf`.",
-			call. = FALSE
-		)
-	}
+	riesz_max_iter <- .validate_highdim_nodewise_args(
+		lambda_c = lambda_c,
+		riesz_max_iter = riesz_max_iter,
+		riesz_tol = riesz_tol,
+		cv_time_budget = cv_time_budget,
+		fn_name = "simultaneousCIs"
+	)
 	if (method == "bootstrap") {
 		B <- .validate_boot_args(B, seed, "simultaneousCIs")
 	}

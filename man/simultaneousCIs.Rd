@@ -114,14 +114,19 @@ preferred with very few clusters). Ignored when \code{method = "analytic"}.}
 (\code{p >= NT}) bootstrap, where each effect's debiasing direction is a nodewise
 (desparsified-lasso) \code{riesz_lasso()} solve. \code{lambda_c} is the leading
 constant of the penalty \verb{lambda_node = lambda_c * max(|a|) * sqrt(log p / N)}:
-either a single positive number (the default \code{1.0} = theory scale) or the
-string \code{"cv"}, which selects the constant \strong{per fit} by cross-validation
+either a single finite positive number (the default \code{1.0} = theory scale) or
+the string \code{"cv"}, which selects the constant \strong{per fit} by cross-validation
 (on the overall-ATT direction, so one constant serves every band effect;
 #295). \strong{Smaller
 fixed values can leave directions infeasible (a warning fires and those bands
-are unreliable).} Ignored when \code{p < NT} or \code{method = "analytic"}. The default
+are unreliable).} The default
 stays the fixed \code{1.0}; the family-wise coverage validated in simulation
-used the \code{"cv"} selector (\code{lambda_c} ~ 0.54, feasibility 1.0).}
+used the \code{"cv"} selector (\code{lambda_c} ~ 0.54, feasibility 1.0).
+\code{riesz_max_iter} must be a single positive integer no greater than
+\code{.Machine$integer.max} (default \code{5000L}), and \code{riesz_tol} must be a single
+finite positive number (default \code{1e-9}). All three are unused, but still
+validated, unless \code{result} is a \code{fetwfe()} fit with \code{p >= NT} and
+\code{method = "bootstrap"}.}
 
 \item{cv_time_budget}{Numeric; a wall-clock backstop (in seconds) for the
 \code{lambda_c = "cv"} cross-validation. \code{Inf} (the default) leaves selection
@@ -129,8 +134,9 @@ fully deterministic /
 reproducible; a finite value stops the CV early and falls back to the theory
 scale (\code{lambda_c = 1.0}) with a warning, so an adversarial high-dimensional
 draw cannot spin indefinitely. Whether a finite budget fires depends
-on machine speed, so the result can too. Ignored unless \code{lambda_c = "cv"} and
-\code{p >= NT}.}
+on machine speed, so the result can too. Unused, but still validated,
+unless \code{result} is a \code{fetwfe()} fit with \code{p >= NT}, \code{method = "bootstrap"},
+and \code{lambda_c = "cv"}.}
 }
 \value{
 An object of S3 class \code{"simultaneous_cis"}: a list with
