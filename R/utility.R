@@ -2095,10 +2095,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #' single trial (or, equivalently, the per-observation covariance of the
 #' indicator vector for cohort membership). The closed-form is
 #' `S = -outer(probs, probs); diag(S) <- probs * (1 - probs)`.
-#' Used inside the variance-term-2 machinery at `getSecondVarTermDataApp`
-#' (R/variance_machinery.R), `getSecondVarTermOLS` (R/variance_machinery.R),
-#' and `.event_study_var2_fetwfe` (R/event_study.R). Consolidated by
-#' GitHub #83.
+#' Used across the cohort-probability variance-term-2 machinery (#83).
 #' @param probs Numeric vector of length `G`; cohort-membership
 #'   probabilities P(W = g) for g in 1:G. Should sum to less than 1
 #'   (the residual mass is the never-treated probability).

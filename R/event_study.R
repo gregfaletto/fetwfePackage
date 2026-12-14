@@ -153,11 +153,12 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' }
 #' @export
 eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
-	if (inherits(x, "fetwfe")) {
-		return(.event_study_fetwfe(x, alpha, ci_type))
-	}
-	if (inherits(x, "fetwfe_etwfe") || inherits(x, "betwfe")) {
-		return(.event_study_etwfe_betwfe(x, alpha, ci_type))
+	if (
+		inherits(x, "fetwfe") ||
+			inherits(x, "fetwfe_etwfe") ||
+			inherits(x, "betwfe")
+	) {
+		return(.event_study_core(x, alpha, ci_type))
 	}
 	.stop_unsupported_class(x, "eventStudy", c("fetwfe", "etwfe", "betwfe"))
 }
@@ -220,8 +221,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'
 #' @description `NULL` inherits the fit's stored `ci_type` slot (or
 #'   `"pointwise"` for older serialized objects with no `ci_type` slot); a non-`NULL` value is
-#'   `match.arg`-validated and overrides for that call. Factored so both
-#'   `.event_study_*` dispatchers resolve it identically (#197).
+#'   `match.arg`-validated and overrides for that call. Used by
+#'   `.event_study_core()` (#197).
 #' @keywords internal
 #' @noRd
 .resolve_event_study_ci_type <- function(x, ci_type) {
@@ -239,19 +240,13 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' Resolve cohort offsets and first-treatment-effect indices
 #'
 #' The package-wide cohort-offset resolver: **not** event-study-specific (despite
-#' living in this file), it is used by `event_study()`, `cohortTimeATTs()`,
+#' living in this file), it is used by `eventStudy()`, `cohortTimeATTs()`,
 #' `simultaneousCIs()`, and `debiasedATT()` (#318). Wraps
 #' `.derive_cohort_offsets_from_fit(x)` and the conditional dispatch between
 #' `getFirstInds(G, T)` (the consecutive-cohort assumption, used as a fall-back
 #' when `.derive_cohort_offsets_from_fit(x)` returns `NULL`) and
 #' `getFirstIndsFromOffsets(...)` (the scattered-cohort path used on real
 #' panels like `bacondecomp::divorce`).
-#'
-#' Extracted in v1.13.3 (#174) to eliminate a byte-identical 10-line block
-#' that had appeared in both `.event_study_etwfe_betwfe()` and
-#' `.event_study_fetwfe()`. Future changes to the fall-back contract
-#' (e.g., adding a "cohort_probs names are factor levels" branch) land in
-#' this one helper.
 #'
 #' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, `"betwfe"` or `"twfeCovs"` object.
 #' @param G Integer; the number of treated cohorts.
@@ -289,12 +284,10 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #'   aggregation `tau_E(e) = sum_{g in V_e} w_g * cell(g, e)`, where `V_e` is the
 #'   set of cohorts still observed at event time `e`, `w_g` is cohort `g`'s
 #'   probability normalized within `V_e`, and
-#'   `cell(g, e) = cell_effects[first_inds[g] + e]`. Called by both estimator
-#'   event-study loops (`.event_study_fetwfe()` / `.event_study_etwfe_betwfe()`,
-#'   with `empty_value = 0`) and by [getTes()] (truth side, default
-#'   `empty_value = NA`); #389 folded the previously-triplicated aggregation
-#'   here. Feeding a DGP's true cells (`coefs$beta[treat_inds]`) gives the true
-#'   event-time effects.
+#'   `cell(g, e) = cell_effects[first_inds[g] + e]`. Called by
+#'   `.event_study_core()` (with `empty_value = 0`) and by [getTes()] (truth
+#'   side, default `empty_value = NA`); #389. Feeding a DGP's true cells
+#'   (`coefs$beta[treat_inds]`) gives the true event-time effects.
 #' @param cell_effects Numeric length `num_treats`; per-`(g, t)` effects in
 #'   `treat_inds` order.
 #' @param first_inds Integer length `G`; index within `cell_effects` of each
@@ -364,14 +357,19 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	)]
 }
 
-#' Event-study aggregation for ETWFE / BETWFE
+#' Core event-study aggregation across `fetwfe`, `etwfe`, and `betwfe`
+#'
+#' @description Computes pooled event-time treatment effects, standard errors
+#'   (`var_1(e)` and `var_2(e)` via `.resolve_selected_support()` and
+#'   `.event_study_var2()`), and pointwise or simultaneous confidence bounds
+#'   for fitted `"fetwfe"`, `"fetwfe_etwfe"`, and `"betwfe"` objects.
+#' @inheritParams eventStudy
+#' @return An `"eventStudy"` data frame assembled by `.finish_event_study()`.
 #' @keywords internal
 #' @noRd
-.event_study_etwfe_betwfe <- function(x, alpha = NULL, ci_type = NULL) {
-	# Method-entry precondition (#86). Validates the fitted object and
-	# derives `has_valid_ses` — the contract gate that fixes #73
-	# (eventStudy reporting finite SEs when the fit's att_se is NA
-	# for q >= 1).
+.event_study_core <- function(x, alpha = NULL, ci_type = NULL) {
+	# Method-entry precondition (#86, #73): validates the fitted object and
+	# derives `has_valid_ses`.
 	contract <- .check_for_event_study(x)
 
 	if (is.null(alpha)) {
@@ -379,13 +377,20 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 	.validate_alpha_arg(alpha, "eventStudy")
 	z <- stats::qnorm(1 - alpha / 2)
-	# Resolve the band type (#197): NULL inherits the fit's stored ci_type;
-	# an explicit value overrides.
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
-	if (is.null(x$cohort_probs_overall)) {
+	is_fetwfe <- inherits(x, "fetwfe")
+	if (is_fetwfe) {
+		if (is.null(x$internal) || is.null(x$internal$theta_hat)) {
+			stop(
+				"eventStudy(): theta_hat missing from x$internal. Re-fit with fetwfe() at version 1.7.0 or later.",
+				call. = FALSE
+			)
+		}
+	} else if (is.null(x$cohort_probs_overall)) {
 		stop(
-			"eventStudy(): cohort_probs_overall missing from object. Re-fit with etwfe() / betwfe() at version 1.7.0 or later."
+			"eventStudy(): cohort_probs_overall missing from object. Re-fit with etwfe() / betwfe() at version 1.7.0 or later.",
+			call. = FALSE
 		)
 	}
 
@@ -397,232 +402,11 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	G <- x$G
 	sig_eps_sq <- x$sig_eps_sq
 	cohort_probs_overall <- x$cohort_probs_overall
-	X_final <- x$X_final
-	y_final <- x$y_final
+	X_final <- if (is_fetwfe) x$internal$X_final else x$X_final
+	y_final <- if (is_fetwfe) x$internal$y_final else x$y_final
 	se_type <- if (is.null(x$se_type)) "default" else x$se_type
 	is_indep <- isTRUE(x$indep_counts_used)
-	# v1.13.3 (#174): offset resolution lives in the shared helper
-	# `.resolve_cohort_offsets_and_first_inds()` at the top of this
-	# file.
-	# `cohort_offsets_int` is also used for the per-event-time validity
-	# set `V_e <- which(cohort_offsets_int <= T - e)`; for consecutive
-	# cohorts this reduces to the pre-#174 `seq_len(G) <= T - 1L - e`.
-	offs <- .resolve_cohort_offsets_and_first_inds(x, G = G, T = T)
-	cohort_offsets_int <- offs$cohort_offsets_int
-	first_inds <- offs$first_inds
-	tes <- beta_hat[treat_inds]
 
-	# Determine the selected support (single-sourced across accessors, #400).
-	sup <- .resolve_selected_support(
-		x,
-		treat_inds = treat_inds,
-		num_treats = num_treats,
-		first_inds = first_inds,
-		G = G,
-		beta_hat = beta_hat,
-		tes = tes
-	)
-	sel_feat_inds <- sup$sel_feat_inds
-	sel_treat_inds_shifted <- sup$sel_treat_inds_shifted
-
-	# Recompute the Gram inverse (+ cluster sandwich if se_type = "cluster") on the
-	# selected support; single-sourced across the accessors (#400).
-	calc_ses <- contract$has_valid_ses
-	gram_inv <- NULL
-	sandwich_full <- NULL
-	treat_block_mask <- NULL
-	if (calc_ses && length(sel_treat_inds_shifted) > 0) {
-		gs <- .recompute_gram_and_sandwich(
-			X_final = X_final,
-			y_final = y_final,
-			N = N,
-			T = T,
-			treat_inds = treat_inds,
-			num_treats = num_treats,
-			sel_feat_inds = sel_feat_inds,
-			sel_treat_inds_shifted = sel_treat_inds_shifted,
-			se_type = se_type
-		)
-		gram_inv <- gs$gram_inv
-		calc_ses <- gs$calc_ses
-		sandwich_full <- gs$sandwich_full
-		treat_block_mask <- gs$treat_block_mask
-	} else {
-		calc_ses <- FALSE
-	}
-
-	event_times <- .reached_event_times(cohort_offsets_int, T)
-	# Point estimates: single-sourced through the shared aggregation helper
-	# (#389). The SE loop below recomputes `V_e` / `weights_Ve` (and, for
-	# etwfe/betwfe, `psi_e_tes`) for the variance terms; only the point estimate
-	# is factored out here.
-	estimates <- unname(.true_event_time_effects(
-		cell_effects = tes,
-		first_inds = first_inds,
-		cohort_offsets_int = cohort_offsets_int,
-		cohort_probs = cohort_probs_overall,
-		T = T,
-		empty_value = 0
-	))[event_times + 1L]
-	ses <- numeric(length(event_times))
-	n_cohorts <- integer(length(event_times))
-
-	for (k in seq_along(event_times)) {
-		e <- event_times[k]
-		# v1.13.3 (#174): use the actual cohort offsets to determine
-		# which cohorts contribute at event time `e` (cohort `g` has a
-		# treatment-effect cell at `(g, e)` iff `cohort_offsets[g] + e
-		# <= T`, equivalently `cohort_offsets[g] <= T - e`). For
-		# consecutive offsets this reduces to the pre-#174
-		# `seq_len(G) <= T - 1L - e`.
-		V_e <- which(cohort_offsets_int <= T - e)
-		n_cohorts[k] <- length(V_e)
-		if (length(V_e) == 0L) {
-			ses[k] <- NA_real_
-			next
-		}
-
-		# Cohort-size weights, renormalized over V_e
-		probs_Ve <- cohort_probs_overall[V_e]
-		S_V <- sum(probs_Ve)
-		if (S_V <= 0) {
-			ses[k] <- NA_real_
-			next
-		}
-		weights_Ve <- probs_Ve / S_V
-
-		# psi_e_tes (length num_treats): weight at idx(g, e) for g in V_e, 0
-		# elsewhere. Feeds the SE terms below; the point estimate is
-		# single-sourced through `.true_event_time_effects()` above (#389).
-		psi_e_tes <- numeric(num_treats)
-		for (j in seq_along(V_e)) {
-			psi_e_tes[first_inds[V_e[j]] + e] <- weights_Ve[j]
-		}
-
-		if (!calc_ses) {
-			ses[k] <- NA_real_
-			next
-		}
-
-		# var_1(e) on the selected support
-		if (identical(se_type, "cluster")) {
-			psi_full <- numeric(ncol(sandwich_full))
-			psi_e_sel <- psi_e_tes[sel_treat_inds_shifted]
-			psi_full[treat_block_mask] <- psi_e_sel
-			# Issue #84 item 9: floor the cluster-sandwich quadratic form
-			# at zero. The Liang-Zeger sandwich is PSD in exact arithmetic,
-			# so `t(psi) %*% sandwich %*% psi >= 0` always — but the N-loop
-			# (now a `rowsum` aggregation, see item 18) involves enough
-			# floating-point summation that a near-zero quadratic form
-			# could come out negative by a few ulps. That would NaN the
-			# downstream sqrt() and surface as a baffling "NA SE" report.
-			# Floor at zero so any near-zero quadratic form rounds to
-			# exactly zero (the mathematically correct answer for a
-			# psi orthogonal to the sandwich's image). Issue #139 layers
-			# a two-tier (warning / error) diagnostic on top of the floor
-			# via `.floor_cluster_quad()`; on well-conditioned data the
-			# behavior is unchanged.
-			var_1_e <- .floor_cluster_quad(
-				as.numeric(t(psi_full) %*% sandwich_full %*% psi_full),
-				"event_study_etwfe_betwfe/var_1_e"
-			)
-		} else {
-			psi_e_sel <- psi_e_tes[sel_treat_inds_shifted]
-			var_1_e <- sig_eps_sq *
-				as.numeric(t(psi_e_sel) %*% gram_inv %*% psi_e_sel) /
-				(N * T)
-		}
-
-		# var_2(e) via existing getSecondVarTermOLS with single-cell psi_mat and
-		# masked cohort_probs_overall (zeros outside V_e).
-		psi_e_mat <- matrix(0, nrow = num_treats, ncol = G)
-		for (g in V_e) {
-			psi_e_mat[first_inds[g] + e, g] <- 1
-		}
-		masked_probs <- numeric(G)
-		masked_probs[V_e] <- cohort_probs_overall[V_e]
-		if (length(V_e) == 1L) {
-			# Single-cohort: var_2 vanishes by construction (weight = 1)
-			var_2_e <- 0
-		} else {
-			var_2_e <- getSecondVarTermOLS(
-				psi_mat = psi_e_mat,
-				tes = tes,
-				cohort_probs_overall = masked_probs,
-				num_treats = num_treats,
-				N = N,
-				T = T,
-				G = G
-			)
-		}
-
-		# Combine the two variance pieces. Mirrors the overall-ATT logic in
-		# `getTeResultsOLS()` / `getTeResults2()` (R/variance_machinery.R):
-		# the tight Gaussian formula is the default for the same-data path
-		# under (Psi-IF) (Theorem 6.4(c')); the
-		# Cauchy-Schwarz upper bound is opt-in via `se_type = "conservative"`
-		# for the rare non-(Psi-IF) propensity-score-estimator case.
-		ses[k] <- sqrt(.combine_att_variance(
-			var_1_e,
-			var_2_e,
-			is_indep,
-			se_type
-		))
-	}
-
-	.finish_event_study(
-		x,
-		alpha,
-		ci_type,
-		calc_ses,
-		event_times,
-		n_cohorts,
-		estimates,
-		ses,
-		z
-	)
-}
-
-#' Event-study aggregation for FETWFE
-#' @keywords internal
-#' @noRd
-.event_study_fetwfe <- function(x, alpha = NULL, ci_type = NULL) {
-	# Method-entry precondition (#86). Validates the fitted object and
-	# derives `has_valid_ses` — the contract gate that fixes #73
-	# (eventStudy reporting finite SEs when the fit's att_se is NA
-	# for q >= 1).
-	contract <- .check_for_event_study(x)
-
-	if (is.null(alpha)) {
-		alpha <- x$alpha
-	}
-	.validate_alpha_arg(alpha, "eventStudy")
-	z <- stats::qnorm(1 - alpha / 2)
-	# Resolve the band type (#197): NULL inherits the fit's stored ci_type;
-	# an explicit value overrides.
-	ci_type <- .resolve_event_study_ci_type(x, ci_type)
-
-	if (is.null(x$internal) || is.null(x$internal$theta_hat)) {
-		stop(
-			"eventStudy(): theta_hat missing from x$internal. Re-fit with fetwfe() at version 1.7.0 or later."
-		)
-	}
-
-	beta_hat <- x$beta_hat
-	treat_inds <- x$treat_inds
-	num_treats <- length(treat_inds)
-	N <- x$N
-	T <- x$T
-	G <- x$G
-	sig_eps_sq <- x$sig_eps_sq
-	cohort_probs_overall <- x$cohort_probs_overall
-	X_final <- x$internal$X_final
-	y_final <- x$internal$y_final
-	se_type <- if (is.null(x$se_type)) "default" else x$se_type
-	is_indep <- isTRUE(x$indep_counts_used)
-	# v1.13.3 (#174): offset resolution lives in the shared helper
-	# `.resolve_cohort_offsets_and_first_inds()` at the top of this
-	# file.
 	offs <- .resolve_cohort_offsets_and_first_inds(x, G = G, T = T)
 	cohort_offsets_int <- offs$cohort_offsets_int
 	first_inds <- offs$first_inds
@@ -643,8 +427,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	theta_hat_treat_sel <- sup$theta_sel
 	d_inv_treat_sel <- sup$d_inv_treat_sel
 
-	# Recompute the Gram inverse (+ cluster sandwich if se_type = "cluster") on the
-	# selected support; single-sourced across the accessors (#400).
+	# Recompute the Gram inverse (+ cluster sandwich if se_type = "cluster") on
+	# the selected support; single-sourced across accessors (#400).
 	calc_ses <- contract$has_valid_ses
 	gram_inv <- NULL
 	sandwich_full <- NULL
@@ -670,10 +454,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 
 	event_times <- .reached_event_times(cohort_offsets_int, T)
-	# Point estimates: single-sourced through the shared aggregation helper
-	# (#389). The SE loop below recomputes `V_e` / `weights_Ve` (and, for
-	# etwfe/betwfe, `psi_e_tes`) for the variance terms; only the point estimate
-	# is factored out here.
 	estimates <- unname(.true_event_time_effects(
 		cell_effects = tes,
 		first_inds = first_inds,
@@ -687,8 +467,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 	for (k in seq_along(event_times)) {
 		e <- event_times[k]
-		# v1.13.3 (#174): see matching block in `.event_study_etwfe_betwfe()`
-		# above for rationale.
 		V_e <- which(cohort_offsets_int <= T - e)
 		n_cohorts[k] <- length(V_e)
 		if (length(V_e) == 0L) {
@@ -709,8 +487,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 			next
 		}
 
-		# psi_e_theta on the selected theta-space treatment support:
-		# psi_e_theta[col] = sum_{g in V_e} weights_Ve[g] * d_inv_treat_sel[idx(g,e), col]
+		# psi_e_theta on the selected treatment support:
+		# psi_e_theta[col] = sum_{g in V_e} weights_Ve[g] * d_inv_treat_sel[idx(g, e), col]
 		psi_e_theta <- numeric(length(sel_treat_inds_shifted))
 		for (j in seq_along(V_e)) {
 			g <- V_e[j]
@@ -718,19 +496,15 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 				weights_Ve[j] * d_inv_treat_sel[first_inds[g] + e, ]
 		}
 
-		# var_1(e)
+		# var_1(e): regression-coefficient variance on the selected support.
 		if (identical(se_type, "cluster")) {
 			psi_full <- numeric(ncol(sandwich_full))
 			psi_full[treat_block_mask] <- psi_e_theta
-			# Issue #84 item 9: floor the cluster-sandwich quadratic form
-			# at zero. See the matching guard in `.event_study_etwfe_betwfe`
-			# (just above) for rationale. Issue #139 layers a two-tier
-			# (warning / error) diagnostic on top of the floor via
-			# `.floor_cluster_quad()`; on well-conditioned data the
-			# behavior is unchanged.
+			# Floor and diagnose the PSD cluster-sandwich quadratic form
+			# (#84 item 9, #139).
 			var_1_e <- .floor_cluster_quad(
 				as.numeric(t(psi_full) %*% sandwich_full %*% psi_full),
-				"event_study_fetwfe/var_1_e"
+				"event_study/var_1_e"
 			)
 		} else {
 			var_1_e <- sig_eps_sq *
@@ -740,8 +514,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 				(N * T)
 		}
 
-		# var_2(e) via the FETWFE-specific helper
-		var_2_e <- .event_study_var2_fetwfe(
+		# var_2(e): cohort-probability delta-method variance.
+		var_2_e <- .event_study_var2(
 			e = e,
 			V_e = V_e,
 			theta_hat_treat_sel = theta_hat_treat_sel,
@@ -753,10 +527,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 			G = G
 		)
 
-		# Combine the two variance pieces (see matching comment in
-		# `.event_study_etwfe_betwfe` above): tight Gaussian by default
-		# under (Psi-IF), conservative bound only via `se_type =
-		# "conservative"`.
+		# Combine var_1(e) and var_2(e) (Theorem 6.4(c') / (c)).
 		ses[k] <- sqrt(.combine_att_variance(
 			var_1_e,
 			var_2_e,
@@ -778,28 +549,33 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	)
 }
 
-#' Per-event-time second-variance term for FETWFE event-study
+#' Per-event-time second-variance term for event-study aggregation
 #'
-#' Structurally parallel to `getSecondVarTermDataApp` but with the
-#' cohort-block time-averaging Jacobian replaced by a single-row
-#' selection at `idx(g, e)`, and `cohort_probs_overall` masked to zero
-#' outside `V_e`. When `|V_e| = 1` the Jacobian rows vanish exactly and
-#' `var_2(e) = 0`.
-#'
-#' Both helpers take their Jacobian from `.build_jacobian()`.
-#'
-#' The returned value is floored at zero and diagnosed by
-#' `.floor_cohort_prob_var()` (#474). It carried NO floor at all until then,
-#' while its ETWFE/BETWFE sibling had one since #127 -- the asymmetry was
-#' invisible from the caller, because that sibling floors INSIDE
-#' `getSecondVarTermOLS()` rather than at the call site, so both routes looked
-#' identical from `.event_study_fetwfe()` / `.event_study_etwfe_betwfe()`. The
-#' early `return(0)` below is a STRUCTURAL zero, not a floored one, and is
-#' deliberately left outside the wrapper: routing it through would say nothing
-#' and cost a call.
+#' @description Computes the cohort-probability delta-method variance
+#'   `var_2(e)` at event time `e` across `"fetwfe"`, `"fetwfe_etwfe"`, and
+#'   `"betwfe"` fits using the unified `.resolve_selected_support()`
+#'   representation. Parallel to `getSecondVarTermDataApp()` with the
+#'   cohort-block time-averaging Jacobian replaced by a single-row selection at
+#'   `first_inds[g] + e` and `cohort_probs_overall` masked to zero outside
+#'   `V_e` via `.build_jacobian(..., mode = "per_effect_masked")`. When
+#'   `|V_e| <= 1` or the masked probability mass is non-positive, returns the
+#'   structural zero `0` directly; otherwise floors and diagnoses the quadratic
+#'   form through `.floor_cohort_prob_var()` (#474).
+#' @inheritParams .build_jacobian
+#' @param theta_hat_treat_sel Numeric vector of selected treatment coefficients
+#'   from `.resolve_selected_support()` (fused theta-space for `"fetwfe"`,
+#'   beta-space `tes[sel_treat_inds_shifted]` for `"fetwfe_etwfe"` and
+#'   `"betwfe"`).
+#' @param d_inv_treat_sel Numeric matrix (`num_treats` x `p_sel`) from
+#'   `.resolve_selected_support()` mapping selected treatment coordinates to
+#'   beta-space cells (inverse fusion treatment block for `"fetwfe"`,
+#'   selected-column identity matrix for `"fetwfe_etwfe"` and `"betwfe"`).
+#' @param N Integer; total number of units.
+#' @param T Integer; number of time periods.
+#' @return Numeric scalar; the floored `var_2(e)` variance component.
 #' @keywords internal
 #' @noRd
-.event_study_var2_fetwfe <- function(
+.event_study_var2 <- function(
 	e,
 	V_e,
 	theta_hat_treat_sel,
@@ -833,14 +609,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		e = e
 	)
 
-	# Issue #474: floored and diagnosed. This site had NO floor at all until
-	# then -- not the floor-without-diagnostic shape its siblings carried --
-	# so a negative reached the caller's `sqrt()` and produced `NaN`, or,
-	# under `se_type = "conservative"`, `NaN` from
-	# `2 * sqrt(att_var_1 * att_var_2)` for ANY negative regardless of
-	# magnitude; and when `var_1(e)` was large enough to keep the sum
-	# positive, a silently UNDERSTATED event-study standard error with no
-	# `NaN` to notice. `remedy = NULL`: not on the simultaneous-band path.
+	# Floor and diagnose the cohort-probability quadratic form (#474).
+	# `remedy = NULL`: not on the simultaneous-band path.
 	.floor_cohort_prob_var(
 		T *
 			as.numeric(
@@ -851,7 +621,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 					theta_hat_treat_sel
 			) /
 			(N * T),
-		"event_study_var2_fetwfe/var_2_e",
+		"event_study_var2/var_2_e",
 		remedy = NULL
 	)
 }
@@ -923,15 +693,12 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Finish an event-study aggregation: attach the simultaneous band + assemble
 #'
-#' @description Shared tail of the two event-study workers
-#'   (`.event_study_etwfe_betwfe()` and `.event_study_fetwfe()`). When
+#' @description Tail of `.event_study_core()` (#401 item 1). When
 #'   `ci_type == "simultaneous"` and SEs are available (`calc_ses` -- the LOCAL
 #'   value, FALSE if the selected-support Gram was singular), overrides the
 #'   pointwise bounds with the event-study-family simultaneous band (degrading
-#'   to pointwise on any error); then builds
-#'   the event-study data frame via `.assemble_event_study_df()`. Consolidated
-#'   from a byte-identical tail previously duplicated across the two workers
-#'   (#401 item 1).
+#'   to pointwise on any error); then builds the event-study data frame via
+#'   `.assemble_event_study_df()`.
 #' @param x A fully-classed `fetwfe`/`fetwfe_etwfe`/`betwfe` object.
 #' @param alpha Numeric significance level.
 #' @param ci_type `"simultaneous"` or `"pointwise"`.

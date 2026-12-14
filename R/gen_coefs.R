@@ -749,7 +749,7 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 	cohort_times <- as.integer(seq_len(G) + 1L)
 
 	# True per-event-time effects (periods since adoption): the same aggregation
-	# `.event_study_fetwfe()` targets, applied to the DGP's true cells. For a
+	# `.event_study_core()` targets, applied to the DGP's true cells. For a
 	# synthetic genCoefs DGP cohorts adopt consecutively (offsets 2..G+1) and
 	# `first_inds = getFirstInds(G, T)`; these equal a fit's resolved indices, so
 	# this truth matches `eventStudy()`'s estimand (bound by test, #388).
