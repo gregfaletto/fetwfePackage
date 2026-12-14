@@ -16,9 +16,8 @@ coef.fetwfe <- function(object, ...) {
 # print() / summary() / print.summary() methods. Method bodies live in
 # R/class_helpers.R as `.print_estimator_output()`,
 # `.summary_estimator_output()`, `.print_summary_estimator_output()`;
-# each per-class method here is a thin wrapper that pre-resolves the
-# per-class options (header text, gating flags, max_cohorts / order_by)
-# and delegates. Issue #77 step 2.
+# each per-class method here is a thin wrapper delegating there (see
+# R/class_helpers.R; issue #77 step 2).
 #—--------------------------------------------------------------------
 #' @export
 print.fetwfe <- function(

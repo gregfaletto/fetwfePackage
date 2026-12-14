@@ -573,8 +573,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @title Shared worker for simultaneousCIs()
 #' @description Reconstructs the K x K joint covariance from the fit's stored
 #'   slots, computes the simultaneous critical value via `mvtnorm::qmvnorm()`,
-#'   and assembles the `simultaneous_cis` result. Class-aware shims read the
-#'   FETWFE-vs-OLS-family slot shapes. See the file-level comment.
+#'   and assembles the `simultaneous_cis` result. See the file-level comment.
 #' @param x A validated fitted estimator object.
 #' @param family Character (already `match.arg`-resolved by the caller).
 #' @param alpha Numeric significance level, or `NULL` to inherit `.alpha_of(x)`
