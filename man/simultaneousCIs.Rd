@@ -124,8 +124,8 @@ stays the fixed \code{1.0}; the family-wise coverage validated in simulation
 used the \code{"cv"} selector (\code{lambda_c} ~ 0.54, feasibility 1.0).
 \code{riesz_max_iter} must be a single positive integer no greater than
 \code{.Machine$integer.max} (default \code{5000L}), and \code{riesz_tol} must be a single
-finite positive number (default \code{1e-9}). All three are ignored when \code{p < NT}
-or \code{method = "analytic"}.}
+finite positive number (default \code{1e-9}). All three are unused, but still
+validated, when \code{p < NT} or \code{method = "analytic"}.}
 
 \item{cv_time_budget}{Numeric; a wall-clock backstop (in seconds) for the
 \code{lambda_c = "cv"} cross-validation. \code{Inf} (the default) leaves selection
@@ -133,8 +133,8 @@ fully deterministic /
 reproducible; a finite value stops the CV early and falls back to the theory
 scale (\code{lambda_c = 1.0}) with a warning, so an adversarial high-dimensional
 draw cannot spin indefinitely. Whether a finite budget fires depends
-on machine speed, so the result can too. Ignored unless \code{lambda_c = "cv"} and
-\code{p >= NT}.}
+on machine speed, so the result can too. Unused, but still validated,
+unless \code{lambda_c = "cv"} and \code{p >= NT}.}
 }
 \value{
 An object of S3 class \code{"simultaneous_cis"}: a list with

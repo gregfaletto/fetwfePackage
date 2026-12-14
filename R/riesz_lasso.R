@@ -443,6 +443,8 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	cv_time_budget,
 	fn_name
 ) {
+	# Validated unconditionally even when unused (p < NT or method = "analytic")
+	# so malformed controls fail loudly at call time.
 	if (
 		!(identical(lambda_c, "cv") ||
 			(is.numeric(lambda_c) &&
@@ -473,6 +475,8 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 			call. = FALSE
 		)
 	}
+	# `Inf` passes `Inf != round(Inf)` above and is caught here alongside values
+	# exceeding `.Machine$integer.max`.
 	if (.exceeds_integer_max(riesz_max_iter)) {
 		stop(
 			sprintf(

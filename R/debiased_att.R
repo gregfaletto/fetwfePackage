@@ -222,7 +222,8 @@
 #'   `0.5 v'Sigma v - a'v` over the KKT-feasible region (the desparsified-lasso /
 #'   auto-DML standard; van de Geer; Chernozhukov-Newey-Singh), falling back to
 #'   the theory scale `1.0` when no grid penalty is feasible (#295). Larger values
-#'   shrink the debiasing direction more. **Ignored when `p < NT`.** The default
+#'   shrink the debiasing direction more. **Unused, but still validated, when
+#'   `p < NT`.** The default
 #'   stays the fixed `1.0` (the theory scale); the high-dimensional coverage
 #'   validated in Faletto (2025) is robust across the penalty values studied ---
 #'   a cross-validated selector below the theory scale and a fixed constant above
@@ -232,14 +233,14 @@
 #'   for the high-dimensional nodewise solver. `riesz_max_iter` must be a single
 #'   positive integer no greater than `.Machine$integer.max` (default `5000L`),
 #'   and `riesz_tol` must be a single finite positive number (default `1e-9`).
-#'   **Ignored when `p < NT`.**
+#'   **Unused, but still validated, when `p < NT`.**
 #' @param cv_time_budget Numeric; a wall-clock backstop (in seconds) for the
 #'   `lambda_c = "cv"` cross-validation. `Inf` (the default) leaves selection
 #'   fully deterministic / reproducible; a finite value stops the CV early and
 #'   falls back to the theory scale (`lambda_c = 1.0`) with a warning, so an
 #'   adversarial high-dimensional draw cannot spin indefinitely (#384). Whether a
-#'   finite budget fires depends on machine speed, so the result can too. Ignored
-#'   unless `lambda_c = "cv"`.
+#'   finite budget fires depends on machine speed, so the result can too. Unused,
+#'   but still validated, unless `lambda_c = "cv"`.
 #'
 #' @return An object of S3 class `"debiased_att"` (a named list, with a `print`
 #'   and a `tidy` method) with elements:

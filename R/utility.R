@@ -1517,7 +1517,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 }
 
 # .exceeds_integer_max
-#' @title Is a numeric scalar outside the 32-bit integer range?
+#' @title Is a numeric scalar outside R's integer range (`+/- .Machine$integer.max`)?
 #' @description The single source of truth for the `+/- .Machine$integer.max`
 #'   range rule across integer-valued argument validators (seeds, bootstrap
 #'   counts, and solver iteration limits). Named rather than inlined so the
