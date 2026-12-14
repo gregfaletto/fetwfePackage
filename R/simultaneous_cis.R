@@ -161,7 +161,7 @@ utils::globalVariables(c(
 #'   scale (`lambda_c = 1.0`) with a warning, so an adversarial high-dimensional
 #'   draw cannot spin indefinitely. Whether a finite budget fires depends
 #'   on machine speed, so the result can too. Unused, but still validated,
-#'   unless `lambda_c = "cv"` and `p >= NT`.
+#'   unless `lambda_c = "cv"`, `p >= NT`, and `method = "bootstrap"`.
 #' @return An object of S3 class `"simultaneous_cis"`: a list with
 #'   \describe{
 #'     \item{ci}{A data frame with columns `effect`, `estimate`,

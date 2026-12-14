@@ -134,7 +134,7 @@ reproducible; a finite value stops the CV early and falls back to the theory
 scale (\code{lambda_c = 1.0}) with a warning, so an adversarial high-dimensional
 draw cannot spin indefinitely. Whether a finite budget fires depends
 on machine speed, so the result can too. Unused, but still validated,
-unless \code{lambda_c = "cv"} and \code{p >= NT}.}
+unless \code{lambda_c = "cv"}, \code{p >= NT}, and \code{method = "bootstrap"}.}
 }
 \value{
 An object of S3 class \code{"simultaneous_cis"}: a list with

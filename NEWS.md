@@ -4,21 +4,24 @@
 
 - `simultaneousCIs()` now rejects `riesz_tol = Inf` as well as `riesz_max_iter`
   values that are `Inf`, non-integer, or above `.Machine$integer.max`
-  (preserving `cv_time_budget = Inf`) (#614, #612). Previously, on `p >= NT`
-  bootstrap fits, `riesz_max_iter = Inf` threw a base-R `seq_len()` error and
-  values above `.Machine$integer.max` under `lambda_c = "cv"` triggered an
-  `as.integer()` coercion warning before failing; calls with `p < NT` or
-  `method = "analytic"`, as well as fixed-`lambda_c` `riesz_tol = Inf`,
-  `riesz_max_iter > .Machine$integer.max`, or non-integer `riesz_max_iter`
-  such as `1.5`, previously returned results without erroring.
+  (preserving `cv_time_budget = Inf`) (#614, #612). Previously, on fits with
+  `p >= NT` under `method = "bootstrap"`, `riesz_max_iter = Inf` threw a base-R
+  `seq_len()` error and values above `.Machine$integer.max` under
+  `lambda_c = "cv"` triggered an `as.integer()` coercion warning before
+  failing; calls with `p < NT` or `method = "analytic"`, as well as
+  `riesz_tol = Inf` or non-integer `riesz_max_iter` (such as `1.5` or
+  `2147483647.5`) under either fixed `lambda_c` or `lambda_c = "cv"` and
+  fixed-`lambda_c` `riesz_max_iter > .Machine$integer.max`, previously returned
+  results without erroring.
 
 ### Bug fixes
 
 - `simultaneousCIs()` now rejects `lambda_c = Inf` instead of silently
   computing identically zero high-dimensional nodewise directions (which
-  dropped the regression variance term and could produce zero-width bands with
-  `NA` adjusted p-values on `p >= NT` bootstrap fits, while returning unchanged
-  results on `p < NT` or `method = "analytic"` fits) (#614, #612).
+  omitted the debiasing correction, dropped the regression variance term, and
+  could produce zero-width bands with `NA` adjusted p-values on fits with
+  `p >= NT` under `method = "bootstrap"`, while returning unchanged results
+  when `p < NT` or `method = "analytic"`) (#614, #612).
 
 ## Version 1.57.0 (2026-12-08)
 

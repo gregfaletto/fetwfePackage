@@ -443,8 +443,9 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	cv_time_budget,
 	fn_name
 ) {
-	# Validated unconditionally even when unused (p < NT or method = "analytic")
-	# so malformed controls fail loudly at call time.
+	# Validated unconditionally even when unused (e.g., p < NT, or
+	# method = "analytic" in simultaneousCIs()) so malformed controls fail loudly
+	# at call time.
 	if (
 		!(identical(lambda_c, "cv") ||
 			(is.numeric(lambda_c) &&

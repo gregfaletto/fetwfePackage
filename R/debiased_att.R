@@ -240,7 +240,7 @@
 #'   falls back to the theory scale (`lambda_c = 1.0`) with a warning, so an
 #'   adversarial high-dimensional draw cannot spin indefinitely (#384). Whether a
 #'   finite budget fires depends on machine speed, so the result can too. Unused,
-#'   but still validated, unless `lambda_c = "cv"`.
+#'   but still validated, unless `lambda_c = "cv"` and `p >= NT`.
 #'
 #' @return An object of S3 class `"debiased_att"` (a named list, with a `print`
 #'   and a `tidy` method) with elements:
