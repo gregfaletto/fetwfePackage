@@ -78,7 +78,10 @@ test_that("simultaneousCIs() and debiasedATT() validate their nodewise controls 
 		for (bad in list(Inf, -Inf, NaN, NA_real_, 0, -1, "bad", c(1, 2))) {
 			expect_error(
 				door$fn(.fit_396, lambda_c = bad),
-				sprintf("%s(): `lambda_c`", door$name),
+				sprintf(
+					"%s(): `lambda_c` must be a single finite positive number or \"cv\".",
+					door$name
+				),
 				fixed = TRUE
 			)
 		}
@@ -115,17 +118,32 @@ test_that("simultaneousCIs() and debiasedATT() validate their nodewise controls 
 		for (bad in list(0, -1, NA_real_, NaN, Inf, -Inf, c(1e-9, 1e-8))) {
 			expect_error(
 				door$fn(.fit_396, riesz_tol = bad),
-				sprintf("%s(): `riesz_tol`", door$name),
+				sprintf(
+					"%s(): `riesz_tol` must be a single finite positive number.",
+					door$name
+				),
 				fixed = TRUE
 			)
 		}
 		for (bad in list(0, -1, NA_real_, NaN, -Inf, "10", c(1, 2))) {
 			expect_error(
 				door$fn(.fit_396, cv_time_budget = bad),
-				sprintf("%s(): `cv_time_budget`", door$name),
+				sprintf(
+					"%s(): `cv_time_budget` must be a single positive number (seconds) or `Inf`.",
+					door$name
+				),
 				fixed = TRUE
 			)
 		}
+		# Unified validation order: riesz_tol is checked before cv_time_budget.
+		expect_error(
+			door$fn(.fit_396, riesz_tol = 0, cv_time_budget = 0),
+			sprintf(
+				"%s(): `riesz_tol` must be a single finite positive number.",
+				door$name
+			),
+			fixed = TRUE
+		)
 		# Valid controls, including whole-number doubles, "cv", and Inf budget.
 		expect_s3_class(
 			door$fn(

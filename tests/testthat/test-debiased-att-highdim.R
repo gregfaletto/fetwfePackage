@@ -416,9 +416,10 @@ test_that("debiasedATT validates the high-dim solver arguments", {
 		)
 	}
 	expect_no_warning(
-		try(
+		expect_error(
 			debiasedATT(hd_fix, lambda_c = "cv", riesz_max_iter = 3e9),
-			silent = TRUE
+			"debiasedATT(): `riesz_max_iter` must be within +/- .Machine$integer.max (2147483647);",
+			fixed = TRUE
 		)
 	)
 })
