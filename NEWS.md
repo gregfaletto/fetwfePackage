@@ -2,10 +2,23 @@
 
 ### Defensive improvements
 
-- `simultaneousCIs()` and `debiasedATT()` now reject `Inf` on `lambda_c`,
-  `riesz_tol`, and `riesz_max_iter`, as well as non-integer values and values
-  above `.Machine$integer.max` on `riesz_max_iter` (preserving
-  `cv_time_budget = Inf`), through a shared validator (#614, #612).
+- `simultaneousCIs()` now rejects `riesz_tol = Inf` as well as `riesz_max_iter`
+  values that are `Inf`, non-integer, or above `.Machine$integer.max`
+  (preserving `cv_time_budget = Inf`) (#614, #612). Previously, on `p >= NT`
+  bootstrap fits, `riesz_max_iter = Inf` threw a base-R `seq_len()` error and
+  values above `.Machine$integer.max` under `lambda_c = "cv"` triggered an
+  `as.integer()` coercion warning before failing; calls with `p < NT` or
+  `method = "analytic"`, as well as fixed-`lambda_c` `riesz_tol = Inf`,
+  `riesz_max_iter > .Machine$integer.max`, or non-integer `riesz_max_iter`
+  such as `1.5`, previously returned results without erroring.
+
+### Bug fixes
+
+- `simultaneousCIs()` now rejects `lambda_c = Inf` instead of silently
+  computing identically zero high-dimensional nodewise directions (which
+  dropped the regression variance term and could produce zero-width bands with
+  `NA` adjusted p-values on `p >= NT` bootstrap fits, while returning unchanged
+  results on `p < NT` or `method = "analytic"` fits) (#614, #612).
 
 ## Version 1.57.0 (2026-12-08)
 
