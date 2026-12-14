@@ -1,15 +1,5 @@
 ## Version 1.57.0.9000
 
-### Bug fixes
-
-- `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` now accept `conf.int = TRUE`
-  and omit `conf.low` and `conf.high` when `conf.int = FALSE`, keeping
-  `selected` as the final column when present (#614, #613).
-
-- `tidy.eventStudy()`, `tidy.cohortStudy()`, and `tidy.cohortTimeATTs()` now
-  return 0-row plain data frames with `character(0)` `term` and `numeric(0)`
-  `statistic` on zero-row inputs instead of failing in `data.frame()` (#614).
-
 ### Defensive improvements
 
 - `tidy.eventStudy()`, `tidy.cohortStudy()`, and `tidy.cohortTimeATTs()` now
@@ -19,6 +9,16 @@
   `"TRUE"`, `"F"`, and `factor("TRUE")` in `if (conf.int)`, while
   `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` silently swallowed any
   `conf.int` value via `...`.
+
+### Bug fixes
+
+- `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` now accept `conf.int = TRUE`
+  and omit `conf.low` and `conf.high` when `conf.int = FALSE`, keeping
+  `selected` as the final column when present (#614, #613).
+
+- `tidy.eventStudy()`, `tidy.cohortStudy()`, and `tidy.cohortTimeATTs()` now
+  return 0-row plain data frames with `character(0)` `term` and `numeric(0)`
+  `statistic` on zero-row inputs instead of failing in `data.frame()` (#614).
 
 ## Version 1.57.0 (2026-12-08)
 
