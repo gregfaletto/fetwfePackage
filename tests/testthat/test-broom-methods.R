@@ -822,23 +822,27 @@ test_that("tidy.eventStudy handles zero-row inputs", {
 
 test_that(".tidy_effect_table() rejects callers whose required omits read columns", {
 	es <- eventStudy(.fetwfe_fixture())
-	expect_error(
-		fetwfe:::.tidy_effect_table(
-			x = es,
-			caller = "tidy.eventStudy",
-			object_label = "the `eventStudy` object",
-			required = c(
-				"event_time",
-				"estimate",
-				"ci_low",
-				"ci_high",
-				"p_value"
-			),
-			term_fn = function(df) paste0("e", .subset2(df, "event_time"))
-		),
-		"missing: se",
-		fixed = TRUE
+	full_required <- c(
+		"event_time",
+		"estimate",
+		"se",
+		"ci_low",
+		"ci_high",
+		"p_value"
 	)
+	for (col in c("estimate", "se", "p_value", "ci_low", "ci_high")) {
+		expect_error(
+			fetwfe:::.tidy_effect_table(
+				x = es,
+				caller = "tidy.eventStudy",
+				object_label = "the `eventStudy` object",
+				required = setdiff(full_required, col),
+				term_fn = function(df) paste0("e", .subset2(df, "event_time"))
+			),
+			paste0("missing: ", col),
+			fixed = TRUE
+		)
+	}
 	expect_error(
 		fetwfe:::.tidy_effect_table(
 			x = es,
