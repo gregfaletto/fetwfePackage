@@ -341,7 +341,7 @@ test_that(".simultaneous_cis_analytic_conservative() computes Cauchy-Schwarz Bon
 	expect_equal(res_fl$ses, c(sqrt(0.8) + sqrt(0.1), 0.0))
 })
 
-test_that(".simultaneous_cis_impl() dispatches all four stage-11 (se_type, indep_counts_used) arms (#614)", {
+test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_counts_used) truth-table cells (#614)", {
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -370,6 +370,11 @@ test_that(".simultaneous_cis_impl() dispatches all four stage-11 (se_type, indep
 		sig_eps_sq = sim$sig_eps_sq,
 		sig_eps_c_sq = sim$sig_eps_c_sq,
 		indep_counts = NA,
+		se_type = "default",
+		ci_type = "pointwise"
+	)
+	fit_def_indep <- fetwfeWithSimulatedData(
+		sim,
 		se_type = "default",
 		ci_type = "pointwise"
 	)
@@ -406,12 +411,14 @@ test_that(".simultaneous_cis_impl() dispatches all four stage-11 (se_type, indep
 	)
 
 	expect_false(isTRUE(fit_def$indep_counts_used))
+	expect_true(isTRUE(fit_def_indep$indep_counts_used))
 	expect_false(isTRUE(fit_clu$indep_counts_used))
 	expect_true(isTRUE(fit_con_indep$indep_counts_used))
 	expect_false(isTRUE(fit_con_same$indep_counts_used))
 
 	# Unmocked event_study value checks paired with the sentinel-offset mock.
 	sc_def <- simultaneousCIs(fit_def, family = "event_study")
+	sc_def_indep <- simultaneousCIs(fit_def_indep, family = "event_study")
 	sc_clu <- simultaneousCIs(fit_clu, family = "event_study")
 	sc_con_indep <- simultaneousCIs(fit_con_indep, family = "event_study")
 	expect_message(
@@ -425,6 +432,7 @@ test_that(".simultaneous_cis_impl() dispatches all four stage-11 (se_type, indep
 			(2 * sc$pointwise_critical_value)
 	}
 	se_def <- implied_se(sc_def)
+	se_def_indep <- implied_se(sc_def_indep)
 	se_clu <- implied_se(sc_clu)
 	se_con_indep <- implied_se(sc_con_indep)
 	se_con_same <- implied_se(sc_con_same)
@@ -437,6 +445,9 @@ test_that(".simultaneous_cis_impl() dispatches all four stage-11 (se_type, indep
 	)
 	expect_true(
 		sc_con_indep$critical_value < sc_con_indep$bonferroni_critical_value
+	)
+	expect_true(
+		sc_def_indep$critical_value < sc_def_indep$bonferroni_critical_value
 	)
 
 	# Behavioral sentinel offsets on both crit and ses verify dispatch wiring.
@@ -474,21 +485,28 @@ test_that(".simultaneous_cis_impl() dispatches all four stage-11 (se_type, indep
 	expect_equal(m_def$critical_value, sc_def$critical_value + 100)
 	expect_equal(implied_se(m_def), se_def + 10)
 
-	# Arm 2: FALSE || TRUE (se_type = "cluster", indep_counts = NA) -> Gaussian.
+	# Arm 2: TRUE || TRUE (se_type = "default", indep_counts supplied) -> Gaussian.
+	m_def_indep <- run_mocked(fit_def_indep)
+	expect_identical(counts$gauss, 1L)
+	expect_identical(counts$cons, 0L)
+	expect_equal(m_def_indep$critical_value, sc_def_indep$critical_value + 100)
+	expect_equal(implied_se(m_def_indep), se_def_indep + 10)
+
+	# Arm 3: FALSE || TRUE (se_type = "cluster", indep_counts = NA) -> Gaussian.
 	m_clu <- run_mocked(fit_clu)
 	expect_identical(counts$gauss, 1L)
 	expect_identical(counts$cons, 0L)
 	expect_equal(m_clu$critical_value, sc_clu$critical_value + 100)
 	expect_equal(implied_se(m_clu), se_clu + 10)
 
-	# Arm 3: TRUE || FALSE (se_type = "conservative", indep_counts supplied) -> Gaussian.
+	# Arm 4: TRUE || FALSE (se_type = "conservative", indep_counts supplied) -> Gaussian.
 	m_con_indep <- run_mocked(fit_con_indep)
 	expect_identical(counts$gauss, 1L)
 	expect_identical(counts$cons, 0L)
 	expect_equal(m_con_indep$critical_value, sc_con_indep$critical_value + 100)
 	expect_equal(implied_se(m_con_indep), se_con_indep + 10)
 
-	# Arm 4: FALSE || FALSE (se_type = "conservative", indep_counts = NA) -> Conservative.
+	# Arm 5: FALSE || FALSE (se_type = "conservative", indep_counts = NA) -> Conservative.
 	m_con_same <- run_mocked(fit_con_same)
 	expect_identical(counts$gauss, 0L)
 	expect_identical(counts$cons, 1L)
