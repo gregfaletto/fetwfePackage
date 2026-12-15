@@ -15,7 +15,8 @@ library(fetwfe)
 # frame above a floor call as out of reach. #470 creates the first LIVE
 # instance of that documented blind spot.
 #
-# THIS FILE IS THE SOLE GUARD ON THREE THINGS, and that is why it exists:
+# What this file exercises end to end (behaviors `test-cluster_floor.R`'s
+# lexical guardrail cannot inspect):
 #
 #   * `for (w in pending_floor) warning(w)` is pinned by EVERY `warn = 2`
 #     block here -- the direct `eventStudy()` one and both renderer ones. A
@@ -27,14 +28,9 @@ library(fetwfe)
 #     block below. Delete it and the catastrophic tier degrades to a NULL
 #     band instead of propagating. (Measured: blocks 2, 4, 4c and 6 go red.)
 #   * BOTH MODEL-BASED FLOORS -- `.floor_variance_diag()` at
-#     `simultaneous_cis_impl/Sigma` and `/Sigma_1` -- are pinned by block 5
-#     and by nothing else. `.floor_variance_diag` is deliberately outside
-#     `.clf_floor_fns`, so the guardrail cannot see those sites at all.
-#     (Measured: reverting both to their pre-#470 `pmax()` form leaves every
-#     assertion in `test-cluster_floor.R` green and reddens block 5 alone. A
-#     count is deliberately not written here -- that file's assertion total
-#     has already moved once under a header stating it.) Two of the three
-#     floors this PR adds live or die there.
+#     `simultaneous_cis_impl/Sigma` and `/Sigma_1` -- are exercised end to end
+#     by block 5 (alongside direct helper tests in
+#     `test-simultaneous-cis-stage11-split.R`).
 #
 # Delete either re-raise and THAT TIER of the #470 diagnostic goes silent on
 # every internal route -- the warning tier with the loop, the catastrophic

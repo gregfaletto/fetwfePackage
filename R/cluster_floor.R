@@ -1,6 +1,8 @@
 # Two-tier diagnostic floors for the package's non-negative variance
 # quantities: cluster-sandwich quadratic forms (#139, #470), the model-based
-# covariance diagonals of `.simultaneous_cis_impl()` (#470), and the
+# covariance diagonals of `.simultaneous_cis_analytic_gaussian()` and
+# `.simultaneous_cis_analytic_conservative()` (called from
+# `.simultaneous_cis_impl()`, #470), and the
 # cohort-probability variances (#474). Those are QUANTITY KINDS; "family"
 # below always means one of the two HELPER families (scalar / vectorized), and
 # the two senses collided in this sentence until #474. The title said
@@ -492,7 +494,9 @@
 #
 # Vector in, vector out, floored and diagnosed (#470). The sibling of
 # `.floor_cluster_quad_diag()` for the MODEL-BASED covariance diagonals in
-# `.simultaneous_cis_impl()`, which are not sandwich quantities -- so the
+# `.simultaneous_cis_analytic_gaussian()` and
+# `.simultaneous_cis_analytic_conservative()` (called from
+# `.simultaneous_cis_impl()`), which are not sandwich quantities -- so the
 # subject is "variance" and the #139 wording would be a false statement about
 # them. EVERY member of the vectorized family shares `.floor_psd_diag_core()`,
 # and therefore both condition classes, so one handler pair in
@@ -503,11 +507,10 @@
 # owns the deferral inventory, so a second copy of it here is a second place to
 # correct.
 #
-# Deliberately absent from `test-cluster_floor.R`'s recognized floor-function
-# set: its call sites are not sandwich forms, so that guardrail's A9 ("every
-# floor call is handed a real quadratic form") would report
-# `.simultaneous_cis_impl` as a decoy. See that file's `WHAT GETS THROUGH`
-# list.
+# Deliberately absent from `test-cluster_floor.R`'s `.clf_floor_fns` because
+# its arguments are model-based covariance diagonals rather than sandwich
+# forms; see `tests/testthat/test-cluster_floor.R`'s `WHAT GETS THROUGH` list
+# for the A9 decoy explanation.
 #
 # @param v numeric vector -- a covariance diagonal.
 # @param site character scalar -- short site identifier for the message.

@@ -109,15 +109,12 @@ library(fetwfe)
 #   * An alias built by anything other than symbol-to-symbol assignment inside
 #     an already-listed function: a submatrix slice, a list element,
 #     `assign()`.
-#   * Every floor site of `.floor_variance_diag()`. It is deliberately absent
-#     from `.clf_floor_fns` below, so no assertion here sees its call sites at
-#     all (A5b, a text grep over every body, is the one exception). Its
-#     arguments are MODEL-BASED covariance diagonals rather than sandwich
-#     forms, so adding it would make A9 -- "every floor call is handed a real
-#     quadratic form" -- report `.simultaneous_cis_impl` as a decoy. Measured:
-#     adding it fires A9 naming exactly that function. Refining A9 by owning
-#     function does not escape it either, since `.simultaneous_cis_impl`
-#     mentions `sandwich_full` and is in A6's inventory (#470).
+#   * Every floor site of `.floor_variance_diag()` (in
+#     `.simultaneous_cis_analytic_gaussian()` and
+#     `.simultaneous_cis_analytic_conservative()`). Deliberately outside
+#     `.clf_floor_fns` (A5b, a text grep over every body, is the one
+#     exception): its arguments are model-based covariance diagonals rather
+#     than sandwich forms, so A9 treats those helpers as decoys (#470).
 #   * `abs()` or any sanitizer applied to an OPERAND inside the product --
 #     the path from floor to form is checked, the form's operands are not.
 #   * Condition suppression more than ONE frame above a floor call. One frame

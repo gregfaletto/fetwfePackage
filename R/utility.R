@@ -1661,8 +1661,9 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #'   `on.exit()`) so the call never perturbs the caller's random stream. Both the
 #'   "caller had a seed at entry" and "caller had none" cases are handled.
 #'   Consolidates the idiom shared by `.cv_grpreg_label_free()` (#181, the
-#'   CV-fold assignment), `.simultaneous_cis_impl()` (#192 / #200, the `mvtnorm`
-#'   Genz-Bretz quasi-Monte-Carlo integration), and `getTes()` (#254, the
+#'   CV-fold assignment), `.simultaneous_cis_analytic_gaussian()` (called from
+#'   `.simultaneous_cis_impl()`, #192 / #200, the `mvtnorm` Genz-Bretz
+#'   quasi-Monte-Carlo integration), and `getTes()` (#254, the
 #'   expected-cohort-probability truth computation). (#195)
 #' @param seed A single numeric seed within `+/- .Machine$integer.max` (passed
 #'   to `set.seed()` before `expr`; a larger magnitude is an error from

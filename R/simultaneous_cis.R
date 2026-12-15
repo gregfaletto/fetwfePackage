@@ -1081,187 +1081,32 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 
 	# --- 11. Combine + critical value. ---
-	if (is_indep || !identical(se_type, "conservative")) {
-		# Tight Gaussian (default / cluster / indep): Sigma = Sigma_1 + Sigma_2.
-		Sigma <- Sigma_1 + Sigma_2
-		# Floored with the #470 diagnostic. Under `se_type = "cluster"` this
-		# floor provably cannot bind -- `.assemble_joint_cov_var1()` and
-		# `.assemble_joint_cov_var2()` have both already floored their own
-		# diagonals, so the sum is exactly non-negative -- and it is the
-		# MODEL-BASED path, where `.assemble_joint_cov_var1()` takes its
-		# `else` branch and floors nothing, that it exists for.
-		ses <- sqrt(.floor_variance_diag(
-			diag(Sigma),
-			"simultaneous_cis_impl/Sigma"
-		))
-
-		# Effects `.band_nondegenerate()` classes degenerate are kept out of the
-		# correlation matrix (cov2cor() needs positive diagonal entries), so
-		# the simultaneous critical value is computed over the non-degenerate
-		# sub-family.
-		nondeg <- .band_nondegenerate(diag(Sigma), var_ref, w2)
-		if (sum(nondeg) <= 1L) {
-			# Zero or one non-degenerate effect: no joint correlation to
-			# integrate; the per-effect critical value is exact, and the
-			# single-step max-T adjusted p-value reduces to the pointwise Wald
-			# p-value for the lone non-degenerate effect (NA for degenerate ones).
-			crit <- pointwise_crit
-			adjusted_p_values <- rep(NA_real_, K)
-			nd_one <- which(nondeg)
-			if (length(nd_one) == 1L) {
-				adjusted_p_values[nd_one] <- 2 *
-					stats::pnorm(-abs(estimates[nd_one] / ses[nd_one]))
-			}
-		} else {
-			Sigma_nd <- Sigma[nondeg, nondeg, drop = FALSE]
-			# Numerical-instability guard around cov2cor().
-			rho <- tryCatch(
-				stats::cov2cor(Sigma_nd),
-				error = function(e) {
-					stop(
-						"simultaneousCIs(): could not convert the joint ",
-						"covariance to a correlation matrix (possibly rank-",
-						"deficient). Original error: ",
-						conditionMessage(e),
-						call. = FALSE
-					)
-				}
-			)
-			if (any(!is.finite(rho)) || any(abs(rho) > 1 + 1e-8)) {
-				stop(
-					"simultaneousCIs(): the joint covariance produced an ",
-					"invalid correlation matrix; this is likely a rank-",
-					"deficiency or numerical-stability issue.",
-					call. = FALSE
-				)
-			}
-			if (!requireNamespace("mvtnorm", quietly = TRUE)) {
-				stop(
-					"simultaneousCIs(): the `mvtnorm` package is required for ",
-					"K > 1. Install it with `install.packages(\"mvtnorm\")`.",
-					call. = FALSE
-				)
-			}
-			# Paper grounding: Theorem 6.4(c') tight
-			# Gaussianity (Faletto 2025) gives the joint
-			# Z = sqrt(N) * (theta_hat - theta_0) -> N(0, V); the simultaneous
-			# (1 - alpha) critical value is the (1 - alpha) quantile of
-			# max_k |Z_k / sqrt(V_kk)|, computed by mvtnorm::qmvnorm() over the
-			# correlation matrix cov2cor(V) (Hothorn, Bretz, Westfall 2008).
-			m_nd <- sum(nondeg)
-			maxpts <- .mvtnorm_maxpts(m_nd)
-			crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
-			crit_maxpts <- if (m_nd < 8L && crit_abseps < 1e-3) {
-				.mvtnorm_retry_maxpts(maxpts)
-			} else {
-				maxpts
-			}
-			rng_out <- .with_preserved_rng(1L, {
-				crit_out <- .mvtnorm_qmvnorm_with_retry(
-					alpha = alpha,
-					corr = rho,
-					maxpts = crit_maxpts,
-					abseps = crit_abseps
-				)
-				# Single-step max-T adjusted p-values over the non-degenerate
-				# sub-family, in the same RNG-protected region.
-				pval_out <- .maxt_adjusted_p_nd_core(
-					estimates,
-					ses,
-					nondeg,
-					rho
-				)
-				list(
-					crit = crit_out$crit,
-					adjusted_p_values = pval_out$adjusted_p_values,
-					crit_diag = crit_out$crit_diag,
-					pval_diag = pval_out
-				)
-			})
-			if (
-				isTRUE(rng_out$crit_diag$missed) ||
-					rng_out$pval_diag$n_missed > 0L
-			) {
-				.warn_mvtnorm_tolerance(
-					rng_out$crit_diag,
-					rng_out$pval_diag,
-					m_nd
-				)
-			}
-			# Clamp to the exact bounds on the max-T quantile, the pointwise
-			# critical value and the Bonferroni one over the non-degenerate
-			# effects: the duals of `.maxt_adjusted_p_nd()`'s bounds, so the
-			# band and the adjusted p-values stay duals (#551). Fall back to
-			# the conservative Bonferroni critical value if qmvnorm() returns a
-			# non-finite or negative quantile so the band never becomes NA or
-			# anti-conservative.
-			bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
-			raw_crit <- rng_out$crit
-			crit <- if (
-				is.numeric(raw_crit) &&
-					length(raw_crit) == 1L &&
-					is.finite(raw_crit) &&
-					raw_crit >= 0
-			) {
-				min(bonferroni_crit_nd, max(pointwise_crit, raw_crit))
-			} else {
-				bonferroni_crit_nd
-			}
-			adjusted_p_values <- rng_out$adjusted_p_values
-		}
+	stage11 <- if (is_indep || !identical(se_type, "conservative")) {
+		.simultaneous_cis_analytic_gaussian(
+			Sigma_1 = Sigma_1,
+			Sigma_2 = Sigma_2,
+			estimates = estimates,
+			K = K,
+			alpha = alpha,
+			pointwise_crit = pointwise_crit,
+			var_ref = var_ref,
+			w2 = w2
+		)
 	} else {
-		# Conservative same-data: the Cauchy-Schwarz upper bound does not
-		# generalize to a K x K matrix. Fall back to Bonferroni-corrected
-		# pointwise CIs on the conservative scalar SEs.
-		# `v1` is floored with the #470 diagnostic: this branch is reached
-		# only when `.assemble_joint_cov_var1()` is on its model-based
-		# branch, which does not floor its own diagonal, so this is the only
-		# floor standing between a broken invariant and an SE of exactly 0.
-		v1 <- .floor_variance_diag(
-			diag(Sigma_1),
-			"simultaneous_cis_impl/Sigma_1"
-		)
-		# `v2` is deliberately LEFT AS WRITTEN, with no diagnostic: it is a
-		# structural no-op, because `.assemble_joint_cov_var2()` has already
-		# floored this diagonal itself -- whenever it is numeric, which it
-		# always is here (`out <- matrix(0, K, K)` filled with `as.numeric()`).
-		# It said "unconditionally" until #474 routed that floor through
-		# `.floor_psd_diag_core()`, whose `if (!is.numeric(v)) return(v)`
-		# pass-through makes it conditional in the letter but never at this
-		# site. Kept as defense in depth should the no-op claim ever stop being
-		# true. A reader who has just seen its neighbor gain a diagnostic
-		# would otherwise read its absence here as an oversight (#470).
-		#
-		# THE FAILURE MODE THAT CHANGED WITH #474, and the reason this line
-		# is not simply harmless: if `.assemble_joint_cov_var2()`'s floor is
-		# ever reverted, this bare `pmax()` no longer merely re-floors -- it
-		# SUPPRESSES the diagnostic #474 added, absorbing the negative that
-		# floor exists to report. That is the same silent-revert shape
-		# `.floor_cluster_quad_diag()`'s `stop()` guard was written about
-		# (`R/cluster_floor.R`). Defense in depth on the value, diagnostic
-		# suppression on the signal.
-		v2 <- pmax(diag(Sigma_2), 0)
-		ses <- .cauchy_schwarz_se(v1, v2)
-		crit <- if (K == 1L) pointwise_crit else bonferroni_crit
-		# Bonferroni-adjusted p-values -- the dual of the Bonferroni band --
-		# computed from the same Cauchy-Schwarz ses, and NA for the effects
-		# `.band_nondegenerate()` classes degenerate on the variance bound
-		# `ses^2` (see `.cauchy_schwarz_se()`).
-		pw_cons <- ifelse(
-			.band_nondegenerate(ses^2, var_ref, w2),
-			2 * stats::pnorm(-abs(estimates / ses)),
-			NA_real_
-		)
-		adjusted_p_values <- pmin(1, K * pw_cons)
-		message(
-			"simultaneousCIs(): under se_type = 'conservative' the Cauchy-",
-			"Schwarz upper bound does not extend to a joint K x K covariance ",
-			"matrix; falling back to Bonferroni-corrected pointwise CIs. To ",
-			"use the tight simultaneous critical value, re-fit with the ",
-			"default se_type (which uses the tight additive variance for ",
-			"sample-proportion cohort weights)."
+		.simultaneous_cis_analytic_conservative(
+			Sigma_1 = Sigma_1,
+			Sigma_2 = Sigma_2,
+			estimates = estimates,
+			K = K,
+			pointwise_crit = pointwise_crit,
+			bonferroni_crit = bonferroni_crit,
+			var_ref = var_ref,
+			w2 = w2
 		)
 	}
+	ses <- stage11$ses
+	crit <- stage11$crit
+	adjusted_p_values <- stage11$adjusted_p_values
 
 	# --- 12. Assemble the K-row $ci data frame + result. ---
 	ci <- data.frame(
@@ -1283,6 +1128,243 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		family = family,
 		alpha = alpha,
 		K = K
+	)
+}
+
+#' @title Analytic tight Gaussian stage-11 band calculation
+#' @description Combines `Sigma_1 + Sigma_2` and computes per-effect standard
+#'   errors, the simultaneous max-T critical value via `mvtnorm::qmvnorm()`,
+#'   and single-step max-T adjusted p-values for the tight Gaussian branch
+#'   (`default` / `cluster` / `indep_counts`) of `.simultaneous_cis_impl()`.
+#' @param Sigma_1 Numeric `K x K` regression-coefficient joint covariance
+#'   matrix from `.assemble_joint_cov_var1()`.
+#' @param Sigma_2 Numeric `K x K` cohort-probability joint covariance matrix
+#'   from `.assemble_joint_cov_var2()`.
+#' @param estimates Numeric vector of length `K`; family point estimates.
+#' @param K Positive integer scalar; number of effects in the family.
+#' @param alpha Numeric scalar significance level in `(0, 1)`.
+#' @param pointwise_crit Numeric scalar pointwise normal critical value
+#'   `qnorm(1 - alpha / 2)`.
+#' @param var_ref Non-negative numeric scalar scale reference passed to
+#'   `.band_nondegenerate()`.
+#' @param w2 Passed to `.band_nondegenerate()`; see its `w2`.
+#' @return Named list `list(ses = ses, crit = crit, adjusted_p_values = adjusted_p_values)`
+#'   where `ses` and `adjusted_p_values` are numeric vectors of length `K` and
+#'   `crit` is a numeric scalar.
+#' @keywords internal
+#' @noRd
+.simultaneous_cis_analytic_gaussian <- function(
+	Sigma_1,
+	Sigma_2,
+	estimates,
+	K,
+	alpha,
+	pointwise_crit,
+	var_ref,
+	w2
+) {
+	# Tight Gaussian (default / cluster / indep): Sigma = Sigma_1 + Sigma_2.
+	Sigma <- Sigma_1 + Sigma_2
+	# Floored with the #470 diagnostic (pre-split label kept on purpose). Under
+	# `se_type = "cluster"` this floor provably cannot bind --
+	# `.assemble_joint_cov_var1()` and `.assemble_joint_cov_var2()` have both
+	# already floored their own diagonals, so the sum is non-negative -- it
+	# guards the model-based path where `.assemble_joint_cov_var1()` floors
+	# nothing.
+	ses <- sqrt(.floor_variance_diag(
+		diag(Sigma),
+		"simultaneous_cis_impl/Sigma"
+	))
+
+	# Effects `.band_nondegenerate()` classes degenerate are kept out of the
+	# correlation matrix (cov2cor() needs positive diagonal entries), so
+	# the simultaneous critical value is computed over the non-degenerate
+	# sub-family.
+	nondeg <- .band_nondegenerate(diag(Sigma), var_ref, w2)
+	if (sum(nondeg) <= 1L) {
+		# Zero or one non-degenerate effect: no joint correlation to
+		# integrate; the per-effect critical value is exact, and the
+		# single-step max-T adjusted p-value reduces to the pointwise Wald
+		# p-value for the lone non-degenerate effect (NA for degenerate ones).
+		crit <- pointwise_crit
+		adjusted_p_values <- rep(NA_real_, K)
+		nd_one <- which(nondeg)
+		if (length(nd_one) == 1L) {
+			adjusted_p_values[nd_one] <- 2 *
+				stats::pnorm(-abs(estimates[nd_one] / ses[nd_one]))
+		}
+	} else {
+		Sigma_nd <- Sigma[nondeg, nondeg, drop = FALSE]
+		# Numerical-instability guard around cov2cor().
+		rho <- tryCatch(
+			stats::cov2cor(Sigma_nd),
+			error = function(e) {
+				stop(
+					"simultaneousCIs(): could not convert the joint ",
+					"covariance to a correlation matrix (possibly rank-",
+					"deficient). Original error: ",
+					conditionMessage(e),
+					call. = FALSE
+				)
+			}
+		)
+		if (any(!is.finite(rho)) || any(abs(rho) > 1 + 1e-8)) {
+			stop(
+				"simultaneousCIs(): the joint covariance produced an ",
+				"invalid correlation matrix; this is likely a rank-",
+				"deficiency or numerical-stability issue.",
+				call. = FALSE
+			)
+		}
+		if (!requireNamespace("mvtnorm", quietly = TRUE)) {
+			stop(
+				"simultaneousCIs(): the `mvtnorm` package is required for ",
+				"K > 1. Install it with `install.packages(\"mvtnorm\")`.",
+				call. = FALSE
+			)
+		}
+		# Paper grounding: Theorem 6.4(c') tight
+		# Gaussianity (Faletto 2025) gives the joint
+		# Z = sqrt(N) * (theta_hat - theta_0) -> N(0, V); the simultaneous
+		# (1 - alpha) critical value is the (1 - alpha) quantile of
+		# max_k |Z_k / sqrt(V_kk)|, computed by mvtnorm::qmvnorm() over the
+		# correlation matrix cov2cor(V) (Hothorn, Bretz, Westfall 2008).
+		m_nd <- sum(nondeg)
+		maxpts <- .mvtnorm_maxpts(m_nd)
+		crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
+		crit_maxpts <- if (m_nd < 8L && crit_abseps < 1e-3) {
+			.mvtnorm_retry_maxpts(maxpts)
+		} else {
+			maxpts
+		}
+		rng_out <- .with_preserved_rng(1L, {
+			crit_out <- .mvtnorm_qmvnorm_with_retry(
+				alpha = alpha,
+				corr = rho,
+				maxpts = crit_maxpts,
+				abseps = crit_abseps
+			)
+			# Single-step max-T adjusted p-values over the non-degenerate
+			# sub-family, in the same RNG-protected region.
+			pval_out <- .maxt_adjusted_p_nd_core(
+				estimates,
+				ses,
+				nondeg,
+				rho
+			)
+			list(
+				crit = crit_out$crit,
+				adjusted_p_values = pval_out$adjusted_p_values,
+				crit_diag = crit_out$crit_diag,
+				pval_diag = pval_out
+			)
+		})
+		if (
+			isTRUE(rng_out$crit_diag$missed) ||
+				rng_out$pval_diag$n_missed > 0L
+		) {
+			.warn_mvtnorm_tolerance(
+				rng_out$crit_diag,
+				rng_out$pval_diag,
+				m_nd
+			)
+		}
+		# Clamp to the exact bounds on the max-T quantile, the pointwise
+		# critical value and the Bonferroni one over the non-degenerate
+		# effects: the duals of `.maxt_adjusted_p_nd()`'s bounds, so the
+		# band and the adjusted p-values stay duals (#551). Fall back to
+		# the conservative Bonferroni critical value if qmvnorm() returns a
+		# non-finite or negative quantile so the band never becomes NA or
+		# anti-conservative.
+		bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
+		raw_crit <- rng_out$crit
+		crit <- if (
+			is.numeric(raw_crit) &&
+				length(raw_crit) == 1L &&
+				is.finite(raw_crit) &&
+				raw_crit >= 0
+		) {
+			min(bonferroni_crit_nd, max(pointwise_crit, raw_crit))
+		} else {
+			bonferroni_crit_nd
+		}
+		adjusted_p_values <- rng_out$adjusted_p_values
+	}
+
+	list(
+		ses = ses,
+		crit = crit,
+		adjusted_p_values = adjusted_p_values
+	)
+}
+
+#' @title Analytic conservative Cauchy-Schwarz Bonferroni stage-11 fallback
+#' @description Computes Cauchy-Schwarz conservative standard errors,
+#'   Bonferroni critical value, and Bonferroni-adjusted p-values for the
+#'   same-data `se_type = "conservative"` branch of `.simultaneous_cis_impl()`,
+#'   and emits the fallback message.
+#' @inheritParams .simultaneous_cis_analytic_gaussian
+#' @param bonferroni_crit Numeric scalar Bonferroni critical value
+#'   `qnorm(1 - alpha / (2 * K))`.
+#' @return Named list with the same shape as
+#'   `.simultaneous_cis_analytic_gaussian()`.
+#' @keywords internal
+#' @noRd
+.simultaneous_cis_analytic_conservative <- function(
+	Sigma_1,
+	Sigma_2,
+	estimates,
+	K,
+	pointwise_crit,
+	bonferroni_crit,
+	var_ref,
+	w2
+) {
+	# Conservative same-data: the Cauchy-Schwarz upper bound does not
+	# generalize to a K x K matrix. Fall back to Bonferroni-corrected
+	# pointwise CIs on the conservative scalar SEs.
+	# `v1` is floored with the #470 diagnostic (pre-split label kept): this
+	# branch runs only on `.assemble_joint_cov_var1()`'s model-based path,
+	# which does not floor its own diagonal, so this floor guards against an
+	# SE of exactly 0.
+	v1 <- .floor_variance_diag(
+		diag(Sigma_1),
+		"simultaneous_cis_impl/Sigma_1"
+	)
+	# `v2` is deliberately left as bare `pmax()` with no diagnostic: it is a
+	# structural no-op, because `.assemble_joint_cov_var2()` has already
+	# floored this diagonal itself (numeric `out <- matrix(0, K, K)` filled
+	# with `as.numeric()`), kept as defense in depth should that invariant
+	# ever stop holding (#470). Note that if `.assemble_joint_cov_var2()`'s
+	# floor is ever removed, this bare `pmax()` absorbs the negative value
+	# and suppresses the #474 diagnostic (same silent-revert trade-off noted
+	# on `.floor_cluster_quad_diag()` in `R/cluster_floor.R`).
+	v2 <- pmax(diag(Sigma_2), 0)
+	ses <- .cauchy_schwarz_se(v1, v2)
+	crit <- if (K == 1L) pointwise_crit else bonferroni_crit
+	# Bonferroni-adjusted p-values -- the dual of the Bonferroni band --
+	# computed from the same Cauchy-Schwarz ses, and NA for the effects
+	# `.band_nondegenerate()` classes degenerate on the variance bound
+	# `ses^2` (see `.cauchy_schwarz_se()`).
+	pw_cons <- ifelse(
+		.band_nondegenerate(ses^2, var_ref, w2),
+		2 * stats::pnorm(-abs(estimates / ses)),
+		NA_real_
+	)
+	adjusted_p_values <- pmin(1, K * pw_cons)
+	message(
+		"simultaneousCIs(): under se_type = 'conservative' the Cauchy-",
+		"Schwarz upper bound does not extend to a joint K x K covariance ",
+		"matrix; falling back to Bonferroni-corrected pointwise CIs. To ",
+		"use the tight simultaneous critical value, re-fit with the ",
+		"default se_type (which uses the tight additive variance for ",
+		"sample-proportion cohort weights)."
+	)
+
+	list(
+		ses = ses,
+		crit = crit,
+		adjusted_p_values = adjusted_p_values
 	)
 }
 
@@ -1814,7 +1896,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   each non-degenerate effect in a family, the dual of the simultaneous band's
 #'   critical value (up to numerical integration error). Both are kept within
 #'   their exact bounds: see the
-#'   details below, and the critical-value clamp in `.simultaneous_cis_impl()`.
+#'   details below, and the critical-value clamp in
+#'   `.simultaneous_cis_analytic_gaussian()`.
 #'   For effect `k` with standardized
 #'   statistic `z_k = estimate_k / se_k`, the adjusted p-value is
 #'   `1 - P(max_j |Z_j| <= |z_k|)` for `Z ~ N(0, rho)`, evaluated via
@@ -1831,8 +1914,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   non-degenerate effect, `NA_real_` for degenerate effects.
 #' @details Must be called inside the caller's `.Random.seed` save/restore region
 #'   (each effect resets `set.seed(1L)` before `mvtnorm::GenzBretz()`).
-#'   `.simultaneous_cis_impl()` calls `.maxt_adjusted_p_nd_core()` directly so
-#'   any `fetwfe_mvtnorm_tolerance` warning fires once outside
+#'   `.simultaneous_cis_analytic_gaussian()` calls `.maxt_adjusted_p_nd_core()`
+#'   directly so any `fetwfe_mvtnorm_tolerance` warning fires once outside
 #'   `.with_preserved_rng()` rather than inside it. Integration budget, adaptive
 #'   tolerance, retry, and warning emission are single-sourced in
 #'   `.mvtnorm_maxpts()`, `.mvtnorm_pval_abseps()`,

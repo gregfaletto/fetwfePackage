@@ -86,9 +86,9 @@
 # simultaneousCIs()'s SE path, because the original eighteen Part 2 pins read
 # eventStudy(), cohortStudy() and cohortTimeATTs() and none of them went through
 # simultaneousCIs() at all. Measured on the #451 review: scaling Sigma one level
-# downstream of the scaffold (`Sigma <- 1.5 * (Sigma_1 + Sigma_2)` in
-# .simultaneous_cis_impl()) fired 18 failures, every one of them here and none in
-# Part 2.
+# downstream of the scaffold (`Sigma <- 1.5 * (Sigma_1 + Sigma_2)`, now in
+# .simultaneous_cis_analytic_gaussian()) fired 18 failures, every one of them
+# here and none in Part 2.
 #
 # Which set up the same trap one layer up: .assemble_joint_cov_var1/2 are ALREADY
 # shared helpers, so the next consolidation routing both sides of these anchors
