@@ -427,76 +427,170 @@ test_that(".cv_grpreg_at_min() rejects a lambda.min absent from the grid (#431 i
 })
 
 # ------------------------------------------------------------------------------
-# Item 6: .check_c6_dims_toplevel() reads every slot with [[ rather than $, so a
-# malformed object can no longer partial-match its way to a passing contract.
+# Item 6: .check_c6_dims() reads every slot with [[ rather than $, using
+# one-sibling fixtures per checked read (top-level `beta_hat`, `p`, `N`, `T`,
+# `internal`, and nested `internal$y`, `internal$X_ints`, `internal$calc_ses`)
+# anchored on each read's contract name.
 #
-# FOUR ONE-SIBLING FIXTURES, ONE PER SLOT READ -- not one fixture in which all
-# four reads diverge. .assert_contract() (R/class_helpers.R) stop()s on the
-# FIRST violated contract, and this helper checks beta_hat first, so on an
-# all-diverging fixture the [[ version always dies on contract 1 and reverting
-# `y`, `X_ints`, or `calc_ses` to `$` raises a byte-identical message. Measured:
-# 0 of 4 mutations detected with a bare expect_error(), 1 of 4 with an anchored
-# one, and no assertion over that single fixture can observe the other three.
-#
-# Each fixture renames exactly one slot to a partial-match sibling, so that read
-# has a prefix sibling and no exact slot while the other three stay exact and
-# correct. Each is anchored on ITS OWN contract name, so a mutation that merely
-# shifts which contract fires is still caught; `info = s` makes a red loop name
-# the fixture that failed.
-#
-# N, T and p MUST STAY BOUND INSIDE THIS BLOCK. Item 4's fixture above needs `T`
-# UNBOUND so that .base_cols(3, T, 2) resolves to base::T. test_that() blocks do
-# not leak, so a block-local T <- 3L here is harmless -- but hoisted to file
-# scope it would make .base_cols(3, 5, 2) return cleanly and item 4's
-# expect_error() fail. The repo already carries this exact caution at
-# test-recompute-gram-sandwich-400.R:93-94.
-#
-# RECORDED GAP: these fixtures pin the four SLOT reads. The p / N / T
-# conversions in the same function are not mutation-covered by any test; their
-# safety rests on the live-object slot inventory plus a green suite.
+# N, T, and p stay bound inside this block so Item 4's fixture above sees `T`
+# unbound as base::T.
 # ------------------------------------------------------------------------------
-test_that(".check_c6_dims_toplevel() reads slots with [[ not $ (#431 item 6)", {
+test_that(".check_c6_dims() reads slots with [[ not $ (#431 item 6, #614)", {
 	N <- 4L
 	T <- 3L
 	p <- 5L
 	base <- list(
 		beta_hat = rnorm(p),
 		p = p,
-		y = rnorm(N * T),
-		X_ints = matrix(0, N * T, p),
-		calc_ses = TRUE,
 		N = N,
-		T = T
-	)
-	sib <- c(
-		beta_hat = "beta_hat_raw",
-		y = "y_mean",
-		X_ints = "X_ints_full",
-		calc_ses = "calc_ses_flag"
-	)
-	anchor <- c(
-		beta_hat = "C6 length(beta_hat) == p",
-		y = "C6 length(y) == N * T",
-		X_ints = "C6 nrow(X_ints) == N * T",
-		calc_ses = "C8 calc_ses is length-1 logical"
+		T = T,
+		internal = list(
+			y = rnorm(N * T),
+			X_ints = matrix(0, N * T, p),
+			calc_ses = TRUE
+		)
 	)
 
-	# Sanity: the well-formed object passes every contract, so the four errors
-	# below are caused by the renamed slot and nothing else.
-	expect_silent(fetwfe:::.check_c6_dims_toplevel(base, "etwfe"))
+	expect_silent(fetwfe:::.check_c6_dims(base, "etwfe"))
 
-	for (s in names(sib)) {
+	# Top-level one-sibling partial-match fixtures.
+	top_cases <- list(
+		beta_hat = list(
+			sib = "beta_hat_raw",
+			anchor = "C6 length(beta_hat) == p"
+		),
+		p = list(
+			sib = "p_full",
+			anchor = "C6 length(beta_hat) == p"
+		),
+		N = list(
+			sib = "N_full",
+			anchor = "C6 length(internal$y) == N * T"
+		),
+		T = list(
+			sib = "T_full",
+			anchor = "C6 length(internal$y) == N * T"
+		),
+		internal = list(
+			sib = "internal_full",
+			anchor = "C6 length(internal$y) == N * T"
+		)
+	)
+	for (s in names(top_cases)) {
 		fx <- base
 		v <- fx[[s]]
 		fx[[s]] <- NULL
-		fx[[sib[[s]]]] <- v
+		fx[[top_cases[[s]]$sib]] <- v
 		expect_error(
-			fetwfe:::.check_c6_dims_toplevel(fx, "etwfe"),
-			anchor[[s]],
+			fetwfe:::.check_c6_dims(fx, "etwfe"),
+			top_cases[[s]]$anchor,
 			fixed = TRUE,
 			info = s
 		)
 	}
+
+	# Nested `$internal` one-sibling partial-match fixtures.
+	int_cases <- list(
+		y = list(
+			sib = "y_mean",
+			anchor = "C6 length(internal$y) == N * T"
+		),
+		X_ints = list(
+			sib = "X_ints_full",
+			anchor = "C6 nrow(internal$X_ints) == N * T"
+		),
+		calc_ses = list(
+			sib = "calc_ses_flag",
+			anchor = "C8 calc_ses is length-1 logical"
+		)
+	)
+	for (s in names(int_cases)) {
+		fx <- base
+		v <- fx$internal[[s]]
+		fx$internal[[s]] <- NULL
+		fx$internal[[int_cases[[s]]$sib]] <- v
+		expect_error(
+			fetwfe:::.check_c6_dims(fx, "etwfe"),
+			int_cases[[s]]$anchor,
+			fixed = TRUE,
+			info = paste0("internal$", s)
+		)
+	}
+})
+
+test_that(".check_internal_slot_parity() uses exact [[ matching and scalar error detail (#614)", {
+	mat <- matrix(seq_len(6), nrow = 3L, ncol = 2L)
+	base <- list(
+		calc_ses = TRUE,
+		X_ints = mat,
+		internal = list(
+			calc_ses = TRUE,
+			X_ints = mat
+		)
+	)
+
+	expect_silent(
+		fetwfe:::.check_internal_slot_parity(
+			base,
+			c("calc_ses", "X_ints"),
+			"etwfe"
+		)
+	)
+
+	# One-sibling partial-match fixtures for `internal`, top-level slot, and
+	# nested slot.
+	fx_int <- base
+	fx_int$internal_full <- fx_int$internal
+	fx_int$internal <- NULL
+	expect_error(
+		fetwfe:::.check_internal_slot_parity(fx_int, "calc_ses", "etwfe"),
+		"C11 calc_ses == internal$calc_ses",
+		fixed = TRUE
+	)
+
+	fx_top <- base
+	fx_top$calc_ses_flag <- fx_top$calc_ses
+	fx_top$calc_ses <- NULL
+	expect_error(
+		fetwfe:::.check_internal_slot_parity(fx_top, "calc_ses", "etwfe"),
+		"C11 calc_ses == internal$calc_ses",
+		fixed = TRUE
+	)
+
+	fx_nested <- base
+	fx_nested$internal$calc_ses_flag <- fx_nested$internal$calc_ses
+	fx_nested$internal$calc_ses <- NULL
+	expect_error(
+		fetwfe:::.check_internal_slot_parity(fx_nested, "calc_ses", "etwfe"),
+		"C11 calc_ses == internal$calc_ses",
+		fixed = TRUE
+	)
+
+	# Matrix mismatch emits fixed scalar detail without formatting matrix entries.
+	fx_mat <- base
+	fx_mat$X_ints[1, 1] <- 987654
+	err <- expect_error(
+		fetwfe:::.check_internal_slot_parity(fx_mat, "X_ints", "etwfe"),
+		"C11 X_ints == internal$X_ints",
+		fixed = TRUE
+	)
+	expect_match(
+		conditionMessage(err),
+		"top-level `X_ints` differs from `internal$X_ints`.",
+		fixed = TRUE
+	)
+	expect_false(grepl("987654", conditionMessage(err), fixed = TRUE))
+
+	# Strict identical() comparison (rejects small numeric drift that all.equal()
+	# would tolerate).
+	fx_tol <- base
+	fx_tol$y_final <- c(1, 2, 3) * (1 + 1e-12)
+	fx_tol$internal$y_final <- c(1, 2, 3)
+	expect_error(
+		fetwfe:::.check_internal_slot_parity(fx_tol, "y_final", "etwfe"),
+		"C11 y_final == internal$y_final",
+		fixed = TRUE
+	)
 })
 
 # ------------------------------------------------------------------------------

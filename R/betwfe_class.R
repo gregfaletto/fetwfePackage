@@ -17,10 +17,8 @@ coef.betwfe <- function(object, ...) {
 # R/class_helpers.R; each per-class method here is a thin wrapper.
 # See R/fetwfe_class.R for the design rationale (issue #77 step 2).
 #
-# `betwfe` is the hybrid: has `att_selected` and lambda.* slots like
-# fetwfe (so `show_att_selected = TRUE`, `show_lambda = TRUE`), but
-# `X_ints` / `y` / `calc_ses` live at the TOP level (so the three `_path`
-# extractor functions read top-level fields).
+# `betwfe` has `att_selected` and lambda.* slots like fetwfe (so
+# `show_att_selected = TRUE`, `show_lambda = TRUE`).
 #—--------------------------------------------------------------------
 #' @export
 print.betwfe <- function(
@@ -36,9 +34,6 @@ print.betwfe <- function(
 		header = "Bridge-Penalized Extended Two-Way Fixed Effects Results\n=======================================================\n\n",
 		show_att_selected = TRUE,
 		show_lambda = TRUE,
-		X_ints_path = function(x) x$X_ints,
-		y_path = function(x) x$y,
-		calc_ses_path = function(x) x$calc_ses,
 		max_cohorts = max_cohorts,
 		order_by = match.arg(order_by),
 		show_internal = show_internal,
@@ -70,8 +65,8 @@ print.summary.betwfe <- function(x, ...) {
 
 #-------------------------------------------------------------------------------
 # Constructor validator (#85). See R/fetwfe_class.R for the design rationale.
-# BETWFE is the hybrid: has `att_selected` and lambda.* slots like fetwfe,
-# but X_ints/y/X_final/y_final/calc_ses are at TOP level.
+# BETWFE carries `att_selected` and lambda.* slots like fetwfe, and duplicates
+# X_ints/y/X_final/y_final/calc_ses at top level alongside `$internal`.
 #-------------------------------------------------------------------------------
 
 .EXPECTED_SLOTS_BETWFE <- c(
@@ -157,13 +152,14 @@ print.summary.betwfe <- function(x, ...) {
 		where = "internal"
 	)
 	.check_type_sanity(x, cls, has_alpha = TRUE, has_att_selected = TRUE)
-	.check_se_consistency(x, calc_ses_path = "calc_ses", cls)
+	.check_se_consistency(x, cls)
 	.check_selection_consistency(x, cls)
 	.check_p_value_na(x, cls)
 	.check_catt_df_shape(x, cls)
 	.check_ci_band_width(x, cls)
 	.check_cohort_probs(x, cls)
 	.check_lambda_monotonicity(x, cls)
-	.check_c6_dims_toplevel(x, cls)
+	.check_c6_dims(x, cls)
+	.check_internal_slot_parity(x, .DUPLICATED_INTERNAL_SLOTS_OLS, cls)
 	invisible(x)
 }

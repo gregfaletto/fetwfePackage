@@ -32,9 +32,6 @@ print.fetwfe_etwfe <- function(
 		header = "Extended Two-Way Fixed Effects Results\n=====================================\n\n",
 		show_att_selected = FALSE,
 		show_lambda = FALSE,
-		X_ints_path = function(x) x$X_ints,
-		y_path = function(x) x$y,
-		calc_ses_path = function(x) x$calc_ses,
 		max_cohorts = max_cohorts,
 		order_by = match.arg(order_by),
 		show_internal = show_internal,
@@ -143,11 +140,12 @@ print.summary.fetwfe_etwfe <- function(x, ...) {
 		where = "internal"
 	)
 	.check_type_sanity(x, cls, has_alpha = TRUE, has_att_selected = FALSE)
-	.check_se_consistency(x, calc_ses_path = "calc_ses", cls)
+	.check_se_consistency(x, cls)
 	.check_p_value_na(x, cls)
 	.check_catt_df_shape(x, cls)
 	.check_ci_band_width(x, cls)
 	.check_cohort_probs(x, cls)
-	.check_c6_dims_toplevel(x, cls)
+	.check_c6_dims(x, cls)
+	.check_internal_slot_parity(x, .DUPLICATED_INTERNAL_SLOTS_OLS, cls)
 	invisible(x)
 }
