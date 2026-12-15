@@ -329,7 +329,7 @@ test_that("betwfe p >= NT under method = 'bootstrap' still warns (#308 fold-in)"
 #    applied. Note what is deliberately NOT asserted: that the applied bounds
 #    differ from the pointwise ones. Measured on this fixture, they are equal to
 #    the last digit. The mechanism is the `sum(nondeg) <= 1` bypass in
-#    `.simultaneous_cis_impl()`, NOT `K = 1`: here K is 3, and only
+#    `.simultaneous_cis_analytic_gaussian()`, NOT `K = 1`: here K is 3, and only
 #    one of the three cohorts has positive variance, so the worker takes the
 #    branch where the simultaneous critical value IS the pointwise one --
 #    bit-identical to `qnorm(0.975)`, measured. A width

@@ -900,7 +900,7 @@
 #' object does carry a positive signal for that case, `catt_band_applied`, and
 #' `band_applied` below is it; what still does not work is inferring it from the
 #' bounds, because under the `sum(nondeg) <= 1` bypass in
-#' `.simultaneous_cis_impl()` -- fewer than two effects with positive variance,
+#' `.simultaneous_cis_analytic_gaussian()` -- fewer than two effects with positive variance,
 #' which is NOT the same condition as `K = 1` and fires at any `K` -- the
 #' applied band's width equals the pointwise width. So `calc_ses` still gates
 #' whether a notice renders at all, and `band_applied` decides only which
