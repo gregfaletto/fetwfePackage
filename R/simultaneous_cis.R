@@ -1148,8 +1148,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #'   `qnorm(1 - alpha / 2)`.
 #' @param var_ref Non-negative numeric scalar scale reference passed to
 #'   `.band_nondegenerate()`.
-#' @param w2 Positive numeric vector of length `K`; per-effect squared
-#'   contrast weights passed to `.band_nondegenerate()`.
+#' @param w2 Passed to `.band_nondegenerate()`; see its `w2`.
 #' @return Named list `list(ses = ses, crit = crit, adjusted_p_values = adjusted_p_values)`
 #'   where `ses` and `adjusted_p_values` are numeric vectors of length `K` and
 #'   `crit` is a numeric scalar.
@@ -1167,12 +1166,12 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 ) {
 	# Tight Gaussian (default / cluster / indep): Sigma = Sigma_1 + Sigma_2.
 	Sigma <- Sigma_1 + Sigma_2
-	# Floored with the #470 diagnostic. Under `se_type = "cluster"` this
-	# floor provably cannot bind -- `.assemble_joint_cov_var1()` and
-	# `.assemble_joint_cov_var2()` have both already floored their own
-	# diagonals, so the sum is exactly non-negative -- and it is the
-	# MODEL-BASED path, where `.assemble_joint_cov_var1()` takes its
-	# `else` branch and floors nothing, that it exists for.
+	# Floored with the #470 diagnostic (pre-split label kept on purpose). Under
+	# `se_type = "cluster"` this floor provably cannot bind --
+	# `.assemble_joint_cov_var1()` and `.assemble_joint_cov_var2()` have both
+	# already floored their own diagonals, so the sum is non-negative -- it
+	# guards the model-based path where `.assemble_joint_cov_var1()` floors
+	# nothing.
 	ses <- sqrt(.floor_variance_diag(
 		diag(Sigma),
 		"simultaneous_cis_impl/Sigma"
@@ -1325,10 +1324,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	# Conservative same-data: the Cauchy-Schwarz upper bound does not
 	# generalize to a K x K matrix. Fall back to Bonferroni-corrected
 	# pointwise CIs on the conservative scalar SEs.
-	# `v1` is floored with the #470 diagnostic: this branch is reached
-	# only when `.assemble_joint_cov_var1()` is on its model-based
-	# branch, which does not floor its own diagonal, so this is the only
-	# floor standing between a broken invariant and an SE of exactly 0.
+	# `v1` is floored with the #470 diagnostic (pre-split label kept): this
+	# branch runs only on `.assemble_joint_cov_var1()`'s model-based path,
+	# which does not floor its own diagonal, so this floor guards against an
+	# SE of exactly 0.
 	v1 <- .floor_variance_diag(
 		diag(Sigma_1),
 		"simultaneous_cis_impl/Sigma_1"

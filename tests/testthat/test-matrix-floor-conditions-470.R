@@ -30,9 +30,7 @@ library(fetwfe)
 #   * BOTH MODEL-BASED FLOORS -- `.floor_variance_diag()` at
 #     `simultaneous_cis_impl/Sigma` and `/Sigma_1` -- are exercised end to end
 #     by block 5 (alongside direct helper tests in
-#     `test-simultaneous-cis-stage11-split.R`). `.floor_variance_diag` is
-#     deliberately outside `.clf_floor_fns`, so `test-cluster_floor.R` does
-#     not inspect those sites.
+#     `test-simultaneous-cis-stage11-split.R`).
 #
 # Delete either re-raise and THAT TIER of the #470 diagnostic goes silent on
 # every internal route -- the warning tier with the loop, the catastrophic
