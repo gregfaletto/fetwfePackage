@@ -233,6 +233,17 @@ test_that("C8 calc_ses: .validate_fetwfe() rejects non-scalar-logical calc_ses (
 			info = nm
 		)
 	}
+
+	# #432's reported path: print(show_internal = TRUE) hits C8 via
+	# .event_study_quiet() -> .validate_fetwfe() instead of failing in cat().
+	res_print <- fit
+	res_print$calc_ses <- list(TRUE)
+	res_print$internal$calc_ses <- list(TRUE)
+	expect_error(
+		capture.output(print(res_print, show_internal = TRUE)),
+		"C8 calc_ses is length-1 logical",
+		fixed = TRUE
+	)
 })
 
 test_that("C11 calc_ses parity: validator catches top-level calc_ses != internal$calc_ses", {

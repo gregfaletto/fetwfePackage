@@ -428,7 +428,7 @@ test_that(".cv_grpreg_at_min() rejects a lambda.min absent from the grid (#431 i
 
 # ------------------------------------------------------------------------------
 # Item 6: .check_c6_dims() reads every slot with [[ rather than $, using
-# one-sibling fixtures per checked read (top-level `beta_hat`, top-level
+# one-sibling fixtures per checked read (top-level `beta_hat`, `p`, `N`, `T`,
 # `internal`, and nested `internal$y`, `internal$X_ints`, `internal$calc_ses`)
 # anchored on each read's contract name.
 #
@@ -453,11 +453,23 @@ test_that(".check_c6_dims() reads slots with [[ not $ (#431 item 6, #614)", {
 
 	expect_silent(fetwfe:::.check_c6_dims(base, "etwfe"))
 
-	# Top-level `beta_hat` and `internal` one-sibling partial-match fixtures.
+	# Top-level one-sibling partial-match fixtures.
 	top_cases <- list(
 		beta_hat = list(
 			sib = "beta_hat_raw",
 			anchor = "C6 length(beta_hat) == p"
+		),
+		p = list(
+			sib = "p_full",
+			anchor = "C6 length(beta_hat) == p"
+		),
+		N = list(
+			sib = "N_full",
+			anchor = "C6 length(internal$y) == N * T"
+		),
+		T = list(
+			sib = "T_full",
+			anchor = "C6 length(internal$y) == N * T"
 		),
 		internal = list(
 			sib = "internal_full",
@@ -568,6 +580,17 @@ test_that(".check_internal_slot_parity() uses exact [[ matching and scalar error
 		fixed = TRUE
 	)
 	expect_false(grepl("987654", conditionMessage(err), fixed = TRUE))
+
+	# Strict identical() comparison (rejects small numeric drift that all.equal()
+	# would tolerate).
+	fx_tol <- base
+	fx_tol$y_final <- c(1, 2, 3) * (1 + 1e-12)
+	fx_tol$internal$y_final <- c(1, 2, 3)
+	expect_error(
+		fetwfe:::.check_internal_slot_parity(fx_tol, "y_final", "etwfe"),
+		"C11 y_final == internal$y_final",
+		fixed = TRUE
+	)
 })
 
 # ------------------------------------------------------------------------------
