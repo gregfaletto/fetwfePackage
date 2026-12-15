@@ -402,8 +402,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	G <- x$G
 	sig_eps_sq <- x$sig_eps_sq
 	cohort_probs_overall <- x$cohort_probs_overall
-	X_final <- if (is_fetwfe) x$internal$X_final else x$X_final
-	y_final <- if (is_fetwfe) x$internal$y_final else x$y_final
+	X_final <- x$internal$X_final
+	y_final <- x$internal$y_final
 	se_type <- if (is.null(x$se_type)) "default" else x$se_type
 	is_indep <- isTRUE(x$indep_counts_used)
 

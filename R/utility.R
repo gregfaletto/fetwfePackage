@@ -1284,7 +1284,7 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 #' Rebuilds the sorted distinct values of the fit's time variable, which label
 #' its periods `1, ..., T`, from the fit itself. The first is
 #' `x$internal$first_year`; the other `T - 1` are the names of the design's
-#' time-dummy block, columns `x$G + seq_len(x$T - 1)` of `.get_X_ints(x)`,
+#' time-dummy block, columns `x$G + seq_len(x$T - 1)` of `x$internal$X_ints`,
 #' which `addDummies()` (R/design_matrix.R) names `t_<value>`, stripped of
 #' that prefix.
 #'
@@ -1310,7 +1310,7 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 	}
 	G <- as.integer(G)
 	T <- as.integer(T)
-	design_names <- colnames(.get_X_ints(x))
+	design_names <- colnames(x$internal$X_ints)
 	if (length(design_names) < G + T - 1L) {
 		return(NULL)
 	}

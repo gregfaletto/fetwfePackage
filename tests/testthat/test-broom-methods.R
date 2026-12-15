@@ -597,7 +597,7 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 		expect_length(aug$.fitted, nrow(pd))
 		expect_true(all(is.finite(aug$.fitted)), info = nm)
 		expect_equal(mean(aug$.resid), 0, tolerance = 1e-8, info = nm)
-		X_nm <- fetwfe:::.get_X_ints(fits[[nm]])
+		X_nm <- fits[[nm]]$internal$X_ints
 		expect_equal(
 			aug$.fitted,
 			fits[[nm]]$y_mean +

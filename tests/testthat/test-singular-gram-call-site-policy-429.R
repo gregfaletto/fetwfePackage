@@ -12,9 +12,9 @@
 # R/class_helpers.R says they re-run as "defense-in-depth; the object may have
 # been hand-modified between construction and method call". So: take a real
 # fit and overwrite one SELECTED column of X_final with another selected
-# column. The selected support becomes rank-deficient while every slot the
-# validators inspect is untouched, so the object stays valid and the branch
-# becomes reachable. See the roxygen on .recompute_gram_and_sandwich() in
+# column. The selected support becomes rank-deficient while updating both
+# X_final copies on non-fetwfe fits keeps C11 satisfied, so the object stays
+# valid and the branch becomes reachable. See the roxygen on .recompute_gram_and_sandwich() in
 # R/variance_machinery.R for the canonical statement of what is reachable from
 # where.
 #
@@ -62,17 +62,17 @@
 	)
 )
 
-# X_final lives under $internal for fetwfe and at top level for etwfe/betwfe.
+# Consumers read `$internal`; non-fetwfe validators also enforce C11 parity
+# against top-level mirrors, so `.cs429_set_X()` updates both when present.
 .cs429_calc_ses <- function(x) {
-	if (inherits(x, "fetwfe")) x$internal$calc_ses else x$calc_ses
+	x$internal$calc_ses
 }
 .cs429_get_X <- function(x) {
-	if (inherits(x, "fetwfe")) x$internal$X_final else x$X_final
+	x$internal$X_final
 }
 .cs429_set_X <- function(x, M) {
-	if (inherits(x, "fetwfe")) {
-		x$internal$X_final <- M
-	} else {
+	x$internal$X_final <- M
+	if (!inherits(x, "fetwfe")) {
 		x$X_final <- M
 	}
 	x
@@ -92,7 +92,7 @@
 	if (inherits(x, "fetwfe")) {
 		which(x$internal$theta_hat[2:(x$p + 1)] != 0)
 	} else {
-		seq_len(ncol(x$X_final))
+		seq_len(ncol(x$internal$X_final))
 	}
 }
 

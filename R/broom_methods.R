@@ -200,23 +200,6 @@ NULL
 	)
 }
 
-#' @title Class-dispatched access to the fitted design matrix
-#'
-#' @description
-#' `fetwfe` keeps its design matrix only in a nested `$internal` sublist
-#' (`x$internal$X_ints`), while `fetwfe_etwfe`, `betwfe` and `twfeCovs` also keep a
-#' copy at the top level (`x$X_ints`), which this helper reads for them. It
-#' hides that asymmetry from its callers.
-#' @keywords internal
-#' @noRd
-.get_X_ints <- function(x) {
-	if (inherits(x, "fetwfe")) {
-		x$internal$X_ints
-	} else {
-		x$X_ints
-	}
-}
-
 #' @title Shared augment implementation for fetwfe / etwfe / betwfe
 #'
 #' @description
@@ -253,7 +236,7 @@ NULL
 		)
 	}
 
-	X <- .get_X_ints(x)
+	X <- x$internal$X_ints
 
 	# These metadata slots are needed both for auto-trim (idCohorts) and for
 	# sorting `data` into X_ints' row order. Validate them up front. `covs` is
