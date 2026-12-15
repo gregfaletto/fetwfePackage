@@ -14,9 +14,7 @@
 # removing or reordering a column there was invisible to the high-dim path.
 # (test-degenerate-jacobian-225.R now carries the same pin on the fixed-p arm.)
 #
-# THE TWO PINS ARE REDUNDANT TODAY, and the honest reason to keep both is the
-# same one test-c6-toplevel-routing-429.R gives for its per-contract routing
-# cells. The step-7 early return's
+# THE TWO PINS ARE REDUNDANT TODAY. The step-7 early return's
 # `if (length(sel_treat_inds_shifted) == 0L && !highdim_fetwfe_bootstrap)` is a
 # SINGLE outer guard; the inner if/else below it chooses only between warning()
 # and message(), and both branches fall through to one `ses <- rep(0, K)` and

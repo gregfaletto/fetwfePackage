@@ -12,9 +12,9 @@
 # R/class_helpers.R says they re-run as "defense-in-depth; the object may have
 # been hand-modified between construction and method call". So: take a real
 # fit and overwrite one SELECTED column of X_final with another selected
-# column. The selected support becomes rank-deficient while every slot the
-# validators inspect is untouched, so the object stays valid and the branch
-# becomes reachable. See the roxygen on .recompute_gram_and_sandwich() in
+# column. The selected support becomes rank-deficient while updating both
+# X_final copies on non-fetwfe fits keeps C11 satisfied, so the object stays
+# valid and the branch becomes reachable. See the roxygen on .recompute_gram_and_sandwich() in
 # R/variance_machinery.R for the canonical statement of what is reachable from
 # where.
 #
