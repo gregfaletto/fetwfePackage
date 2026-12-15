@@ -176,6 +176,13 @@ test_that("unvalidated consumers read $internal rather than top-level duplicates
 		capture.output(print(twfe_fit, show_internal = TRUE))
 	)
 
+	# Exact `[[` indexing in `.print_estimator_output()`: removing `internal$y`
+	# must report length 0 rather than partially matching `internal$y_final`.
+	twfe_no_y <- twfe_fit
+	twfe_no_y$internal$y <- NULL
+	out_no_y <- capture.output(print(twfe_no_y, show_internal = TRUE))
+	expect_true(any(grepl("y length\\s*:\\s*0\\b", out_no_y)))
+
 	for (cls in names(fits)) {
 		fit <- fits[[cls]]
 		mut <- fit
@@ -206,9 +213,11 @@ test_that("unvalidated consumers read $internal rather than top-level duplicates
 		)
 
 		if (cls == "twfeCovs") {
+			sum_notice_fit <- summary(hd_fit)$highdim_band_notice
+			expect_false(is.null(sum_notice_fit))
 			expect_identical(
 				summary(hd_mut)$highdim_band_notice,
-				summary(hd_fit)$highdim_band_notice
+				sum_notice_fit
 			)
 		}
 	}
@@ -228,6 +237,9 @@ test_that("removed internal shims and path-extractor formals are absent (#614)",
 	)
 })
 
+# Scans all namespace functions for parse(), and scans the listed functions for
+# literal $ / [[ extractions of the five duplicated slots off x or the first
+# formal.
 test_that("namespace AST has no parse() calls and no top-level duplicated-slot reads in unified consumers (#614)", {
 	fns <- .ns_functions("fetwfe")
 

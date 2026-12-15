@@ -1242,9 +1242,10 @@
 #'
 #' @description
 #' The per-class methods differ in (a) the header banner, (b) whether the
-#' `Selected:` row appears under the Overall-ATT block, and (c) whether the
-#' `Selected size` / `Lambda*` rows appear in Model Details. All three are
-#' passed in by the caller; the helper renders the full output.
+#' `Selected:` row appears under the Overall-ATT block, (c) whether the
+#' `Selected size` / `Lambda*` rows appear in Model Details, and (d) whether
+#' the event-study preview section is rendered (`include_event_study`). All
+#' four are passed in by the caller; the helper renders the full output.
 #'
 #' @param x The fit object.
 #' @param header Single string containing the title line plus its `====`
@@ -1266,6 +1267,10 @@
 #' @param show_internal Logical; if `TRUE`, render the `Internal Details:`
 #'   block (X dims / y length / SEs computed). Passed through from the
 #'   wrapper's `show_internal` argument.
+#' @param max_event_times Integer; maximum number of event-study rows to
+#'   render when `include_event_study` is `TRUE`.
+#' @param include_event_study Logical; if `TRUE`, compute and render the
+#'   event-study preview block (`FALSE` for `twfeCovs`).
 #' @param ... Currently ignored (accepted for S3-method-arg compatibility).
 #' @return `invisible(x)`.
 #' @keywords internal
@@ -1401,14 +1406,15 @@
 	)
 
 	if (show_internal) {
+		internal <- x[["internal"]]
 		cat("\nInternal Details:\n")
 		cat(
 			"  X dims     :",
-			paste(dim(x$internal$X_ints), collapse = " x "),
+			paste(dim(internal[["X_ints"]]), collapse = " x "),
 			"\n"
 		)
-		cat("  y length   :", length(x$internal$y), "\n")
-		cat("  SEs computed:", x$internal$calc_ses, "\n")
+		cat("  y length   :", length(internal[["y"]]), "\n")
+		cat("  SEs computed:", internal[["calc_ses"]], "\n")
 	}
 
 	invisible(x)
