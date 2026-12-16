@@ -263,6 +263,11 @@ test_that("W1: the worker receives the four documented lists, carrying the call'
 		crit_args[[1L]],
 		rec$boot_opts[c("alpha", "B", "multiplier", "seed")]
 	)
+	# The result reports the controls the band was drawn at.
+	expect_identical(
+		unclass(rec$result)[c("alpha", "B", "seed", "multiplier")],
+		rec$boot_opts[c("alpha", "B", "seed", "multiplier")]
+	)
 })
 
 test_that("W2: the worker's event_study J_list is the one the analytic path builds (#614)", {
