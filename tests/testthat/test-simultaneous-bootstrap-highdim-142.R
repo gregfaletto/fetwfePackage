@@ -598,18 +598,9 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 })
 
 # ---- The penalty scale is LIVE in production on family = "custom" (#366) ------
-# `.solve_nodewise()` scales its penalty by max(abs(a)). For the built-in families
-# that is always exactly 1 -- the targets are indicator directions through a 0/1
-# triangular inverse-fusion transform -- which is why mutating the clause to a
-# constant 1.0 was invisible to the whole suite before #366, and why the direct
-# contract test in test-debiased-att-highdim.R uses a hand-built target.
-#
-# `family = "custom"` is the one shipped path where the scale is genuinely the
-# user's: the contrast carries its own magnitude.
-#
-# This is the end-to-end witness. It pins scale-EQUIVARIANCE rather than a value,
-# so it needs no reconstruction of `a`: scaling the contrast by c must scale
-# lambda_node by c. Under `scale = 1.0` the ratio collapses to 1.
+# `.solve_nodewise()` scales its penalty by max(abs(a)). This block pins
+# scale-EQUIVARIANCE rather than a value, so it needs no reconstruction of `a`:
+# scaling the contrast by c must scale lambda_node by c.
 test_that("high-dim custom-family lambda_node scales with the contrast (#366)", {
 	nt <- length(hd_fit$treat_inds)
 	C1 <- rbind(c(1, rep(0, nt - 1)), c(rep(0, nt - 1), 1))
