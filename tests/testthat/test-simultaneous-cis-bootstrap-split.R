@@ -345,7 +345,7 @@ test_that("W6: a high-dimensional add_ridge = TRUE fit hands the worker its ridg
 
 test_that("W7: var_ref and w2 reach the bootstrap critical value as the analytic band computes them (#614)", {
 	num_treats <- length(.bss_fp_fit$treat_inds)
-	# Rows of unequal norm, so a substituted w2 such as rep(1, 2) cannot match.
+	# Rows of unequal norm: w2 = rowSums(contrasts^2) = c(16, 1.5625).
 	contrasts <- matrix(0, 2L, num_treats)
 	contrasts[1L, 1:4] <- 2
 	contrasts[2L, 5:6] <- c(1, 0.75)
