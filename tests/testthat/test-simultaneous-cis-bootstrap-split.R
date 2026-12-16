@@ -268,6 +268,7 @@ test_that("W1: the worker receives the four documented lists, carrying the call'
 		unclass(rec$result)[c("alpha", "B", "seed", "multiplier")],
 		rec$boot_opts[c("alpha", "B", "seed", "multiplier")]
 	)
+	expect_identical(rec$result$family, "cohort")
 })
 
 test_that("W2: the worker's event_study J_list is the one the analytic path builds (#614)", {
