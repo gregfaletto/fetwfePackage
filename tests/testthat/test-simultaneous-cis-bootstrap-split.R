@@ -417,8 +417,6 @@ test_that("W7: var_ref and w2 reach the bootstrap critical value as the analytic
 	expect_identical(crit_args[[1L]]$w2, rec$family_spec$w2)
 })
 
-# ---- Composition: each new function is on the production route ---------------
-
 test_that("W8: high-dimensional targets follow a non-default fusion transform (#614)", {
 	skip_on_cran()
 	coefs <- genCoefs(
@@ -472,6 +470,8 @@ test_that("W8: high-dimensional targets follow a non-default fusion transform (#
 		)
 	}
 })
+
+# ---- Composition: each new function is on the production route ---------------
 
 test_that("C1: the worker's result carries the fixed-p channel, the adjusted p-values and the diagnostics step (#614)", {
 	call_boot <- function() {
