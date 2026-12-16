@@ -925,7 +925,7 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 	expect_null(out_cohort$reg$cell_diag)
 })
 
-test_that("D4: .simultaneous_bootstrap_adjusted_p() is the band's dual, floored at the pointwise p-value (#614)", {
+test_that("D4: .simultaneous_bootstrap_adjusted_p() gives max-T p-values floored at the pointwise p-value (#614)", {
 	estimates <- c(1.2, -0.7)
 	ses <- c(0.5, 0.2)
 	t_stat <- abs(estimates) / ses # 2.4 and 3.5
