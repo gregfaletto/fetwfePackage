@@ -209,18 +209,32 @@
 # ---- Dispatch wiring, through simultaneousCIs(method = "bootstrap") ----------
 
 test_that("W1: the worker receives the four documented lists, carrying the call's bootstrap controls (#614)", {
-	rec <- .bss_record_worker(simultaneousCIs(
-		.bss_fp_fit,
-		family = "cohort",
-		method = "bootstrap",
-		alpha = 0.1,
-		B = 7,
-		seed = 11L,
-		multiplier = "mammen",
-		lambda_c = 0.7,
-		riesz_max_iter = 321,
-		riesz_tol = 1e-7,
-		cv_time_budget = 1e6
+	real_crit <- fetwfe:::.simultaneous_bootstrap_crit
+	crit_args <- list()
+	rec <- .bss_record_worker(testthat::with_mocked_bindings(
+		simultaneousCIs(
+			.bss_fp_fit,
+			family = "cohort",
+			method = "bootstrap",
+			alpha = 0.1,
+			B = 7,
+			seed = 11L,
+			multiplier = "mammen",
+			lambda_c = 0.7,
+			riesz_max_iter = 321,
+			riesz_tol = 1e-7,
+			cv_time_budget = 1e6
+		),
+		.simultaneous_bootstrap_crit = function(F_mat, ...) {
+			crit_args[[length(crit_args) + 1L]] <<- list(...)[c(
+				"alpha",
+				"B",
+				"multiplier",
+				"seed"
+			)]
+			real_crit(F_mat, ...)
+		},
+		.package = "fetwfe"
 	))
 	expect_s3_class(rec$result, "simultaneous_cis")
 	expect_identical(
@@ -243,6 +257,12 @@ test_that("W1: the worker receives the four documented lists, carrying the call'
 		expect_null(rec$highdim_spec[[fld]])
 	}
 	expect_null(rec$family_spec[["J_list"]])
+	# The critical value is drawn at the call's controls, not at defaults.
+	expect_length(crit_args, 1L)
+	expect_identical(
+		crit_args[[1L]],
+		rec$boot_opts[c("alpha", "B", "multiplier", "seed")]
+	)
 })
 
 test_that("W2: the worker's event_study J_list is the one the analytic path builds (#614)", {
@@ -319,6 +339,7 @@ test_that("W5: the #304 empty-support fall-through reaches the worker with the h
 		B = 20,
 		seed = 1L
 	))
+	expect_type(rec$fit_ctx$sel_treat_inds_shifted, "integer")
 	expect_length(rec$fit_ctx$sel_treat_inds_shifted, 0L)
 	expect_identical(dim(rec$family_spec$Psi), c(rec$family_spec$K, 0L))
 	expect_null(rec$family_spec[["J_list"]])
