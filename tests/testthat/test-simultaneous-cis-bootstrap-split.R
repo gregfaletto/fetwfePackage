@@ -828,6 +828,7 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 				calls$cv <- list(
 					Sig = Sig_full,
 					a = a,
+					X = X,
 					riesz_max_iter = riesz_max_iter,
 					riesz_tol = riesz_tol,
 					cv_time_budget = cv_time_budget
@@ -943,6 +944,7 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 	)
 	calls_cv <- out_cv$calls
 	expect_identical(calls_cv$cv$a, a_att)
+	expect_identical(calls_cv$cv$X, X)
 	expect_equal(calls_cv$cv$Sig, sig_expected)
 	expect_identical(calls_cv$cv$riesz_max_iter, 77L)
 	expect_identical(calls_cv$cv$riesz_tol, 3e-5)
@@ -1079,6 +1081,31 @@ test_that("D5: .warn_simultaneous_bootstrap_feasibility() counts infeasible effe
 			cell_diag = cell_diag
 		),
 		"simultaneousCIs(): 2 of 5 high-dimensional",
+		fixed = TRUE
+	)
+
+	# A feasible but non-converged effect direction counts, and so does a
+	# converged but infeasible cell direction.
+	expect_warning(
+		fetwfe:::.warn_simultaneous_bootstrap_feasibility(
+			hd_F(c(0.1, 0.2), c(TRUE, FALSE)),
+			cell_diag = NULL
+		),
+		"simultaneousCIs(): 1 of 2 high-dimensional",
+		fixed = TRUE
+	)
+	expect_warning(
+		fetwfe:::.warn_simultaneous_bootstrap_feasibility(
+			hd_F(c(0.1, 0.2), c(TRUE, TRUE)),
+			cell_diag = modifyList(
+				cell_diag,
+				list(
+					feasibility = c(0.1, 5, 0.1),
+					converged = c(TRUE, TRUE, TRUE)
+				)
+			)
+		),
+		"simultaneousCIs(): 1 of 5 high-dimensional",
 		fixed = TRUE
 	)
 
