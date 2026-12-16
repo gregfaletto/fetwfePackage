@@ -346,8 +346,8 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 	expect_gt(length(bridge_zero), 0L)
 	expect_true(any(abs(bo$ci$estimate[bridge_zero]) > 1e-6))
 
-	# Exact dual: an effect's simultaneous band excludes 0 iff its adjusted p-value
-	# is < alpha (uses the debiased center on BOTH sides).
+	# On this fixture the band excludes 0 for the same effects whose adjusted
+	# p-value is < alpha (both use the debiased center).
 	excl0 <- (bo$ci$simultaneous_ci_low > 0) | (bo$ci$simultaneous_ci_high < 0)
 	sig <- bo$adjusted_p_values < bo$alpha
 	expect_identical(excl0, sig)
@@ -606,9 +606,8 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 #
 # `family = "custom"` is the one shipped path where the scale is genuinely the
 # user's: the contrast carries its own magnitude. Every other high-dim custom test
-# in the package (here at :231 and :290, plus 313:126 and 323:100) uses
-# ATT-direction weights that sum to 1, so all of them land back on scale 1 and none
-# of them sees the clause either.
+# in the package uses ATT-direction weights that sum to 1, so all of them land back
+# on scale 1 and none of them sees the clause either.
 #
 # This is the end-to-end witness. It pins scale-EQUIVARIANCE rather than a value,
 # so it needs no reconstruction of `a`: scaling the contrast by c must scale
