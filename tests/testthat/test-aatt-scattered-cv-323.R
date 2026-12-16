@@ -7,15 +7,8 @@
 # 2,4,7 here) the real per-cohort sizes differ -- (7,5,2) vs the consecutive (7,6,5)
 # -- and the consecutive sizes both mis-weight AND OVERRUN `treat_inds` (they sum to
 # 18 > num_treats = 14), so the band CV'd a wrong/fallback constant and diverged from
-# debiasedATT(). #318 had made debiasedATT() support scattered cohorts, invalidating
-# the stale comment that claimed "debiasedATT() errors on scattered, so no divergence
-# can ship". The fix uses `diff(c(first_inds, num_treats + 1L))` (the resolver's
-# sizes, matching debiased_att.R) -- byte-identical on consecutive adoption.
-#
-# Mutation-checkable: reverting the construction at R/simultaneous_cis.R to
-# `(T-1):(T-G)` makes the band CV a different constant on this scattered fit, so the
-# overall-ATT band center no longer equals debiasedATT(lambda_c = "cv")$att (the #295
-# "one constant for point + band" identity) -> the final expect_equal FAILs.
+# debiasedATT(). The fix uses `diff(c(first_inds, num_treats + 1L))` (the resolver's
+# sizes, matching debiased_att.R).
 
 # High-dimensional scattered-adoption CV stress suite (#495).
 skip_on_cran()

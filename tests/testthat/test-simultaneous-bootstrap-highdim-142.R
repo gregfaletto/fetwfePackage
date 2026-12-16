@@ -168,46 +168,21 @@ test_that("too-small lambda_c warns for high-dim event_study (experimental)", {
 })
 
 # ------------------------------------------------------------------------------
-# Debiasing anchor (#299, mutation-checkable cross-check vs the validated
-# debiasedATT()). The high-dim band center is the DEBIASED estimate
-# `estimates + colSums(F_reg)/(N*T)` (Theorem 6.6). For a 1 x num_treats `custom`
+# Debiasing anchor (#299): a cross-check against debiasedATT(). The high-dim
+# band center is the DEBIASED estimate (Theorem 6.6; see
+# `.simultaneous_bootstrap_regression_highdim()`). For a 1 x num_treats `custom`
 # contrast that matches debiasedATT()'s overall-ATT direction (cohort g loads its
 # treat_inds cells with cohort_probs[g] / (#cells in cohort g)), that center must
-# equal debiasedATT(fit)$att. RHS is the independently-validated single-effect
-# debiased ATT; LHS is the simultaneousCIs high-dim center.
+# equal debiasedATT(fit)$att. RHS is the single-effect debiased ATT; LHS is the
+# simultaneousCIs high-dim center.
 #
-# SCOPE OF THE INDEPENDENCE (narrowed by #366). This comment used to claim the two
-# sides were "an independent path, not a round-trip". That is no longer true of the
-# NODEWISE LEG: since #366 both sides obtain their direction from the single
-# `.solve_nodewise()` primitive, so a change to the penalty scale or the diagnostic
-# contract moves both sides together and cannot be detected here. That leg is now
-# pinned directly instead, by the `.solve_nodewise()` contract test in
-# test-debiased-att-highdim.R (mutation-checked: scale, N and the attribute reads).
-#
-# What this test still compares independently, and why it keeps its place: the
-# contrast-to-`a_th` mapping, `colSums(F_mat)/(N*T)` versus `mean(score)`, and the
-# q=1 plug-in assembly -- all three verified still mutation-detectable here.
-#
-# MOST IMPORTANTLY, and the reason this test is not marginal: it is the only check
-# that the two channels pass EQUIVALENT ARGUMENTS to the shared primitive.
-# debiasedATT() passes N = N_units and its own lambda_c; .build_regression_if_highdim()
-# passes its own N, lambda_c, riesz_max_iter and riesz_tol. The .solve_nodewise()
-# contract test pins the helper GIVEN its arguments and structurally cannot see
-# caller-side divergence -- which is exactly the gregfaletto/fetwfe#88 lockstep.
-#
-# The full witness set, measured by mutating the band channel's lambda_c to diverge
-# from debiasedATT()'s (6 assertions in 4 files fire):
-#   test-simultaneous-bootstrap-highdim-142.R  (here)
-#   test-simultaneous-bootstrap-gls-false-313.R:133   -- the identical cross-check
-#                                                        on a gls = FALSE high-dim fit
-#   test-simultaneous-bootstrap-fpi-desparsify-309.R:317 -- hand-rolled SE reconstruction
-#   test-aatt-scattered-cv-323.R:112                  -- scattered-adoption panel
-#
-# FOR FUTURE CONSOLIDATIONS (#366 A2/A3/B and beyond): if the contrast construction
-# or the center assembly is ever folded onto a shared helper too, ALL SIX of those go
-# tautological together -- they are one witness set, not independent ones, because
-# they all compare the band center against debiasedATT() through the same two
-# channels. Replace them with absolute pins before doing that, not after.
+# Both sides obtain their nodewise direction from the shared `.solve_nodewise()`
+# primitive (#366), whose contract test is in test-debiased-att-highdim.R. This
+# block compares the two channels around it: the contrast-to-`a_th` mapping,
+# `colSums(F_mat)/(N*T)` versus `mean(score)`, the q=1 plug-in assembly, and the
+# arguments each passes to the shared primitive (debiasedATT() passes N = N_units
+# and its own lambda_c; .build_regression_if_highdim() passes its own N,
+# lambda_c, riesz_max_iter and riesz_tol), the gregfaletto/fetwfe#88 lockstep.
 # ------------------------------------------------------------------------------
 test_that("high-dim debiased band center equals debiasedATT()$att for the overall-ATT contrast", {
 	G <- hd_fit$G

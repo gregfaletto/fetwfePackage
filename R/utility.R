@@ -2042,14 +2042,14 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #' with weight `cohort_probs[g] / (#cells in g)`. The per-cohort block sizes are
 #' the offset-resolved `diff(c(first_inds, num_treats + 1L))`, which reduce to
 #' `(T - 1):(T - G)` for consecutive adoption but stay correct under scattered
-#' (non-consecutive) adoption (#318/#323) -- do NOT hard-code `(T - 1):(T - G)`,
-#' which under scattered offsets both mis-weights and overruns `treat_inds` (its
-#' block sizes can sum past `num_treats`), diverging the band center from
-#' `debiasedATT()` (#323).
+#' (non-consecutive) adoption (#318/#323), where `(T - 1):(T - G)` both
+#' mis-weights and overruns `treat_inds` (its block sizes can sum past
+#' `num_treats`).
 #'
 #' Single-sources the construction shared by `debiasedATT()` (R/debiased_att.R)
 #' and the high-dimensional bootstrap band in `simultaneousCIs()`
-#' (R/simultaneous_cis.R). Because both call this, the band center matches
+#' (`.simultaneous_cis_bootstrap_dispatch()`, R/simultaneous_bootstrap.R).
+#' Because both call this, the band center matches
 #' `debiasedATT()$att` by construction under `lambda_c = "cv"` (the #295
 #' shared-penalty / #323 coupling) rather than via a hand-maintained parallel
 #' copy. The callers apply the fit's fusion transform `A` to the result

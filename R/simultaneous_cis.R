@@ -767,8 +767,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
 	# --- 7. Degenerate support: the bridge zeroed every treatment effect. Normally
 	#        return a degenerate all-zero band. EXCEPT the high-dim (p >= NT) fetwfe
-	#        BOOTSTRAP case (#304): there the desparsified band center
-	#        (`estimates + colSums(F_reg)/(N*T)`) is generally NON-zero and
+	#        BOOTSTRAP case (#304): there the desparsified band center (see
+	#        `.simultaneous_bootstrap_regression_highdim()`) is generally NON-zero and
 	#        informative -- the bootstrap re-fits its OWN q=1 nuisance and builds
 	#        `targets` from the full design, both selection-independent -- so fall
 	#        THROUGH to the desparsified dispatch below rather than the all-zero band.

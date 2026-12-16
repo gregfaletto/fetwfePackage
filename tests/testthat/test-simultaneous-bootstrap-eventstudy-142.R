@@ -51,9 +51,9 @@ skip_on_cran()
 	(sc$ci$pointwise_ci_high - sc$ci$estimate) / sc$pointwise_critical_value
 }
 
-# Reconstruct the dispatch state .simultaneous_cis_impl() builds for the
-# event_study family, so the propensity-IF builder can be exercised directly
-# (the mutation-checkable anchor below).
+# Reconstruct the dispatch state that .simultaneous_cis_impl() and
+# .simultaneous_cis_bootstrap_dispatch() build for the event_study family, so
+# the propensity-IF builder can be exercised directly.
 .es_dispatch_state <- function(fit) {
 	N <- fit$N
 	T_ <- fit$T

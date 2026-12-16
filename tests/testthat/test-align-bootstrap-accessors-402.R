@@ -136,9 +136,8 @@ test_that("simultaneousCIs() validates cv_time_budget (#402)", {
 
 test_that("cv_time_budget threads from simultaneousCIs() into the band's CV node, and $lambda_cv is surfaced (#402)", {
 	# A vanishing budget leaves the CV fold sweep incomplete -> theory-scale
-	# fallback with a warning. That the warning fires at all PROVES the budget
-	# threaded end-to-end (generic -> method -> impl -> bootstrap -> .cv_lambda_node);
-	# drop any link and no warning fires (mutation-checked).
+	# fallback with a warning, which the block requires: the budget threads from
+	# simultaneousCIs() into the band's CV node.
 	ws <- character(0)
 	sc <- withCallingHandlers(
 		simultaneousCIs(
