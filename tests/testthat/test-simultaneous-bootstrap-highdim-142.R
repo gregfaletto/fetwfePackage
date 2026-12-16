@@ -605,9 +605,7 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 # contract test in test-debiased-att-highdim.R uses a hand-built target.
 #
 # `family = "custom"` is the one shipped path where the scale is genuinely the
-# user's: the contrast carries its own magnitude. Every other high-dim custom test
-# in the package uses ATT-direction weights that sum to 1, so all of them land back
-# on scale 1 and none of them sees the clause either.
+# user's: the contrast carries its own magnitude.
 #
 # This is the end-to-end witness. It pins scale-EQUIVARIANCE rather than a value,
 # so it needs no reconstruction of `a`: scaling the contrast by c must scale
