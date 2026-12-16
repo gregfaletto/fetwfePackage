@@ -645,10 +645,162 @@
 	list(crit = crit, ses = ses, nondeg = nondeg, boot_max = boot_max)
 }
 
-#' Bootstrap path for `simultaneousCIs()`
+#' Prepare and run the bootstrap path for `simultaneousCIs()`
 #'
 #' @description
 #' Called by `.simultaneous_cis_impl()` when `method = "bootstrap"`. Builds the
+#' full-design directions of the high-dimensional `fetwfe` regime
+#' (`highdim_spec`) and the `event_study` family's per-effect cohort-weight
+#' Jacobians (`family_spec$J_list`), then returns `.simultaneous_cis_bootstrap()`.
+#' It reads the fitted object only for the high-dimensional directions, and
+#' calls no precondition: the bootstrap route enters through
+#' `simultaneousCIs()`'s methods, which validate the object first.
+#' @inheritParams .simultaneous_cis_bootstrap
+#' @param x The fitted object.
+#' @param highdim_fetwfe_bootstrap Logical scalar; `.simultaneous_cis_impl()`'s
+#'   step-7 flag, `TRUE` for a `p >= NT` `fetwfe` fit.
+#' @param family_spec As for `.simultaneous_cis_bootstrap()`, without `J_list`,
+#'   which this helper adds.
+#' @param psi_tes_mat Numeric `K x num_treats`; row `k` is the contrast that
+#'   picks effect `k` out of the treatment-effect vector.
+#' @param first_inds,cohort_offsets_int The cohort-block starts and cohort
+#'   offsets from `.resolve_cohort_offsets_and_first_inds()`.
+#' @param d_inv_treat_sel The treatment-block map on the selected columns, from
+#'   `.resolve_selected_support()`; `NULL` when the selected support is empty.
+#' @return An object of S3 class `"simultaneous_cis"`.
+#' @keywords internal
+#' @noRd
+.simultaneous_cis_bootstrap_dispatch <- function(
+	x,
+	highdim_fetwfe_bootstrap,
+	boot_opts,
+	fit_ctx,
+	family_spec,
+	psi_tes_mat,
+	first_inds,
+	cohort_offsets_int,
+	d_inv_treat_sel
+) {
+	family <- family_spec$family
+	K <- family_spec$K
+	T_ <- fit_ctx$T
+	G <- fit_ctx$G
+	treat_inds <- fit_ctx$treat_inds
+	num_treats <- length(treat_inds)
+	sel_treat_inds_shifted <- fit_ctx$sel_treat_inds_shifted
+	cohort_probs_overall <- fit_ctx$cohort_probs_overall
+	# High-dimensional full `p >= NT`: build the per-effect full theta-space
+	# directions `targets = A' a_beta` (A the inverse fusion transform), the
+	# input to the full-design desparsified construction. The desparsified path
+	# is FETWFE-only (the only estimator with a regularized `p >= NT` fit); a
+	# non-fetwfe `p >= NT` fit (e.g. betwfe) leaves `targets` NULL and falls
+	# through to the fixed-p selected-support construction, after the
+	# post-selection warning at `.simultaneous_cis_impl()`'s step 7b (#433).
+	# Fixed-p (`p < NT`) likewise leaves `targets` NULL.
+	targets <- NULL
+	cell_targets <- NULL
+	a_att <- NULL
+	if (highdim_fetwfe_bootstrap) {
+		p <- x$p
+		A <- genFullInvFusionTransformMat(
+			first_inds = first_inds,
+			T = T_,
+			G = G,
+			d = x$d,
+			num_treats = num_treats,
+			fusion_structure = x$fusion_structure,
+			d_inv_treat = x$internal$d_inv_treat
+		)
+		a_beta_mat <- matrix(0, p, K)
+		a_beta_mat[treat_inds, ] <- t(psi_tes_mat)
+		targets <- crossprod(A, a_beta_mat) # p x K full theta-space directions
+		# Per-cell full theta-space directions (#309): cell_targets[, j] =
+		# A' e_{treat_inds[j]}, the direction whose debiased value is the
+		# desparsified per-cohort-time effect tau_db_j. Only the event_study
+		# propensity channel needs them (its Sigma_2 must be desparsified too).
+		if (identical(family, "event_study")) {
+			E_cells <- matrix(0, p, num_treats)
+			E_cells[cbind(treat_inds, seq_len(num_treats))] <- 1
+			cell_targets <- crossprod(A, E_cells) # p x num_treats
+		}
+		# Overall-ATT theta-space direction (cohort_probs-weighted), the direction
+		# the shared CV penalty constant is selected on (#295 D2: one lambda_c for
+		# point + band). `.build_att_beta_direction()` builds it for debiasedATT()
+		# too; its roxygen says what that sharing guarantees under
+		# `lambda_c = "cv"`.
+		a_beta_att <- .build_att_beta_direction(
+			first_inds = first_inds,
+			num_treats = num_treats,
+			G = G,
+			p = p,
+			treat_inds = treat_inds,
+			cohort_probs = x$cohort_probs
+		)
+		a_att <- as.numeric(crossprod(A, a_beta_att))
+	}
+	# event_study carries the non-zero cohort-probability (propensity)
+	# variance channel Sigma_2: build the SAME per-effect Jacobian list the
+	# analytic path uses (`.simultaneous_cis_impl()`'s step 10) so the bootstrap
+	# propensity IF and the analytic Sigma_2 are provably consistent. NULL for
+	# the other families (Sigma_2 = 0). On an empty selected support
+	# (`d_inv_treat_sel = NULL`, the #304 fall-through; see
+	# `.simultaneous_cis_impl()`'s step 8) the propensity channel uses the
+	# debiased `j_cells` / `A_db` instead (`.simultaneous_cis_bootstrap()`), NOT
+	# this `J_list`, so skip the build (it would otherwise crash on `ncol(NULL)`
+	# in `.build_j_list_for_family`).
+	J_list <- if (
+		identical(family, "event_study") &&
+			length(sel_treat_inds_shifted) > 0L
+	) {
+		.build_j_list_for_family(
+			family = family,
+			K = K,
+			G = G,
+			T = T_,
+			cohort_offsets_int = cohort_offsets_int,
+			first_inds = first_inds,
+			cohort_probs_overall = cohort_probs_overall,
+			d_inv_treat_sel = d_inv_treat_sel
+		)
+	} else {
+		NULL
+	}
+	# Cell-space cohort-weight Jacobians (#309): the SAME coefficients as J_list
+	# but on the identity per-cell map (`d_inv_treat_sel = I`), so the high-dim
+	# propensity channel can re-pool the debiased per-cell effects as
+	# A_db[, k] = j_cells[[k]] %*% tau_db. Only built for high-dim event_study
+	# (cell_targets non-NULL); NULL otherwise -> fixed-p post-selection path.
+	j_cells <- if (identical(family, "event_study") && !is.null(cell_targets)) {
+		.build_j_list_for_family(
+			family = family,
+			K = K,
+			G = G,
+			T = T_,
+			cohort_offsets_int = cohort_offsets_int,
+			first_inds = first_inds,
+			cohort_probs_overall = cohort_probs_overall,
+			d_inv_treat_sel = diag(num_treats)
+		)
+	} else {
+		NULL
+	}
+	.simultaneous_cis_bootstrap(
+		boot_opts = boot_opts,
+		fit_ctx = fit_ctx,
+		family_spec = c(family_spec, list(J_list = J_list)),
+		highdim_spec = list(
+			targets = targets,
+			a_att = a_att,
+			cell_targets = cell_targets,
+			j_cells = j_cells
+		)
+	)
+}
+
+#' Bootstrap path for `simultaneousCIs()`
+#'
+#' @description
+#' Called by `.simultaneous_cis_bootstrap_dispatch()`. Builds the
 #' per-unit IF matrix from the already-resolved selected support + effect
 #' contrasts, runs the multiplier bootstrap, and returns the same
 #' `"simultaneous_cis"` S3 object the analytic path returns, plus `method` / `B`
@@ -681,7 +833,9 @@
 #'   `.build_propensity_if()`) and `var_ref` (numeric scalar; see
 #'   `.simultaneous_bootstrap_crit()`'s `var_ref`).
 #' @param family_spec Named list describing the effect family, from
-#'   `.simultaneous_cis_impl()`: `family` (character), `K` (integer, the number
+#'   `.simultaneous_cis_impl()` except `J_list`, which
+#'   `.simultaneous_cis_bootstrap_dispatch()` adds: `family` (character), `K`
+#'   (integer, the number
 #'   of effects), `Psi` (the effect contrasts on the selected treatment cells,
 #'   from the impl's stage 8), `estimates` (numeric, length `K`; the family's
 #'   point estimates), `effect_labels` (character, length `K`),
@@ -690,7 +844,9 @@
 #'   cohort-weight Jacobians from `.build_j_list_for_family()`; `NULL` unless
 #'   `family` is `"event_study"` with a non-empty selected support).
 #' @param highdim_spec Named list of the full-design directions of the
-#'   high-dimensional `fetwfe` regime: `targets` (`p x K`), `a_att` (length `p`;
+#'   high-dimensional `fetwfe` regime, from
+#'   `.simultaneous_cis_bootstrap_dispatch()`: `targets` (`p x K`), `a_att`
+#'   (length `p`;
 #'   the overall-ATT direction that `lambda_c = "cv"` selects on),
 #'   `cell_targets` (`p x num_treats`) and `j_cells` (the per-effect
 #'   cohort-weight Jacobians on the identity cell map). Every field is `NULL`

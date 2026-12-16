@@ -880,113 +880,13 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		t(psi_tes_mat %*% d_inv_treat_sel)
 	}
 
-	# --- Bootstrap method (#142): build + perturb the per-unit IF matrix instead
-	#     of the analytic qmvnorm critical value. Runs BEFORE getGramInv() so the
-	#     high-dimensional p >= NT regime (singular Gram, no analytic inverse, so
-	#     the nodewise/desparsified direction is used) is reachable; returns early
-	#     with the same S3 shape (+ method/B/seed/diagnostics fields). ---
+	# --- Bootstrap method (#142): perturb the per-unit IF matrix instead of the
+	#     analytic qmvnorm critical value. Runs BEFORE getGramInv() so the
+	#     high-dimensional p >= NT regime (singular Gram, no analytic inverse) is
+	#     reachable, and returns early with the same S3 shape. The preparation
+	#     and the bootstrap itself are in `.simultaneous_cis_bootstrap_dispatch()`
+	#     (R/simultaneous_bootstrap.R). ---
 	if (identical(method, "bootstrap")) {
-		# High-dimensional full `p >= NT`: build the per-effect full theta-space
-		# directions `targets = A' a_beta` (A the inverse fusion transform), the
-		# input to the full-design desparsified construction. The desparsified path
-		# is FETWFE-only (the only estimator with a regularized `p >= NT` fit); a
-		# non-fetwfe `p >= NT` fit (e.g. betwfe) leaves `targets` NULL and falls
-		# through to the fixed-p selected-support construction. That case has
-		# already warned ABOVE, at the shared step-7b `p >= NT` post-selection
-		# site (#433); the branch that used to carry the warning here was folded
-		# into that site, which now covers this route and the analytic one alike
-		# -- a #308 coverage study shows the band under-covers in `p >= NT`, even
-		# when the selected support is low-dimensional. Fixed-p (`p < NT`)
-		# likewise leaves `targets` NULL.
-		targets <- NULL
-		cell_targets <- NULL
-		a_att <- NULL
-		if (p >= N * T_ && is_fetwfe) {
-			A <- genFullInvFusionTransformMat(
-				first_inds = first_inds,
-				T = T_,
-				G = G,
-				d = x$d,
-				num_treats = num_treats,
-				fusion_structure = x$fusion_structure,
-				d_inv_treat = x$internal$d_inv_treat
-			)
-			a_beta_mat <- matrix(0, p, K)
-			a_beta_mat[treat_inds, ] <- t(psi_tes_mat)
-			targets <- crossprod(A, a_beta_mat) # p x K full theta-space directions
-			# Per-cell full theta-space directions (#309): cell_targets[, j] =
-			# A' e_{treat_inds[j]}, the direction whose debiased value is the
-			# desparsified per-cohort-time effect tau_db_j. Only the event_study
-			# propensity channel needs them (its Sigma_2 must be desparsified too).
-			if (identical(family, "event_study")) {
-				E_cells <- matrix(0, p, num_treats)
-				E_cells[cbind(treat_inds, seq_len(num_treats))] <- 1
-				cell_targets <- crossprod(A, E_cells) # p x num_treats
-			}
-			# Overall-ATT theta-space direction (cohort_probs-weighted), the direction
-			# the shared CV penalty constant is selected on (#295 D2: one lambda_c for
-			# point + band). Built via the shared `.build_att_beta_direction()` -- the
-			# SAME construction debiasedATT() uses (R/debiased_att.R), now
-			# single-sourced -- so the CV'd constant, hence the band center, matches
-			# debiasedATT() under `lambda_c = "cv"`, including for scattered
-			# (non-consecutive) adoption, which #318 made debiasedATT() support (#323).
-			a_beta_att <- .build_att_beta_direction(
-				first_inds = first_inds,
-				num_treats = num_treats,
-				G = G,
-				p = p,
-				treat_inds = treat_inds,
-				cohort_probs = x$cohort_probs
-			)
-			a_att <- as.numeric(crossprod(A, a_beta_att))
-		}
-		# event_study carries the non-zero cohort-probability (propensity)
-		# variance channel Sigma_2: build the SAME per-effect Jacobian list the
-		# analytic path uses (Step 10 below) so the bootstrap propensity IF and the
-		# analytic Sigma_2 are provably consistent. NULL for the other families
-		# (Sigma_2 = 0), which keeps their bootstrap byte-identical to Phase 1/2.
-		# Empty selected support (`d_inv_treat_sel = NULL`) is reachable ONLY via the
-		# #304 high-dim-bootstrap fall-through; there the propensity channel uses the
-		# debiased `j_cells` / `A_db` (below), NOT this `J_list`, so skip the build
-		# (it would otherwise crash on `ncol(NULL)` in `.build_j_list_for_family`).
-		J_list <- if (
-			identical(family, "event_study") &&
-				length(sel_treat_inds_shifted) > 0L
-		) {
-			.build_j_list_for_family(
-				family = family,
-				K = K,
-				G = G,
-				T = T_,
-				cohort_offsets_int = cohort_offsets_int,
-				first_inds = first_inds,
-				cohort_probs_overall = cohort_probs_overall,
-				d_inv_treat_sel = d_inv_treat_sel
-			)
-		} else {
-			NULL
-		}
-		# Cell-space cohort-weight Jacobians (#309): the SAME coefficients as J_list
-		# but on the identity per-cell map (`d_inv_treat_sel = I`), so the high-dim
-		# propensity channel can re-pool the debiased per-cell effects as
-		# A_db[, k] = j_cells[[k]] %*% tau_db. Only built for high-dim event_study
-		# (cell_targets non-NULL); NULL otherwise -> fixed-p post-selection path.
-		j_cells <- if (
-			identical(family, "event_study") && !is.null(cell_targets)
-		) {
-			.build_j_list_for_family(
-				family = family,
-				K = K,
-				G = G,
-				T = T_,
-				cohort_offsets_int = cohort_offsets_int,
-				first_inds = first_inds,
-				cohort_probs_overall = cohort_probs_overall,
-				d_inv_treat_sel = diag(num_treats)
-			)
-		} else {
-			NULL
-		}
 		boot_opts <- list(
 			alpha = alpha,
 			B = B,
@@ -1018,20 +918,18 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			effect_labels = effect_labels,
 			pointwise_crit = pointwise_crit,
 			bonferroni_crit = bonferroni_crit,
-			w2 = w2,
-			J_list = J_list
+			w2 = w2
 		)
-		highdim_spec <- list(
-			targets = targets,
-			a_att = a_att,
-			cell_targets = cell_targets,
-			j_cells = j_cells
-		)
-		return(.simultaneous_cis_bootstrap(
+		return(.simultaneous_cis_bootstrap_dispatch(
+			x = x,
+			highdim_fetwfe_bootstrap = highdim_fetwfe_bootstrap,
 			boot_opts = boot_opts,
 			fit_ctx = fit_ctx,
 			family_spec = family_spec,
-			highdim_spec = highdim_spec
+			psi_tes_mat = psi_tes_mat,
+			first_inds = first_inds,
+			cohort_offsets_int = cohort_offsets_int,
+			d_inv_treat_sel = d_inv_treat_sel
 		))
 	}
 
