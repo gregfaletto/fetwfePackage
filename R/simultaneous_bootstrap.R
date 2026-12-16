@@ -939,9 +939,8 @@
 	)
 
 	# Band center `estimates_used`, from the regime's regression-channel helper.
-	# Both the band endpoints AND the adjusted-p `t_stat`
-	# (`.simultaneous_bootstrap_adjusted_p()`) use it, so "outside band iff
-	# adjusted p < alpha" stays exact.
+	# Both the band endpoints and the adjusted-p `t_stat`
+	# (`.simultaneous_bootstrap_adjusted_p()`) use it.
 	ci <- data.frame(
 		effect = family_spec$effect_labels,
 		estimate = estimates_used,
@@ -1054,7 +1053,7 @@
 	# direction `a_att` only, so a per-cell propensity direction is not
 	# guaranteed KKT-feasible at this shared constant; that is surfaced by the
 	# per-cell `propensity_feasibility` / `converged` diagnostics and the per-fit
-	# feasibility warning (a #88 coverage consideration).
+	# feasibility warning.
 	lambda_c_used <- lambda_c
 	if (identical(lambda_c, "cv")) {
 		lambda_cv <- .cv_lambda_node(
@@ -1244,8 +1243,7 @@
 #' Single-step max-T adjusted p-values of the bootstrap band
 #'
 #' @description
-#' The exact dual of the bootstrap band, floored at the pointwise two-sided
-#' p-value (#393).
+#' Floored at the pointwise two-sided p-value (#393).
 #' @param bc The list `.simultaneous_bootstrap_crit()` returns.
 #' @param estimates_used Numeric, length `K`; the band center.
 #' @return Numeric, length `K`: the adjusted p-values, `NA` for an effect
@@ -1254,12 +1252,12 @@
 #' @noRd
 .simultaneous_bootstrap_adjusted_p <- function(bc, estimates_used) {
 	ses <- bc$ses
-	# Single-step max-T adjusted p-values, the exact dual of the band. With > 1
+	# Single-step max-T adjusted p-values. With > 1
 	# non-degenerate effect: from the bootstrap sup-t distribution,
 	# p_k = mean_b{ T_b >= |estimate_k| / se_k }. With a single non-degenerate
 	# effect `boot_max` is NULL and the band uses the exact qnorm crit, so the
 	# matching dual is the two-sided normal p-value 2 * pnorm(-|z|) (mirrors the
-	# analytic K = 1 path; keeps "outside band iff adjusted p < alpha" exact).
+	# analytic K = 1 path).
 	# Degeneracy semantics (#325): the band endpoints use `ses` directly (finite
 	# for every effect), while the adjusted p-value gates on `bc$nondeg`
 	# (`.band_nondegenerate()` on the combined column sums `col_ss`). So an
@@ -1284,10 +1282,9 @@
 	# of the crit floor in `.simultaneous_bootstrap_crit()`. The single-step
 	# max-T p is population-level >= the pointwise p (the sup over K >= 1 effects
 	# dominates |Z|), but the MC estimate `mean(boot_max >= t)` can dip below it
-	# under strong cross-effect correlation. Flooring BOTH crit and the p keeps
-	# the documented duality "outside band iff adjusted p < alpha" exact at the
-	# boundary. No-op for the K <= 1 branch (already the pointwise value) and
-	# NA-preserving for degenerate effects (`t_stat` is NA there -> pmax(NA, NA)).
+	# under strong cross-effect correlation. No-op for the K <= 1 branch (already
+	# the pointwise value) and NA-preserving for degenerate effects (`t_stat` is
+	# NA there -> pmax(NA, NA)).
 	pmax(adjusted_p_values, 2 * stats::pnorm(-abs(t_stat)))
 }
 

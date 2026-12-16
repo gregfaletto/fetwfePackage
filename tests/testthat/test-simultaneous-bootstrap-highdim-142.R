@@ -540,9 +540,6 @@ test_that("gls=FALSE high-dim all-zero-bridge: calc_ses=FALSE, analytic errors, 
 # non-fetwfe p >= NT fit must leave `targets` NULL and route through the fixed-p
 # selected-support construction (regime == "fixed-p") -- for BOTH the propensity-
 # channel `event_study` family and a regression-channel family (`cohort`).
-# Mutation-checkable: reverting the dispatch guard `if (p >= N*T_ && is_fetwfe)`
-# to `if (p >= N*T_)` reinstates the `stop("...only for fetwfe() fits")`, making
-# both calls error and failing the expect_s3_class / regime assertions here.
 # ------------------------------------------------------------------------------
 test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an error (#305)", {
 	coefs <- genCoefs(
