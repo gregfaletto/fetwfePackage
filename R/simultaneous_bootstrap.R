@@ -745,9 +745,10 @@
 	# the other families (Sigma_2 = 0). On an empty selected support
 	# (`d_inv_treat_sel = NULL`, the #304 fall-through; see
 	# `.simultaneous_cis_impl()`'s step 8) the propensity channel uses the
-	# debiased `j_cells` / `A_db` instead (`.simultaneous_cis_bootstrap()`), NOT
-	# this `J_list`, so skip the build (it would otherwise crash on `ncol(NULL)`
-	# in `.build_j_list_for_family`).
+	# debiased `j_cells` / `A_db` instead
+	# (`.simultaneous_bootstrap_regression_highdim()`), NOT this `J_list`, so skip
+	# the build (it would otherwise crash on `ncol(NULL)` in
+	# `.build_j_list_for_family`).
 	J_list <- if (
 		identical(family, "event_study") &&
 			length(sel_treat_inds_shifted) > 0L
@@ -800,19 +801,21 @@
 #' Bootstrap path for `simultaneousCIs()`
 #'
 #' @description
-#' Called by `.simultaneous_cis_bootstrap_dispatch()`. Builds the
-#' per-unit IF matrix from the already-resolved selected support + effect
-#' contrasts, runs the multiplier bootstrap, and returns the same
-#' `"simultaneous_cis"` S3 object the analytic path returns, plus `method` / `B`
-#' / `seed` / `multiplier` fields. The regression-channel families (`cohort` /
-#' `all_post_treatment` / `custom`) have zero cohort-probability variance, so
-#' `F = F_reg` and `F_pi = NULL`. The `event_study` family additionally carries
-#' the per-unit propensity IF `F_pi` (`.build_propensity_if()`), perturbed with
-#' its own independent multiplier stream (the two-channel `Sigma = Sigma_1 +
-#' Sigma_2` bootstrap), from `family_spec$J_list`, `fit_ctx$theta_sel`,
+#' Called by `.simultaneous_cis_bootstrap_dispatch()`. Builds the per-unit IF
+#' matrix from the already-resolved selected support + effect contrasts, runs
+#' the multiplier bootstrap, and returns the same `"simultaneous_cis"` S3 object
+#' the analytic path returns, plus `method` / `B` / `seed` / `multiplier`
+#' fields. The regression-channel families (`cohort` / `all_post_treatment` /
+#' `custom`) have zero cohort-probability variance, so `F = F_reg` and
+#' `F_pi = NULL`. The `event_study` family additionally carries the per-unit
+#' propensity IF `F_pi` (`.build_propensity_if()`), perturbed with its own
+#' independent multiplier stream (the two-channel `Sigma = Sigma_1 + Sigma_2`
+#' bootstrap), from `family_spec$J_list`, `fit_ctx$theta_sel`,
 #' `fit_ctx$cohort_probs_overall` and `fit_ctx$G`. The propensity channel
 #' composes regime-agnostically, so high-dim `event_study` (the desparsified
-#' `targets` path) carries `F_pi` too.
+#' `targets` path) carries `F_pi` too. Each regime's regression IF and band
+#' center come from its own helper, `.simultaneous_bootstrap_regression_highdim()`
+#' or `.simultaneous_bootstrap_regression_fixedp()`.
 #' @param boot_opts Named list of the bootstrap controls, as
 #'   `.simultaneous_cis_impl()` validated them: `alpha` (numeric scalar), `B`
 #'   (integer, from `.validate_boot_args()`), `seed` (`NULL` or a single
@@ -835,19 +838,17 @@
 #' @param family_spec Named list describing the effect family, from
 #'   `.simultaneous_cis_impl()` except `J_list`, which
 #'   `.simultaneous_cis_bootstrap_dispatch()` adds: `family` (character), `K`
-#'   (integer, the number
-#'   of effects), `Psi` (the effect contrasts on the selected treatment cells,
-#'   from the impl's stage 8), `estimates` (numeric, length `K`; the family's
-#'   point estimates), `effect_labels` (character, length `K`),
-#'   `pointwise_crit` and `bonferroni_crit` (numeric scalars), `w2` (see
-#'   `.simultaneous_bootstrap_crit()`'s `w2`) and `J_list` (the per-effect
+#'   (integer, the number of effects), `Psi` (the effect contrasts on the
+#'   selected treatment cells, from the impl's stage 8), `estimates` (numeric,
+#'   length `K`; the family's point estimates), `effect_labels` (character,
+#'   length `K`), `pointwise_crit` and `bonferroni_crit` (numeric scalars), `w2`
+#'   (see `.simultaneous_bootstrap_crit()`'s `w2`) and `J_list` (the per-effect
 #'   cohort-weight Jacobians from `.build_j_list_for_family()`; `NULL` unless
 #'   `family` is `"event_study"` with a non-empty selected support).
 #' @param highdim_spec Named list of the full-design directions of the
 #'   high-dimensional `fetwfe` regime, from
 #'   `.simultaneous_cis_bootstrap_dispatch()`: `targets` (`p x K`), `a_att`
-#'   (length `p`;
-#'   the overall-ATT direction that `lambda_c = "cv"` selects on),
+#'   (length `p`; the overall-ATT direction that `lambda_c = "cv"` selects on),
 #'   `cell_targets` (`p x num_treats`) and `j_cells` (the per-effect
 #'   cohort-weight Jacobians on the identity cell map). Every field is `NULL`
 #'   outside that regime, and `cell_targets` and `j_cells` are `NULL` unless
@@ -860,10 +861,155 @@
 	family_spec,
 	highdim_spec
 ) {
-	alpha <- boot_opts$alpha
-	B <- boot_opts$B
-	seed <- boot_opts$seed
-	multiplier <- boot_opts$multiplier
+	# Regime dispatch. `highdim_spec$targets` (the full-design per-effect
+	# theta-space directions) is non-NULL iff the caller detected the
+	# high-dimensional full `p >= NT` regime: use the full-design desparsified
+	# construction (#31 generalized to K effects -- uniformly valid, NOT
+	# post-selection). Otherwise the fixed-p selected-support construction
+	# (Phase 1).
+	reg <- if (!is.null(highdim_spec$targets)) {
+		.simultaneous_bootstrap_regression_highdim(
+			boot_opts = boot_opts,
+			fit_ctx = fit_ctx,
+			family_spec = family_spec,
+			highdim_spec = highdim_spec
+		)
+	} else {
+		.simultaneous_bootstrap_regression_fixedp(
+			fit_ctx = fit_ctx,
+			family_spec = family_spec
+		)
+	}
+	F_mat <- reg$F_mat
+	estimates_used <- reg$estimates_used
+	A_db <- reg$A_db
+
+	# Propensity (cohort-probability) channel `F_pi`: non-zero only for the
+	# event_study family, whose pooled event-time effects weight cohorts by the
+	# estimated cohort probabilities. Built for event_study in BOTH
+	# regimes from the same `J_list` / `Sigma_pi` the analytic `Sigma_2` uses.
+	# NULL for the other families (`Sigma_2 = 0`); see
+	# `.simultaneous_bootstrap_crit()` for what that means for the draw.
+	#
+	# FIXED-P passes the post-selection effects (`A = NULL` -> the helper builds
+	# `A = J_list %*% theta_sel`): the selected estimate is unbiased by selection
+	# consistency, so the bootstrap and analytic `Sigma_2` agree to machine
+	# precision.
+	#
+	# HIGH-DIM (#309) passes the DEBIASED per-cohort effect matrix `A_db` (built
+	# by `.simultaneous_bootstrap_regression_highdim()` from desparsified per-cell
+	# `tau_db`), so a cohort the bridge zeroed contributes its non-zero debiased
+	# value to `Sigma_2` -- matching the debiased band CENTER. (A_db is NULL on
+	# the high-dim path only if the caller did not supply `cell_targets`, in
+	# which case it safely falls back to post-selection.)
+	F_pi_mat <- if (identical(family_spec$family, "event_study")) {
+		.build_propensity_if(
+			J_list = family_spec$J_list,
+			theta_sel = fit_ctx$theta_sel,
+			cohort_probs_overall = fit_ctx$cohort_probs_overall,
+			G = fit_ctx$G,
+			N = fit_ctx$N,
+			T = fit_ctx$T,
+			A = A_db
+		)
+	} else {
+		NULL
+	}
+
+	.warn_simultaneous_bootstrap_feasibility(
+		F_mat = F_mat,
+		cell_diag = reg$cell_diag
+	)
+	bc <- .simultaneous_bootstrap_crit(
+		F_mat,
+		F_pi_mat = F_pi_mat,
+		n = fit_ctx$N * fit_ctx$T,
+		alpha = boot_opts$alpha,
+		B = boot_opts$B,
+		var_ref = fit_ctx$var_ref,
+		w2 = family_spec$w2,
+		multiplier = boot_opts$multiplier,
+		seed = boot_opts$seed
+	)
+	crit <- bc$crit
+	ses <- bc$ses
+	adjusted_p_values <- .simultaneous_bootstrap_adjusted_p(
+		bc = bc,
+		estimates_used = estimates_used
+	)
+
+	# Band center `estimates_used`, from the regime's regression-channel helper.
+	# Both the band endpoints AND the adjusted-p `t_stat`
+	# (`.simultaneous_bootstrap_adjusted_p()`) use it, so "outside band iff
+	# adjusted p < alpha" stays exact.
+	ci <- data.frame(
+		effect = family_spec$effect_labels,
+		estimate = estimates_used,
+		simultaneous_ci_low = estimates_used - crit * ses,
+		simultaneous_ci_high = estimates_used + crit * ses,
+		pointwise_ci_low = estimates_used - family_spec$pointwise_crit * ses,
+		pointwise_ci_high = estimates_used + family_spec$pointwise_crit * ses,
+		stringsAsFactors = FALSE
+	)
+	out <- .assemble_simultaneous_cis_result(
+		ci = ci,
+		adjusted_p_values = adjusted_p_values,
+		critical_value = crit,
+		pointwise_critical_value = family_spec$pointwise_crit,
+		bonferroni_critical_value = family_spec$bonferroni_crit,
+		family = family_spec$family,
+		alpha = boot_opts$alpha,
+		K = family_spec$K,
+		extras = list(
+			method = "bootstrap",
+			B = boot_opts$B,
+			seed = boot_opts$seed,
+			multiplier = boot_opts$multiplier,
+			regime = if (isTRUE(attr(F_mat, "highdim"))) {
+				"high-dimensional"
+			} else {
+				"fixed-p"
+			}
+		)
+	)
+	out <- .attach_simultaneous_bootstrap_diagnostics(
+		out = out,
+		F_mat = F_mat,
+		lambda_c = boot_opts$lambda_c,
+		lambda_c_used = reg$lambda_c_used,
+		lambda_cv = reg$lambda_cv,
+		cell_diag = reg$cell_diag
+	)
+	class(out) <- "simultaneous_cis"
+	out
+}
+
+#' High-dimensional regression channel and band center of the bootstrap
+#'
+#' @description
+#' The `p >= NT` `fetwfe` regime of `.simultaneous_cis_bootstrap()`. Fits the
+#' q=1 nuisance, resolves the node-penalty constant (by `.cv_lambda_node()` when
+#' `boot_opts$lambda_c` is `"cv"`), builds the regression IF with
+#' `.build_regression_if_highdim()`, debiases the band center, and, for
+#' `event_study`, builds the debiased per-cohort effect matrix `A_db` that the
+#' propensity channel uses.
+#' @inheritParams .simultaneous_cis_bootstrap
+#' @return A list: `F_mat` (`N x K`, attribute `highdim = TRUE`),
+#'   `estimates_used` (the length-`K` debiased band center), `A_db` (`G x K`;
+#'   `NULL` unless `family_spec$family` is `"event_study"` and
+#'   `highdim_spec$cell_targets` is non-`NULL`), `cell_diag` (the per-cell
+#'   nodewise diagnostics `feasibility` / `converged` / `lambda_node`; `NULL`
+#'   whenever `A_db` is), `lambda_c_used` (the resolved node-penalty constant)
+#'   and `lambda_cv` (`.cv_lambda_node()`'s return when `boot_opts$lambda_c` is
+#'   `"cv"`, else `NULL`).
+#' @keywords internal
+#' @noRd
+.simultaneous_bootstrap_regression_highdim <- function(
+	boot_opts,
+	fit_ctx,
+	family_spec,
+	highdim_spec
+) {
 	lambda_c <- boot_opts$lambda_c
 	riesz_max_iter <- boot_opts$riesz_max_iter
 	riesz_tol <- boot_opts$riesz_tol
@@ -873,193 +1019,189 @@
 	N <- fit_ctx$N
 	T <- fit_ctx$T
 	G <- fit_ctx$G
-	treat_inds <- fit_ctx$treat_inds
-	sel_feat_inds <- fit_ctx$sel_feat_inds
-	sel_treat_inds_shifted <- fit_ctx$sel_treat_inds_shifted
-	theta_sel <- fit_ctx$theta_sel
-	cohort_probs_overall <- fit_ctx$cohort_probs_overall
-	var_ref <- fit_ctx$var_ref
 	family <- family_spec$family
-	K <- family_spec$K
-	Psi <- family_spec$Psi
-	estimates <- family_spec$estimates
-	effect_labels <- family_spec$effect_labels
-	pointwise_crit <- family_spec$pointwise_crit
-	bonferroni_crit <- family_spec$bonferroni_crit
-	w2 <- family_spec$w2
-	J_list <- family_spec$J_list
 	targets <- highdim_spec$targets
 	a_att <- highdim_spec$a_att
 	cell_targets <- highdim_spec$cell_targets
 	j_cells <- highdim_spec$j_cells
 	n <- N * T
-
-	# Regime dispatch. `targets` (the full-design per-effect theta-space
-	# directions) is non-NULL iff the caller detected the high-dimensional full
-	# `p >= NT` regime: use the full-design desparsified construction (#31
-	# generalized to K effects -- uniformly valid, NOT post-selection). Otherwise
-	# the fixed-p selected-support construction (Phase 1).
-	#
-	# `A_db` (the DEBIASED per-cohort effect matrix for the high-dim `event_study`
-	# propensity channel, #309) is built inside the high-dim branch below; it stays
-	# NULL elsewhere (fixed-p, non-event_study), so `.build_propensity_if()` falls
-	# back to the post-selection `J_list %*% theta_sel` construction.
 	A_db <- NULL
 	cell_diag <- NULL
 	lambda_cv <- NULL
-	if (!is.null(targets)) {
-		# High-dim nuisance (#303): an internal q=1 fused lasso (NOT the q<1 bridge
-		# theta_hat), the SAME nuisance debiasedATT() uses -- its l1 rate is what
-		# the high-dimensional FETWFE theory controls the orthogonalization remainder
-		# through.
-		theta_q1 <- .fit_q1_nuisance(X_final, y_final[seq_len(n)], N, T)
-		# q=1 residuals over the FULL design (debiasedATT convention).
-		resid_q1 <- as.numeric(
-			y_final[seq_len(n)] - theta_q1[1] - X_final %*% theta_q1[-1]
+	# High-dim nuisance (#303): an internal q=1 fused lasso (NOT the q<1 bridge
+	# theta_hat), the SAME nuisance debiasedATT() uses -- its l1 rate is what
+	# the high-dimensional FETWFE theory controls the orthogonalization remainder
+	# through.
+	theta_q1 <- .fit_q1_nuisance(X_final, y_final[seq_len(n)], N, T)
+	# q=1 residuals over the FULL design (debiasedATT convention).
+	resid_q1 <- as.numeric(
+		y_final[seq_len(n)] - theta_q1[1] - X_final %*% theta_q1[-1]
+	)
+	# Hoist the full Gram once and share it across every high-dim channel -- the
+	# regression IF, the CV penalty selection (#295), and the per-cell propensity
+	# desparsification (#309) -- so they do ONE O(NT p^2) crossprod, not several.
+	Sig_hd <- crossprod(X_final) / n
+	# Resolve the node-penalty constant ONCE on the overall-ATT direction (#295
+	# D2: one `lambda_c` serves the point estimate AND every band effect).
+	# `.simultaneous_cis_bootstrap_dispatch()` builds `a_att` with
+	# `.build_att_beta_direction()`, which debiasedATT() also calls; that helper's
+	# roxygen says what the sharing guarantees under `lambda_c = "cv"`. Each
+	# effect's `lambda_node_k` then scales the shared constant by its own
+	# `max(|a_k|)` inside `.build_regression_if_highdim()`. The SAME resolved
+	# `lambda_c_used` also scales the #309 per-cell propensity directions
+	# (`.build_debiased_treat_cells_highdim()`) -- D2's "one constant" extended to
+	# the propensity channel. NB: the CV feasibility gate is on the overall-ATT
+	# direction `a_att` only, so a per-cell propensity direction is not
+	# guaranteed KKT-feasible at this shared constant; that is surfaced by the
+	# per-cell `propensity_feasibility` / `converged` diagnostics and the per-fit
+	# feasibility warning (a #88 coverage consideration).
+	lambda_c_used <- lambda_c
+	if (identical(lambda_c, "cv")) {
+		lambda_cv <- .cv_lambda_node(
+			Sig_hd,
+			a_att,
+			X_final,
+			N,
+			T,
+			riesz_max_iter = riesz_max_iter,
+			riesz_tol = riesz_tol,
+			cv_time_budget = cv_time_budget
 		)
-		# Hoist the full Gram once and share it across every high-dim channel -- the
-		# regression IF, the CV penalty selection (#295), and the per-cell propensity
-		# desparsification (#309) -- so they do ONE O(NT p^2) crossprod, not several.
-		Sig_hd <- crossprod(X_final) / n
-		# Resolve the node-penalty constant ONCE on the overall-ATT direction (#295
-		# D2: one `lambda_c` serves the point estimate AND every band effect). `a_att`
-		# is built (in `.simultaneous_cis_impl`) with the offset-resolved per-cohort
-		# block sizes, the SAME construction debiasedATT() uses, so it equals
-		# debiasedATT()'s direction -- and the band center matches
-		# `debiasedATT()$att` under `lambda_c = "cv"` for BOTH consecutive and
-		# scattered (non-consecutive) adoption (#318 made debiasedATT() support
-		# scattered; #323 aligned this CV direction with it). Each effect's
-		# `lambda_node_k` then scales the shared constant by its own `max(|a_k|)`
-		# inside `.build_regression_if_highdim()`. The SAME resolved `lambda_c_used`
-		# also scales the #309 per-cell propensity directions below -- D2's "one
-		# constant" extended to the propensity channel. NB: the CV feasibility gate
-		# is on the overall-ATT direction `a_att` only, so a per-cell propensity
-		# direction is not guaranteed KKT-feasible at this shared constant; that is
-		# surfaced by the per-cell `propensity_feasibility` / `converged` diagnostics
-		# and the per-fit feasibility warning (a #88 coverage consideration).
-		lambda_c_used <- lambda_c
-		if (identical(lambda_c, "cv")) {
-			lambda_cv <- .cv_lambda_node(
-				Sig_hd,
-				a_att,
-				X_final,
-				N,
-				T,
-				riesz_max_iter = riesz_max_iter,
-				riesz_tol = riesz_tol,
-				cv_time_budget = cv_time_budget
-			)
-			lambda_c_used <- lambda_cv$lambda_c
-		}
-		F_mat <- .build_regression_if_highdim(
+		lambda_c_used <- lambda_cv$lambda_c
+	}
+	F_mat <- .build_regression_if_highdim(
+		X_final,
+		resid_q1,
+		N,
+		T,
+		targets,
+		lambda_c = lambda_c_used,
+		riesz_max_iter = riesz_max_iter,
+		riesz_tol = riesz_tol,
+		Sig = Sig_hd
+	)
+	# Debias the band center (the high-dimensional FETWFE theory): the q=1
+	# plug-in plus the per-effect desparsified correction `colSums(F_mat)/(N*T)`
+	# (`debiasedATT()`'s `mean(score)`, the per-effect generalization of
+	# `att_db = sum(a*theta) + mean(score)`), so `estimates_used` equals
+	# `debiasedATT()$att` for the matching overall-ATT contrast. The q=1 plug-in
+	# `crossprod(targets, theta_q1[-1])` is the per-effect generalization of
+	# `sum(a_theta * theta)`. Centering on the post-selection bridge estimate
+	# instead would carry the selection bias (variance -> 0 with N, bias does
+	# not) and undercover.
+	estimates_q1 <- as.numeric(crossprod(targets, theta_q1[-1]))
+	estimates_used <- estimates_q1 + colSums(F_mat) / (N * T)
+	# Desparsify the propensity channel too (#309): for event_study, build the
+	# DEBIASED per-cohort effect matrix A_db so Sigma_2 matches the debiased
+	# center (a bridge-zeroed cohort contributes its non-zero debiased value,
+	# not 0). Per-cell `tau_db` reuses the SAME q=1 nuisance / residuals /
+	# nodewise machinery as the band center; A_db re-pools them through the
+	# cohort-weight Jacobian coefficients `j_cells` (built on the identity
+	# per-cell map, so A_db[g, k] = (j_cells[[k]] %*% tau_db)[g]).
+	if (identical(family, "event_study") && !is.null(cell_targets)) {
+		cells <- .build_debiased_treat_cells_highdim(
 			X_final,
 			resid_q1,
 			N,
 			T,
-			targets,
+			theta_q1_slopes = theta_q1[-1],
+			cell_targets = cell_targets,
 			lambda_c = lambda_c_used,
 			riesz_max_iter = riesz_max_iter,
 			riesz_tol = riesz_tol,
 			Sig = Sig_hd
 		)
-		# Debias the band center (the high-dimensional FETWFE theory): the q=1 plug-in plus the per-effect
-		# desparsified correction `colSums(F_mat)/(N*T)` (`debiasedATT()`'s
-		# `mean(score)`, the per-effect generalization of `att_db = sum(a*theta) +
-		# mean(score)`), so `estimates_used` equals `debiasedATT()$att` for the
-		# matching overall-ATT contrast. The q=1 plug-in `crossprod(targets,
-		# theta_q1[-1])` is the per-effect generalization of `sum(a_theta * theta)`.
-		# Centering on the post-selection bridge estimate instead would carry the
-		# selection bias (variance -> 0 with N, bias does not) and undercover.
-		estimates_q1 <- as.numeric(crossprod(targets, theta_q1[-1]))
-		estimates_used <- estimates_q1 + colSums(F_mat) / (N * T)
-		# Desparsify the propensity channel too (#309): for event_study, build the
-		# DEBIASED per-cohort effect matrix A_db so Sigma_2 matches the debiased
-		# center (a bridge-zeroed cohort contributes its non-zero debiased value,
-		# not 0). Per-cell `tau_db` reuses the SAME q=1 nuisance / residuals /
-		# nodewise machinery as the center above; A_db re-pools them through the
-		# cohort-weight Jacobian coefficients `j_cells` (built on the identity
-		# per-cell map, so A_db[g, k] = (j_cells[[k]] %*% tau_db)[g]).
-		if (identical(family, "event_study") && !is.null(cell_targets)) {
-			cells <- .build_debiased_treat_cells_highdim(
-				X_final,
-				resid_q1,
-				N,
-				T,
-				theta_q1_slopes = theta_q1[-1],
-				cell_targets = cell_targets,
-				lambda_c = lambda_c_used,
-				riesz_max_iter = riesz_max_iter,
-				riesz_tol = riesz_tol,
-				Sig = Sig_hd
-			)
-			cell_diag <- cells$diagnostics
-			# vapply collapses to a length-K vector when G == 1; force G x K.
-			A_db <- matrix(
-				vapply(
-					seq_along(j_cells),
-					function(k) as.numeric(j_cells[[k]] %*% cells$tau_db),
-					numeric(G)
-				),
-				nrow = G,
-				ncol = length(j_cells)
-			)
-		}
-	} else {
-		# Fixed-p: selected support + zero-padded Psi_full. FETWFE/BETWFE select a
-		# subset (`sel_feat_inds`); etwfe/twfeCovs use the full design.
-		if (any(!is.na(sel_feat_inds))) {
-			X_sel <- X_final[, sel_feat_inds, drop = FALSE]
-			Psi_full <- matrix(0, length(sel_feat_inds), K)
-			treat_pos <- match(
-				treat_inds[sel_treat_inds_shifted],
-				sel_feat_inds
-			)
-			Psi_full[treat_pos, ] <- Psi
-		} else {
-			X_sel <- X_final
-			Psi_full <- matrix(0, ncol(X_final), K)
-			Psi_full[treat_inds[sel_treat_inds_shifted], ] <- Psi
-		}
-		F_mat <- .build_regression_if(X_sel, y_final, N, T, Psi_full)
-		# Fixed-p: the selected estimate is unbiased (selection consistency), so the
-		# band centers on the bridge estimate unchanged (byte-identical to Phase 1/2).
-		estimates_used <- estimates
-	}
-
-	# Propensity (cohort-probability) channel `F_pi`: non-zero only for the
-	# event_study family, whose pooled event-time effects weight cohorts by the
-	# estimated cohort probabilities. Built for event_study in BOTH
-	# regimes from the same `J_list` / `Sigma_pi` the analytic `Sigma_2` uses.
-	# NULL for the other families (`Sigma_2 = 0`), keeping their draw byte-identical.
-	#
-	# FIXED-P passes the post-selection effects (`A = NULL` -> the helper builds
-	# `A = J_list %*% theta_sel`): the selected estimate is unbiased by selection
-	# consistency, so the bootstrap and analytic `Sigma_2` agree to machine
-	# precision and the band is byte-identical to before.
-	#
-	# HIGH-DIM (#309) passes the DEBIASED per-cohort effect matrix `A_db` (built
-	# above from desparsified per-cell `tau_db`), so a cohort the bridge zeroed
-	# contributes its non-zero debiased value to `Sigma_2` -- matching the debiased
-	# band CENTER. Previously `theta_sel` was used here in both regimes, so a zeroed
-	# cohort contributed 0 to `F_pi` while the debiased center counted its non-zero
-	# effect: a center/variance inconsistency that undercovered in the
-	# heterogeneous-cohort case (a large zeroed tau_g with non-trivial cohort-weight
-	# uncertainty). (A_db is NULL on the high-dim path only if the caller did not
-	# supply `cell_targets`, in which case it safely falls back to post-selection.)
-	F_pi_mat <- if (identical(family, "event_study")) {
-		.build_propensity_if(
-			J_list = J_list,
-			theta_sel = theta_sel,
-			cohort_probs_overall = cohort_probs_overall,
-			G = G,
-			N = N,
-			T = T,
-			A = A_db
+		cell_diag <- cells$diagnostics
+		# vapply collapses to a length-K vector when G == 1; force G x K.
+		A_db <- matrix(
+			vapply(
+				seq_along(j_cells),
+				function(k) as.numeric(j_cells[[k]] %*% cells$tau_db),
+				numeric(G)
+			),
+			nrow = G,
+			ncol = length(j_cells)
 		)
-	} else {
-		NULL
 	}
+	list(
+		F_mat = F_mat,
+		estimates_used = estimates_used,
+		A_db = A_db,
+		cell_diag = cell_diag,
+		lambda_c_used = lambda_c_used,
+		lambda_cv = lambda_cv
+	)
+}
 
+#' Fixed-p regression channel and band center of the bootstrap
+#'
+#' @description
+#' The fixed-p regime of `.simultaneous_cis_bootstrap()`, which every fit
+#' outside the high-dimensional `fetwfe` regime takes: builds the regression IF
+#' with `.build_regression_if()` on the selected support, with the effect
+#' contrasts zero-padded over its other columns.
+#' @inheritParams .simultaneous_cis_bootstrap
+#' @return A list with the fields of
+#'   `.simultaneous_bootstrap_regression_highdim()`'s return: `F_mat` (`N x K`,
+#'   attribute `highdim = FALSE`), `estimates_used` (`family_spec$estimates`),
+#'   and `A_db`, `cell_diag`, `lambda_c_used` and `lambda_cv`, each `NULL`.
+#' @keywords internal
+#' @noRd
+.simultaneous_bootstrap_regression_fixedp <- function(fit_ctx, family_spec) {
+	X_final <- fit_ctx$X_final
+	y_final <- fit_ctx$y_final
+	N <- fit_ctx$N
+	T <- fit_ctx$T
+	treat_inds <- fit_ctx$treat_inds
+	sel_feat_inds <- fit_ctx$sel_feat_inds
+	sel_treat_inds_shifted <- fit_ctx$sel_treat_inds_shifted
+	K <- family_spec$K
+	Psi <- family_spec$Psi
+	# Fixed-p: selected support + zero-padded Psi_full. FETWFE/BETWFE select a
+	# subset (`sel_feat_inds`); etwfe/twfeCovs use the full design.
+	if (any(!is.na(sel_feat_inds))) {
+		X_sel <- X_final[, sel_feat_inds, drop = FALSE]
+		Psi_full <- matrix(0, length(sel_feat_inds), K)
+		treat_pos <- match(
+			treat_inds[sel_treat_inds_shifted],
+			sel_feat_inds
+		)
+		Psi_full[treat_pos, ] <- Psi
+	} else {
+		X_sel <- X_final
+		Psi_full <- matrix(0, ncol(X_final), K)
+		Psi_full[treat_inds[sel_treat_inds_shifted], ] <- Psi
+	}
+	F_mat <- .build_regression_if(X_sel, y_final, N, T, Psi_full)
+	# Fixed-p: the selected estimate is unbiased (selection consistency), so the
+	# band centers on the bridge estimate.
+	list(
+		F_mat = F_mat,
+		estimates_used = family_spec$estimates,
+		A_db = NULL,
+		cell_diag = NULL,
+		lambda_c_used = NULL,
+		lambda_cv = NULL
+	)
+}
+
+#' Warn when a high-dimensional bootstrap direction is unreliable
+#'
+#' @description
+#' The bootstrap's feasibility warning. On a high-dimensional `F_mat`
+#' (`attr(F_mat, "highdim")` is `TRUE`), warns when any per-effect nodewise
+#' direction, or any per-cell propensity direction in `cell_diag`, did not meet
+#' its KKT feasibility constraint (`.riesz_feasible()`) or did not converge.
+#' Does nothing on a fixed-p `F_mat`.
+#' @param F_mat The regression IF matrix from a regression-channel helper; on
+#'   the high-dimensional path it carries the per-effect `diagnostics`
+#'   attribute.
+#' @param cell_diag The per-cell propensity-direction diagnostics
+#'   (`feasibility` / `converged` / `lambda_node`), or `NULL`.
+#' @return `invisible(NULL)`.
+#' @keywords internal
+#' @noRd
+.warn_simultaneous_bootstrap_feasibility <- function(F_mat, cell_diag) {
 	# High-dimensional regime: warn if any per-effect nodewise
 	# direction did not meet its KKT feasibility constraint or converge (its band
 	# may be unreliable; the returned diagnostics flag which effects).
@@ -1096,20 +1238,22 @@
 			)
 		}
 	}
-	bc <- .simultaneous_bootstrap_crit(
-		F_mat,
-		F_pi_mat = F_pi_mat,
-		n = n,
-		alpha = alpha,
-		B = B,
-		var_ref = var_ref,
-		w2 = w2,
-		multiplier = multiplier,
-		seed = seed
-	)
-	crit <- bc$crit
-	ses <- bc$ses
+	invisible(NULL)
+}
 
+#' Single-step max-T adjusted p-values of the bootstrap band
+#'
+#' @description
+#' The exact dual of the bootstrap band, floored at the pointwise two-sided
+#' p-value (#393).
+#' @param bc The list `.simultaneous_bootstrap_crit()` returns.
+#' @param estimates_used Numeric, length `K`; the band center.
+#' @return Numeric, length `K`: the adjusted p-values, `NA` for an effect
+#'   `bc$nondeg` classes degenerate.
+#' @keywords internal
+#' @noRd
+.simultaneous_bootstrap_adjusted_p <- function(bc, estimates_used) {
+	ses <- bc$ses
 	# Single-step max-T adjusted p-values, the exact dual of the band. With > 1
 	# non-degenerate effect: from the bootstrap sup-t distribution,
 	# p_k = mean_b{ T_b >= |estimate_k| / se_k }. With a single non-degenerate
@@ -1144,42 +1288,33 @@
 	# the documented duality "outside band iff adjusted p < alpha" exact at the
 	# boundary. No-op for the K <= 1 branch (already the pointwise value) and
 	# NA-preserving for degenerate effects (`t_stat` is NA there -> pmax(NA, NA)).
-	adjusted_p_values <- pmax(adjusted_p_values, 2 * stats::pnorm(-abs(t_stat)))
+	pmax(adjusted_p_values, 2 * stats::pnorm(-abs(t_stat)))
+}
 
-	# Band center `estimates_used`: the bridge `estimates` in fixed-p, the debiased
-	# `estimates + colSums(F_mat)/(N*T)` in the high-dim regime (see the regime
-	# dispatch above). Both the band endpoints AND the adjusted-p `t_stat` use it,
-	# so "outside band iff adjusted p < alpha" stays exact.
-	ci <- data.frame(
-		effect = effect_labels,
-		estimate = estimates_used,
-		simultaneous_ci_low = estimates_used - crit * ses,
-		simultaneous_ci_high = estimates_used + crit * ses,
-		pointwise_ci_low = estimates_used - pointwise_crit * ses,
-		pointwise_ci_high = estimates_used + pointwise_crit * ses,
-		stringsAsFactors = FALSE
-	)
-	out <- .assemble_simultaneous_cis_result(
-		ci = ci,
-		adjusted_p_values = adjusted_p_values,
-		critical_value = crit,
-		pointwise_critical_value = pointwise_crit,
-		bonferroni_critical_value = bonferroni_crit,
-		family = family,
-		alpha = alpha,
-		K = K,
-		extras = list(
-			method = "bootstrap",
-			B = B,
-			seed = seed,
-			multiplier = multiplier,
-			regime = if (isTRUE(attr(F_mat, "highdim"))) {
-				"high-dimensional"
-			} else {
-				"fixed-p"
-			}
-		)
-	)
+#' Attach the high-dimensional diagnostics to a bootstrap band
+#'
+#' @description
+#' On a high-dimensional `F_mat`, appends the per-effect nodewise diagnostics,
+#' the node-penalty constant used and how it was chosen, the CV diagnostics when
+#' `lambda_c = "cv"`, and the per-cell propensity diagnostics when `cell_diag`
+#' is non-`NULL`. Returns `out` unchanged on a fixed-p `F_mat`.
+#' @inheritParams .warn_simultaneous_bootstrap_feasibility
+#' @param out The `"simultaneous_cis"` list from
+#'   `.assemble_simultaneous_cis_result()`.
+#' @param lambda_c The requested node-penalty constant, `boot_opts$lambda_c`.
+#' @param lambda_c_used,lambda_cv The regression-channel helper's return fields
+#'   of those names; see `.simultaneous_bootstrap_regression_highdim()`.
+#' @return `out`, with the high-dimensional fields appended.
+#' @keywords internal
+#' @noRd
+.attach_simultaneous_bootstrap_diagnostics <- function(
+	out,
+	F_mat,
+	lambda_c,
+	lambda_c_used,
+	lambda_cv,
+	cell_diag
+) {
 	# High-dimensional fits append the per-effect nodewise-direction diagnostics
 	# (feasibility = ||Sig v - a||_inf, the KKT certificate; convergence flags;
 	# the penalties used). These are aligned with the K effects / CI rows.
@@ -1219,6 +1354,5 @@
 			out$propensity_lambda_node <- cell_diag$lambda_node
 		}
 	}
-	class(out) <- "simultaneous_cis"
 	out
 }
