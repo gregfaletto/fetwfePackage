@@ -657,50 +657,85 @@
 #' `F = F_reg` and `F_pi = NULL`. The `event_study` family additionally carries
 #' the per-unit propensity IF `F_pi` (`.build_propensity_if()`), perturbed with
 #' its own independent multiplier stream (the two-channel `Sigma = Sigma_1 +
-#' Sigma_2` bootstrap); it needs `J_list` / `theta_sel` / `cohort_probs_overall`
-#' / `G`. The propensity channel composes regime-agnostically, so high-dim
-#' `event_study` (the desparsified `targets` path) carries `F_pi` too. In the
-#' high-dim regime the band center is the debiased estimate
-#' (`estimates + colSums(F_mat)/(N*T)`, the high-dimensional FETWFE theory realization matching
-#' `debiasedATT()`); fixed-p centers on the (unbiased) bridge estimate unchanged.
-#' @param var_ref Passed to `.simultaneous_bootstrap_crit()`; see its `var_ref`.
-#' @param w2 Passed to `.simultaneous_bootstrap_crit()`; see its `w2`.
+#' Sigma_2` bootstrap), from `family_spec$J_list`, `fit_ctx$theta_sel`,
+#' `fit_ctx$cohort_probs_overall` and `fit_ctx$G`. The propensity channel
+#' composes regime-agnostically, so high-dim `event_study` (the desparsified
+#' `targets` path) carries `F_pi` too.
+#' @param boot_opts Named list of the bootstrap controls, as
+#'   `.simultaneous_cis_impl()` validated them: `alpha` (numeric scalar), `B`
+#'   (integer, from `.validate_boot_args()`), `seed` (`NULL` or a single
+#'   integer), `multiplier` (`"rademacher"`, `"mammen"` or `"webb"`), `lambda_c`
+#'   (a positive number or `"cv"`), `riesz_max_iter` (integer, from
+#'   `.validate_highdim_nodewise_args()`), `riesz_tol` (a positive number) and
+#'   `cv_time_budget` (a positive number of seconds, or `Inf`).
+#' @param fit_ctx Named list of fit quantities, from `.simultaneous_cis_impl()`'s
+#'   slot reads and selected support: `X_final` (the `N*T x p` design),
+#'   `y_final` (the response, with at least `N*T` entries: on `add_ridge = TRUE`
+#'   fits it is the ridge-augmented `N*T + p` vector, and each regime reads only
+#'   its first `N*T`, the high-dimensional channel by slicing it and the fixed-p
+#'   channel through `.build_regression_if()`, which slices it), `N`, `T` and `G`
+#'   (integers: units, periods and treated cohorts), `treat_inds` (the
+#'   treatment-effect columns of `X_final`), `sel_feat_inds`,
+#'   `sel_treat_inds_shifted` and `theta_sel` (from
+#'   `.resolve_selected_support()`), `cohort_probs_overall` (numeric; see
+#'   `.build_propensity_if()`) and `var_ref` (numeric scalar; see
+#'   `.simultaneous_bootstrap_crit()`'s `var_ref`).
+#' @param family_spec Named list describing the effect family, from
+#'   `.simultaneous_cis_impl()`: `family` (character), `K` (integer, the number
+#'   of effects), `Psi` (the effect contrasts on the selected treatment cells,
+#'   from the impl's stage 8), `estimates` (numeric, length `K`; the family's
+#'   point estimates), `effect_labels` (character, length `K`),
+#'   `pointwise_crit` and `bonferroni_crit` (numeric scalars), `w2` (see
+#'   `.simultaneous_bootstrap_crit()`'s `w2`) and `J_list` (the per-effect
+#'   cohort-weight Jacobians from `.build_j_list_for_family()`; `NULL` unless
+#'   `family` is `"event_study"` with a non-empty selected support).
+#' @param highdim_spec Named list of the full-design directions of the
+#'   high-dimensional `fetwfe` regime: `targets` (`p x K`), `a_att` (length `p`;
+#'   the overall-ATT direction that `lambda_c = "cv"` selects on),
+#'   `cell_targets` (`p x num_treats`) and `j_cells` (the per-effect
+#'   cohort-weight Jacobians on the identity cell map). Every field is `NULL`
+#'   outside that regime, and `cell_targets` and `j_cells` are `NULL` unless
+#'   `family` is `"event_study"`.
 #' @keywords internal
 #' @noRd
 .simultaneous_cis_bootstrap <- function(
-	family,
-	alpha,
-	B,
-	seed,
-	multiplier,
-	lambda_c,
-	riesz_max_iter,
-	riesz_tol,
-	cv_time_budget,
-	X_final,
-	y_final,
-	N,
-	T,
-	treat_inds,
-	sel_feat_inds,
-	sel_treat_inds_shifted,
-	Psi,
-	K,
-	estimates,
-	effect_labels,
-	pointwise_crit,
-	bonferroni_crit,
-	var_ref,
-	w2,
-	targets = NULL,
-	a_att = NULL,
-	J_list = NULL,
-	theta_sel = NULL,
-	cohort_probs_overall = NULL,
-	G = NULL,
-	cell_targets = NULL,
-	j_cells = NULL
+	boot_opts,
+	fit_ctx,
+	family_spec,
+	highdim_spec
 ) {
+	alpha <- boot_opts$alpha
+	B <- boot_opts$B
+	seed <- boot_opts$seed
+	multiplier <- boot_opts$multiplier
+	lambda_c <- boot_opts$lambda_c
+	riesz_max_iter <- boot_opts$riesz_max_iter
+	riesz_tol <- boot_opts$riesz_tol
+	cv_time_budget <- boot_opts$cv_time_budget
+	X_final <- fit_ctx$X_final
+	y_final <- fit_ctx$y_final
+	N <- fit_ctx$N
+	T <- fit_ctx$T
+	G <- fit_ctx$G
+	treat_inds <- fit_ctx$treat_inds
+	sel_feat_inds <- fit_ctx$sel_feat_inds
+	sel_treat_inds_shifted <- fit_ctx$sel_treat_inds_shifted
+	theta_sel <- fit_ctx$theta_sel
+	cohort_probs_overall <- fit_ctx$cohort_probs_overall
+	var_ref <- fit_ctx$var_ref
+	family <- family_spec$family
+	K <- family_spec$K
+	Psi <- family_spec$Psi
+	estimates <- family_spec$estimates
+	effect_labels <- family_spec$effect_labels
+	pointwise_crit <- family_spec$pointwise_crit
+	bonferroni_crit <- family_spec$bonferroni_crit
+	w2 <- family_spec$w2
+	J_list <- family_spec$J_list
+	targets <- highdim_spec$targets
+	a_att <- highdim_spec$a_att
+	cell_targets <- highdim_spec$cell_targets
+	j_cells <- highdim_spec$j_cells
 	n <- N * T
 
 	# Regime dispatch. `targets` (the full-design per-effect theta-space

@@ -987,8 +987,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		} else {
 			NULL
 		}
-		return(.simultaneous_cis_bootstrap(
-			family = family,
+		boot_opts <- list(
 			alpha = alpha,
 			B = B,
 			seed = seed,
@@ -996,30 +995,43 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			lambda_c = lambda_c,
 			riesz_max_iter = riesz_max_iter,
 			riesz_tol = riesz_tol,
-			cv_time_budget = cv_time_budget,
+			cv_time_budget = cv_time_budget
+		)
+		fit_ctx <- list(
 			X_final = X_final,
 			y_final = y_final,
 			N = N,
 			T = T_,
+			G = G,
 			treat_inds = treat_inds,
 			sel_feat_inds = sel_feat_inds,
 			sel_treat_inds_shifted = sel_treat_inds_shifted,
-			Psi = Psi,
+			theta_sel = theta_sel,
+			cohort_probs_overall = cohort_probs_overall,
+			var_ref = var_ref
+		)
+		family_spec <- list(
+			family = family,
 			K = K,
+			Psi = Psi,
 			estimates = estimates,
 			effect_labels = effect_labels,
 			pointwise_crit = pointwise_crit,
 			bonferroni_crit = bonferroni_crit,
+			w2 = w2,
+			J_list = J_list
+		)
+		highdim_spec <- list(
 			targets = targets,
 			a_att = a_att,
-			J_list = J_list,
-			theta_sel = theta_sel,
-			cohort_probs_overall = cohort_probs_overall,
-			G = G,
 			cell_targets = cell_targets,
-			j_cells = j_cells,
-			var_ref = var_ref,
-			w2 = w2
+			j_cells = j_cells
+		)
+		return(.simultaneous_cis_bootstrap(
+			boot_opts = boot_opts,
+			fit_ctx = fit_ctx,
+			family_spec = family_spec,
+			highdim_spec = highdim_spec
 		))
 	}
 

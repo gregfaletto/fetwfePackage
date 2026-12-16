@@ -292,9 +292,9 @@ test_that("simultaneousCIs() passes coerced integer riesz_max_iter to .simultane
 	real_boot <- fetwfe:::.simultaneous_cis_bootstrap
 	received_max_iter <- NULL
 	testthat::with_mocked_bindings(
-		.simultaneous_cis_bootstrap = function(..., riesz_max_iter) {
-			received_max_iter <<- riesz_max_iter
-			real_boot(..., riesz_max_iter = riesz_max_iter)
+		.simultaneous_cis_bootstrap = function(boot_opts, ...) {
+			received_max_iter <<- boot_opts$riesz_max_iter
+			real_boot(boot_opts = boot_opts, ...)
 		},
 		{
 			res <- simultaneousCIs(
