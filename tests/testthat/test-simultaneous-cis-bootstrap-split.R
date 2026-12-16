@@ -419,6 +419,60 @@ test_that("W7: var_ref and w2 reach the bootstrap critical value as the analytic
 
 # ---- Composition: each new function is on the production route ---------------
 
+test_that("W8: high-dimensional targets follow a non-default fusion transform (#614)", {
+	skip_on_cran()
+	coefs <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 22,
+		density = 0.5,
+		eff_size = 2,
+		seed = 1
+	)
+	dat <- simulateData(
+		coefs,
+		N = 40,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		seed = 1
+	)
+	fit_with <- function(...) {
+		fetwfe(
+			pdata = dat$pdata,
+			time_var = dat$time_var,
+			unit_var = dat$unit_var,
+			treatment = dat$treatment,
+			response = dat$response,
+			covs = dat$covs,
+			q = 0.5,
+			verbose = FALSE,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			...
+		)
+	}
+	nt <- length(.bss_hd_fit(1)$treat_inds)
+	# One fit with a user fusion_matrix and one with the event_study fusion
+	# structure.
+	for (fit in list(
+		fit_with(fusion_matrix = 2 * diag(nt)),
+		fit_with(fusion_structure = "event_study")
+	)) {
+		rec <- .bss_record_worker(simultaneousCIs(
+			fit,
+			family = "cohort",
+			method = "bootstrap",
+			B = 20,
+			seed = 1L
+		))
+		expect_identical(rec$result$regime, "high-dimensional")
+		expect_equal(
+			rec$highdim_spec[["targets"]],
+			.bss_hd_reference(fit, "cohort")$targets
+		)
+	}
+})
+
 test_that("C1: the worker's result carries the fixed-p channel, the adjusted p-values and the diagnostics step (#614)", {
 	call_boot <- function() {
 		simultaneousCIs(
