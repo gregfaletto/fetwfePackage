@@ -212,7 +212,7 @@ etwfeToFetwfeDf <- function(
 #'   `1{g > 0 & t >= g}`, optionally drops first-period treated units, and sorts
 #'   by `(unit, time)`.
 #' @param data Long-format `data.frame`.
-#' @param vars Named list/vector with keys `y`, `t`, `id`, `g`.
+#' @param vars Named list with keys `y`, `t`, `id`, `g`.
 #' @param covars,drop_first_period_treated,out_names,verbose See
 #'   [attgtToFetwfeDf()].
 #' @return Tidy `data.frame` sorted by `(unit, time)` with row names dropped.
@@ -306,7 +306,7 @@ etwfeToFetwfeDf <- function(
 		0L
 	)
 	# No reversal check needed: unit-constant `g` makes `1{g > 0 & t >= g}`
-	# monotone within each unit by construction (rows are sorted below).
+	# monotone within each unit by construction.
 
 	res <- data.frame(
 		df[[vars$t]],

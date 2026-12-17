@@ -465,6 +465,7 @@ fetwfe <- function(
 	# Capture before `match.arg()` for the custom `fusion_matrix` override notice.
 	fusion_structure_supplied <- !missing(fusion_structure)
 	fusion_structure <- match.arg(fusion_structure)
+	# `se_type` uses `match.arg()` above for an abbreviation-aware error;
 	# `lambda_selection` is validated downstream by `checkFetwfeInputs()`
 	# (collect-all-violations pattern alongside `cv_folds` / `cv_seed`).
 
@@ -818,8 +819,9 @@ fetwfeWithSimulatedData <- function(
 	gls = TRUE
 ) {
 	# Forward `se_type`/`ci_type`/`fusion_structure` without `match.arg()`:
-	# `fetwfe()` runs them with matching formal defaults. `lambda_selection` is
-	# validated downstream by `checkFetwfeInputs()`.
+	# `fetwfe()` runs the same `match.arg()` calls, with identical formal
+	# defaults. `lambda_selection` is validated downstream by
+	# `checkFetwfeInputs()`.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- fetwfe(

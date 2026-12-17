@@ -524,8 +524,8 @@ etwfeWithSimulatedData <- function(
 	se_type = "default",
 	ci_type = c("simultaneous", "pointwise")
 ) {
-	# Forward `se_type`/`ci_type` without `match.arg()`: `etwfe()` runs them
-	# with matching formal defaults.
+	# Forward `se_type`/`ci_type` without `match.arg()`: `etwfe()` runs the
+	# same `match.arg()` calls, with identical formal defaults.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- etwfe(

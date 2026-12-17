@@ -767,9 +767,9 @@ betwfeWithSimulatedData <- function(
 	cv_seed = NULL,
 	ci_type = c("simultaneous", "pointwise")
 ) {
-	# Forward `se_type`/`ci_type` without `match.arg()`: `betwfe()` runs them
-	# with matching formal defaults. `lambda_selection` is validated downstream
-	# by `checkFetwfeInputs()`.
+	# Forward `se_type`/`ci_type` without `match.arg()`: `betwfe()` runs the
+	# same `match.arg()` calls, with identical formal defaults.
+	# `lambda_selection` is validated downstream by `checkFetwfeInputs()`.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- betwfe(
@@ -807,15 +807,16 @@ betwfeWithSimulatedData <- function(
 #'   untransformed design), bridge selection (`.dispatch_bridge_selection()`),
 #'   and CATT/ATT estimation (`getCohortATTsFinal()`, `getTeResultsOLS()`).
 #' @param X_ints,y Design matrix and centered response from `prepXints()`.
-#' @param in_sample_counts,indep_counts Cohort count vectors (including
-#'   `"Never_treated"`; `indep_counts` optional, default `NA`).
+#' @param in_sample_counts Named cohort count vector (including
+#'   `"Never_treated"`).
+#' @param indep_counts Optional cohort count vector (default `NA`).
 #' @param N,T,d,p,num_treats,first_inds Panel dimensions and treatment layout.
 #' @param sig_eps_sq,sig_eps_c_sq Optional known variances (`NA` = estimate).
-#' @param lambda.max,lambda.min,nlambda,q,add_ridge Bridge penalty controls
-#'   (see [betwfe()]).
-#' @param verbose,alpha,se_type,lambda_selection,cv_folds,cv_seed See [betwfe()];
-#'   `se_type` is `"default"` (tight Gaussian under (Psi-IF)), `"conservative"`
-#'   (Theorem 6.4(c)), or `"cluster"`.
+#' @param lambda.max,lambda.min,nlambda,q Bridge penalty controls (see
+#'   [betwfe()]).
+#' @param verbose,alpha,add_ridge,se_type,lambda_selection,cv_folds,cv_seed See
+#'   [betwfe()]; `se_type` is `"default"` (tight Gaussian under (Psi-IF)),
+#'   `"conservative"` (Theorem 6.4(c)), or `"cluster"`.
 #' @return List of estimation outputs (`in_sample_att_*`, `indep_att_*`,
 #'   `catt_hats`, `catt_ses` — see `?betwfe`, `catt_df`, `beta_hat`,
 #'   `treat_inds`, `treat_int_inds`, `*cohort_probs*`, `sig_eps_sq`,

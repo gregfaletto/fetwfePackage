@@ -2,8 +2,9 @@
 
 #' @title Validate targeted-sparsity arguments of `genCoefs()`
 #' @description RNG-free validation shared by `genCoefs()` and `genCoefsCore()`.
-#'   Both `NULL` selects uniform-`density` mode. Non-degeneracy (`att != 0`,
-#'   `V2 > 0`) is checked in `genCoefsCore()` after `beta` is assembled.
+#'   Both `NULL` selects uniform-`density` mode. Non-degeneracy (`V2 > 0`,
+#'   non-zero cohort effects) is checked in `genCoefsCore()` after `beta` is
+#'   assembled.
 #' @param n_signal_cohorts `NULL` or integer-valued scalar in `1..(G - 1)`.
 #' @param treat_base_levels `NULL` or finite numeric vector of length `G`.
 #' @param G Integer; resolved treated-cohort count.
@@ -423,7 +424,6 @@ genCoefs <- function(
 			}
 			canon[[k]] <- c(min(j, k_idx), max(j, k_idx))
 		}
-		# Deduplicate canonical pairs (silent unless `verbose = TRUE`).
 		deduped <- list()
 		for (k in seq_along(canon)) {
 			already <- FALSE
@@ -677,8 +677,8 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 		att_true <- as.numeric(mean(actual_cohort_tes))
 		cohort_weights <- rep(1 / G, G)
 	} else {
-		# MC integration of E[pi_g(X)] matching eq `att.estimator.weighted`
-		# (reserved +2L seed offset from `coefs_obj$seed`).
+		# Population-level cohort weights matching eq `att.estimator.weighted`
+		# via MC integration of E[pi_g(X)] (reserved +2L seed offset).
 		mc_seed <- if (is.null(coefs_obj$seed)) {
 			NULL
 		} else {
@@ -701,10 +701,10 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 		att_true <- as.numeric(sum(cohort_weights * actual_cohort_tes))
 	}
 
-	# Simulator convention: cohort g adopts at calendar time g + 1 (0 = never).
 	cohort_times <- as.integer(seq_len(G) + 1L)
 
-	# Consecutive cohorts (2..G+1) match a fit's resolved indices on this DGP.
+	# Cohorts adopt consecutively (offsets 2..G+1), so `getFirstInds(G, T)`
+	# equals a fit's resolved `first_inds`.
 	actual_event_time_tes <- .true_event_time_effects(
 		cell_effects = beta[treat_inds],
 		first_inds = first_inds,
@@ -856,8 +856,9 @@ genCoefsCore <- function(
 
 	fusion_structure <- match.arg(fusion_structure)
 
-	# Re-validate defensively (`genCoefsCore` is exported); all validation must
-	# run before `.apply_seed()` so invalid-arg errors do not advance RNG.
+	# Re-validate defensively (`genCoefsCore` is exported); all argument
+	# validation must run before `.apply_seed()` so invalid-arg errors do not
+	# advance RNG.
 	.validate_targeted_sparsity(n_signal_cohorts, treat_base_levels, G)
 
 	.validate_gen_coefs_scalars(
@@ -883,7 +884,7 @@ genCoefsCore <- function(
 	targeted <- !is.null(n_signal_cohorts) || !is.null(treat_base_levels)
 	if (!targeted) {
 		# Cap rejection sampling so tiny `density` (e.g. 1e-300) fails cleanly
-		# instead of spinning; draw order is unchanged.
+		# instead of spinning.
 		max_tries <- 10000L
 		tries <- 0L
 		pass_condition <- FALSE
@@ -1039,8 +1040,8 @@ genCoefsCore <- function(
 
 	# Targeted-sparsity non-degeneracy: reject all-zero (att == 0) and
 	# all-equal (V2 == 0) cohort effects (e.g. signal only on cohort 1's
-	# all-ones base or constant `treat_base_levels`). Mixed-sign
-	# `treat_base_levels` can still cancel to att ~ 0 while keeping V2 > 0.
+	# all-ones base). Mixed-sign `treat_base_levels` can still cancel to
+	# att ~ 0 while keeping V2 > 0.
 	if (targeted) {
 		catt_built <- getActualCohortTes(
 			G = G,
@@ -1050,7 +1051,7 @@ genCoefsCore <- function(
 			num_treats = num_treats
 		)
 		# Scale-relative tolerance catches floating-point cancellation without
-		# false-rejecting small `eff_size` DGPs.
+		# false-rejecting legitimately small `eff_size` DGPs.
 		catt_tol <- sqrt(.Machine$double.eps) *
 			max(1, max(abs(beta[treat_inds])))
 		if (all(abs(catt_built) < catt_tol)) {
@@ -1088,11 +1089,11 @@ genCoefsCore <- function(
 
 
 #' Calculate true cohort ATTs from full coefficient vector
-#' @param G Integer; treated cohorts.
+#' @param G Integer; number of treated cohorts.
 #' @param first_inds Integer vector; cohort start indices within treatment block.
 #' @param treat_inds Integer vector; treatment-effect indices in `coefs`.
 #' @param coefs Numeric vector; full coefficient vector \eqn{\beta}.
-#' @param num_treats Integer; total treatment-effect parameters.
+#' @param num_treats Integer; total number of treatment-effect parameters.
 #' @return Numeric vector of length `G`.
 #' @keywords internal
 #' @noRd

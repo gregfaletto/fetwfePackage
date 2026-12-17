@@ -158,8 +158,7 @@ simulateData <- function(
 	T <- coefs_obj$T
 	d <- coefs_obj$d
 	beta <- coefs_obj$beta
-	# Map `NA` -> `NULL`: `set.seed(NA)` errors, whereas `simulateDataCore()`
-	# skips `set.seed()` when `seed` is `NULL`.
+	# Map `NA` -> `NULL` so `simulateDataCore()` skips `set.seed()`.
 	if (is.null(seed)) {
 		warning(
 			"As of fetwfe 1.24.0, simulateData() draws from the ambient random-number generator by default and no longer reuses coefs_obj$seed. Pass an integer to `seed` for a reproducible panel, or seed = NA to use the ambient generator without this warning."
@@ -477,7 +476,8 @@ simulateDataCore <- function(
 		cbind(cohort_fe, time_fe)
 	}
 
-	# Draw auxiliary `indep_counts` from the same DGP as the main panel.
+	# Draw auxiliary `indep_counts` independently from the same DGP as the main
+	# panel.
 	if (assignment_type == "marginal") {
 		indep_assignments <- genAssignments(
 			N = N,
