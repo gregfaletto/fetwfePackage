@@ -324,7 +324,7 @@ debiasedATT <- function(
 	highdim <- p >= n
 
 	# Only a GLS-whitened (`!is.na(sig_eps_sq)`) fixed-p fit with
-	# `calc_ses = FALSE` lacks a valid debiased SE: `gls = FALSE` (`sig_eps_sq`
+	# `calc_ses = FALSE` lacks a validated debiased SE: `gls = FALSE` (`sig_eps_sq`
 	# is NA) uses the Omega-free cluster-robust sandwich for any q, and high-dim
 	# refits its own q = 1 nuisance. `is.na(sig_eps_sq)` is an exact proxy for
 	# `gls = FALSE` (REML estimates it under `gls = TRUE` even when q >= 1).
@@ -360,7 +360,7 @@ debiasedATT <- function(
 	cohort_probs <- fit$cohort_probs
 
 	# Prefer stored `att_var_2` (preserves two-sample `indep_counts` formula);
-	# recompute via `.plugin_v2()` when absent (`gls = FALSE`).
+	# recompute via `.plugin_v2()` when absent (`calc_ses = FALSE`).
 	att_var_2 <- fit$internal$variance_components$att_var_2
 	var_weight <- if (
 		is.null(att_var_2) ||
@@ -419,8 +419,8 @@ debiasedATT <- function(
 		)
 	}
 
-	# Fixed-p centers X (eqs `debiased.att.def` / `debiased.ols.identity`);
-	# high-dim keeps uncentered X pending #510.
+	# Fixed-p centers X (Section `sec.meth`, eqs `debiased.att.def` /
+	# `debiased.ols.identity`); high-dim keeps uncentered X pending #510.
 	X_dir <- if (highdim) X else scale(X, center = TRUE, scale = FALSE)
 	Sig <- crossprod(X_dir) / n
 	riesz_diag <- NULL
@@ -575,8 +575,10 @@ debiasedATT <- function(
 #' @param var_reg,var_weight Numeric scalars; analytic V1/V2 variance components.
 #' @param att Numeric scalar; debiased overall-ATT estimate.
 #' @param alpha Numeric in `(0, 1)`.
-#' @param n,G,T,B Integers; observations `N * T`, cohorts, periods, replicates.
-#' @param seed `NULL` or integer passed to `.with_preserved_rng()`.
+#' @param n,G,T,B Integers; observations `N * T`, treated cohorts, periods,
+#'   replicates.
+#' @param seed `NULL` (ambient RNG) or integer passed to
+#'   `.with_preserved_rng()`.
 #' @param multiplier Weight type passed to `.draw_multipliers()`.
 #' @return A list with `crit`, `ci_low`, `ci_high`.
 #' @keywords internal

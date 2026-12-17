@@ -462,9 +462,10 @@ simultaneousCIs.betwfe <- simultaneousCIs.fetwfe
 simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
 # Analytic-path singular-Gram stop message (shared with tests; wording is
-# pinned by `grepl(..., fixed = TRUE)` in
-# `test-singular-gram-call-site-policy-429.R`). Not for the bootstrap path,
-# which has its own message in `R/simultaneous_bootstrap.R`.
+# pinned only by `grepl(..., fixed = TRUE)` in
+# `test-singular-gram-call-site-policy-429.R` — `expect_identical()` against
+# this symbol does not pin its wording). Not for the bootstrap path, which has
+# its own message in `R/simultaneous_bootstrap.R`.
 .SINGULAR_GRAM_ANALYTIC_STOP_MSG <- paste0(
 	"simultaneousCIs(): the Gram matrix on the selected support is not ",
 	"invertible; the analytic method's assumptions are not satisfied. ",
@@ -908,8 +909,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	w2
 ) {
 	Sigma <- Sigma_1 + Sigma_2
-	# Guards the model-based path (`.assemble_joint_cov_var1()` does not floor
-	# its diagonal); label `"simultaneous_cis_impl/Sigma"` is pinned.
+	# Guards the model-based path, where `.assemble_joint_cov_var1()` does not
+	# floor its diagonal; label `"simultaneous_cis_impl/Sigma"` is pinned.
 	ses <- sqrt(.floor_variance_diag(
 		diag(Sigma),
 		"simultaneous_cis_impl/Sigma"
@@ -955,7 +956,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			)
 		}
 		# Theorem 6.4(c') tight Gaussianity (Faletto 2025); max-T quantile
-		# over `cov2cor(V)` (Hothorn, Bretz, Westfall 2008).
+		# over `cov2cor(Sigma_nd)` (Hothorn, Bretz, Westfall 2008).
 		m_nd <- sum(nondeg)
 		maxpts <- .mvtnorm_maxpts(m_nd)
 		crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
@@ -995,7 +996,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			)
 		}
 		# Clamp to exact [pointwise, Bonferroni(m_nd)] bounds (dual of
-		# `.maxt_adjusted_p_nd()`); fall back to Bonferroni if non-finite.
+		# `.maxt_adjusted_p_nd()`); fall back to Bonferroni if non-finite or
+		# negative so the band never becomes NA or anti-conservative.
 		bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
 		raw_crit <- rng_out$crit
 		crit <- if (
@@ -1613,9 +1615,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
 #' @title Which effects of a band's family are non-degenerate
 #' @description Non-degenerate when `v_unit > .Machine$double.eps *
-#'   max(v_unit, v_ref)` (`v_unit = v / w2`, `0` where `w2 == 0`). `v_ref`
-#'   keeps classification invariant to response units and dividing by `w2`
-#'   keeps it invariant to contrast scaling (Remark `nondegeneracy.remark`).
+#'   max(v_unit, v_ref)` (`v_unit = v / w2`, `0` where `w2 == 0`; Remark
+#'   `nondegeneracy.remark`). `v_ref` keeps classification invariant to
+#'   response units and dividing by `w2` keeps it invariant to contrast scaling.
 #' @param v Numeric vector of effect variances (or common positive multiple).
 #' @param v_ref Numeric scalar reference variance on the same scale as `v`.
 #' @param w2 Numeric vector/scalar of squared contrast-row norms (`0` -> degenerate).
@@ -1704,8 +1706,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @param expected_rows Expected row count of `sci$ci` (mismatch -> `NULL`).
 #' @param warn_highdim_postselection Logical; **must default to `FALSE`** (tests
 #'   call this helper positionally with 4 args inside `expect_no_warning()`).
-#' @param warn_caller Public caller prefix; must stay after
-#'   `warn_highdim_postselection` to preserve 4-arg positional calls.
+#' @param warn_caller Public caller prefix forwarded to the worker.
 #' @return `list(ci_low, ci_high, adjusted_p_values)` or `NULL`.
 #' @keywords internal
 #' @noRd
@@ -2029,8 +2030,8 @@ print.simultaneous_cis <- function(x, ...) {
 
 #' @title Print the high-dimensional desparsified-band diagnostics
 #' @description Shared by `print.simultaneous_cis` and `print.debiased_att` in
-#'   the `p >= NT` regime (Theorems `debiased.highdim.thm` and
-#'   `debiased.highdim.joint.thm`).
+#'   the `p >= NT` regime (Theorems `debiased.highdim.joint.thm` and
+#'   `debiased.highdim.thm`).
 #' @param x A high-dim `"simultaneous_cis"` or `"debiased_att"` object.
 #' @return `invisible(NULL)`.
 #' @keywords internal
@@ -2062,7 +2063,7 @@ print.simultaneous_cis <- function(x, ...) {
 	))
 	nk <- length(x$converged)
 	# Use `.riesz_feasible()` (matching the warning gate; strict `<=` fails
-	# when the solver binds to ~1e-10).
+	# when the solver binds near the tolerance).
 	nfeas <- sum(.riesz_feasible(x$feasibility, x$lambda_node))
 	feas_ratio <- x$feasibility / x$lambda_node
 	feas_ratio <- feas_ratio[is.finite(feas_ratio)]

@@ -576,8 +576,8 @@
 #' `simultaneousCIs()`'s methods, which validate the object first.
 #' @inheritParams .simultaneous_cis_bootstrap
 #' @param x The fitted object.
-#' @param highdim_fetwfe_bootstrap Logical scalar; `.simultaneous_cis_impl()`'s
-#'   step-7 flag, `TRUE` for a `p >= NT` `fetwfe` fit.
+#' @param highdim_fetwfe_bootstrap Logical scalar from `.simultaneous_cis_impl()`,
+#'   `TRUE` for a `p >= NT` `fetwfe` fit.
 #' @param family_spec As for `.simultaneous_cis_bootstrap()`; this helper sets
 #'   `J_list`, replacing any it receives.
 #' @param psi_tes_mat Numeric `K x num_treats`; row `k` is the contrast that
@@ -736,7 +736,7 @@
 #'   `.simultaneous_cis_impl()` except `J_list`, which
 #'   `.simultaneous_cis_bootstrap_dispatch()` adds: `family` (character), `K`
 #'   (integer, the number of effects), `Psi` (the effect contrasts on the
-#'   selected treatment cells, from the impl's stage 8), `estimates` (numeric,
+#'   selected treatment cells), `estimates` (numeric,
 #'   length `K`; the family's point estimates), `effect_labels` (character,
 #'   length `K`), `pointwise_crit` and `bonferroni_crit` (numeric scalars), `w2`
 #'   (see `.simultaneous_bootstrap_crit()`'s `w2`) and `J_list` (the per-effect

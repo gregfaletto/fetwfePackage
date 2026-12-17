@@ -246,8 +246,8 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' @param cohort_offsets_int Integer length `G`; cohort adoption offsets.
 #' @param cohort_probs Numeric length `G`; positive cohort weights.
 #' @param T Integer; number of time periods.
-#' @param empty_value Numeric scalar for unreached event times or non-positive
-#'   probability mass.
+#' @param empty_value Numeric scalar for unreached event times or
+#'   non-positive/non-finite probability mass.
 #' @return Named numeric vector for `0:(T - 2)`.
 #' @keywords internal
 #' @noRd
@@ -287,7 +287,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' Event times some cohort reaches
 #'
 #' @inheritParams .true_event_time_effects
-#' @return Integer vector of reached event times in `0:(T - 2)`.
+#' @return Integer vector of those event times, in increasing order.
 #' @keywords internal
 #' @noRd
 .reached_event_times <- function(cohort_offsets_int, T) {
@@ -590,7 +590,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"` object.
 #' @param alpha Numeric significance level.
 #' @param ci_type `"simultaneous"` or `"pointwise"`.
-#' @param calc_ses Logical; local SE-availability flag (FALSE on singular Gram).
+#' @param calc_ses Logical; the LOCAL SE-availability gate.
 #' @param event_times,n_cohorts,estimates,ses,z Forwarded to
 #'   `.assemble_event_study_df()`.
 #' @return An `"eventStudy"` data frame with `attr(., "band_applied")`.
@@ -621,17 +621,19 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		ci_low = sb$ci_low,
 		ci_high = sb$ci_high,
 		p_value = sb$adjusted_p_values,
-		# Pass `!is.null(sb)` directly rather than inferring inside the
-		# assembler: covers both the gate above and degradation to NULL.
+		# Pass `!is.null(sb)` directly (do not re-derive from `is.null(ci_low)`
+		# inside the assembler): covers both the gate above and degradation.
 		band_applied = !is.null(sb)
 	)
 }
 
 #' Compute event-study-family simultaneous bounds
 #'
-#' @description Calls `.fit_band_for_family(family = "event_study")` and forces
-#'   bounds and adjusted p-values to `NA` wherever `ses` is not finite. Returns
-#'   `NULL` to fall back to pointwise on error or row-count mismatch.
+#' @description Calls `.fit_band_for_family(family = "event_study")`, returning
+#'   bounds and adjusted p-values aligned by position to the event times
+#'   `eventStudy()` reports (both enumerate via `.reached_event_times()`) and
+#'   forced to `NA` wherever `ses` is not finite. Returns `NULL` to fall back
+#'   to pointwise on error or row-count mismatch.
 #' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"` object.
 #' @param alpha Numeric significance level.
 #' @param estimates,ses Per-event-time estimates and SEs (for `NA` masking).
