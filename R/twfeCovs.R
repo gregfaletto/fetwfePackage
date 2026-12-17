@@ -290,13 +290,10 @@ twfeCovs <- function(
 	)
 	ci_type <- match.arg(ci_type)
 
-	# Normalize `covs` to a character vector if a one-sided formula was
-	# supplied (#28).
 	covs <- .process_covs_input(covs)
 
 	covs_orig <- covs
 
-	# Steps 3-5: input validation + auto-truncation + design-matrix prep.
 	prep <- .run_estimator_input_prep(
 		pdata = pdata,
 		time_var = time_var,
@@ -529,13 +526,8 @@ twfeCovsWithSimulatedData <- function(
 	se_type = "default",
 	ci_type = c("simultaneous", "pointwise")
 ) {
-	# `se_type` and `ci_type` are deliberately forwarded without `match.arg()`:
-	# `twfeCovs()` runs the same calls on them, so repeating them
-	# here would validate each argument twice. Partial matches ("conserv",
-	# "point") and the untouched length-2 `ci_type` default both resolve
-	# identically downstream, because the callee's formal defaults are
-	# byte-identical to this wrapper's. Do not restore them (#440).
-
+	# Forward `se_type`/`ci_type` without `match.arg()`: `twfeCovs()` runs them
+	# with matching formal defaults.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- twfeCovs(
@@ -560,13 +552,11 @@ twfeCovsWithSimulatedData <- function(
 }
 
 
-#' twfeCovs OLS estimator core (thin wrapper over `.ols_estimator_core()`)
+#' twfeCovs OLS estimator core
 #'
-#' Forwards to [.ols_estimator_core()] with the collapsed one-effect-per-cohort
-#' twfeCovs basis (`is_twfe_covs = TRUE`); see that function for the full
-#' contract and return value. Unified with `etwfe_core()` in #327. Retained as a
-#' named function because `twfeCovs()` passes it as `core_fn` to
-#' `.assemble_ols_estimator()`.
+#' @description Wrapper over `.ols_estimator_core(..., is_twfe_covs = TRUE)`
+#'   (see `.ols_estimator_core()` for contract and return value). Retained as a
+#'   named `core_fn` for `.assemble_ols_estimator()`.
 #' @keywords internal
 #' @noRd
 twfeCovs_core <- function(...) {

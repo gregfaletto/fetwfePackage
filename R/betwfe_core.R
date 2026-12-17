@@ -417,14 +417,10 @@ betwfe <- function(
 	ci_type <- match.arg(ci_type)
 	# `lambda_selection` validated downstream by `checkFetwfeInputs()`
 	# (collect-all-violations pattern).
-
-	# Normalize `covs` to a character vector if a one-sided formula was
-	# supplied (#28).
 	covs <- .process_covs_input(covs)
 
 	covs_orig <- covs
 
-	# Steps 3-5: input validation + auto-truncation + design-matrix prep.
 	prep <- .run_estimator_input_prep(
 		pdata = pdata,
 		time_var = time_var,
@@ -771,14 +767,9 @@ betwfeWithSimulatedData <- function(
 	cv_seed = NULL,
 	ci_type = c("simultaneous", "pointwise")
 ) {
-	# `se_type` and `ci_type` are deliberately forwarded without `match.arg()`:
-	# `betwfe()` runs the same calls on them, so repeating them here would
-	# validate each argument twice. Partial matches ("conserv", "point") and the
-	# untouched length-2 `ci_type` default both resolve identically downstream,
-	# because the callee's formal defaults are byte-identical to this wrapper's.
-	# Do not restore them (#440). `lambda_selection` is likewise validated
-	# downstream by `checkFetwfeInputs()` (collect-all-violations pattern).
-
+	# Forward `se_type`/`ci_type` without `match.arg()`: `betwfe()` runs them
+	# with matching formal defaults. `lambda_selection` is validated downstream
+	# by `checkFetwfeInputs()`.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- betwfe(
@@ -810,129 +801,28 @@ betwfeWithSimulatedData <- function(
 }
 
 
-#' Core Estimation Logic for Bridge-Penalized Extended Two-Way Fixed Effects
+#' Core estimation logic for bridge-penalized ETWFE (BETWFE)
 #'
-#' @description
-#' This function implements the core estimation steps of the BETWFE methodology.
-#' It takes a pre-processed design matrix and response, handles variance
-#' components, performs bridge regression, selects the optimal penalty, and
-#' calculates treatment effects.
-#'
-#' @param X_ints The design matrix with all fixed effects, covariates, treatment
-#'   dummies, and their interactions, as produced by `prepXints`.
-#' @param y The centered response vector, as produced by `prepXints`.
-#' @param in_sample_counts An integer vector named with cohort identifiers
-#'   (including "Never_treated"), indicating the number of units in each cohort
-#'   within the data used for estimation.
-#' @param N The number of unique units.
-#' @param T The number of unique time periods.
-#' @param d The number of covariates.
-#' @param p The total number of columns in `X_ints` (total parameters).
-#' @param num_treats The total number of unique treatment effect parameters.
-#' @param first_inds A numeric vector indicating the starting column index for
-#'   each cohort's first treatment effect within the treatment effect block.
-#' @param indep_counts (Optional) An integer vector of counts for how many units
-#'   appear in the untreated cohort plus each of the other `G` cohorts, derived
-#'   from an independent dataset. See the exported wrapper `betwfe()` for
-#'   details. Default is `NA`.
-#' @param sig_eps_sq (Optional) Numeric; the known variance of the observation-level
-#'   IID noise. If `NA`, it will be estimated. Default is `NA`.
-#' @param sig_eps_c_sq (Optional) Numeric; the known variance of the unit-level IID
-#'   noise (random effects). If `NA`, it will be estimated. Default is `NA`.
-#' @param lambda.max (Optional) Numeric; the maximum `lambda` penalty parameter for
-#'   the bridge regression grid search. If `NA`, `grpreg` selects it. Default is `NA`.
-#' @param lambda.min (Optional) Numeric; the minimum `lambda` penalty parameter.
-#'   If `NA`, `grpreg` selects it. Default is `NA`.
-#' @param nlambda (Optional) Integer; the number of `lambda` values in the grid.
-#'   Default is 100.
-#' @param q Numeric; L_q penalty exponent. See [betwfe()].
-#' @param verbose Logical; if `TRUE`, prints progress messages. Default is `FALSE`.
-#' @param alpha Numeric; significance level for confidence intervals (e.g., 0.05 for
-#'   95% CIs). Default is 0.05.
-#' @param add_ridge (Optional) Logical; if `TRUE`, adds a small L2 penalty to
-#'   the coefficients to stabilize estimation. Default is `FALSE`.
-#' @param se_type Character; the standard-error type, one of `"default"`
-#'   (tight Gaussian variance under (Psi-IF)),
-#'   `"conservative"` (Cauchy-Schwarz upper bound from Theorem 6.4(c) for
-#'   non-(Psi-IF) propensity estimators), or `"cluster"` (experimental
-#'   unit-clustered Liang-Zeger sandwich SE on the bridge-selected
-#'   support). See the exported wrapper `betwfe()` for details. Default
-#'   is `"default"`.
-#'
-#' @details
-#' The function executes the following main steps:
-#' \enumerate{
-#'   \item **Input Checks:** Validates the provided parameters.
-#'   \item **Variance Component Handling:**
-#'     \itemize{
-#'       \item If `sig_eps_sq` or `sig_eps_c_sq` are `NA`, `estOmegaSqrtInv` is
-#'         called to estimate them from the data.
-#'       \item Constructs the covariance matrix `Omega` and its inverse square
-#'         root `Omega_sqrt_inv`.
-#'       \item Pre-multiplies `y` and `X_mod` by `sqrt(sig_eps_sq) * Omega_sqrt_inv`
-#'         (via Kronecker product) to obtain `y_final` and `X_final`, effectively
-#'         performing a GLS transformation.
-#'     }
-#'   \item **Optional Ridge Penalty:** If `add_ridge` is `TRUE`, `X_final_scaled`
-#'     (scaled version of `X_final`) and `y_final` are augmented to add an L2
-#'     penalty. The augmentation uses the identity basis (via
-#'     `prep_for_etwfe_regression(..., is_fetwfe = FALSE)`) because BETWFE's
-#'     design is untransformed --- same as ETWFE and `twfeCovs`, and unlike FETWFE
-#'     which uses the inverse fusion-transform basis.
-#'   \item **Cohort Probabilities:** Calculates cohort membership probabilities
-#'     conditional on being treated, using `in_sample_counts` and `indep_counts`
-#'     if available.
-#'   \item **Bridge Regression:** Fits a bridge regression model with `grpreg`
-#'     through `.dispatch_bridge_selection()`, which states the response it fits
-#'     and the units of what it returns, on `X_final_scaled` with the specified
-#'     `q` and lambda sequence.
-#'   \item **Coefficient Selection:** Selects `lambda` by cross-validation or
-#'     BIC (`lambda_selection`) and retrieves the corresponding estimated
-#'     coefficients.
-#'   \item **Handle Zero-Feature Case:** If the selected model has zero
-#'     features, treatment effects are set to zero.
-#'   \item **Treatment Effect Calculation:**
-#'     \itemize{
-#'       \item Extracts cohort-specific average treatment effects (CATTs) from
-#'         `beta_hat`.
-#'       \item Calls `getCohortATTsFinal` for the CATT point estimates and
-#'         `catt_df`; the `catt_ses` item says when they carry standard errors.
-#'     }
-#'   \item **Overall ATT Calculation:** Calls `getTeResultsOLS` to calculate the
-#'     overall average treatment effect on the treated (ATT), using both
-#'     in-sample probabilities and independent probabilities if `indep_counts`
-#'     were provided.
-#' }
-#' The standard errors for CATTs are asymptotically exact; for the ATT's, see
-#' `se_type`.
-#'
-#' @return A list containing detailed estimation results:
-#'   \item{in_sample_att_hat}{Estimated overall ATT using in-sample cohort probabilities.}
-#'   \item{in_sample_att_se}{Standard error for `in_sample_att_hat`.}
-#'   \item{in_sample_att_se_no_prob}{SE for `in_sample_att_hat` ignoring variability from estimating cohort probabilities.}
-#'   \item{indep_att_hat}{Estimated overall ATT using `indep_counts` cohort probabilities (NA if `indep_counts` not provided).}
-#'   \item{indep_att_se}{Standard error for `indep_att_hat` (NA if not applicable).}
-#'   \item{catt_hats}{A named vector of estimated CATTs for each cohort.}
-#'   \item{catt_ses}{See `catt_ses` in `?betwfe`'s value.}
-#'   \item{catt_df}{A data frame (with S3 class `c("catt_df", "data.frame")`) summarizing CATTs (`cohort`, `estimate`, `se`, `ci_low`, `ci_high`, `p_value`) and a `selected` logical flag (`TRUE` when the bridge penalty left the cohort's CATT nonzero). The `catt_df` S3 class makes `[[` / `$` / `[` access on the pre-1.11.0 Title-Case column names `stop()` with a migration message pointing to the new name.}
-#'   \item{beta_hat}{The vector of estimated coefficients.}
-#'   \item{treat_inds}{Indices in `beta_hat` corresponding to base treatment effects.}
-#'   \item{treat_int_inds}{Indices in `beta_hat` corresponding to treatment-covariate interactions.}
-#'   \item{cohort_probs}{Estimated cohort probabilities conditional on being treated, from `in_sample_counts`.}
-#'   \item{indep_cohort_probs}{Estimated cohort probabilities from `indep_counts` (NA if not provided).}
-#'   \item{sig_eps_sq}{The (possibly estimated) variance of observation-level noise.}
-#'   \item{sig_eps_c_sq}{The (possibly estimated) variance of unit-level random effects.}
-#'   \item{lambda.max}{The largest lambda of the grid (units: see `.dispatch_bridge_selection()`).}
-#'   \item{lambda.max_model_size}{Number of selected features (excluding the intercept) for `lambda.max`.}
-#'   \item{lambda.min}{The smallest lambda of the grid (units: see `.dispatch_bridge_selection()`).}
-#'   \item{lambda.min_model_size}{Number of selected features (excluding the intercept) for `lambda.min`.}
-#'   \item{lambda_star}{The selected lambda (units: see `.dispatch_bridge_selection()`).}
-#'   \item{lambda_star_model_size}{Number of selected features (excluding the intercept) for `lambda_star`.}
-#'   \item{X_ints}{The original input design matrix from `prepXints`.}
-#'   \item{y}{The original input centered response vector from `prepXints`.}
-#'   \item{X_final}{The design matrix after GLS weighting.}
-#'   \item{y_final}{See `y_final` in `?betwfe`'s value.}
-#'   \item{N, T, G, d, p}{Dimensions used in estimation.}
+#' @description Runs GLS prep (`prep_for_etwfe_regression(..., is_fetwfe = FALSE)`,
+#'   untransformed design), bridge selection (`.dispatch_bridge_selection()`),
+#'   and CATT/ATT estimation (`getCohortATTsFinal()`, `getTeResultsOLS()`).
+#' @param X_ints,y Design matrix and centered response from `prepXints()`.
+#' @param in_sample_counts,indep_counts Cohort count vectors (including
+#'   `"Never_treated"`; `indep_counts` optional, default `NA`).
+#' @param N,T,d,p,num_treats,first_inds Panel dimensions and treatment layout.
+#' @param sig_eps_sq,sig_eps_c_sq Optional known variances (`NA` = estimate).
+#' @param lambda.max,lambda.min,nlambda,q,add_ridge Bridge penalty controls
+#'   (see [betwfe()]).
+#' @param verbose,alpha,se_type,lambda_selection,cv_folds,cv_seed See [betwfe()];
+#'   `se_type` is `"default"` (tight Gaussian under (Psi-IF)), `"conservative"`
+#'   (Theorem 6.4(c)), or `"cluster"`.
+#' @return List of estimation outputs (`in_sample_att_*`, `indep_att_*`,
+#'   `catt_hats`, `catt_ses` — see `?betwfe`, `catt_df`, `beta_hat`,
+#'   `treat_inds`, `treat_int_inds`, `*cohort_probs*`, `sig_eps_sq`,
+#'   `sig_eps_c_sq`, `lambda.max`, `lambda.min`, `lambda_star` (units: see
+#'   `.dispatch_bridge_selection()`) and their `*_model_size`s, `X_ints`, `y`,
+#'   `X_final`, `y_final` — see `?betwfe`, `N`, `T`, `G`, `d`, `p`, `calc_ses`,
+#'   `cv_seed_used`).
 #' @keywords internal
 #' @noRd
 betwfe_core <- function(
@@ -989,7 +879,7 @@ betwfe_core <- function(
 		sig_eps_c_sq = sig_eps_c_sq,
 		y = y,
 		X_ints = X_ints,
-		X_mod = X_ints, # Don't transform matrix
+		X_mod = X_ints,
 		N = N,
 		T = T,
 		G = G,
@@ -1019,15 +909,7 @@ betwfe_core <- function(
 
 	rm(res)
 
-	#
-	#
-	# Step 4: estimate bridge regression and extract fitted coefficients
-	#
-	#
-
-	# Dispatch on `lambda_selection` via the shared CV/BIC helper. BETWFE
-	# uses the untransformed design (X_ints) for the BIC SSE computation,
-	# unlike FETWFE which passes the fusion-transformed `X_mod`.
+	# BETWFE passes untransformed `X_ints` for BIC SSE (unlike FETWFE's `X_mod`).
 	bridge_sel <- .dispatch_bridge_selection(
 		lambda_selection = lambda_selection,
 		X_final_scaled = X_final_scaled,
@@ -1060,10 +942,8 @@ betwfe_core <- function(
 
 	lambda_star <- fit$lambda[lambda_star_ind]
 
-	# c_names <- names(in_sample_counts)[2:(G + 1)] # Moved definition up
 	stopifnot(length(c_names) == G)
 
-	# Indices corresponding to base treatment effects
 	ti <- .compute_treat_inds(
 		G = G,
 		T = T,
@@ -1074,20 +954,15 @@ betwfe_core <- function(
 	treat_inds <- ti$treat_inds
 	treat_int_inds <- ti$treat_int_inds
 
-	# Handle edge case where no features are selected. model_size now excludes the
-	# intercept (#269), so "only the intercept" means a feature count of 0.
+	# `lambda_star_model_size` excludes the intercept (0 = intercept-only).
 	if (lambda_star_model_size == 0 && all(beta_hat[2:(p + 1)] == 0)) {
-		# Only the intercept might be non-zero. Delegate to the shared
-		# helper (`.build_selected_out_result()` in `R/result_assembly.R`) that
-		# also serves the no-treatment branch below and the two FETWFE
-		# early-exits. BETWFE blocks omit `theta_hat` from the return.
 		return(.build_selected_out_result(
 			message_text = "No features selected (or only intercept); all treatment effects estimated to be 0.",
 			verbose = verbose,
 			G = G,
 			c_names = c_names,
 			q = q,
-			beta_hat = beta_hat[2:(p + 1)], # Slopes are all zero
+			beta_hat = beta_hat[2:(p + 1)],
 			treat_inds = treat_inds,
 			treat_int_inds = treat_int_inds,
 			cohort_probs = cohort_probs,
@@ -1114,10 +989,8 @@ betwfe_core <- function(
 		))
 	}
 
-	# estimated coefficients
 	beta_hat_slopes <- beta_hat[2:(p + 1)]
 
-	# Indices of selected features
 	sel_feat_inds <- which(beta_hat_slopes != 0)
 
 	sel_treat_inds <- sel_feat_inds[sel_feat_inds %in% treat_inds]
@@ -1127,24 +1000,13 @@ betwfe_core <- function(
 	stopifnot(length(sel_treat_inds) <= length(treat_inds))
 	stopifnot(is.integer(sel_treat_inds) | is.numeric(sel_treat_inds))
 
-	# 1. Get beta_hat_slopes[treat_inds] -> these are the treatment coefficients
-	# 2. Find which of these are non-zero: `which(beta_hat_slopes[treat_inds] != 0)` -> these are
-	# indices *within* the treat_inds block. Let's call this `sel_treat_inds_relative_to_block`.
-	# `sel_treat_inds` itself contains the global indices of selected treatment features.
-	# So `beta_hat_slopes[sel_treat_inds]` are the non-zero treatment coefs.
-
 	beta_hat_treat_block = beta_hat_slopes[treat_inds]
-	sel_treat_inds_shifted <- which(beta_hat_treat_block != 0) # these are 1 to num_treats
+	sel_treat_inds_shifted <- which(beta_hat_treat_block != 0)
 
 	stopifnot(all(sel_treat_inds_shifted >= 1))
 	stopifnot(all(sel_treat_inds_shifted <= num_treats))
 
-	# Handle edge case where no treatment features selected
 	if (length(sel_treat_inds_shifted) == 0) {
-		# Apply ridge adjustment locally before early-exit return; doesn't
-		# affect later code paths (they re-compute `beta_hat` from
-		# `beta_hat_slopes` separately and run the non-early-exit
-		# `add_ridge` scaling).
 		if (add_ridge) {
 			lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
 			beta_hat_slopes <- beta_hat_slopes * (1 + lambda_ridge)
@@ -1156,7 +1018,7 @@ betwfe_core <- function(
 			G = G,
 			c_names = c_names,
 			q = q,
-			beta_hat = beta_hat_slopes, # Untransformed slopes
+			beta_hat = beta_hat_slopes,
 			treat_inds = treat_inds,
 			treat_int_inds = treat_int_inds,
 			cohort_probs = cohort_probs,
@@ -1185,15 +1047,13 @@ betwfe_core <- function(
 
 	beta_hat <- beta_hat_slopes
 
-	# If using ridge regularization, multiply the "naive" estimated coefficients
-	# by 1 + lambda_ridge, similar to suggestion in original elastic net paper.
+	# Elastic-net rescaling: multiply naive slopes by `1 + lambda_ridge`.
 	if (add_ridge) {
 		lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
 
 		beta_hat <- beta_hat * (1 + lambda_ridge)
 	}
 
-	# Get actual estimated treatment effects
 	tes <- beta_hat[treat_inds]
 
 	stopifnot(length(tes) <= num_treats)
@@ -1210,25 +1070,18 @@ betwfe_core <- function(
 	stopifnot(length(first_inds) == G)
 	stopifnot(max(first_inds) <= num_treats)
 
-	stopifnot(length(sel_feat_inds) > 0) # sel_feat_inds are indices in beta_hat_slopes
-	stopifnot(length(sel_treat_inds_shifted) > 0) # sel_treat_inds_shifted are indices within the treat_inds block of beta_hat_slopes
-
-	#
-	#
-	# Step 6: calculate cohort-specific treatment effects and standard
-	# errors
-	#
-	#
+	stopifnot(length(sel_feat_inds) > 0)
+	stopifnot(length(sel_treat_inds_shifted) > 0)
 
 	res <- getCohortATTsFinal(
-		X_final = X_final, # This is X_mod * GLS_transform_matrix
-		sel_feat_inds = sel_feat_inds, # Indices of non-zero elements in beta_hat_slopes
-		treat_inds = treat_inds, # Global indices for treatment effects
+		X_final = X_final,
+		sel_feat_inds = sel_feat_inds,
+		treat_inds = treat_inds,
 		num_treats = num_treats,
 		first_inds = first_inds,
-		sel_treat_inds_shifted = sel_treat_inds_shifted, # Indices (1 to num_treats) of non-zero treat. coefs.
+		sel_treat_inds_shifted = sel_treat_inds_shifted,
 		c_names = c_names,
-		tes = tes, # Treatment effect estimates (beta_hat[treat_inds])
+		tes = tes,
 		sig_eps_sq = sig_eps_sq,
 		G = G,
 		N = N,
@@ -1252,13 +1105,6 @@ betwfe_core <- function(
 
 	rm(res)
 
-	#
-	#
-	# Step 7: calculate overall average treatment effect on treated units
-	#
-	#
-
-	# Get overal estimated ATT!
 	att_pair <- .compute_att_pair(
 		te_fn_name = "getTeResultsOLS",
 		base_args = list(
@@ -1267,22 +1113,22 @@ betwfe_core <- function(
 			T = T,
 			G = G,
 			num_treats = num_treats,
-			cohort_tes = cohort_tes, # CATTs (point estimates)
+			cohort_tes = cohort_tes,
 			psi_mat = psi_mat,
 			gram_inv = gram_inv,
-			tes = tes[sel_treat_inds_shifted], # Untransformed treatment effect estimates beta_hat[treat_inds]
+			tes = tes[sel_treat_inds_shifted],
 			calc_ses = calc_ses,
 			se_type = se_type,
 			sandwich_full = sandwich_full,
 			treat_block_mask = treat_block_mask
 		),
 		in_sample_probs = list(
-			cohort_probs = cohort_probs, # In-sample pi_g | treated
-			cohort_probs_overall = cohort_probs_overall # In-sample pi_g (unconditional on treated)
+			cohort_probs = cohort_probs,
+			cohort_probs_overall = cohort_probs_overall
 		),
 		indep_probs_args = list(
-			cohort_probs = indep_cohort_probs, # indep pi_g | treated
-			cohort_probs_overall = indep_cohort_probs_overall # indep pi_g (unconditional)
+			cohort_probs = indep_cohort_probs,
+			cohort_probs_overall = indep_cohort_probs_overall
 		),
 		indep_count_data_available = indep_count_data_available,
 		assert_att_se = (q < 1) & calc_ses,
@@ -1311,10 +1157,10 @@ betwfe_core <- function(
 		indep_att_se = indep_att_se,
 		indep_att_var_1 = indep_att_var_1,
 		indep_att_var_2 = indep_att_var_2,
-		catt_hats = cohort_tes, # Already named by getCohortATTsFinal
-		catt_ses = cohort_te_ses, # Already named if applicable
+		catt_hats = cohort_tes,
+		catt_ses = cohort_te_ses,
 		catt_df = cohort_te_df,
-		beta_hat = beta_hat, # Untransformed slopes
+		beta_hat = beta_hat,
 		treat_inds = treat_inds,
 		treat_int_inds = treat_int_inds,
 		cohort_probs = cohort_probs,
@@ -1339,7 +1185,6 @@ betwfe_core <- function(
 		d = d,
 		p = p,
 		calc_ses = calc_ses,
-		# v1.13.0 (#164): CV-path provenance.
 		cv_seed_used = cv_seed_used
 	))
 }

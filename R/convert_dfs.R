@@ -206,68 +206,16 @@ etwfeToFetwfeDf <- function(
 }
 
 
-#' Core converter for "*_ToFetwfeDf" helpers
-#'
-#' `.fetwfe_df_core()` holds the shared back-end logic used by
-#' [etwfeToFetwfeDf()] and [attgtToFetwfeDf()].  It takes a long-format panel
-#' dataset, performs a suite of validity checks and coercions, constructs an
-#' *absorbing-state* treatment dummy \eqn{ 1\{ t >= g & g > 0 \}}, optionally drops
-#' units treated in the very first sample period, and returns a tidy data frame
-#' ready for [fetwfe::fetwfe()] / [fetwfe::etwfe()].
-#'
-#' @section Typical usage:
-#' End-users should not call this function directly.  Instead, use one of
-#' the thin wrappers that merely translate argument names:
-#' * [etwfeToFetwfeDf()] - for data already labeled with `etwfe` conventions.
-#' * [attgtToFetwfeDf()] - for data prepared for `did::att_gt()`.
-#'
-#' @param data A `data.frame` in long panel format.
-#' @param vars Named list (or vector) with exactly four elements,
-#'   giving the column names of the core variables in `data`:
-#'   \describe{
-#'     \item{`y`}{Outcome / response variable.}
-#'     \item{`t`}{Time variable (numeric or integer).}
-#'     \item{`id`}{Unit identifier.}
-#'     \item{`g`}{"First treated" period; 0 for never-treated.}
-#'   }
-#' @param covars Character vector of additional covariate names to carry through
-#'   unchanged (default `character(0)`).
-#' @param drop_first_period_treated Logical.  If `TRUE` (default), observations
-#'   that are already treated in the *earliest* sample period are removed before
-#'   creating the treatment dummy.  This mirrors the internal behavior of
-#'   **fetwfe** but keeps the returned data frame cleaner.
-#' @param out_names Named list of length four giving the desired column names
-#'   in the returned data frame.  Defaults are
-#'   `list(time = "time_var", unit = "unit_var", treatment = "treatment",
-#'	 response = "response")`.
-#' @param verbose Logical. If `TRUE`, a `message()` reports the count of
-#'   first-period-treated unit-period rows dropped when
-#'   `drop_first_period_treated = TRUE`. Default `FALSE` (silent).
-#'
-#' @return A tidy `data.frame` with columns, in this order:
-#' \itemize{
-#'   \item **`time_var`**   - integer,
-#'   \item **`unit_var`**   - character,
-#'   \item **`treatment`** - integer 0 / 1 absorbing-state dummy,
-#'   \item **`response`**      - numeric outcome,
-#'   \item any extra covariates requested via `covars`.
-#' }
-#' The rows are sorted by `unit` then `time`; row names are dropped.
-#'
-#' @details
-#' The function enforces several data-quality constraints:
-#' \enumerate{
-#'   \item Each `(unit, time)` pair must appear at most once.
-#'   \item The first-treatment period `g` must be constant within a unit
-#'     (irreversible treatment).
-#'   \item `time` and `g` are coerced to `integer`; `unit` to `character`.
-#' }
-#' Because `g` is constant within a unit (rule 2) and the absorbing-state dummy
-#' is `1{g > 0 & t >= g}`, treatment is monotone within a unit by construction,
-#' so a treated-to-untreated reversal cannot occur and no reversal check is
-#' performed. A first-treatment period of `Inf` (a common never-treated encoding)
-#' is accepted and mapped to `0`.
-#'
+#' Core converter for `*ToFetwfeDf()` helpers
+#' @description Shared backend for [etwfeToFetwfeDf()] and [attgtToFetwfeDf()].
+#'   Validates uniqueness and unit-constant `g` (mapping `Inf -> 0`), builds
+#'   `1{g > 0 & t >= g}`, optionally drops first-period treated units, and sorts
+#'   by `(unit, time)`.
+#' @param data Long-format `data.frame`.
+#' @param vars Named list/vector with keys `y`, `t`, `id`, `g`.
+#' @param covars,drop_first_period_treated,out_names,verbose See
+#'   [attgtToFetwfeDf()].
+#' @return Tidy `data.frame` sorted by `(unit, time)` with row names dropped.
 #' @keywords internal
 #' @noRd
 .fetwfe_df_core <- function(
@@ -284,12 +232,8 @@ etwfeToFetwfeDf <- function(
 	verbose = FALSE
 ) {
 	stopifnot(is.data.frame(data))
-	# Validate the `out_names` contract (#268): it must be a *list* (the assembly
-	# below uses `out_names$time` etc., so a named character vector would crash at
-	# `$` with "$ operator is invalid for atomic vectors") containing the four
-	# required keys. Without this, a missing or mistyped key surfaces only as a
-	# cryptic internal error ("select less than one element") that never mentions
-	# `out_names`.
+	# `out_names` must be a list (not an atomic vector) because `$` indexing is
+	# used below.
 	out_names_required <- c("time", "unit", "treatment", "response")
 	if (!is.list(out_names) || !all(out_names_required %in% names(out_names))) {
 		stop(
@@ -308,13 +252,10 @@ etwfeToFetwfeDf <- function(
 		)
 	}
 
-	## ---------- enforce types --------------------------------------------------
 	df <- data[, unique(c(required, covars))]
 	df[[vars$t]] <- as.integer(df[[vars$t]])
-	# Several ecosystems (fect, staggered, some `did` paths) encode never-treated
-	# as `g = Inf`; the documented contract here is 0. Map Inf -> 0 before the
-	# integer coercion (as.integer(Inf) is NA, which would misleadingly trip the
-	# "Missing values" stop below). (#397)
+	# Map `g = Inf` (never-treated in other packages) to `0` before
+	# `as.integer()`, which would turn `Inf` into `NA`.
 	df[[vars$g]][is.infinite(df[[vars$g]])] <- 0
 	df[[vars$g]] <- as.integer(df[[vars$g]])
 	df[[vars$id]] <- as.character(df[[vars$id]])
@@ -326,7 +267,6 @@ etwfeToFetwfeDf <- function(
 		stop("Missing values in `", vars$g, "`.", call. = FALSE)
 	}
 
-	## ---------- uniqueness & irreversibility ----------------------------------
 	dup_rows <- duplicated(df[, c(vars$id, vars$t)])
 	if (any(dup_rows)) {
 		stop(
@@ -345,7 +285,6 @@ etwfeToFetwfeDf <- function(
 		)
 	}
 
-	## ---------- drop first-period treated --------------------------------------
 	first_period <- min(df[[vars$t]])
 	if (drop_first_period_treated) {
 		treated_first <- df[[vars$g]] != 0 & df[[vars$g]] <= first_period
@@ -361,24 +300,19 @@ etwfeToFetwfeDf <- function(
 		}
 	}
 
-	## ---------- absorb-state dummy --------------------------------------------
 	treat_dummy <- ifelse(
 		df[[vars$g]] > 0 & df[[vars$t]] >= df[[vars$g]],
 		1L,
 		0L
 	)
-	# No treated-to-untreated reversal check: `g` is unit-constant (rule 2 in the
-	# @details), so `treat_dummy = 1{g > 0 & t >= g}` is monotone within a unit by
-	# construction -- a reversal is impossible. The previous `diff()` check ran in
-	# input row order (rows are not sorted until below), so it only measured the
-	# input's row order and fired falsely on time-descending input (#397).
+	# No reversal check needed: unit-constant `g` makes `1{g > 0 & t >= g}`
+	# monotone within each unit by construction (rows are sorted below).
 
-	## ---------- assemble tidy dataframe ---------------------------------------
 	res <- data.frame(
-		df[[vars$t]], # time
-		df[[vars$id]], # unit
-		treat_dummy, # treatment dummy
-		df[[vars$y]], # outcome
+		df[[vars$t]],
+		df[[vars$id]],
+		treat_dummy,
+		df[[vars$y]],
 		stringsAsFactors = FALSE
 	)
 	names(res)[1:4] <- unlist(
@@ -390,7 +324,7 @@ etwfeToFetwfeDf <- function(
 		res[covars] <- df[covars]
 	}
 
-	# guard against factors that slipped in
+	# Guard against factors.
 	res[[out_names$time]] <- as.integer(res[[out_names$time]])
 	res[[out_names$unit]] <- as.character(res[[out_names$unit]])
 	res[[out_names$treatment]] <- as.integer(res[[out_names$treatment]])

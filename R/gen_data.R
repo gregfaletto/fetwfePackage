@@ -1,5 +1,4 @@
-# Data simulation pipeline: `simulateData()` and its core
-# (`simulateDataCore()`). Moved from R/gen_funcs.R in 1.9.25.
+# Data simulation pipeline: `simulateData()` and `simulateDataCore()`.
 
 #' Generate Random Panel Data for FETWFE Simulations
 #'
@@ -155,16 +154,12 @@ simulateData <- function(
 		stop("sig_eps_c_sq must be a non-negative numeric value")
 	}
 
-	# Extract parameters from the coefs object
 	G <- coefs_obj$G
 	T <- coefs_obj$T
 	d <- coefs_obj$d
 	beta <- coefs_obj$beta
-	# Resolve the noise-draw seed (#250). As of 1.24.0 simulateData() no longer
-	# reuses coefs_obj$seed: the default (NULL) draws from the ambient RNG with a
-	# warning, `seed = NA` draws from the ambient RNG silently, and a numeric seed
-	# re-seeds for a reproducible panel. NA must map to NULL here because
-	# set.seed(NA) errors; simulateDataCore() skips set.seed() when seed is NULL.
+	# Map `NA` -> `NULL`: `set.seed(NA)` errors, whereas `simulateDataCore()`
+	# skips `set.seed()` when `seed` is `NULL`.
 	if (is.null(seed)) {
 		warning(
 			"As of fetwfe 1.24.0, simulateData() draws from the ambient random-number generator by default and no longer reuses coefs_obj$seed. Pass an integer to `seed` for a reproducible panel, or seed = NA to use the ambient generator without this warning."
@@ -177,9 +172,7 @@ simulateData <- function(
 	} else {
 		stop("seed must be NULL, NA, or a single numeric value")
 	}
-	# Backward-compat: saved-from-v1.13.x FETWFE_coefs objects don't have
-	# these slots; coerce a missing $assignment_type to "marginal" so the
-	# upgrade path doesn't crash on match.arg(NULL, c(...)) downstream.
+	# Older serialized `FETWFE_coefs` objects omit `$assignment_type`.
 	assignment_type <- if (is.null(coefs_obj$assignment_type)) {
 		"marginal"
 	} else {
@@ -415,13 +408,8 @@ simulateDataCore <- function(
 	assignment_coefs = NULL,
 	R = NULL
 ) {
-	# Resolve the canonical cohort count (G), mapping the deprecated `R`
-	# alias and warning if it is supplied (#41). The body below uses `G`
-	# directly.
 	G <- .resolve_cohort_count_arg(G, R, "simulateDataCore")
 
-	# Normalize assignment_type defensively (backward-compat for callers
-	# that pass NULL directly).
 	if (is.null(assignment_type)) {
 		assignment_type <- "marginal"
 	}
@@ -451,14 +439,9 @@ simulateDataCore <- function(
 
 	rm(res)
 
-	# Seed only after all argument validation, so an invalid-arg error does not
-	# advance the caller's ambient RNG (#399).
+	# Seed only after validation so invalid-arg errors do not advance RNG.
 	.apply_seed(seed)
 
-	# Generate base effects and covariates. Marginal path keeps the
-	# pre-1.14.0 byte-identical behavior; covariate path samples per-unit
-	# cohort labels from the propensity-score model in `assignment_coefs`
-	# and sorts by W to preserve the row-block invariant.
 	if (assignment_type == "marginal") {
 		res_base <- generateBaseEffects(
 			N = N,
@@ -488,18 +471,13 @@ simulateDataCore <- function(
 	stopifnot(ncol(cohort_fe) == G)
 	stopifnot(is.matrix(X_long))
 
-	# Base matrix: cohort FE, time FE, and covariates (if any)
 	X_base <- if (d > 0) {
 		cbind(cohort_fe, time_fe, X_long)
 	} else {
 		cbind(cohort_fe, time_fe)
 	}
 
-	# Auxiliary cohort counts (indep_counts). Marginal path uses the
-	# original uniform multinomial draw. Non-marginal path draws an
-	# independent X' + W' under the SAME DGP so indep_counts is drawn
-	# from the same distribution as the main panel (BL2 fix per
-	# round-1 review). Same rank-condition retry guard applies.
+	# Draw auxiliary `indep_counts` from the same DGP as the main panel.
 	if (assignment_type == "marginal") {
 		indep_assignments <- genAssignments(
 			N = N,
@@ -577,8 +555,6 @@ simulateDataCore <- function(
 	if (gen_ints) {
 		X_ret <- X_final
 	} else {
-		# Return X with no interactions
-		# Expected number of columns: p = G + (T - 1) + d + num_treats
 		p_expected <- G + (T - 1) + d + num_treats
 
 		X_ret <- cbind(X_base, treat_mat_long)
@@ -589,36 +565,23 @@ simulateDataCore <- function(
 		}
 	}
 
-	# Prepare dataframe for `fetwfe()`
-
-	# We know that when gen_ints = FALSE, the design matrix X is:
-	# X = [cohort_fe, time_fe, X_long, treat_mat_long]
-	# The base part (cohort_fe, time_fe, X_long) has (G + (T-1) + d) columns.
-	#
-	# This is DELIBERATELY NOT `.base_cols(G, T, d)` (#431 item 3). It is a
-	# different quantity: the `gen_ints = FALSE` no-interaction layout, which
-	# omits the `G*d` cohort x covariate and `(T-1)*d` time x covariate blocks
-	# that `.base_cols()` includes. Folding this into `.base_cols()` would
-	# over-count by `d * (G + T - 1)` whenever `d > 0`.
+	# Deliberately NOT `.base_cols(G, T, d)`: no-interaction layout omits the
+	# `G * d` and `(T - 1) * d` interaction blocks included by `.base_cols()`.
 	base_cols <- G + (T - 1) + d
 
-	# The treatment dummy block is in columns (base_cols + 1) : (base_cols + num_treats)
 	treat_dummy <- cbind(X_base, treat_mat_long)[,
 		(base_cols + 1):(base_cols + num_treats),
 		drop = FALSE
 	]
-	# For each row, the observed treatment indicator is 1 if any entry in treat_dummy is 1.
 	treatment_vec <- as.integer(apply(treat_dummy, 1, function(x) {
 		any(x == 1)
 	}))
 
-	# Extract the covariate columns from the base part: they are the last d columns of the base part.
 	if (d > 0) {
 		cov_cols <- seq(from = (G + (T - 1) + 1), to = (G + (T - 1) + d))
 		covariates <- cbind(X_base, treat_mat_long)[, cov_cols, drop = FALSE]
 	}
 
-	# Construct a data frame with the panel structure.
 	df_panel <- data.frame(
 		time = rep(1:T, times = N),
 		unit = rep(sprintf("unit%02d", 1:N), each = T),
@@ -629,7 +592,6 @@ simulateDataCore <- function(
 	cov_names <- c()
 
 	if (d > 0) {
-		# Add covariate columns with names "cov1", "cov2", ...
 		for (j in seq_len(d)) {
 			cov_name_j <- paste0("cov", j)
 			df_panel[[cov_name_j]] <- covariates[, j]
@@ -639,13 +601,10 @@ simulateDataCore <- function(
 
 	stopifnot(length(cov_names) == d)
 
-	# Ensure that time is integer and unit is character.
 	df_panel$time <- as.integer(df_panel$time)
 	df_panel$unit <- as.character(df_panel$unit)
 	df_panel$treatment <- as.integer(df_panel$treatment)
 
-	# confirm that outputs satisfy input requirements of fetwfe()
-	# (Plug in default values for arguments not generated here)
 	checkFetwfeInputs(
 		pdata = df_panel,
 		time_var = "time",
