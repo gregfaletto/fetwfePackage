@@ -498,8 +498,8 @@ getPsiGUnfused <- function(
 #'     fit (`has_valid_ses = TRUE` means the fit's own `getGramInv()` already
 #'     succeeded on this support). They can reach it on an object hand-modified
 #'     after construction, since method-entry validators do not check the rank
-#'     of `X_final` (pinned by `test-singular-gram-call-site-policy-429.R` and
-#'     `test-recompute-gram-sandwich-400.R`).
+#'     of `X_final` (pinned by `test-singular-gram-call-site-policy-429.R`;
+#'     `test-recompute-gram-sandwich-400.R` tests the helper synthetically).
 #'   - **Fit time** (`getCohortATTsFinal()`) performs the first inversion, and
 #'     its degrade branch is reachable through an ordinary public fit: the OLS
 #'     `anyNA(beta_hat_slopes)` gate in `R/etwfe_core.R` runs `lm()` on the
@@ -1753,7 +1753,8 @@ getCohortATTsFinal <- function(
 				# `length(sel_feat_inds)` for bridge callers.
 				psi_g_full <- numeric(length(treat_block_mask))
 				psi_g_full[treat_block_mask] <- psi_g
-				# Floor and diagnose the cluster-sandwich quadratic form; see `.compute_att_var1()`.
+				# Floor and diagnose the cluster-sandwich quadratic form;
+				# see `.compute_att_var1()`.
 				cohort_te_ses[g] <- sqrt(.floor_cluster_quad(
 					as.numeric(
 						t(psi_g_full) %*%
@@ -1839,7 +1840,8 @@ getCohortATTsFinal <- function(
 		cohort_te_df$selected <- cohort_tes != 0
 	}
 
-	# `catt_df` class catches Title-Case column accesses from versions <= 1.10.0 (R/catt_df_class.R).
+	# `catt_df` class catches Title-Case column accesses from versions <= 1.10.0
+	# (`R/catt_df_class.R`).
 	class(cohort_te_df) <- c("catt_df", "data.frame")
 
 	if (fused) {
