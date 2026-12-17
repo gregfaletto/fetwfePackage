@@ -3,12 +3,7 @@
 #' @name FETWFE_tes-class
 NULL
 
-# Render the "Cohort assignment DGP" section shared by print.FETWFE_tes and
-# print.summary.FETWFE_tes (#189). Gated on a non-marginal assignment_type, so
-# marginal objects -- and pre-1.14.0 objects that predate the slot -- render
-# nothing and their output is unchanged.
-#' @keywords internal
-#' @noRd
+# No-op for marginal or older serialized objects lacking assignment_type.
 .cat_tes_assignment_dgp <- function(x) {
 	if (is.null(x$assignment_type) || x$assignment_type == "marginal") {
 		return(invisible(NULL))
@@ -27,10 +22,7 @@ NULL
 	invisible(NULL)
 }
 
-# Resolve cohort labels for a FETWFE_tes (or summary.FETWFE_tes) object by
-# calendar adoption time (cohort g adopts at time g + 1), matching
-# tidy.FETWFE_tes() and the fitted estimators' catt_df$cohort (#261). Falls back
-# to the simulator convention for pre-1.9.0 objects lacking the slot.
+# Cohort adoption times (fallback g + 1 for older objects lacking the slot).
 .resolve_tes_cohort_times <- function(x) {
 	if (!is.null(x$cohort_times)) {
 		x$cohort_times
@@ -39,11 +31,6 @@ NULL
 	}
 }
 
-# Render the "Cohort effects:" block shared by print.FETWFE_tes and
-# print.summary.FETWFE_tes (#270). Cohorts are labeled by adoption time via
-# .resolve_tes_cohort_times().
-#' @keywords internal
-#' @noRd
 .cat_tes_cohort_effects <- function(x) {
 	cohort_times <- .resolve_tes_cohort_times(x)
 	cat("Cohort effects:\n")
@@ -58,12 +45,7 @@ NULL
 	invisible(NULL)
 }
 
-# Render the "Event-time effects:" block shared by print.FETWFE_tes and
-# print.summary.FETWFE_tes (#388). Gated on the presence of the
-# `actual_event_time_tes` slot, so FETWFE_tes objects created before 1.56.7
-# (which lack it) render nothing and their output is unchanged.
-#' @keywords internal
-#' @noRd
+# No-op for older serialized objects lacking actual_event_time_tes.
 .cat_tes_event_time_effects <- function(x) {
 	ev <- x$actual_event_time_tes
 	if (is.null(ev)) {
@@ -81,10 +63,6 @@ NULL
 	invisible(NULL)
 }
 
-# Render the "Generated from:" footer shared by print.FETWFE_tes and
-# print.summary.FETWFE_tes (#270).
-#' @keywords internal
-#' @noRd
 .cat_tes_generated_from <- function(x) {
 	cat("Generated from:\n")
 	cat(sprintf("  Cohorts (G)      : %d\n", x$G))
@@ -115,9 +93,7 @@ print.FETWFE_tes <- function(x, ...) {
 #' @export
 summary.FETWFE_tes <- function(object, ...) {
 	tes <- object$actual_cohort_tes
-	# genCoefs() supports a single treated cohort (G = 1), in which case
-	# length(tes) == 1 and sd() of a length-1 vector is NA; the length(tes) >= 2
-	# guard below keeps the spread statistics well defined in that case.
+	# Guard sd() for single-cohort (G = 1) objects.
 	out <- list(
 		att_true = object$att_true,
 		actual_cohort_tes = tes,

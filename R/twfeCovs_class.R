@@ -10,22 +10,13 @@
 #' @name twfeCovs-class
 NULL
 
-#----------------------------------------------------------------------
-# coef() method
-#----------------------------------------------------------------------
 #' @export
 coef.twfeCovs <- function(object, ...) {
 	.check_for_coef(object)
 	object$beta_hat
 }
 
-#----------------------------------------------------------------------
-# print() / summary() / print.summary() methods. Thin wrappers over the
-# shared helpers in R/class_helpers.R (parallel to R/etwfe_class.R), with
-# `include_event_study = FALSE`: twfeCovs has one pooled effect per cohort,
-# so there is no event-study section (#58; upgrades the pre-#76 bare list
-# dump to the styled sibling-estimator output).
-#----------------------------------------------------------------------
+# include_event_study = FALSE: twfeCovs has one pooled effect per cohort.
 #' @export
 print.twfeCovs <- function(
 	x,
@@ -71,13 +62,6 @@ print.summary.twfeCovs <- function(x, ...) {
 	)
 }
 
-#-------------------------------------------------------------------------------
-# Constructor validator (#85). See R/fetwfe_class.R for the design rationale.
-# twfeCovs carries an `alpha` slot like etwfe (#204): the user's `alpha` is
-# threaded into the default simultaneous catt_df band and read by the C10
-# band-width validator.
-#-------------------------------------------------------------------------------
-
 .EXPECTED_SLOTS_TWFECOVS <- c(
 	"att_hat",
 	"att_se",
@@ -113,21 +97,13 @@ print.summary.twfeCovs <- function(x, ...) {
 	"treatment",
 	"covs",
 	"ci_type",
-	# #460: whether the fit-time cohort-family simultaneous band was actually
-	# applied to `catt_df`. Mirrors its position in the out-list literal
-	# (`R/utility.R`), immediately after `ci_type`.
+	# Mirrors out-list position in R/utility.R (right after ci_type).
 	"catt_band_applied",
 	"internal"
 )
 
-# Inner slots under `$internal` (#144). Parallel to
-# `.EXPECTED_INTERNAL_SLOTS_FETWFE` in `R/fetwfe_class.R`. The OLS-family
-# `$internal` omits `theta_hat` (bridge-selection-only, no analog here).
-# The first five sub-slots (`X_ints`, `y`, `X_final`, `y_final`,
-# `calc_ses`) are also duplicated at top level for backward compat per
-# the pure-additive strategy adopted in PR #154; `variance_components`
-# and `first_year` live only under `$internal`. Both top-level and
-# `$internal` are canonical and kept in sync (#180).
+# First five slots are duplicated at top level for backward compatibility
+# and kept in sync; variance_components and first_year live only here.
 .EXPECTED_INTERNAL_SLOTS_TWFECOVS <- c(
 	"X_ints",
 	"y",
@@ -138,9 +114,6 @@ print.summary.twfeCovs <- function(x, ...) {
 	"first_year"
 )
 
-#' @title Validate a `twfeCovs`-shaped object's contracts
-#' @keywords internal
-#' @noRd
 .validate_twfeCovs <- function(x) {
 	cls <- "twfeCovs"
 	.stop_if_missing_slots(x, .EXPECTED_SLOTS_TWFECOVS, cls)

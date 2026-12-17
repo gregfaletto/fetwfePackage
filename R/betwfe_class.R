@@ -3,23 +3,12 @@
 #' @name betwfe-class
 NULL
 
-#—--------------------------------------------------------------------
-# coef() method
-#—--------------------------------------------------------------------
 #' @export
 coef.betwfe <- function(object, ...) {
 	.check_for_coef(object)
 	object$beta_hat
 }
 
-#—--------------------------------------------------------------------
-# print() / summary() / print.summary() methods. Method bodies live in
-# R/class_helpers.R; each per-class method here is a thin wrapper.
-# See R/fetwfe_class.R for the design rationale (issue #77 step 2).
-#
-# `betwfe` has `att_selected` and lambda.* slots like fetwfe (so
-# `show_att_selected = TRUE`, `show_lambda = TRUE`).
-#—--------------------------------------------------------------------
 #' @export
 print.betwfe <- function(
 	x,
@@ -62,12 +51,6 @@ print.summary.betwfe <- function(x, ...) {
 		show_lambda = TRUE
 	)
 }
-
-#-------------------------------------------------------------------------------
-# Constructor validator (#85). See R/fetwfe_class.R for the design rationale.
-# BETWFE carries `att_selected` and lambda.* slots like fetwfe, and duplicates
-# X_ints/y/X_final/y_final/calc_ses at top level alongside `$internal`.
-#-------------------------------------------------------------------------------
 
 .EXPECTED_SLOTS_BETWFE <- c(
 	"att_hat",
@@ -114,21 +97,13 @@ print.summary.betwfe <- function(x, ...) {
 	"treatment",
 	"covs",
 	"ci_type",
-	# #460: whether the fit-time cohort-family simultaneous band was actually
-	# applied to `catt_df`. Mirrors its position in the out-list literal
-	# (`R/utility.R`), immediately after `ci_type`.
+	# Mirrors out-list position in R/utility.R (right after ci_type).
 	"catt_band_applied",
 	"internal"
 )
 
-# Inner slots under `$internal` (#144). Parallel to
-# `.EXPECTED_INTERNAL_SLOTS_FETWFE` in `R/fetwfe_class.R`. The OLS-family
-# `$internal` omits `theta_hat` (bridge-selection-only, no analog here).
-# The first five sub-slots (`X_ints`, `y`, `X_final`, `y_final`,
-# `calc_ses`) are also duplicated at top level for backward compat per
-# the pure-additive strategy adopted in PR #154; `variance_components`
-# and `first_year` live only under `$internal`. Both top-level and
-# `$internal` are canonical and kept in sync (#180).
+# First five slots are duplicated at top level for backward compatibility
+# and kept in sync; variance_components and first_year live only here.
 .EXPECTED_INTERNAL_SLOTS_BETWFE <- c(
 	"X_ints",
 	"y",
@@ -139,9 +114,6 @@ print.summary.betwfe <- function(x, ...) {
 	"first_year"
 )
 
-#' @title Validate a `betwfe`-classed object's contracts
-#' @keywords internal
-#' @noRd
 .validate_betwfe <- function(x) {
 	cls <- "betwfe"
 	.stop_if_missing_slots(x, .EXPECTED_SLOTS_BETWFE, cls)

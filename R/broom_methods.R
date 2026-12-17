@@ -1,24 +1,10 @@
-#-------------------------------------------------------------------------------
-# broom-package S3 methods for fetwfe / etwfe / betwfe / eventStudy / getTes.
-#
-# These methods plug fetwfe-family outputs into the broom ecosystem so users can
-# pipe results into ggplot2 / modelsummary / gt without knowing the package's
-# internal slot names. The generics come from the `generics` package (which
-# `broom` re-exports); declaring them via @importFrom generics ... + plain
-# @export on each method is the parsnip / estimatr idiom.
-#-------------------------------------------------------------------------------
+# broom S3 methods (tidy, glance, augment). Importing the generics from
+# `generics` (re-exported by `broom`) with plain @export follows the
+# parsnip / estimatr idiom.
 
 #' @importFrom generics tidy glance augment
 NULL
 
-#' @title Validate a `conf.level` argument
-#' @description Checks that `conf.level` is a single finite number strictly inside
-#'   `(0, 1)`, erroring with an actionable message otherwise. Shared by the broom
-#'   `tidy()` methods, which expose `conf.level` as a user-facing argument.
-#' @param conf.level The confidence level to validate.
-#' @return `invisible(NULL)`, called for the side effect of erroring on bad input.
-#' @keywords internal
-#' @noRd
 .validate_conf_level <- function(conf.level) {
 	if (
 		!is.numeric(conf.level) ||
@@ -36,37 +22,10 @@ NULL
 	invisible(NULL)
 }
 
-#-------------------------------------------------------------------------------
-# Internal helpers
-#-------------------------------------------------------------------------------
-
-#' @title Assemble a broom-style tidy data frame from an estimator output
-#'
-#' @description
-#' Shared implementation behind `tidy.fetwfe()` / `tidy.fetwfe_etwfe()` /
-#' `tidy.betwfe()`. Builds a data frame with row 1 = overall ATT and rows
-#' 2..(G+1) = per-cohort CATTs, sorted by ascending cohort label. Columns
-#' follow broom conventions: `term`, `estimate`, `std.error`, `statistic`,
-#' `p.value`, and (when `conf.int = TRUE`) `conf.low` / `conf.high`. When
-#' `include_selected = TRUE` (FETWFE / BETWFE), a logical `selected` column
-#' is appended carrying the per-row selection status. The cohort-row CI
-#' columns pass through the fit's `catt_df` bounds (reflecting `ci_type`,
-#' #197); the overall-ATT row's CI is the scalar Wald interval at `conf.level`.
-#' The cohort-row `p.value` likewise follows `ci_type` (the single-step
-#' multiplicity-adjusted p under `"simultaneous"`, the Wald p under
-#' `"pointwise"`; #200), while `statistic` stays the raw Wald z
-#' (`estimate / std.error`) --- so under the simultaneous default `p.value`
-#' is the adjusted dual of the band rather than `2 * pnorm(-|statistic|)`.
-#'
-#' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.
-#' @param conf.int Logical; include `conf.low` / `conf.high` columns.
-#' @param conf.level Numeric in (0, 1); confidence level for the overall-ATT
-#'   row's CI only (the cohort rows pass through the fit-time `catt_df`
-#'   bounds).
-#' @param include_selected Logical; include the `selected` column.
-#' @return A data frame with `G + 1` rows.
-#' @keywords internal
-#' @noRd
+# Shared tidy() worker for fitted estimators. Cohort rows pass through
+# fit-time catt_df bounds and p-values (which follow ci_type), while
+# statistic stays raw Wald (estimate / std.error); conf.level applies
+# only to the overall-ATT row.
 .tidy_estimator_output <- function(
 	x,
 	conf.int = TRUE,
@@ -87,8 +46,7 @@ NULL
 	att_pvalue <- x$att_p_value
 
 	catt <- x$catt_df
-	# Composite sort key: numeric-cohort-time first, character tiebreak.
-	# See R/class_helpers.R::.truncate_catt for the rationale.
+	# Numeric-first sort key; see .truncate_catt() in R/class_helpers.R.
 	catt <- catt[
 		order(
 			suppressWarnings(as.numeric(catt$cohort)),
@@ -117,22 +75,11 @@ NULL
 	)
 
 	if (conf.int) {
-		# Overall-ATT row (K = 1) stays the scalar Wald interval at
-		# `conf.level` (pointwise == simultaneous for a scalar). Shared with
-		# the print/summary paths via `.att_wald_ci()` (#439) -- note the
-		# semantic join: those two callers pass the fit-time `alpha`, this one
-		# passes `1 - conf.level` from the user's argument. Same arithmetic,
-		# two different notions of "the level".
+		# Overall ATT uses user's conf.level (unlike print/summary's fit-time alpha).
 		att_ci <- .att_wald_ci(att_estimate, att_se, 1 - conf.level)
 		att_lo <- att_ci[1]
 		att_hi <- att_ci[2]
-		# Cohort rows pass through `catt_df`'s stored bounds (#197, Option B),
-		# so they reflect the fit's `ci_type` (simultaneous by default). `catt`
-		# is the SAME post-sort frame `cohort_estimates` / `cohort_ses` came
-		# from, so `catt$ci_low` / `catt$ci_high` are already in `cohort_terms`
-		# order. This is a pass-through SIMPLIFICATION, not a pointwise
-		# recompute: `conf.level` no longer governs the cohort-row CI columns
-		# (they carry the fit-time alpha + ci_type); see the roxygen note.
+		# Cohort rows pass through fit-time catt_df bounds in post-sort order.
 		cohort_lo <- catt$ci_low
 		cohort_hi <- catt$ci_high
 		out$conf.low <- c(att_lo, cohort_lo)
@@ -152,9 +99,6 @@ NULL
 	out
 }
 
-#' @title Glance helper for FETWFE / BETWFE (includes lambda_star columns)
-#' @keywords internal
-#' @noRd
 .glance_fetwfe_betwfe <- function(x) {
 	.check_for_glance(x)
 	data.frame(
@@ -166,7 +110,6 @@ NULL
 		n_features = x$p,
 		lambda_star = x$lambda_star,
 		lambda_star_model_size = x$lambda_star_model_size,
-		# v1.13.0 (#164): lambda-selection method.
 		lambda_selection = x$lambda_selection,
 		cv_folds = x$cv_folds,
 		cv_seed = x$cv_seed,
@@ -179,9 +122,6 @@ NULL
 	)
 }
 
-#' @title Glance helper for ETWFE (omits lambda_star columns)
-#' @keywords internal
-#' @noRd
 .glance_etwfe <- function(x) {
 	.check_for_glance(x)
 	data.frame(
@@ -200,14 +140,6 @@ NULL
 	)
 }
 
-#' @title Shared augment implementation for fetwfe / etwfe / betwfe
-#'
-#' @description
-#' Shared implementation behind [augment.fetwfe()], [augment.fetwfe_etwfe()],
-#' and [augment.betwfe()]; see [augment.fetwfe()] for the fitted-value formula
-#' and auto-alignment contract.
-#' @keywords internal
-#' @noRd
 .augment_estimator_output <- function(x, data, ...) {
 	.check_for_augment(x)
 	if (missing(data)) {
@@ -238,13 +170,8 @@ NULL
 
 	X <- x$internal$X_ints
 
-	# These metadata slots are needed both for auto-trim (idCohorts) and for
-	# sorting `data` into X_ints' row order. Validate them up front. `covs` is
-	# NOT required: the body never consumes it, and the C8 validator allows
-	# `covs = NULL`, which this list would otherwise reject spuriously. Note a
-	# covariate-free (d = 0) fit from the shipped entry points stores
-	# `character(0)`, not `NULL`, so it was already accepted; the slot only goes
-	# `NULL` on a hand-built or legacy object. (#403)
+	# `covs` is omitted: unused here, and the validator allows NULL (e.g.
+	# hand-built or legacy objects; shipped d = 0 fits store character(0)).
 	needed_slots <- c("time_var", "unit_var", "treatment")
 	missing_slots <- needed_slots[
 		vapply(needed_slots, function(s) is.null(x[[s]]), logical(1))
@@ -258,9 +185,7 @@ NULL
 		)
 	}
 
-	# Auto-align row counts via idCohorts() when needed (the same drop the
-	# estimator applied internally during fitting). Skip when the user has
-	# already pre-trimmed, in which case `data` is used as-is.
+	# Auto-trim first-period-treated units unless `data` is already pre-trimmed.
 	if (nrow(data) != nrow(X)) {
 		ret <- idCohorts(
 			df = data,
@@ -268,15 +193,9 @@ NULL
 			unit_var = x$unit_var,
 			treat_var = x$treatment
 		)
-		# idCohorts() filters first-period-treated units at the UNIT level
-		# (R/utility.R:126) and drops the treat_var column. Augment needs the
-		# unit-level filter but wants to preserve every column the user
-		# supplied (treatment, plus any extras like state names or panel
-		# IDs). So we use ret$df only to identify the surviving unit set,
-		# and filter the user's original `data` directly. Invariant relied
-		# on: idCohorts has no partial-time row drops. If that ever changes,
-		# the unit-set filter here will under-trim and the nrow() check
-		# below will fire.
+		# idCohorts() drops treat_var, so filter original `data` by surviving
+		# units to keep all user columns. Relies on idCohorts() making only
+		# unit-level drops (partial-time drops would trip the nrow() check below).
 		kept_units <- unique(ret$df[[x$unit_var]])
 		data <- data[
 			data[[x$unit_var]] %in% kept_units,
@@ -296,11 +215,8 @@ NULL
 		}
 	}
 
-	# Sort data into the same (unit_var, time_var) ascending order that
-	# prepXints used when building X_ints (see `prepXints()` and `addDummies()`
-	# in R/design_matrix.R). Without this, .fitted[i] would correspond to a
-	# different (unit, time) than data[i, ] when the user's panel comes in a
-	# different order from what the estimator saw internally.
+	# Match the (unit_var, time_var) ascending row order of X_ints
+	# (prepXints() / addDummies() in R/design_matrix.R).
 	data <- data[
 		order(data[[x$unit_var]], data[[x$time_var]], decreasing = FALSE),
 		,
@@ -331,10 +247,6 @@ NULL
 
 	cbind(data, .fitted = .fitted, .resid = .resid)
 }
-
-#-------------------------------------------------------------------------------
-# tidy() methods
-#-------------------------------------------------------------------------------
 
 #' Tidy an `fetwfe` fitted object
 #'
@@ -485,31 +397,7 @@ tidy.betwfe <- function(
 	.tidy_estimator_output(x, conf.int, conf.level, include_selected = TRUE)
 }
 
-#' @title Assemble a broom-style tidy data frame from an effect table
-#'
-#' @description
-#' Shared implementation behind [tidy.eventStudy()], [tidy.cohortStudy()],
-#' and [tidy.cohortTimeATTs()]. Validates `conf.int`, checks required
-#' columns, reads columns via `.subset2()`, computes Wald `statistic`, and
-#' assembles the tidy data frame.
-#'
-#' @inheritParams tidy.eventStudy
-#' @param x An effect-table data frame (`eventStudy`, `cohortStudy`, or
-#'   `cohortTimeATTs`).
-#' @param caller Character scalar naming the calling S3 method for error
-#'   messages.
-#' @param object_label Character scalar naming the input object in
-#'   missing-column error messages.
-#' @param required Character vector of required column names in `x`.
-#' @param term_fn Function taking `x` and returning the character `term`
-#'   column.
-#' @param leading_cols Character vector of additional columns to copy from
-#'   `x` between `term` and `estimate`.
-#' @param include_selected Logical scalar; when `TRUE` and `"selected"` is
-#'   present in `names(x)`, append `selected` as the final column.
-#' @return A plain `data.frame` in broom schema.
-#' @keywords internal
-#' @noRd
+# Shared tidy() worker for eventStudy, cohortStudy, and cohortTimeATTs tables.
 .tidy_effect_table <- function(
 	x,
 	caller,
@@ -812,8 +700,6 @@ tidy.cohortTimeATTs <- function(x, conf.int = TRUE, ...) {
 tidy.FETWFE_tes <- function(x, conf.int = TRUE, conf.level = 0.95, ...) {
 	.validate_conf_level(conf.level)
 	G <- length(x$actual_cohort_tes)
-	# Cohorts are labeled by calendar adoption time (#261), shared with
-	# print/summary.FETWFE_tes via .resolve_tes_cohort_times().
 	cohort_times <- .resolve_tes_cohort_times(x)
 	terms <- c("ATT_true", paste0("Cohort ", cohort_times))
 	estimates <- c(x$att_true, x$actual_cohort_tes)
@@ -831,10 +717,6 @@ tidy.FETWFE_tes <- function(x, conf.int = TRUE, conf.level = 0.95, ...) {
 	}
 	out
 }
-
-#-------------------------------------------------------------------------------
-# glance() methods
-#-------------------------------------------------------------------------------
 
 #' Glance an `fetwfe` fitted object
 #'
@@ -923,10 +805,6 @@ glance.twfeCovs <- function(x, ...) {
 glance.betwfe <- function(x, ...) {
 	.glance_fetwfe_betwfe(x)
 }
-
-#-------------------------------------------------------------------------------
-# augment() methods
-#-------------------------------------------------------------------------------
 
 #' Augment user-supplied data with fitted values and residuals from a fetwfe fit
 #'

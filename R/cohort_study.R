@@ -1,7 +1,3 @@
-# Cohort-study accessor: a function-style wrapper around `result$catt_df`,
-# parallel to `eventStudy()` in shape and discoverability. See issue #137
-# for the design rationale.
-
 #' Per-cohort average treatment effects
 #'
 #' @description
