@@ -1,19 +1,12 @@
-# GLS / linear-algebra machinery for the ETWFE / bridge fitting core. Split out
-# of R/core_funcs.R for issue #186 (no behavior change). Variance-component
-# estimation, GLS whitening, ridge-row augmentation, Gram inverse, and
-# Omega^(-1/2) routines.
+# Variance-component estimation, GLS whitening, ridge-row augmentation, and
+# Gram inversion.
 
 #' @title Estimate variance components and apply GLS whitening
-#' @description If `sig_eps_sq` or `sig_eps_c_sq` is NA, estimate both via
-#'   `estOmegaSqrtInv()` (REML on `y ~ X + (1 | unit)`) -- warning when exactly
-#'   one was supplied, since REML estimates them jointly so the supplied value is
-#'   discarded (#266). Then build
-#'   `Omega = sig_eps_sq * I_T + sig_eps_c_sq * J_T`, take its
-#'   matrix square root inverse, and apply the kronecker-product GLS
-#'   transform to `y` and `X_mod`.
+#' @description If `sig_eps_sq` or `sig_eps_c_sq` is NA, estimate both jointly
+#'   via `estOmegaSqrtInv()` (warning when only one was supplied), build
+#'   `Omega^(-1/2)`, and apply the Kronecker GLS transform to `y` and `X_mod`.
 #' @param y Numeric vector of length `N*T`; raw response.
-#' @param X_ints Numeric matrix used by REML when variance components are
-#'   NA.
+#' @param X_ints Numeric matrix used by REML when variance components are NA.
 #' @param X_mod Numeric matrix to GLS-transform.
 #' @param sig_eps_sq,sig_eps_c_sq Numeric or NA; row-level / unit-level
 #'   variance components.
@@ -39,8 +32,6 @@
 	}
 
 	if (is.na(sig_eps_sq) | is.na(sig_eps_c_sq)) {
-		# Both noise variances are estimated jointly by REML, so supplying only
-		# ONE of them silently discards it. Warn when exactly one is given (#266).
 		if (xor(is.na(sig_eps_sq), is.na(sig_eps_c_sq))) {
 			supplied <- if (is.na(sig_eps_sq)) {
 				sprintf("sig_eps_c_sq = %g", sig_eps_c_sq)
@@ -78,21 +69,10 @@
 
 	stopifnot(!is.na(sig_eps_sq) & !is.na(sig_eps_c_sq))
 
-	# Closed-form Omega^(-1/2) for the equicorrelated-noise covariance
-	# Omega = sig_eps_sq * I_T + sig_eps_c_sq * J_T (where J_T is the all-ones
-	# matrix). Omega has eigenvalue (sig_eps_sq + T * sig_eps_c_sq) on the
-	# 1-dimensional subspace span(1_T) and eigenvalue sig_eps_sq (multiplicity
-	# T - 1) on its orthogonal complement. Hence
-	#   Omega^(-1/2) =
-	#     (1 / sqrt(sig_eps_sq + T * sig_eps_c_sq)) * (1_T 1_T^T / T)
-	#     + (1 / sqrt(sig_eps_sq)) * (I_T - 1_T 1_T^T / T).
-	# The closed form is exact (up to floating point), reduces the per-fit
-	# cost from an `expm::sqrtm()` Schur-decomposition + solve() to a few
-	# scalar sqrt()s plus a constant-matrix subtract, and drops the runtime
-	# dependency on `expm` (now Suggests-only for the equivalence test).
-	# Edge case `sig_eps_c_sq = 0`: the second eigenvalue collapses to
-	# sig_eps_sq, the two scaled projectors recombine into
-	# (1 / sqrt(sig_eps_sq)) * I_T, and the formula evaluates correctly.
+	# Closed-form Omega^(-1/2) for equicorrelated Omega = sig_eps_sq * I_T +
+	# sig_eps_c_sq * J_T: eigenvalue (sig_eps_sq + T * sig_eps_c_sq) on
+	# span(1_T) and sig_eps_sq on its orthogonal complement (collapses cleanly
+	# to (1 / sqrt(sig_eps_sq)) * I_T when sig_eps_c_sq = 0).
 	J_over_T <- matrix(1 / T, nrow = T, ncol = T)
 	Omega_sqrt_inv <- (1 / sqrt(sig_eps_sq)) *
 		(diag(T) - J_over_T) +
@@ -103,28 +83,13 @@
 		message(Sys.time() - t0)
 	}
 
-	# Block-apply form of (I_N kron (sqrt(sig_eps_sq) * Omega_sqrt_inv)).
-	# The transform we're applying is the standard GLS whitening
-	# Sigma^{-1/2} = I_N kron A, where A is the T-by-T per-unit factor
-	# below. y and X_mod are laid out in (unit, time) order with T rows
-	# per unit (the invariant `idCohorts()` enforces and `processCovs()`
-	# re-asserts), so `matrix(y, nrow = T)` puts unit k in column k.
-	# The identity (I_N kron A) %*% vec_{T,N}(M) = vec_{T,N}(A %*% M)
-	# then says: don't form the Kronecker product; apply A on the left
-	# to each unit's T-vector independently. The pre-fix code allocates
-	# a (N*T)x(N*T) Kronecker matrix on every call (800 MB at N=2000),
-	# then does a single dense multiply; the post-fix code allocates
-	# nothing larger than the inputs. See R/utility.R::idCohorts and
-	# R/design_matrix.R::processCovs for the row-ordering invariant.
+	# Block-apply (I_N kron A) %*% vec_{T,N}(M) = vec_{T,N}(A %*% M) without
+	# forming the (N*T) x (N*T) Kronecker matrix. Relies on canonical
+	# (unit, time) row order (enforced by `idCohorts()` / `processCovs()`).
 	stopifnot(length(y) == N * T)
 	stopifnot(nrow(X_mod) == N * T)
 	A <- sqrt(sig_eps_sq) * Omega_sqrt_inv
-	# Preserve the prior return shapes: y_gls is an (N*T) x 1 matrix
-	# (kronecker(...) %*% y produces one), X_gls is an (N*T) x p matrix.
-	# Downstream `grpreg::*()` accepts y as a vector OR a 1-column matrix,
-	# but keeping the matrix form here avoids invalidating reference
-	# fixtures that built expectations against the explicit-Kronecker
-	# return shape (e.g. tests/testthat/test-est-omega-sqrt-inv.R:205).
+	# Keep `y_gls` as an (N*T) x 1 matrix to match the Kronecker product shape.
 	y_gls <- matrix(A %*% matrix(y, nrow = T), nrow = N * T, ncol = 1L)
 	X_gls <- matrix(
 		A %*% matrix(X_mod, nrow = T),
@@ -143,34 +108,22 @@
 }
 
 #' @title Append ridge-augmentation rows to the scaled design
-#' @description When `add_ridge = TRUE`, build the augmentation matrix
-#'   (`D_inverse` from the fusion transform for FETWFE; `diag(p)` for
-#'   ETWFE / BETWFE / twfeCovs), then append
-#'   `sqrt(lambda_ridge) * mat` rows to `X_scaled` and zeros to `y_gls`.
-#'   When `add_ridge = FALSE`, returns inputs unchanged with
-#'   `lambda_ridge = NA`. The long arg list reflects two semantic
-#'   groups: `(N, T, p)` feed the `lambda_ridge` formula; `(is_fetwfe,
-#'   first_inds, T, G, d, num_treats)` feed the `D_inverse` construction.
-#' @param X_scaled Numeric matrix; the scaled, GLS-transformed design.
-#' @param y_gls Numeric vector; the GLS-transformed response.
+#' @description When `add_ridge = TRUE`, appends `sqrt(lambda_ridge) * mat` rows
+#'   (`D_inverse` for FETWFE, `diag(p)` otherwise) to `X_scaled` and zeros to
+#'   `y_gls`. When `add_ridge = FALSE`, returns inputs unchanged with
+#'   `lambda_ridge = NA`.
+#' @param X_scaled Numeric matrix; scaled, GLS-transformed design.
+#' @param y_gls Numeric vector; GLS-transformed response.
 #' @param p Integer; column count of `X_scaled`.
 #' @param add_ridge Logical.
 #' @param is_fetwfe Logical; selects fusion-inverse vs identity.
-#' @param first_inds,T,G,d,num_treats Args for
-#'   `genFullInvFusionTransformMat()` (only used when
-#'   `is_fetwfe = TRUE`).
-#' @param N Integer; the number of units, an input to the `lambda_ridge`
-#'   formula.
-#' @param fusion_structure Character; one of `"cohort"` (default) or
-#'   `"event_study"`. Forwarded to `genFullInvFusionTransformMat()`
-#'   (only used when `add_ridge = TRUE && is_fetwfe`).
-#' @param d_inv_treat Optional `num_treats x num_treats` numeric matrix; the
-#'   user-supplied already-inverted treatment-effect fusion block
-#'   (`solve(fusion_matrix)`, #236), forwarded to
-#'   `genFullInvFusionTransformMat()` so the custom block reaches the ridge
-#'   penalty rows. Default `NULL`.
-#' @return List with the (possibly-augmented) `X_scaled`, `y_final`,
-#'   and `lambda_ridge`.
+#' @param first_inds,T,G,d,num_treats Forwarded to
+#'   `genFullInvFusionTransformMat()` when `add_ridge && is_fetwfe`.
+#' @param N Integer; number of units.
+#' @param fusion_structure Character; `"cohort"` or `"event_study"`.
+#' @param d_inv_treat Optional `num_treats x num_treats` user-supplied inverted
+#'   treatment-effect fusion block. Default `NULL`.
+#' @return List with `X_scaled`, `y_final`, and `lambda_ridge`.
 #' @keywords internal
 #' @noRd
 .append_ridge_rows <- function(
@@ -238,38 +191,11 @@
 }
 
 
-#-------------------------------------------------------------------------------
-# The message emitted when the Gram matrix on the selected support is singular
-# and standard errors are therefore unavailable. Single-sourced (#431): the two
-# warning() calls in getGramInv() below, the stop() in
-# .compute_cluster_robust_sandwich() (R/variance_machinery.R), and the tests in
-# tests/testthat/ all read this, so the copies cannot drift. Previously two
-# hand-kept copies of this string backed three emission sites across two files,
-# and #84 item 10 (see R/variance_machinery.R, above the tryCatch) had already
-# made "keep these two byte-identical" a deliberate invariant with no mechanism.
-#
-# Note this constant now backs a warning() (getGramInv degrades: SEs become NA and
-# the fit continues) AND a stop() (the cluster sandwich aborts). "Standard errors
-# will not be calculated" is literally true of the first and loosely true of the
-# second, and single-sourcing couples them: rewording one rewords the other.
-# That coupling is accepted -- the two strings were already required to match --
-# but it is the thing to think about before editing the text.
-#
-# What this does NOT protect: any expect_identical() against this symbol is a
-# tautology with respect to its CONTENT -- both sides move together when the
-# text is edited. The only thing holding the wording itself is three
-# grepl(..., fixed = TRUE) anchors: two in tests/testthat/test-small-fixes-431.R
-# and one in tests/testthat/test-assemble-cluster-sandwich-78.R.
-# Single-sourcing prevents DRIFT between copies; it does not make the text
-# unable to change silently. (Same caveat as #429's constant -- see the banner
-# above .SINGULAR_GRAM_ANALYTIC_STOP_MSG in R/simultaneous_cis.R.)
-#
-# NOT for the bootstrap path: .build_regression_if()'s singular-Gram error in
-# R/simultaneous_bootstrap.R says something different and deliberately so, and
-# NOT for the analytic simultaneousCIs() stop path, which has its own constant
-# .SINGULAR_GRAM_ANALYTIC_STOP_MSG in R/simultaneous_cis.R (#429) whose remedy
-# sentence ("use method = 'bootstrap'") would be wrong here.
-#-------------------------------------------------------------------------------
+# Shared message when the selected-support Gram matrix is singular: used by
+# `getGramInv()` (`warning()`, degrading SEs to `NA`) and
+# `.compute_cluster_robust_sandwich()` (`stop()`, aborting cluster SEs).
+# Editing this string changes both routes. Not for `.build_regression_if()` or
+# `.SINGULAR_GRAM_ANALYTIC_STOP_MSG` (`R/simultaneous_cis.R`).
 
 .SINGULAR_GRAM_NO_SE_MSG <- paste0(
 	"Gram matrix corresponding to selected features is not invertible. ",
@@ -277,45 +203,20 @@
 	"will not be calculated."
 )
 
-# getGramInv
 #' @title Compute Inverse of Gram Matrix for Selected Features
-#' @description Calculates the inverse of the Gram matrix formed by the selected
-#'   features from the (potentially transformed) design matrix `X_final`. This
-#'   is a key component in calculating standard errors for the estimated
-#'   coefficients.
-#' @param N Integer; total number of units.
-#' @param T Integer; total number of time periods.
-#' @param X_final Numeric matrix; the final design matrix (e.g., after GLS and
-#'   fusion transformations). Dimensions: `N*T` x `p_model`, where `p_model` is
-#'   the total number of columns in this matrix.
-#' @param sel_feat_inds Integer vector; indices of the features selected by the
-#'   penalized regression, corresponding to columns in `X_final`.
-#' @param treat_inds Integer vector; original indices (before selection) of the
-#'   base treatment effect parameters. Used to subset `sel_feat_inds` to get
-#'   only selected *treatment* features for the final Gram matrix.
-#' @param num_treats Integer; total number of base treatment effect parameters.
-#' @param sel_treat_inds_shifted Integer vector; indices of the selected
-#'   treatment effects within the `num_treats` block, shifted to start from 1.
-#'   Used to check dimensions.
-#' @param calc_ses Logical; if `FALSE`, the function may return `NA` for
-#'   `gram_inv`.
-#' @return A list containing:
-#'   \item{gram_inv}{The inverse of the Gram matrix corresponding to the
-#'     *selected treatment effect features*. Returns `NA` if `calc_ses` is
-#'     `FALSE` or if the Gram matrix is found to be singular.}
-#'   \item{calc_ses}{Logical, potentially modified to `FALSE` if the Gram
-#'     matrix is singular.}
-#' @details
-#'   1. Subsets `X_final` to include only columns specified by `sel_feat_inds`.
-#'   2. Centers these selected columns.
-#'   3. Computes the Gram matrix: `(1/(N*T)) * t(X_sel_centered) %*% X_sel_centered`.
-#'   4. Checks if the minimum eigenvalue of the Gram matrix is too small (close to zero).
-#'      If so, it issues a warning and sets `calc_ses` to `FALSE`, returning `NA`
-#'      for `gram_inv`.
-#'   5. Otherwise, it computes the inverse of the Gram matrix.
-#'   6. It then subsets this inverse Gram matrix to retain only the rows/columns
-#'      that correspond to the *selected treatment effects* (identified via
-#'      `sel_feat_inds` and `treat_inds`).
+#' @description Inverts the centered Gram matrix on the selected features and
+#'   returns its selected-treatment-effect submatrix, or `list(gram_inv = NA,
+#'   calc_ses = FALSE)` with a warning if singular.
+#' @param N,T Integers; units and time periods.
+#' @param X_final Numeric `N*T x p_model` design matrix.
+#' @param treat_inds Integer vector of treatment-effect column indices.
+#' @param num_treats Integer; `length(treat_inds)`.
+#' @param calc_ses Logical; returned unchanged unless the Gram is singular.
+#' @param sel_feat_inds Integer vector of selected column indices, or `NA` for
+#'   all columns.
+#' @param sel_treat_inds_shifted Integer vector of selected treatment indices
+#'   within the treatment block (for dimension checks), or `NA`.
+#' @return List with `gram_inv` (matrix or `NA`) and `calc_ses` (logical).
 #' @keywords internal
 #' @noRd
 getGramInv <- function(
@@ -351,12 +252,8 @@ getGramInv <- function(
 	min_gram_eigen <- min(gram_eigvals)
 	max_gram_eigen <- max(gram_eigvals)
 
-	# Guard Gram inversion with an rcond-aware relative tolerance (#205):
-	# solve() aborts on reciprocal condition number, not absolute min
-	# eigenvalue, and the old absolute floor (1e-16) sat below
-	# .Machine$double.eps, letting near-singular Grams reach an unguarded
-	# solve(). The tryCatch below backstops any residual rcond case so the
-	# fit degrades to calc_ses = FALSE rather than aborting.
+	# Relative eigenvalue guard (solve() fails on reciprocal condition number);
+	# tryCatch below backstops residual near-singular cases.
 	if (
 		min_gram_eigen < max(dim(gram)) * .Machine$double.eps * max_gram_eigen
 	) {
@@ -371,7 +268,6 @@ getGramInv <- function(
 	}
 
 	if (any(!is.na(sel_feat_inds))) {
-		# Get only the parts of gram_inv that have to do with treatment effects
 		sel_treat_inds <- sel_feat_inds %in% treat_inds
 		stopifnot(sum(sel_treat_inds) <= length(sel_feat_inds))
 		stopifnot(length(sel_treat_inds) == length(sel_feat_inds))
@@ -387,10 +283,8 @@ getGramInv <- function(
 
 	stopifnot(all(!is.na(gram_inv)))
 
-	# `drop = FALSE`: with a single selected treatment feature the subset would
-	# otherwise degrade to a scalar, so the nrow()/ncol() dimension guards below
-	# would compare against NULL and pass vacuously in exactly the degenerate
-	# case they exist to catch (#403).
+	# Keep 2D shape when only one treatment feature is selected so nrow()/ncol()
+	# checks below do not compare against NULL.
 	gram_inv <- gram_inv[sel_treat_inds, sel_treat_inds, drop = FALSE]
 
 	stopifnot(nrow(gram_inv) <= num_treats)
@@ -407,42 +301,14 @@ getGramInv <- function(
 }
 
 
-# estOmegaSqrtInv
 #' @title Estimate Noise Variance Components by REML
-#' @description Estimates the idiosyncratic error variance (`sig_eps_sq`) and
-#'   the unit-level random effect variance (`sig_eps_c_sq`) via REML on the
-#'   linear mixed-effects model `y ~ X + (1 | unit)`, using `lme4::lmer`.
-#'   This matches the random-effects covariance structure (`Omega = sig_eps_sq * I_T
-#'   + sig_eps_c_sq * 1_T 1_T'`) the package's GLS framework assumes. Called
-#'   when these variances are not provided by the user.
-#' @param y Numeric vector; the observed response variable, length `N*T`,
-#'   in canonical `(unit, time)` order (rows `1..T` are unit 1, etc.).
-#' @param X_ints Numeric matrix; the design matrix including all fixed effects,
-#'   covariates, treatment dummies, and interactions. `N*T` rows.
-#' @param N Integer; the total number of unique units.
-#' @param T Integer; the total number of time periods.
-#' @param p Integer; the number of columns in `X_ints`.
-#' @return A list containing two named elements:
-#'   \item{sig_eps_sq}{REML estimate of the idiosyncratic error variance.}
-#'   \item{sig_eps_c_sq}{REML estimate of the unit-level random-effect variance.}
-#' @details The function builds an `lme4`-friendly data frame with the
-#'   response, a unit-membership factor, and `X_ints` columns, then calls
-#'   `lme4::lmer(..., REML = TRUE)` to estimate the variance components via
-#'   restricted maximum likelihood. Requires `lme4` to be installed
-#'   (`Suggests:` dependency, gated by `requireNamespace`); errors with a
-#'   clear message if not. lme4's "different scales" warning and
-#'   "rank deficient" message --- expected on FETWFE-scale designs where
-#'   cohort dummies are 0/1 and covariates are arbitrary --- are suppressed.
-#'
-#'   Prior versions of this package implemented the within-estimator
-#'   procedure of Pesaran (2015, Section 26.5.1). That implementation
-#'   contained two coupled bugs that caused `sig_eps_c_sq` to be returned
-#'   as numerically zero, degenerating the downstream GLS step. The REML
-#'   implementation here fixes both the bug and a methodological mismatch:
-#'   the within-estimator drops time-invariant columns from `X_ints` (cohort
-#'   dummies, time-invariant covariates, cohort-by-covariate interactions),
-#'   which biases `sig_eps_c_sq` upward when the true coefficients on those
-#'   columns are nonzero. REML handles them natively.
+#' @description Estimates `sig_eps_sq` and `sig_eps_c_sq` via REML on
+#'   `y ~ X + (1 | unit)` using `lme4::lmer()`, matching the equicorrelated
+#'   covariance `Omega = sig_eps_sq * I_T + sig_eps_c_sq * 1_T 1_T'`.
+#' @param y Numeric vector of length `N*T` in canonical `(unit, time)` order.
+#' @param X_ints Numeric `N*T x p` design matrix.
+#' @param N,T,p Integers; units, time periods, and columns of `X_ints`.
+#' @return List with `sig_eps_sq` and `sig_eps_c_sq`.
 #' @references Bates, D., Maechler, M., Bolker, B., & Walker, S. (2015).
 #'   Fitting Linear Mixed-Effects Models Using lme4. *Journal of Statistical
 #'   Software*, 67(1), 1-48. \doi{10.18637/jss.v067.i01}.
@@ -476,13 +342,10 @@ estOmegaSqrtInv <- function(y, X_ints, N, T, p) {
 		)
 	}
 
-	# The package's prepXints() places rows in canonical (unit, time) order,
-	# so unit IDs are rep(1..N, each = T).
+	# Rows arrive in canonical (unit, time) order from prepXints().
 	unit_id <- factor(rep(seq_len(N), each = T))
 
-	# Build a data frame for lme4. Rename X_ints columns to generic names so
-	# the formula parser doesn't choke on special characters (`:`, `*`, `(`)
-	# in the original interaction column names.
+	# Rename columns so the formula parser does not choke on `:`, `*`, `(`.
 	X_named <- X_ints
 	colnames(X_named) <- paste0("Xcol_", seq_len(p))
 	df <- data.frame(
@@ -494,10 +357,8 @@ estOmegaSqrtInv <- function(y, X_ints, N, T, p) {
 	rhs <- paste0("Xcol_", seq_len(p), collapse = " + ")
 	fmla <- stats::as.formula(paste0("y_resp ~ ", rhs, " + (1 | unit)"))
 
-	# Fit y ~ X + (1 | unit) by REML. lme4 emits a "different scales"
-	# warning and a "rank deficient" message on most FETWFE-scale designs;
-	# both are informational (cohort dummies are 0/1, covariates are
-	# arbitrary; aliased columns are dropped automatically). Suppress both.
+	# Suppress expected lme4 scale warnings (0/1 dummies + arbitrary covariates)
+	# and rank-deficiency messages (aliased columns dropped automatically).
 	fit <- tryCatch(
 		suppressWarnings(suppressMessages(
 			lme4::lmer(fmla, data = df, REML = TRUE)
@@ -513,8 +374,6 @@ estOmegaSqrtInv <- function(y, X_ints, N, T, p) {
 		}
 	)
 
-	# Extract variance components. VarCorr(fit)$unit is the 1x1 covariance
-	# matrix of the random intercept; attr(., "sc") is the residual std dev.
 	vc <- lme4::VarCorr(fit)
 	sigma_c_sq_hat <- as.numeric(vc$unit[1, 1])
 	sigma_hat_sq <- as.numeric(attr(vc, "sc"))^2
