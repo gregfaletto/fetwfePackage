@@ -1,31 +1,18 @@
-# Debiased overall-ATT accessor (#291): a uniformly-valid complement to the
-# fused plug-in interval (fit$att_hat / fit$att_se). The fused plug-in SE is the
-# within-selection variance and under-covers the *aggregated* overall ATT; the
-# debiased estimator restores nominal coverage at ETWFE efficiency. Hand-off from
-# the FETWFE methodology paper, Theorem `debiased.att.thm` (eqs
+# Debiased overall-ATT accessor: Theorem `debiased.att.thm` (eqs
 # `debiased.att.def` / `debiased.ols.identity` / `debiased.att.se`).
 
-#' Plug-in cohort-weight variance V2 (the `att_var_2` channel, without Omega)
+#' Plug-in cohort-weight variance V2 (without Omega)
 #'
-#' @description The debiased SE's cohort-weight channel
-#'   `V2 = (1/N_tau) sum_g pi_hat_g (catt_g - att)^2` (paper eq `debiased.att.se`)
-#'   --- the variance from estimating the cohort sample proportions. It needs only
-#'   the per-cohort effects `catt_g`, the within-treated weights `pi_hat_g`, the
-#'   overall ATT, and the treated-unit count `N_tau` --- NOT the noise variances
-#'   or Omega. This equals the value the oracle SE machinery stores as
-#'   `att_var_2`;
-#'   `debiasedATT()` recomputes it here when the fit carries no `att_var_2`
-#'   (a `gls = FALSE` high-dimensional fit, #307).
+#' @description `V2 = (1/N_tau) sum_g pi_hat_g (catt_g - att)^2` (eq
+#'   `debiased.att.se`). Used when `fit` carries no `att_var_2` (`gls = FALSE`).
 #' @param fit A fitted `fetwfe` object.
-#' @return Numeric scalar; the plug-in V2.
+#' @return Numeric scalar; plug-in V2.
 #' @keywords internal
 #' @noRd
 .plugin_v2 <- function(fit) {
 	att <- fit$att_hat
 	pi_g <- fit$cohort_probs
 	catt <- fit$catt_df$estimate
-	# N_tau = number of treated units = sum_g N_g, recovered from the overall
-	# cohort proportions (`cohort_probs_overall` sums to the treated fraction).
 	N_tau <- round(sum(fit$cohort_probs_overall) * fit$N)
 	if (
 		!is.numeric(att) ||
@@ -334,34 +321,13 @@ debiasedATT <- function(
 	theta_hat <- fit$internal$theta_hat
 	n <- nrow(X)
 	p <- ncol(X)
-	# Regime: p < NT (fixed-p, exact/ridged inverse) vs p >= NT (high-dimensional
-	# nodewise desparsified direction, the high-dimensional FETWFE theory).
 	highdim <- p >= n
 
-	# Standard-error gate, regime-aware.
-	#  - Fixed-p (p < NT): two valid SE paths. (i) A GLS-whitened bridge fit
-	#    (`gls = TRUE`, q < 1, `calc_ses = TRUE`) uses the OLS-identity oracle SE.
-	#    (ii) An un-whitened fit (`gls = FALSE`, `sig_eps_sq = NA`) uses the exact-
-	#    inverse OLS direction + unit-clustered residual sandwich -- Omega-free and
-	#    valid for ANY q, the fixed-p analog of the high-dim path (#312, paper
-	#    Decision D1). Only a WHITENED q >= 1 fit (`calc_ses = FALSE` but
-	#    `!is.na(sig_eps_sq)`) has no validated debiased SE and is rejected below.
-	#  - High-dim (p >= NT): the SE is the desparsified cluster-robust sandwich
-	#    (V1 unit-clustered + V2 plug-in), which needs neither the oracle SE
-	#    machinery nor Omega -- so a `gls = FALSE` fit (`calc_ses = FALSE`, no GLS
-	#    whitening; #307) is the EXPECTED input and is accepted here. The high-dim
-	#    branch re-fits its OWN q=1 nuisance internally (#303), so it depends on
-	#    neither the input fit's `calc_ses` NOR its `q`: ANY p >= NT fit is accepted
-	#    -- the high-dim center uses the re-fit q=1
-	#    nuisance, not the input `theta_hat` (which seeds only the `a_theta` identity
-	#    check below). A high-dim q >= 1 fit is newly accepted (vs prior versions).
-	# A WHITENED (`gls = TRUE`) fixed-p fit with q >= 1: the exact inverse gives the
-	# GLS direction, whose validated SE is the oracle `calc_ses = TRUE` path that
-	# q >= 1 lacks -- so no validated debiased SE exists, and it is rejected. A
-	# `gls = FALSE` / un-whitened fit (`is.na(sig_eps_sq)`) is NOT rejected: it falls
-	# through to the exact-inverse OLS + unit-clustered sandwich, valid for any q
-	# (#312). `is.na(sig_eps_sq)` is an exact proxy for un-whitened: `gls = FALSE`
-	# leaves it NA, while REML estimates it under `gls = TRUE` even when q >= 1.
+	# Only a GLS-whitened (`!is.na(sig_eps_sq)`) fixed-p fit with
+	# `calc_ses = FALSE` lacks a valid debiased SE: `gls = FALSE` (`sig_eps_sq`
+	# is NA) uses the Omega-free cluster-robust sandwich for any q, and high-dim
+	# refits its own q = 1 nuisance. `is.na(sig_eps_sq)` is an exact proxy for
+	# `gls = FALSE` (REML estimates it under `gls = TRUE` even when q >= 1).
 	if (!highdim && !isTRUE(fit$internal$calc_ses) && !is.na(fit$sig_eps_sq)) {
 		stop(
 			"debiasedATT() requires a fit computed with q < 1 (bridge selection) in ",
@@ -375,11 +341,8 @@ debiasedATT <- function(
 		)
 	}
 
-	# add_ridge = TRUE fits store a ridge-row-augmented `y_final` (length NT + p)
-	# against an unaugmented `X_final` (NT rows), and un-shrink the coefficients
-	# post-fit. The debiased construction is not validated for that design, so
-	# reject it cleanly rather than letting the dimension mismatch / un-shrink
-	# trip the internal identity guard with a cryptic message.
+	# `add_ridge = TRUE` augments `y_final` to length NT + p against unaugmented
+	# `X_final` (NT rows) and un-shrinks post-fit; reject cleanly.
 	if (length(y) != n) {
 		stop(
 			"debiasedATT() does not support fits made with add_ridge = TRUE ",
@@ -396,21 +359,8 @@ debiasedATT <- function(
 	num_treats <- length(treat_inds)
 	cohort_probs <- fit$cohort_probs
 
-	# The cohort-weight SE channel V2 = `(1/N_tau) sum_g pi_g (catt_g - att)^2` --
-	# the variance from estimating the cohort weights pi_hat_g. Prefer the fit's
-	# stored plug-in `att_var_2` when present (the same value `fit$att_se` uses,
-	# carrying the correct two-sample formula for `indep_counts` fits; single
-	# source of truth, #291 review). It is
-	# ABSENT on a `gls = FALSE` fit (`calc_ses = FALSE`, no oracle SE machinery;
-	# #307) -- there, recompute the plug-in directly via `.plugin_v2()`,
-	# which needs only `catt_g` / `att_hat` / the cohort weights, NOT Omega.
-	#
-	# CAVEAT (#303 review, second-order, deferred -> #295): V2 plugs in the BRIDGE
-	# `catt_g` / `att_hat`, while the high-dim center is the q=1 debiased estimate
-	# -- the same center(q=1)/variance-channel(bridge) mismatch as the event_study
-	# `F_pi` (#309), here for the overall-ATT V2. Second-order (bridge and q=1
-	# `catt_g` are both consistent), so the additive SE stays asymptotically
-	# correct; the finite-sample effect is part of the #295 coverage validation.
+	# Prefer stored `att_var_2` (preserves two-sample `indep_counts` formula);
+	# recompute via `.plugin_v2()` when absent (`gls = FALSE`).
 	att_var_2 <- fit$internal$variance_components$att_var_2
 	var_weight <- if (
 		is.null(att_var_2) ||
@@ -423,8 +373,6 @@ debiasedATT <- function(
 		att_var_2
 	}
 
-	# Balanced, unit-major panel is required for the per-unit cluster sums
-	# (fetwfe() enforces a balanced panel and sorts rows unit-major).
 	if (n %% T != 0L) {
 		stop(
 			"debiasedATT(): internal design has ",
@@ -436,27 +384,12 @@ debiasedATT <- function(
 		)
 	}
 
-	# ---- theta-space ATT weight vector a_theta = c(0, A' a_beta) ----
-	# Resolve the ACTUAL cohort offsets (#174 / #318): `getFirstInds(G, T)` and
-	# `sizes <- (T-1):(T-G)` assume CONSECUTIVE adoption (offsets 2..G+1), which
-	# mis-assigns the treatment cells under non-consecutive (scattered-cohort)
-	# adoption -- e.g. bacondecomp::divorce -- so the identity guard below would
-	# (correctly) fire on a wrong weight vector. The #174 dispatcher reads the real
-	# offsets from the fit's cohort labels (and falls back to `getFirstInds()` when
-	# the labels are not integer-coercible). Either way it returns exactly
-	# `getFirstInds()` for any CONSECUTIVE layout -- whether by deriving the
-	# consecutive labels `2..G+1` (e.g. genCoefs/simulateData fixtures) or by the
-	# no-label fallback -- so consecutive fits stay byte-identical.
-	# `genFullInvFusionTransformMat()` already takes `first_inds`, so the scattered
-	# offsets propagate into the transform automatically.
+	# Resolve actual cohort offsets (supports non-consecutive adoption).
 	first_inds <- .resolve_cohort_offsets_and_first_inds(
 		fit,
 		G = G,
 		T = T
 	)$first_inds
-	# a_beta loads treat_inds so a_beta' beta = sum_g pi_g * catt_g (the overall
-	# ATT); see .build_att_beta_direction() for the offset-resolved per-cohort
-	# weighting.
 	a_beta <- .build_att_beta_direction(
 		first_inds = first_inds,
 		num_treats = num_treats,
@@ -465,9 +398,7 @@ debiasedATT <- function(
 		treat_inds = treat_inds,
 		cohort_probs = cohort_probs
 	)
-	# Use the SAME fusion transform the fit used (#236 custom matrices included),
-	# NOT a hard-coded "cohort" transform -- otherwise event-study / custom fits
-	# violate the ATT-direction identity below.
+	# Reuse the fit's fusion transform (including custom matrices).
 	A <- genFullInvFusionTransformMat(
 		first_inds = first_inds,
 		T = T,
@@ -479,9 +410,6 @@ debiasedATT <- function(
 	)
 	a_theta <- c(0, as.numeric(crossprod(A, a_beta)))
 
-	# Invariant: a_theta picks out the same overall ATT the fit reports (the
-	# plug-in functional). A failure means the weight vector / transform is
-	# inconsistent with the fit.
 	if (abs(sum(a_theta * theta_hat) - fit$att_hat) >= 1e-6) {
 		stop(
 			"debiasedATT(): the ATT-direction identity failed --- the reconstructed ",
@@ -491,30 +419,18 @@ debiasedATT <- function(
 		)
 	}
 
-	# ---- debiased estimate: plug-in functional + orthogonal correction ----
-	# The design the direction and the score are built from: fixed-p centers it
-	# (Section `sec.meth`, eqs `debiased.att.def` / `debiased.ols.identity`);
-	# high-dim keeps the uncentered design pending #510.
+	# Fixed-p centers X (eqs `debiased.att.def` / `debiased.ols.identity`);
+	# high-dim keeps uncentered X pending #510.
 	X_dir <- if (highdim) X else scale(X, center = TRUE, scale = FALSE)
 	Sig <- crossprod(X_dir) / n
 	riesz_diag <- NULL
 	if (!highdim) {
-		# Fixed-p (p < NT): exact / tiny-ridge inverse; `lambda_c` / `riesz_*` are
-		# ignored here.
 		v <- solve(Sig + (1e-6 * mean(diag(Sig))) * diag(p), a_theta[-1])
 		theta_nuis <- theta_hat
 	} else {
-		# High-dimensional (p >= NT): nodewise (desparsified-lasso) relaxed inverse.
-		# `Sig` is singular, so the exact inverse is invalid; `v` is the l1-penalized
-		# Riesz representer with theory penalty
-		# lambda_node = lambda_c * max(|a|) * sqrt(log p / N), N = clusters = n / T
-		# (NOT NT). max(|a|) rescales to the units of the KKT constraint.
+		# Nodewise penalty uses N = n / T clusters (not NT).
 		a_th <- a_theta[-1]
 		N_units <- n / T
-		# Resolve the penalty constant: CV-select per fit (#295, Decision D2) when
-		# `lambda_c = "cv"`, else use the supplied fixed constant. The band reuses
-		# this same constant (one `lambda_c` for point + band) -- see
-		# `.simultaneous_cis_bootstrap()`.
 		lambda_cv <- NULL
 		lambda_c_used <- lambda_c
 		if (identical(lambda_c, "cv")) {
@@ -543,8 +459,6 @@ debiasedATT <- function(
 		lambda_node <- nodewise$lambda_node
 		feasibility <- nodewise$feasibility
 		converged <- nodewise$converged
-		# The KKT certificate ||Sig v - a||_inf <= lambda_node is exactly the
-		# relaxed-inverse feasibility the high-dimensional FETWFE theory remainder bound needs.
 		if (!.riesz_feasible(feasibility, lambda_node)) {
 			warning(
 				"debiasedATT(): the high-dimensional nodewise direction did not meet ",
@@ -587,30 +501,19 @@ debiasedATT <- function(
 				NULL
 			}
 		)
-		# High-dim nuisance (#303): an internal q=1 fused lasso, NOT the reused
-		# q<1 bridge theta_hat. Its l1 rate is what the high-dimensional FETWFE theory
-		# controls the orthogonalization remainder through (the q<1 bridge is
-		# super-efficient / non-uniform -- the wrong nuisance for a uniform CI).
+		# Internal q = 1 fused lasso: its l1 rate controls the high-dim
+		# orthogonalization remainder (q < 1 bridge is non-uniform).
 		theta_nuis <- .fit_q1_nuisance(X, y, N_units, T)
 	}
-	# Nuisance: the q=1 fused lasso in high-dim (theta_nuis set above), the bridge
-	# theta_hat in fixed-p. The plug-in functional and the residuals use it; the
-	# debiasing direction `v` and the `a_theta` identity check (above) do not.
-	# `resid` needs no centering: the nuisance's intercept is
-	# mean(y) - colMeans(X)' theta_nuis[-1], so it is the centered residual.
+	# `resid` is already centered because `theta_nuis[1]` is
+	# `mean(y) - colMeans(X)' theta_nuis[-1]`.
 	resid <- as.numeric(y - theta_nuis[1] - X %*% theta_nuis[-1])
 	score <- as.numeric((X_dir %*% v) * resid)
 	att_db <- sum(a_theta * theta_nuis) + mean(score)
 
-	# ---- channel 1: regression (outcome) variance, per-unit clustered ----
 	unit <- rep(seq_len(n / T), each = T)
 	unit_scores <- tapply(score, unit, sum)
 	var_reg <- sum(unit_scores^2) / n^2
-
-	# ---- channel 2: cohort-weight variance ----
-	# `var_weight` is the fit's stored `att_var_2` or its `.plugin_v2()`
-	# recomputation (read above): the same cohort-weight variance, with the correct
-	# single- / two-sample formula.
 
 	se_db <- sqrt(var_reg + var_weight)
 	z <- stats::qnorm(1 - alpha / 2)
@@ -622,28 +525,18 @@ debiasedATT <- function(
 		var_reg = var_reg,
 		var_weight = var_weight
 	)
-	# High-dimensional fits append the nodewise-direction diagnostics (the fixed-p
-	# return is unchanged).
 	if (highdim) {
 		out$feasibility <- riesz_diag$feasibility
 		out$converged <- riesz_diag$converged
 		out$lambda_node <- riesz_diag$lambda_node
 		out$lambda_c <- riesz_diag$lambda_c
 		out$lambda_c_selection <- riesz_diag$lambda_c_selection
-		# CV diagnostics (per-draw logging for the #88 coverage gate); NULL for the
-		# fixed-`lambda_c` path.
 		if (!is.null(riesz_diag$lambda_cv)) {
 			out$lambda_cv <- riesz_diag$lambda_cv
 		}
 	}
-	# Wild-bootstrap CI (#360, floored at the Gaussian quantile per #363): replace
-	# the Gaussian critical value with a studentized score / IF wild cluster
-	# bootstrap. The analytic
-	# `se` (sqrt(var_reg + var_weight)) is unchanged; only the reference
-	# distribution -- hence the CI half-width -- changes. `unit_scores` is the
-	# per-unit V1 (regression) influence summand; the per-unit V2 (cohort-weight)
-	# summands are built inside the helper. The analytic default leaves `out`
-	# byte-identical (no extra fields), preserving the `names()` contract.
+	# Analytic default adds none of these fields (preserves its `names()`
+	# contract).
 	if (method == "bootstrap") {
 		boot <- .debiased_att_wild_boot(
 			fit = fit,
@@ -667,49 +560,25 @@ debiasedATT <- function(
 		out$multiplier <- multiplier
 		out$alpha <- alpha
 	}
-	# Lightweight S3 class for a `print` / `tidy` method (#326). The list contents
-	# are unchanged -- the regime is inferred from the presence of `lambda_node` --
-	# so existing `$`-accessor and `names()` code is unaffected.
 	class(out) <- "debiased_att"
 	out
 }
 
 #' @title Studentized wild cluster bootstrap for the debiased overall ATT
-#' @description
-#' Critical value for [debiasedATT()]'s overall-ATT CI via a studentized score /
-#' influence-function wild cluster bootstrap (#360), with NO refit per replicate. The debiased ATT is asymptotically linear with per-unit
-#' (per-cluster) influence summands in two asymptotically-independent channels:
-#' the regression channel `psi1 = unit_scores` (already computed;
-#' `sum(psi1^2) / n^2 == var_reg`) and the cohort-weight channel `psi2`, built
-#' here from the closed-form overall-ATT gradient `a_att_G = (catt - att_hat) / S`
-#' (`S` = treated fraction) fed to [.build_propensity_if()]
-#' (`sum(psi2^2) / n^2 == var_weight`, checked). Each channel is re-signed with an
-#' INDEPENDENT stream of cluster-level multipliers (reproducing
-#' `var_reg + var_weight` with no cross term), and the `(1 - alpha)` quantile of
-#' the studentized statistic
-#' `|sum(xi psi1) + sum(eta psi2)| / sqrt(sum((xi psi1)^2) + sum((eta psi2)^2))`
-#' is the critical value, **floored at `qnorm(1 - alpha/2)`** so the interval is
-#' never narrower than the analytic Wald interval (#363; before the floor, the
-#' self-normalized statistic can fall below the Gaussian under heterogeneous
-#' cluster influence, so this is *not* a few-clusters remedy): `CI = att +/- crit
-#' * se`. Uses the BRIDGE `catt` / `att_hat` (matching `.plugin_v2()` / the
-#' analytic `var_weight`) in both regimes, so the bootstrap reproduces the
-#' reported `se` and only refines the reference distribution.
-#' @param fit The `"fetwfe"` fit (supplies `catt_df$estimate`, `att_hat`,
-#'   `cohort_probs_overall`).
-#' @param psi1 Numeric length-N (number of clusters / units); the per-unit V1
-#'   regression influence summands (`unit_scores`).
-#' @param var_reg,var_weight Numeric scalars; the analytic V1 / V2 variance
-#'   components (`se^2 = var_reg + var_weight`), for the anchor check and `se`.
-#' @param att Numeric scalar; the debiased overall-ATT point estimate (CI center).
+#' @description Computes the `(1 - alpha)` critical value for [debiasedATT()]'s
+#'   CI without refitting, perturbing the regression (`psi1`) and cohort-weight
+#'   (`psi2`, built via `.build_propensity_if()` from the bridge `catt`/`att_hat`)
+#'   channels with independent multiplier streams and flooring `crit` at
+#'   `qnorm(1 - alpha/2)`.
+#' @param fit A `"fetwfe"` fit.
+#' @param psi1 Numeric length-N per-unit V1 regression influence summands.
+#' @param var_reg,var_weight Numeric scalars; analytic V1/V2 variance components.
+#' @param att Numeric scalar; debiased overall-ATT estimate.
 #' @param alpha Numeric in `(0, 1)`.
-#' @param n Integer; the number of observations `N * T` (for the anchor check).
-#' @param G,T Integer; number of treated cohorts / time periods.
-#' @param B Integer; bootstrap replicates.
-#' @param seed `NULL` (ambient RNG) or an integer (reproducible via
-#'   [.with_preserved_rng()]).
-#' @param multiplier Weight type passed to [.draw_multipliers()].
-#' @return A list with `crit` (the bootstrap critical value), `ci_low`, `ci_high`.
+#' @param n,G,T,B Integers; observations `N * T`, cohorts, periods, replicates.
+#' @param seed `NULL` or integer passed to `.with_preserved_rng()`.
+#' @param multiplier Weight type passed to `.draw_multipliers()`.
+#' @return A list with `crit`, `ci_low`, `ci_high`.
 #' @keywords internal
 #' @noRd
 .debiased_att_wild_boot <- function(
@@ -728,12 +597,8 @@ debiasedATT <- function(
 ) {
 	N <- length(psi1)
 	se <- sqrt(var_reg + var_weight)
-	# Per-unit V2 (cohort-weight) influence: closed-form overall-ATT gradient
-	# a_att_G[g] = (catt_g - att_hat) / S fed to the existing per-unit propensity
-	# IF. Uses the BRIDGE catt / att_hat (fit$catt_df$estimate / fit$att_hat), the
-	# same quantities .plugin_v2() uses, so sum(psi2^2) / n^2 == var_weight. The
-	# marginal `cohort_probs_overall` (sums to the treated fraction) is required by
-	# .build_propensity_if()'s cohort-count recovery.
+	# Bridge `catt`/`att_hat` matches `.plugin_v2()`, so
+	# `sum(psi2^2) / n^2 == var_weight`.
 	cohort_probs_overall <- fit$cohort_probs_overall
 	S <- sum(cohort_probs_overall[seq_len(G)])
 	a_att_G <- (fit$catt_df$estimate - fit$att_hat) / S
@@ -745,9 +610,6 @@ debiasedATT <- function(
 		A = matrix(a_att_G, nrow = G, ncol = 1L),
 		caller = "debiasedATT()"
 	))
-	# Anchor: the per-unit V2 IF must reproduce the analytic cohort-weight
-	# variance. A mismatch means the V2 gradient / probabilities are inconsistent
-	# with `var_weight` (e.g. an unhandled two-sample fit) -- fail loudly.
 	if (abs(sum(psi2^2) / n^2 - var_weight) > 1e-6 * max(1, abs(var_weight))) {
 		stop(
 			"debiasedATT(): internal wild-bootstrap V2 influence-function anchor ",
@@ -758,29 +620,21 @@ debiasedATT <- function(
 		)
 	}
 	if (!is.finite(se) || se <= 0) {
-		# Degenerate variance: the interval collapses to the point estimate. Report
-		# the floored crit (#363) for consistency with the `@return` contract -- the
-		# CI is the point [att, att] regardless, since se = 0.
+		# Report the floored crit to match `@return`; CI is [att, att].
 		return(list(
 			crit = stats::qnorm(1 - alpha / 2),
 			ci_low = att,
 			ci_high = att
 		))
 	}
-	# Studentized bootstrap-t draw. This is the scalar analog of
-	# `.simultaneous_bootstrap_crit()` (R/simultaneous_bootstrap.R), which does the
-	# K-dimensional sup-t with a FIXED per-effect studentization; here the scalar
-	# denominator `den` is re-drawn per replicate (a genuine bootstrap-t).
-	# INVARIANT: `psi1` is in fit-unit order and `psi2` in cohort-block order, so
-	# they index DIFFERENT physical units -- the two multiplier streams MUST stay
-	# independent. A shared stream would pair unit i's regression influence with a
-	# different unit's propensity influence; independence makes the statistic
-	# order-invariant, so the order mismatch is harmless.
+	# INVARIANT: `psi1` is in fit-unit order and `psi2` in cohort-block order,
+	# so they index different physical units -- `xi` and `eta` MUST stay
+	# independent (making the statistic order-invariant).
 	draw_boot <- function() {
-		xi <- .draw_multipliers(N, B, multiplier) # N x B
-		eta <- .draw_multipliers(N, B, multiplier) # N x B, INDEPENDENT (see above)
-		num <- crossprod(psi1, xi) + crossprod(psi2, eta) # 1 x B
-		den <- sqrt(crossprod(psi1^2, xi^2) + crossprod(psi2^2, eta^2)) # 1 x B
+		xi <- .draw_multipliers(N, B, multiplier)
+		eta <- .draw_multipliers(N, B, multiplier)
+		num <- crossprod(psi1, xi) + crossprod(psi2, eta)
+		den <- sqrt(crossprod(psi1^2, xi^2) + crossprod(psi2^2, eta^2))
 		as.numeric(num / den)
 	}
 	t_boot <- if (is.null(seed)) {
@@ -793,15 +647,9 @@ debiasedATT <- function(
 		probs = 1 - alpha,
 		names = FALSE
 	))
-	# Floor at the Gaussian quantile (#363). The unrestricted, no-refit score/IF
-	# wild bootstrap self-normalizes, so under heterogeneous / dominant-cluster
-	# influence its critical value falls BELOW qnorm(1 - alpha/2) -- narrowing the
-	# interval in exactly the few-clusters regime, the opposite of a correction
-	# (MacKinnon-Webb: this statistic does not reproduce the tail inflation of the
-	# restricted wild-cluster bootstrap-t). Flooring guarantees the interval is
-	# never narrower than the analytic Wald interval; it only ever WIDENS (crit > z,
-	# near-homogeneous influence). This is NOT a few-clusters remedy -- see the CR2
-	# follow-up (#361).
+	# Floor at the Gaussian quantile: the unrestricted score wild bootstrap
+	# self-normalizes and can fall below `qnorm(1 - alpha / 2)` under
+	# heterogeneous cluster influence (MacKinnon-Webb).
 	crit <- max(crit, stats::qnorm(1 - alpha / 2))
 	list(crit = crit, ci_low = att - crit * se, ci_high = att + crit * se)
 }
@@ -824,9 +672,8 @@ print.debiased_att <- function(x, ...) {
 		"Debiased overall ATT (%s regime)\n",
 		if (highdim) "high-dimensional" else "fixed-p"
 	))
-	# The wild-bootstrap CI half-width is `crit * se` with a bootstrap `crit`, so
-	# the nominal level cannot be read back off the Gaussian quantile -- use the
-	# stored `alpha`. The analytic path (no `method`) keeps its inference.
+	# Bootstrap `crit` is non-Gaussian, so read level from `alpha` instead of
+	# inverting `pnorm`.
 	level <- if (boot) {
 		round(100 * (1 - x$alpha))
 	} else if (is.finite(x$se) && x$se > 0) {
