@@ -816,11 +816,10 @@
 #' `targets` path) carries `F_pi` too. Each regime's regression IF and band
 #' center come from its own helper, `.simultaneous_bootstrap_regression_highdim()`
 #' or `.simultaneous_bootstrap_regression_fixedp()`.
-#' @param boot_opts Named list of the bootstrap controls, as
-#'   `.simultaneous_cis_impl()` validated them: `alpha` (numeric scalar), `B`
-#'   (integer, from `.validate_boot_args()`), `seed` (`NULL` or a single
-#'   integer), `multiplier` (`"rademacher"`, `"mammen"` or `"webb"`), `lambda_c`
-#'   (a positive number or `"cv"`), `riesz_max_iter` (integer, from
+#' @param boot_opts Named list of the bootstrap controls: `alpha` (numeric
+#'   scalar), `B` (integer, from `.validate_boot_args()`), `seed` (`NULL` or a
+#'   single integer), `multiplier` (`"rademacher"`, `"mammen"` or `"webb"`),
+#'   `lambda_c` (a positive number or `"cv"`), `riesz_max_iter` (integer, from
 #'   `.validate_highdim_nodewise_args()`), `riesz_tol` (a positive number) and
 #'   `cv_time_budget` (a positive number of seconds, or `Inf`).
 #' @param fit_ctx Named list of fit quantities, from `.simultaneous_cis_impl()`'s
