@@ -739,9 +739,8 @@
 	}
 	# event_study carries the non-zero cohort-probability (propensity)
 	# variance channel Sigma_2: build the SAME per-effect Jacobian list the
-	# analytic path uses (`.simultaneous_cis_impl()`'s step 10) so the bootstrap
-	# propensity IF and the analytic Sigma_2 are provably consistent. NULL for
-	# the other families (Sigma_2 = 0). On an empty selected support
+	# analytic path uses (`.simultaneous_cis_impl()`'s step 10). NULL for the
+	# other families (Sigma_2 = 0). On an empty selected support
 	# (`d_inv_treat_sel = NULL`, the #304 fall-through; see
 	# `.simultaneous_cis_impl()`'s step 8) the propensity channel uses the
 	# debiased `j_cells` / `A_db` instead
