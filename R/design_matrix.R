@@ -279,8 +279,9 @@ prepXints <- function(
 		in_sample_counts = in_sample_counts,
 		num_treats = num_treats,
 		first_inds = first_inds,
-		# Expose earliest time period so downstream consumers (`eventStudy()`)
-		# map `cohort_probs` year-string names to 1-based panel offsets for
+		# Expose earliest time period so downstream consumers (notably
+		# `eventStudy()`) map `cohort_probs` year-string names to 1-based panel
+		# offsets; without it consecutive offsets would be assumed, failing on
 		# scattered adoption years (see `.derive_cohort_offsets_from_fit()` and
 		# `getFirstIndsFromOffsets()` in R/utility.R).
 		first_year = times[1]
@@ -318,8 +319,8 @@ processCovs <- function(
 	T,
 	verbose = FALSE
 ) {
-	# Sort by (unit, time) once so each unit occupies T contiguous rows and
-	# first-period rows sit at (1, T+1, 2T+1, ...).
+	# Sort by (unit, time) once so first-period rows sit at (1, T+1, 2T+1, ...)
+	# under the T-rows-per-unit invariant.
 	df <- df[
 		order(df[, unit_var], df[, time_var], decreasing = FALSE),
 		,
@@ -479,7 +480,8 @@ processCovs <- function(
 		}
 	}
 
-	# Already sorted above; retain explicit sort for the row-ordering invariant.
+	# Already sorted above; preserve the explicit sort to make the
+	# row-ordering invariant obvious to readers.
 	df <- df[order(df[, unit_var], df[, time_var], decreasing = FALSE), ]
 
 	return(list(df = df, covs = covs))
@@ -534,9 +536,9 @@ genTreatVarsRealData <- function(
 #' Add Dummy Variables to Dataframe
 #'
 #' @description
-#' Builds cohort dummies (`cohort_<g>`), time dummies (`t_<value>` for
-#' `times[2:T]`), and treatment-period dummies (`c<i>_t<time>`), and centers the
-#' response `y`.
+#' Builds cohort dummies (`cohort_<adoption time>`), time dummies (`t_<value>`
+#' for `times[2:T]`), and treatment-period dummies (`c<i>_t<time>`), and
+#' centers the response `y`.
 #'
 #' @param df Panel `data.frame` from `idCohorts()` and `processCovs()`.
 #' @param cohorts List named by cohort adoption times (must match `times`

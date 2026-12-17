@@ -375,9 +375,9 @@
 #' Draw auxiliary cohort counts under the covariate-dependent DGP
 #'
 #' Under non-marginal `assignment_type`, `indep_counts` must come from the same
-#' DGP as the main sample (drawing from a uniform multinomial would break the
-#' asymptotic-exactness guarantee). Reuses `.retry_until_rank_ok()` and returns
-#' only the count vector.
+#' DGP as the main sample (drawing from the uniform multinomial would silently
+#' break the asymptotic-exactness guarantee for `indep_counts`-using downstream
+#' tests). Reuses `.retry_until_rank_ok()` and returns only the count vector.
 #'
 #' @param N,d,T,G,distribution,guarantee_rank_condition,assignment_coefs,max_iters
 #'   As in `.retry_until_rank_ok()` (`T` is kept for `.drawCovariates()` parity).

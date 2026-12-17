@@ -160,9 +160,12 @@ transformXintImproved <- function(
 #' to recover original-scale coefficients \(\widehat{\boldsymbol\beta}\).
 #'
 #' @param beta_hat_mod Numeric vector (length `p`) in transformed coordinates.
-#' @param T,G,p,d,num_treats,first_inds,fusion_structure,d_inv_treat As in
+#' @param p Integer; total number of columns in the original design matrix.
+#' @param T,G,d,num_treats,first_inds,fusion_structure,d_inv_treat As in
 #'   `transformXintImproved()`.
 #' @return Numeric vector `beta_hat` (length `p`).
+#' @references Tibshirani & Taylor (2011), "The Solution Path of the
+#'   Generalized Lasso".
 #' @keywords internal
 #' @noRd
 untransformCoefImproved <- function(
@@ -292,7 +295,7 @@ untransformCoefImproved <- function(
 
 #' @title Generate Backward Fusion Transformation Matrix
 #' @description Creates the `n_vars x n_vars` backward-difference matrix `D`
-#'   (Eq. (14)) with `1` on the diagonal and `-1` on the superdiagonal, so
+#'   with `1` on the diagonal and `-1` on the superdiagonal, so
 #'   `theta = D %*% beta` has `theta_i = beta_i - beta_{i+1}` (`i < n_vars`)
 #'   and `theta_{n_vars} = beta_{n_vars}`.
 #' @param n_vars Integer; matrix dimension.
@@ -354,9 +357,10 @@ genBackwardsInvFusionTransformMat <- function(n_vars) {
 #'
 #' @description
 #' Constructs the inverse of the block-lower-triangular two-way fusion matrix
-#' \eqn{D^{(2)}(\mathcal G)} from Lemma 3 / Eqs. (17)-(18): pulls each
-#' \(\tau_{g,k}\;(k>0)\) toward \(\tau_{g,k-1}\) within cohort and pulls each
-#' cohort's first effect \(\tau_{g,0}\) toward \(\tau_{g-1,0}\).
+#' \eqn{D^{(2)}(\mathcal G)} from Lemma 3 (Eq. (18); its inverse recreates
+#' Eq. (17)): pulls each \(\tau_{g,k}\;(k>0)\) toward \(\tau_{g,k-1}\) within
+#' cohort and pulls each cohort's first effect \(\tau_{g,0}\) toward
+#' \(\tau_{g-1,0}\).
 #'
 #' @param n_vars Integer; total number of base treatment effects.
 #' @param first_inds Integer vector (length `G`); 1-based column index of each
@@ -565,7 +569,7 @@ genInvEventStudyFusionTransformMat <- function(n_vars, first_inds, G) {
 		return(NULL)
 	}
 
-	# --- 1. type / shape -------------------------------------------------
+	# --- type / shape ----------------------------------------------------
 	if (
 		!is.matrix(fusion_matrix) ||
 			!is.numeric(fusion_matrix) ||
@@ -607,7 +611,7 @@ genInvEventStudyFusionTransformMat <- function(n_vars, first_inds, G) {
 		)
 	}
 
-	# --- 2. invertibility ------------------------------------------------
+	# --- invertibility ---------------------------------------------------
 	d_inv_treat <- tryCatch(
 		solve(fusion_matrix),
 		error = function(e) {
@@ -624,7 +628,7 @@ genInvEventStudyFusionTransformMat <- function(n_vars, first_inds, G) {
 	# Under fixed-dimension scoping, any finite invertible D_N satisfies
 	# Assumption (D), so warn rather than error when near-singular (`solve()`
 	# may be unreliable): 1e-10 sits well above R's computational singularity
-	# floor and far below built-in penalties (rcond ~ 1 / (T * sqrt(2 * T))).
+	# floor and far below any legitimate D_N (built-in rcond ~ 1/(T*sqrt(2*T))).
 	rcond_floor <- 1e-10
 	rc <- rcond(fusion_matrix)
 	if (is.finite(rc) && rc < rcond_floor) {
@@ -641,7 +645,7 @@ genInvEventStudyFusionTransformMat <- function(n_vars, first_inds, G) {
 		)
 	}
 
-	# --- 4. override notice ----------------------------------------------
+	# --- override notice -------------------------------------------------
 	if (isTRUE(fusion_structure_supplied) && isTRUE(verbose)) {
 		message(
 			"fusion_matrix was supplied, so it overrides fusion_structure for ",
@@ -658,7 +662,10 @@ genInvEventStudyFusionTransformMat <- function(n_vars, first_inds, G) {
 #' Constructs the `p x p` block-diagonal matrix \(\boldsymbol D_N^{-1}\) (same
 #' 7-block layout as `transformXintImproved()`).
 #'
-#' @param first_inds,T,G,d,num_treats,fusion_structure,d_inv_treat As in
+#' @param first_inds Integer vector (length \code{G}).
+#'   `first_inds[g]` is the 1-based column index of the first base
+#'   treatment-effect parameter \(\tau_{g,0}\) for cohort \code{g}.
+#' @param T,G,d,num_treats,fusion_structure,d_inv_treat As in
 #'   `transformXintImproved()`.
 #'
 #' @return Dense `p x p` base-R numeric matrix.
