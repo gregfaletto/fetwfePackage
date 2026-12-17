@@ -88,9 +88,9 @@
 
 
 # Shared core of the vectorized floor family. Raises at most one aggregated
-# classed condition per call rather than one per entry (which would bury the
-# signal for large `K`; see file header). `NA` entries pass through via
-# `pmax()` / `which()`.
+# classed condition per call (rather than one per entry, which would bury the
+# signal for large `K`); see file header for why these are classed. `NA`
+# entries pass through via `pmax()` / `which()`.
 #
 # @param v numeric vector -- covariance diagonal to floor (non-numeric passes
 #   through unchanged).
