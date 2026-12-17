@@ -1,4 +1,6 @@
 # High-dimensional (p >= NT) debiasing direction for debiasedATT().
+# Replaces the fixed-p ridged inverse `v = (Sigma_hat + tiny*I)^{-1} a` (invalid
+# once p >= NT) with the nodewise Riesz representer below.
 
 #' Nodewise (desparsified) debiasing direction for the high-dimensional regime
 #'
@@ -76,13 +78,14 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 #' @title Solve one high-dimensional nodewise (desparsified-lasso) direction
 #' @description Shared desparsification primitive for `debiasedATT()`,
 #'   `.build_regression_if_highdim()`, and `.build_debiased_treat_cells_highdim()`
-#'   so the point estimate and both band channels solve the identical relaxed-inverse
-#'   problem `||Sig v - a||_inf <= lambda_node` (paper eq. `debiased.highdim.v`,
-#'   Theorems `debiased.highdim.thm` and `debiased.highdim.joint.thm`).
+#'   so the point estimate and both band channels solve the identical direction
+#'   for the relaxed-inverse constraint `||Sig v - a||_inf <= lambda_node` of
+#'   paper eq. `debiased.highdim.v` (Theorems `debiased.highdim.thm` and
+#'   `debiased.highdim.joint.thm`).
 #'
 #'   **Lockstep contract:** `.cv_lambda_node()` scales its search anchor by
 #'   `scale = max(abs(a))`; changing `scale` here requires changing it there so
-#'   the selected `lambda_c` stays transferable across directions.
+#'   the CV's selected `lambda_c` stays transferable to the solve deployed here.
 #' @param Sig Numeric `p x p`; uncentered Gram `crossprod(X) / n`.
 #' @param a Numeric length `p`; target theta-space loading.
 #' @param p,N Numeric; dimension and cluster count (`n / T`) for `lambda_node_default()`.
@@ -117,8 +120,9 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 
 # Relative tolerance for the KKT feasibility certificate. Because the L1 optimum
 # binds ||Sig v - a||_inf = lambda_node, coordinate-descent round-off overshoots
-# slightly (~1e-9..1e-8); decoupling this slack above `riesz_tol` prevents
-# flagging converged binding directions while still catching genuine violations.
+# slightly (~1e-9..1e-8). This slack sits above solver round-off and is
+# deliberately decoupled from `riesz_tol`, separating round-off from genuine
+# constraint violations.
 .RIESZ_FEASIBILITY_RTOL <- 1e-6
 
 #' @title KKT feasibility test for a high-dim nodewise direction
@@ -159,8 +163,9 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 #' Because `max(|a|)` and `sqrt(log p / N)` are factored out via
 #' `lambda_node_default()`, one selected `lambda_c` transfers across effect
 #' directions (point estimate and simultaneous bands). Fold assignment is
-#' seeded from `N * T` under `.with_preserved_rng()` so `debiasedATT()` and
-#' `simultaneousCIs()` select identically.
+#' seeded from `N * T` under `.with_preserved_rng()`, so CV is reproducible at
+#' the `debiasedATT()` and `simultaneousCIs()` call sites given the same `Sig`,
+#' `X`, `N`, `T`, and direction (and `cv_time_budget = Inf`).
 #'
 #' @param Sig_full Numeric `p x p`; full-data Gram `crossprod(X) / n`.
 #' @param a Numeric length `p`; target theta-space direction.
@@ -174,8 +179,9 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 #' @param cv_fold_max_iter Integer or `NULL`; iteration cap for CV fold solves
 #'   (`NULL` -> `min(riesz_max_iter, 5000L)`). Non-converging fold solves bail
 #'   their grid point.
-#' @param cv_time_budget Numeric; wall-clock budget in seconds (`Inf` = off).
-#'   On timeout, falls back to `lambda_c = 1.0` with a warning.
+#' @param cv_time_budget Numeric; wall-clock budget in seconds (`Inf` = off,
+#'   fully deterministic). On timeout, falls back to `lambda_c = 1.0` with a
+#'   warning.
 #' @return A list with `lambda_c`, `fallback`, `fallback_reason`
 #'   (`"infeasible"`, `"all_bailed"`, `"time"`, or `NA`), `cv_loss`, `feasible`,
 #'   `bailed`, and `mult_grid`.

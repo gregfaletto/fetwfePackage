@@ -70,9 +70,10 @@
 	stopifnot(!is.na(sig_eps_sq) & !is.na(sig_eps_c_sq))
 
 	# Closed-form Omega^(-1/2) for equicorrelated Omega = sig_eps_sq * I_T +
-	# sig_eps_c_sq * J_T: eigenvalue (sig_eps_sq + T * sig_eps_c_sq) on
-	# span(1_T) and sig_eps_sq on its orthogonal complement (collapses cleanly
-	# to (1 / sqrt(sig_eps_sq)) * I_T when sig_eps_c_sq = 0).
+	# sig_eps_c_sq * J_T (where J_T is the all-ones matrix): eigenvalue
+	# (sig_eps_sq + T * sig_eps_c_sq) on span(1_T) and sig_eps_sq on its
+	# orthogonal complement (collapses to (1 / sqrt(sig_eps_sq)) * I_T when
+	# sig_eps_c_sq = 0).
 	J_over_T <- matrix(1 / T, nrow = T, ncol = T)
 	Omega_sqrt_inv <- (1 / sqrt(sig_eps_sq)) *
 		(diag(T) - J_over_T) +
@@ -89,7 +90,8 @@
 	stopifnot(length(y) == N * T)
 	stopifnot(nrow(X_mod) == N * T)
 	A <- sqrt(sig_eps_sq) * Omega_sqrt_inv
-	# Keep `y_gls` as an (N*T) x 1 matrix to match the Kronecker product shape.
+	# Keep `y_gls` as an (N*T) x 1 matrix so reference fixtures built against
+	# the explicit-Kronecker return shape stay valid.
 	y_gls <- matrix(A %*% matrix(y, nrow = T), nrow = N * T, ncol = 1L)
 	X_gls <- matrix(
 		A %*% matrix(X_mod, nrow = T),

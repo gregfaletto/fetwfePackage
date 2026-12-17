@@ -43,7 +43,8 @@
 #' @param p Integer; number of predictors in `X_mod` (excluding intercept).
 #' @param X_mod Numeric matrix; un-whitened, unscaled design matrix used to
 #'   evaluate SSE against `y`.
-#' @param y Numeric vector of length `N * T`; un-whitened response.
+#' @param y Numeric vector of length `N * T`; un-whitened response, in the
+#'   units `.dispatch_bridge_selection()` fits it in.
 #' @param scale_center,scale_scale Numeric vectors of length `p`; centering and
 #'   scaling from `my_scale()` on the GLS-transformed design `X_final`.
 #' @return A list with `theta_hat` (length `p + 1`, intercept first, unscaled),
@@ -133,23 +134,23 @@ getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 	))
 }
 
-#' @title Select Optimal Coefficients via K-fold CV on `cv.grpreg`
+#' @title Select Optimal Coefficients via 10-fold CV on `cv.grpreg`
 #' @description Fits the bridge-penalized regression with `grpreg::cv.grpreg()`
 #'   via `.cv_grpreg_label_free()` and returns the coefficients at `lambda.min`
 #'   back-transformed to the unscaled design (matching `getBetaBIC()`'s return
-#'   contract, plus `fit` and `cv_seed`).
+#'   contract).
 #' @param X_final_scaled Numeric matrix; scaled GLS-transformed design.
-#' @param y_final Numeric vector; GLS-transformed response.
 #' @param N,T Integer; number of unique units and time periods.
 #' @param p Integer; number of predictors in `X_final_scaled` (excluding intercept).
 #' @param scale_center,scale_scale Numeric vectors of length `p`; centering and
 #'   scaling from `my_scale()`.
+#' @param y_final Numeric vector; `.dispatch_bridge_selection()`'s `y_final`,
+#'   in the units that function fits it in.
 #' @param gamma Numeric scalar; bridge-penalty exponent `q`.
 #' @param cv_folds Integer; number of CV folds.
-#' @param cv_seed Integer or `NULL`; defaults to `as.integer(N * T)` (clipped at
-#'   `.Machine$integer.max`).
-#' @return A list with `theta_hat`, `lambda_star_ind`, `lambda_star_model_size`,
-#'   `fit`, and `cv_seed`.
+#' @param cv_seed Integer or NULL; if NULL, defaults to `as.integer(N * T)`.
+#' @return A list with `theta_hat`, `lambda_star_ind`, and
+#'   `lambda_star_model_size` (matching `getBetaBIC()`'s shape).
 #' @keywords internal
 #' @noRd
 getBetaCV <- function(
@@ -181,8 +182,9 @@ getBetaCV <- function(
 		}
 	}
 	# When add_ridge = TRUE, X_final_scaled includes the p appended ridge
-	# pseudo-rows (response 0), so they enter CV folds and error. Kept as-is
-	# because excluding them changes the selected lambda (#403).
+	# pseudo-rows (response 0), so they enter CV folds and error. Accepted as-is:
+	# at the default lambda_ridge the contamination is numerically negligible,
+	# and excluding them would change the selected lambda (#403).
 	cv_fit <- .cv_grpreg_label_free(
 		X = X_final_scaled,
 		y = y_final,
@@ -222,8 +224,9 @@ getBetaCV <- function(
 #'   Neyman-orthogonal remainder; the `q < 1` bridge is non-uniform (#303).
 #'   Fits `grpreg::cv.grpreg(penalty = "gBridge", gamma = 1)` (lasso on
 #'   singleton groups) on `X_final` after scaling `y_final` by
-#'   `.bridge_response_scale()` so `grpreg`'s absolute `delta` cannot zero a
-#'   small-valued response (#428); at `q = 1` the grid rescales equivariantly.
+#'   `.bridge_response_scale()` so `grpreg`'s absolute `delta` cannot zero the
+#'   nuisance of a small-valued response (#428); at `q = 1` the standardized
+#'   grid maps back to the unstandardized one wherever `delta` does not bind.
 #'
 #'   **Determinism contract:** `debiasedATT()` and
 #'   `.simultaneous_bootstrap_regression_highdim()` must get the identical

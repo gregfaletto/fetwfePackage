@@ -19,13 +19,15 @@
 #
 # Each quantity kind is mathematically PSD (sandwich outer-product sums,
 # multinomial `Sigma_pi_hat` forms, or estimated covariance diagonals), so small
-# negatives are floating-point cancellation (~1e-15) while larger negatives
-# indicate a broken invariant or numerical breakdown:
+# negatives are floating-point artifacts at machine epsilon (~1e-15) while
+# larger negatives indicate a broken invariant or numerical breakdown:
 #   q <  -1     : stop()    -- noise ceiling; relative cancellation sits at
 #                              machine epsilon on a quantity scaling as
 #                              response^2, so the absolute residual reaches
-#                              order one only around `q ~ 1e15`.
-#   q <  -1e-10 : warning() -- outside FP noise; surfaces without breaking fit.
+#                              order one only around `q ~ 1e15`, at which point
+#                              `-1` would start rejecting legitimate input.
+#   q <  -1e-10 : warning() -- outside FP noise (margin closes around `q ~ 4e5`);
+#                              surfaces without breaking fit.
 #   q in [-1e-10, 0] : floor silently to 0.
 #
 # Non-scalar, NA, or non-numeric inputs pass through unchanged.
@@ -34,7 +36,7 @@
 # @param site character scalar -- short site identifier for the message.
 # @param err_threshold numeric scalar (default -1); `q < err_threshold` stops.
 # @param warn_threshold numeric scalar (default -1e-10); `q < warn_threshold`
-#   warns.
+#   (but `>= err_threshold`) warns.
 # @return `max(q, 0)` on numeric scalars; `q` unchanged on pass-through.
 # @keywords internal
 #' @noRd
@@ -86,7 +88,8 @@
 
 
 # Shared core of the vectorized floor family. Raises at most one aggregated
-# classed condition per call (see file header); `NA` entries pass through via
+# classed condition per call rather than one per entry (which would bury the
+# signal for large `K`; see file header). `NA` entries pass through via
 # `pmax()` / `which()`.
 #
 # @param v numeric vector -- covariance diagonal to floor (non-numeric passes
@@ -97,7 +100,8 @@
 # @param err_threshold,warn_threshold numeric scalars (defaults -1, -1e-10).
 # @param remedy character scalar or NULL (default `.SIMULTANEOUS_BAND_REMEDY_MSG`);
 #   `NULL` omits the remedy clause for non-band sites where `ci_type = "pointwise"`
-#   does not apply. Kept last so positional calls stay stable.
+#   does not apply. Appended last so positional calls stay stable; adding a
+#   formal here grows `test-cluster_floor.R`'s A5c formals pin in the same commit.
 # @return `pmax(v, 0)` on numeric input; `v` unchanged on pass-through.
 # @keywords internal
 #' @noRd
@@ -197,8 +201,8 @@
 
 # Floors only the diagonal of a cluster-sandwich quadratic-form matrix
 # (off-diagonals can take either sign). Takes the quadratic form directly as
-# `M` with two formals so `tests/testthat/test-cluster_floor.R` can check it
-# lexically (A1/A5a/A5b).
+# `M`, with two formals and naming no threshold, so `test-cluster_floor.R`'s
+# lexical checks (A1, A5a arity, A5b threshold) apply unchanged.
 #
 # @param M numeric matrix -- the cluster-sandwich quadratic form.
 # @param site character scalar -- short site identifier for the message.
@@ -206,9 +210,11 @@
 # @keywords internal
 #' @noRd
 .floor_cluster_quad_diag <- function(M, site) {
-	# Guard against scalars (`diag(5)` builds a 5x5 identity matrix). Plain
-	# unclassed `stop()` on purpose: a non-matrix here is a caller bug, not a
-	# variance diagnostic, so `.fit_band_for_family()` must not re-raise it.
+	# Guard against scalars (`diag(5)` builds a 5x5 identity matrix). Uses
+	# `stop()` rather than a silent pass-through so a scalar cannot silently
+	# bypass the floor and diagnostic; plain unclassed `stop()` on purpose
+	# because a non-matrix is a caller bug, not a variance diagnostic, so
+	# `.fit_band_for_family()` must not re-raise it.
 	if (length(dim(M)) != 2L) {
 		stop(
 			".floor_cluster_quad_diag() requires a two-dimensional matrix ",
@@ -253,9 +259,11 @@
 # (`.event_study_var2()`) may emit multiple conditions in one fit.
 #
 # `remedy` MUST stay defaulted (`NULL`): an undefaulted `remedy` is only forced
-# inside `if (fatal)` and would raise an unclassed missing-argument error inside
-# `.fit_band_for_family()`'s `tryCatch()`, silently degrading the band to
-# pointwise. Outside `test-cluster_floor.R`'s `.clf_floor_fns` (#478).
+# inside `if (fatal)` and at the `Sigma_2` site would raise an unclassed
+# missing-argument error inside `.fit_band_for_family()`'s `tryCatch()`,
+# silently degrading the band to pointwise (`force(remedy)` does not fix it:
+# it raises the same unclassed error inside the same region). Outside
+# `test-cluster_floor.R`'s `.clf_floor_fns` (#478).
 #
 # @param v numeric vector or scalar -- cohort-probability variance to floor.
 # @param site character scalar -- short site identifier for the message.
