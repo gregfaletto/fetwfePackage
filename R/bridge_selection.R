@@ -347,9 +347,10 @@ getBetaCV <- function(
 #'   standardized grid maps back to the unstandardized one, so wherever `delta`
 #'   does not bind this is the unstandardized fit.
 #'
-#'   **Determinism contract.** `debiasedATT()` and `.simultaneous_cis_bootstrap()`
-#'   must obtain the nuisance so the high-dim band center equals
-#'   `debiasedATT()$att` to machine precision. The seed is derived from the data
+#'   **Determinism contract.** `debiasedATT()` and
+#'   `.simultaneous_bootstrap_regression_highdim()` must obtain the nuisance so
+#'   the high-dim band center equals `debiasedATT()$att` to machine precision.
+#'   The seed is derived from the data
 #'   (`as.integer(N * T)`, `getBetaCV()`'s default), NOT the fit's `cv_seed`
 #'   (which is `NA` for BIC-selected fits); both call sites pass the same
 #'   `X_final` / `y_final` / `N` / `T` from the same fit, and

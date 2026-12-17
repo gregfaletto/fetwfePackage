@@ -274,6 +274,7 @@ test_that("namespace AST has no parse() calls and no top-level duplicated-slot r
 		"cohortTimeATTs",
 		".event_study_core",
 		".simultaneous_cis_impl",
+		".simultaneous_cis_bootstrap_dispatch",
 		".finalize_ci_type",
 		".validate_fetwfe",
 		".validate_etwfe",
