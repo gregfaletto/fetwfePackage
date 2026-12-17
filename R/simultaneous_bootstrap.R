@@ -664,7 +664,7 @@
 #' @param psi_tes_mat Numeric `K x num_treats`; row `k` is the contrast that
 #'   picks effect `k` out of the treatment-effect vector.
 #' @param first_inds,cohort_offsets_int The cohort-block starts and cohort
-#'   offsets from `.resolve_cohort_offsets_and_first_inds()`.
+#'   offsets.
 #' @param d_inv_treat_sel The treatment-block map on the selected columns, from
 #'   `.resolve_selected_support()`; `NULL` when the selected support is empty.
 #' @return An object of S3 class `"simultaneous_cis"`.
