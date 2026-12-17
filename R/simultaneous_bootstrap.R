@@ -864,8 +864,7 @@
 	# theta-space directions) is non-NULL iff the caller detected the
 	# high-dimensional full `p >= NT` regime: use the full-design desparsified
 	# construction (#31 generalized to K effects -- uniformly valid, NOT
-	# post-selection). Otherwise the fixed-p selected-support construction
-	# (Phase 1).
+	# post-selection). Otherwise the fixed-p selected-support construction.
 	reg <- if (!is.null(highdim_spec$targets)) {
 		.simultaneous_bootstrap_regression_highdim(
 			boot_opts = boot_opts,
