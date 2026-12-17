@@ -3,9 +3,9 @@
 #'   and appends bridge-penalty checks (`lambda.max`, `lambda.min`, `q`,
 #'   `lambda_selection`, `cv_folds`, `cv_seed`) before stopping with a single
 #'   multi-line `"Invalid inputs:"` message (shared UX with
-#'   `checkEtwfeInputs()` so etwfe-shared failures stay byte-identical across
-#'   all four estimators and bridge failures match between `fetwfe()` and
-#'   `betwfe()`).
+#'   `checkEtwfeInputs()` so when the only failing arg is etwfe-shared,
+#'   messages stay byte-identical across all four estimators, and bridge
+#'   failures match between `fetwfe()` and `betwfe()`).
 #' @param pdata Panel data frame.
 #' @param time_var,unit_var,treatment,response Character column names.
 #' @param covs Character vector of covariate names (default `c()`).
@@ -266,7 +266,7 @@ checkFetwfeInputs <- function(
 #' @param first_inds Starting column indices per cohort inside the treatment
 #'   block.
 #' @param indep_counts Optional independent-sample cohort counts (`NA` default).
-#' @param sig_eps_sq,sig_eps_c_sq Optional known variances (`NA` = estimate).
+#' @param sig_eps_sq,sig_eps_c_sq Optional known variances (default `NA`).
 #' @param lambda.max,lambda.min Optional bridge grid bounds (`NA` = `grpreg`
 #'   default).
 #' @param nlambda Integer grid length (default `100`).
@@ -287,9 +287,9 @@ checkFetwfeInputs <- function(
 #'
 #' @return Estimation result list (`in_sample_att_*`, `indep_att_*`, `catt_*`,
 #'   `theta_hat` with intercept, `beta_hat` slopes, `treat_inds`,
-#'   `treat_int_inds`, `cohort_probs*`, `sig_eps_*`, `lambda.*`, `lambda_star*`,
-#'   `X_ints`, `y`, `X_final`, `y_final`, `N`, `T`, `G`, `d`, `p`, `calc_ses`,
-#'   `cv_seed_used`).
+#'   `treat_int_inds`, `*cohort_probs*`, `sig_eps_*`, `lambda.*` /
+#'   `lambda_star*` (units: see `.dispatch_bridge_selection()`), `X_ints`, `y`,
+#'   `X_final`, `y_final`, `N`, `T`, `G`, `d`, `p`, `calc_ses`, `cv_seed_used`).
 #' @keywords internal
 #' @noRd
 fetwfe_core <- function(

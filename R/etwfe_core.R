@@ -77,7 +77,7 @@ checkEtwfeInputs <- function(
 #'   collapsed `twfeCovs` basis.
 #'
 #' @return Estimation result list (`in_sample_att_*`, `indep_att_*`, `catt_*`,
-#'   `beta_hat`, `treat_inds`, `treat_int_inds`, `cohort_probs*`, `sig_eps_*`,
+#'   `beta_hat`, `treat_inds`, `treat_int_inds`, `*cohort_probs*`, `sig_eps_*`,
 #'   `X_ints`, `y`, `X_final`, `y_final`, `N`, `T`, `G`, `d`, `p`, `calc_ses`).
 #' @keywords internal
 #' @noRd
@@ -196,7 +196,8 @@ checkEtwfeInputs <- function(
 	# Response already centered; no intercept needed
 	fit <- lm(y ~ . + 0, df)
 
-	# Guards against silent recycling in `coef(fit) / scale_scale`.
+	# With `ncol(df) == p_eff + 1` above, guards against silent recycling in
+	# `coef(fit) / scale_scale`.
 	stopifnot(length(scale_scale) == p_eff)
 
 	beta_hat_slopes <- coef(fit) / scale_scale

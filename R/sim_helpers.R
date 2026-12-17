@@ -386,8 +386,8 @@ genTreatVarsSim <- function(
 			stopifnot(treat_ind <= n_treats)
 
 			if (t == g + 1) {
-				# Coerce back to integer (`treat_ind + 1` promotes to double)
-				# so `identical(first_inds, first_inds_test)` holds below.
+				# Keep `first_inds` integer (`treat_ind + 1` is double) so
+				# `identical(first_inds, first_inds_test)` holds below.
 				first_inds[g] <- as.integer(treat_ind)
 
 				stopifnot(treat_ind == first_inds_test[g])

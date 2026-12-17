@@ -4,11 +4,11 @@
 #'   `fetwfe_core()` and `betwfe_core()`
 #'
 #' @description
-#' Builds the 33-field (BETWFE) or 34-field (FETWFE) all-zero CATT/ATT early-exit
-#' return list for the intercept-only and no-treatment-selected branches. Callers
-#' compute final `beta_hat` (including `add_ridge` scaling and, for FETWFE,
-#' `untransformCoefImproved()`) and pass it in; this helper enforces the
-#' contractual field ordering.
+#' Builds the all-zero CATT/ATT early-exit return list for the intercept-only
+#' and no-treatment-selected branches of `fetwfe_core()` and `betwfe_core()`.
+#' Callers compute final `beta_hat` (including `add_ridge` scaling and, for
+#' FETWFE, `untransformCoefImproved()`) and pass it in; this helper enforces
+#' the contractual field ordering.
 #'
 #' @param message_text Character scalar emitted via `message()` when `verbose`.
 #' @param verbose Logical; emit `message_text`.
@@ -36,9 +36,10 @@
 #'   `catt_df` and `beta_hat` (FETWFE field order). Default `FALSE`.
 #' @param cv_seed_used Integer seed used for CV, or `NA_integer_`.
 #'
-#' @return A 33-field (BETWFE) or 34-field (FETWFE) list. Field `names()`
-#'   ordering is load-bearing for `tests/testthat/_snaps/print-method-snapshot.md`
-#'   and the constructors in `R/class_helpers.R`.
+#' @return Early-exit result list (omitting `theta_hat` for BETWFE, including
+#'   it for FETWFE). Field `names()` ordering is load-bearing for
+#'   `tests/testthat/_snaps/print-method-snapshot.md` and the constructors in
+#'   `R/class_helpers.R`.
 #'
 #' @keywords internal
 #' @noRd
@@ -81,8 +82,9 @@
 	}
 
 	# Same condition as the normal path (`calc_ses = (q < 1) && gls`): a
-	# `gls = FALSE` fit has no oracle SE, so `calc_ses`, `ret_se`, and `ret_var`
-	# must agree or the C1 SE-consistency validator trips at fit construction.
+	# `gls = FALSE` fit has no oracle SE, so its degenerate SE is NA -- and
+	# `calc_ses`, `ret_se`, and `ret_var` must agree or the C1 SE-consistency
+	# validator trips at fit construction.
 	ses_valid <- (q < 1) && gls
 	ret_se <- if (ses_valid) 0 else NA
 

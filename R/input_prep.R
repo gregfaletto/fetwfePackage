@@ -470,7 +470,7 @@ check_etwfe_core_inputs <- function(
 		stopifnot(length(sig_eps_sq) == 1)
 		# `> 0` (not `>= 0`): `sig_eps_sq = 0` makes GLS `1 / sqrt(sig_eps_sq)`
 		# non-finite (matches `.collect_etwfe_input_violations()`; `sig_eps_c_sq`
-		# still allows `0`).
+		# correctly still allows `0`, i.e., no unit-level effects).
 		stopifnot(sig_eps_sq > 0)
 	}
 
