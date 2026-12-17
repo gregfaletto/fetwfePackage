@@ -658,6 +658,34 @@ test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NUL
 		received$highdim_spec,
 		list(targets = NULL, a_att = NULL, cell_targets = NULL, j_cells = NULL)
 	)
+
+	# A J_list the helper receives is replaced, not kept beside the new one.
+	received <- NULL
+	testthat::with_mocked_bindings(
+		fetwfe:::.simultaneous_cis_bootstrap_dispatch(
+			x = captured$x,
+			highdim_fetwfe_bootstrap = FALSE,
+			boot_opts = captured$boot_opts,
+			fit_ctx = captured$fit_ctx,
+			family_spec = c(captured$family_spec, list(J_list = "stale")),
+			psi_tes_mat = captured$psi_tes_mat,
+			first_inds = captured$first_inds,
+			cohort_offsets_int = captured$cohort_offsets_int,
+			d_inv_treat_sel = captured$d_inv_treat_sel
+		),
+		.simultaneous_cis_bootstrap = function(
+			boot_opts,
+			fit_ctx,
+			family_spec,
+			highdim_spec
+		) {
+			received <<- list(family_spec = family_spec)
+			NULL
+		},
+		.package = "fetwfe"
+	)
+	expect_identical(names(received$family_spec), .bss_fields$family_spec)
+	expect_equal(received$family_spec[["J_list"]], expected_j_list)
 })
 
 test_that("D2: .simultaneous_bootstrap_regression_fixedp() builds F_reg on the zero-padded selected support (#614)", {

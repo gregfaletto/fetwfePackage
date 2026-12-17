@@ -659,8 +659,8 @@
 #' @param x The fitted object.
 #' @param highdim_fetwfe_bootstrap Logical scalar; `.simultaneous_cis_impl()`'s
 #'   step-7 flag, `TRUE` for a `p >= NT` `fetwfe` fit.
-#' @param family_spec As for `.simultaneous_cis_bootstrap()`, without `J_list`,
-#'   which this helper adds.
+#' @param family_spec As for `.simultaneous_cis_bootstrap()`; this helper sets
+#'   `J_list`, replacing any it receives.
 #' @param psi_tes_mat Numeric `K x num_treats`; row `k` is the contrast that
 #'   picks effect `k` out of the treatment-effect vector.
 #' @param first_inds,cohort_offsets_int The cohort-block starts and cohort
@@ -785,10 +785,11 @@
 	} else {
 		NULL
 	}
+	family_spec["J_list"] <- list(J_list)
 	.simultaneous_cis_bootstrap(
 		boot_opts = boot_opts,
 		fit_ctx = fit_ctx,
-		family_spec = c(family_spec, list(J_list = J_list)),
+		family_spec = family_spec,
 		highdim_spec = list(
 			targets = targets,
 			a_att = a_att,
