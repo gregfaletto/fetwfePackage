@@ -82,11 +82,13 @@
 #'     contribution. Maps to paper's `V_2 := v_psi(beta_0, S)` analogously.
 #'     NA if `calc_ses` is `FALSE`.}
 #' @details Combines `att_var_1` (`.compute_att_var1()`) and `att_var_2`
-#'   (`getSecondVarTermOLS()`) via `.combine_att_variance()` (Theorem
-#'   `te.asym.norm.thm`(c$'$) under Assumption (Psi-IF), satisfied by cohort
-#'   sample proportions, multinomial logit, GLMs on `W | X`, and kernel/series
-#'   regression of `1{W = g}` on `X`; Theorem (c) Cauchy-Schwarz bound under
-#'   `se_type = "conservative"`).
+#'   (`getSecondVarTermOLS()`) via `.combine_att_variance()`: tight Gaussian
+#'   sum when `indep_probs = TRUE` or when `indep_probs = FALSE` with
+#'   `se_type != "conservative"` (Theorem `te.asym.norm.thm`(c$'$) under
+#'   Assumption (Psi-IF), satisfied by cohort sample proportions, multinomial
+#'   logit, GLMs on `W | X`, and kernel/series regression of `1{W = g}` on `X`),
+#'   and Theorem (c) Cauchy-Schwarz bound under `se_type = "conservative"` with
+#'   `indep_probs = FALSE`.
 #' @keywords internal
 #' @noRd
 getTeResultsOLS <- function(
@@ -496,7 +498,8 @@ getPsiGUnfused <- function(
 #'     fit (`has_valid_ses = TRUE` means the fit's own `getGramInv()` already
 #'     succeeded on this support). They can reach it on an object hand-modified
 #'     after construction, since method-entry validators do not check the rank
-#'     of `X_final`.
+#'     of `X_final` (pinned by `test-singular-gram-call-site-policy-429.R` and
+#'     `test-recompute-gram-sandwich-400.R`).
 #'   - **Fit time** (`getCohortATTsFinal()`) performs the first inversion, and
 #'     its degrade branch is reachable through an ordinary public fit: the OLS
 #'     `anyNA(beta_hat_slopes)` gate in `R/etwfe_core.R` runs `lm()` on the
@@ -505,7 +508,8 @@ getPsiGUnfused <- function(
 #'     `max(dim) * .Machine$double.eps` relative. Near-collinear covariates can
 #'     pass `lm()` and degrade in `getGramInv()`. Exact duplicates are caught by
 #'     that gate in the OLS cores (`etwfe()`, `twfeCovs()`) only; the bridge
-#'     estimators (`fetwfe()`, `betwfe()`) fit them without complaint.
+#'     estimators (`fetwfe()`, `betwfe()`) fit them without complaint
+#'     (`test-fit-time-singular-gram-degrade-400.R`).
 #' @param X_final,y_final,N,T,treat_inds,num_treats Fit-design pieces, forwarded to
 #'   `getGramInv()` / `.assemble_cluster_robust_sandwich()`.
 #' @param sel_feat_inds Integer indices of the selected features, or the scalar
@@ -535,7 +539,7 @@ getPsiGUnfused <- function(
 	stop_message = NULL
 ) {
 	on_singular <- match.arg(on_singular)
-	# Validate at entry (not only inside the singular branch): `stop(NULL)`
+	# Validate at entry (rather than inside the singular branch): `stop(NULL)`
 	# emits an empty message, `nzchar(NA)` is `TRUE` (so `!is.na()` is needed),
 	# and `length == 1L` prevents `stop()` from pasting multiple strings.
 	if (on_singular == "stop") {
@@ -669,9 +673,11 @@ getPsiGUnfused <- function(
 #'     contribution. Maps to paper's `V_2 := v_psi(beta_0, S)`. NA if
 #'     `calc_ses` is `FALSE`.}
 #' @details Combines `att_var_1` (`.compute_att_var1()`) and `att_var_2`
-#'   (`getSecondVarTermDataApp()`) via `.combine_att_variance()` (Theorem
-#'   `te.asym.norm.thm`(c$'$) under Assumption (Psi-IF); Theorem (c)
-#'   Cauchy-Schwarz bound under `se_type = "conservative"`).
+#'   (`getSecondVarTermDataApp()`) via `.combine_att_variance()`: tight Gaussian
+#'   sum when `indep_probs = TRUE` or when `indep_probs = FALSE` with
+#'   `se_type != "conservative"` (Theorem `te.asym.norm.thm`(c$'$) under
+#'   Assumption (Psi-IF)), and Theorem (c) Cauchy-Schwarz bound under
+#'   `se_type = "conservative"` with `indep_probs = FALSE`.
 #' @seealso \code{getSecondVarTermDataApp()}
 #' @keywords internal
 #' @noRd
@@ -766,8 +772,9 @@ getTeResults2 <- function(
 #'   `list2env()` binds each argument value to its name in a fresh environment
 #'   whose parent is `<namespace:fetwfe>` (`parent.env(environment())`), and
 #'   `eval()` evaluates the symbol-built call there. The `stopifnot()` requires
-#'   unique non-empty names (rejecting positional matching); syntactic validity
-#'   is not required because `as.name()` handles arbitrary strings.
+#'   unique non-empty names (rejecting positional matching); it does not check
+#'   syntactic validity (`as.name()` accepts non-syntactic names such as
+#'   `"not a name"`, `"if"`, and `"_x"`).
 #' @param te_fn_name Character scalar; the name of the treatment-effect function
 #'   to call (`"getTeResults2"` or `"getTeResultsOLS"`).
 #' @param args Named list of arguments; every element must carry a unique,
@@ -1136,9 +1143,6 @@ getSecondVarTermDataApp <- function(
 	stopifnot(nrow(Sigma_pi_hat) == G)
 	stopifnot(ncol(Sigma_pi_hat) == G)
 
-	# Jacobian (paper Theorem 6.1 proof, label `main.te.cons.thm`):
-	# J_{rs} = (S - pi_g) / S^2 if g = s, -pi_s / S^2 if g != s (column index s),
-	# where S := sum(cohort_probs_overall).
 	jacobian_mat <- .build_jacobian(
 		cohort_probs_overall = cohort_probs_overall,
 		G = G,
@@ -1434,7 +1438,8 @@ getSecondVarTermDataApp <- function(
 	# `tryCatch(error = function(e) NULL)` region: routing through
 	# `.floor_cohort_prob_var()` ensures classed conditions so a catastrophic
 	# error is not swallowed into a pointwise band under a simultaneous header,
-	# and this is the one site where `.SIMULTANEOUS_BAND_REMEDY_MSG` applies.
+	# and this is the one site in the cohort-probability family where
+	# `.SIMULTANEOUS_BAND_REMEDY_MSG` applies.
 	diag(out) <- .floor_cohort_prob_var(
 		diag(out),
 		"assemble_joint_cov_var2/Sigma_2",
@@ -1748,7 +1753,7 @@ getCohortATTsFinal <- function(
 				# `length(sel_feat_inds)` for bridge callers.
 				psi_g_full <- numeric(length(treat_block_mask))
 				psi_g_full[treat_block_mask] <- psi_g
-				# Floor and diagnose the cluster sandwich; see `.compute_att_var1()`.
+				# Floor and diagnose the cluster-sandwich quadratic form; see `.compute_att_var1()`.
 				cohort_te_ses[g] <- sqrt(.floor_cluster_quad(
 					as.numeric(
 						t(psi_g_full) %*%
@@ -1834,7 +1839,7 @@ getCohortATTsFinal <- function(
 		cohort_te_df$selected <- cohort_tes != 0
 	}
 
-	# `catt_df` class catches pre-1.11.0 Title-Case column accesses (R/catt_df_class.R).
+	# `catt_df` class catches Title-Case column accesses from versions <= 1.10.0 (R/catt_df_class.R).
 	class(cohort_te_df) <- c("catt_df", "data.frame")
 
 	if (fused) {
