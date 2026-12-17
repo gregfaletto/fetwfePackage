@@ -1169,7 +1169,6 @@
 		Psi_full[treat_inds[sel_treat_inds_shifted], ] <- Psi
 	}
 	F_mat <- .build_regression_if(X_sel, y_final, N, T, Psi_full)
-	# Fixed-p: no debiasing, so the band centers on the fit's own estimate.
 	list(
 		F_mat = F_mat,
 		estimates_used = family_spec$estimates,
