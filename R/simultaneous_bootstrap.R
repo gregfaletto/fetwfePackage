@@ -883,8 +883,7 @@
 
 	# Propensity (cohort-probability) channel `F_pi`: non-zero only for the
 	# event_study family, whose pooled event-time effects weight cohorts by the
-	# estimated cohort probabilities. Built for event_study in BOTH
-	# regimes from the same `J_list` / `Sigma_pi` the analytic `Sigma_2` uses.
+	# estimated cohort probabilities. Built for event_study in BOTH regimes.
 	# NULL for the other families (`Sigma_2 = 0`); see
 	# `.simultaneous_bootstrap_crit()` for what that means for the draw.
 	#
