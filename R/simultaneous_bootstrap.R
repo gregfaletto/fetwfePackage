@@ -1,22 +1,12 @@
-# Multiplier-bootstrap simultaneous bands for simultaneousCIs() (#142, Phase 1).
+# Multiplier-bootstrap simultaneous bands for simultaneousCIs().
 #
-# An alternative to the analytic `mvtnorm::qmvnorm()` critical value: perturb the
-# per-unit influence-function (IF) matrix `F` (N_units x K) with random
-# multipliers and read the sup-t critical value off the bootstrap distribution
-# (Chernozhukov-Chetverikov-Kato 2013). Asymptotically equivalent to the analytic
-# band under the paper's tight-Gaussianity, with three practical edges: it scales
-# to large families (where `qmvnorm` strains), it is heteroskedasticity/cluster
-# robust by construction (the empirical per-unit IF), and it is the path that
-# generalizes to the high-dimensional regime (Phase 2, where the analytic Gram
-# inverse does not exist).
-#
-# Phase 1 covered the regression-channel families (`cohort`,
-# `all_post_treatment`, `custom`), where the cohort-probability variance term
-# `Sigma_2` is zero, so `F = F_reg`. Phase 2 added the `event_study` family (the
-# per-unit propensity IF `F_pi`) and the high-dimensional (`p >= NT`) regime --
-# including their combination (high-dim `event_study` uses BOTH channels), and
-# the high-dim band center is debiased (the high-dimensional FETWFE theory) on an internal q=1
-# fused-lasso nuisance (#303), not the raw q<1 bridge.
+# Perturbs the per-unit influence-function (IF) matrix `F` (N_units x K) with
+# random multipliers and reads the sup-t critical value off the bootstrap
+# distribution (Chernozhukov-Chetverikov-Kato 2013). Scales to large families,
+# is heteroskedasticity/cluster-robust by construction, and extends to the
+# high-dimensional (`p >= NT`) regime (debiased center on an internal q = 1
+# fused-lasso nuisance). For `event_study`, adds an independent per-unit
+# propensity IF channel `F_pi`.
 
 #' Draw multiplier-bootstrap weights
 #'
@@ -70,9 +60,7 @@
 #'   range-checked against `+/- .Machine$integer.max` via
 #'   `.exceeds_integer_max()`, so neither can reach `as.integer()` and become
 #'   `NA` (#440). When **both** arguments are invalid the `B` error is reported
-#'   first, because its range branch precedes `seed`'s integrality branch --- a
-#'   reordering relative to pre-#440, where a bad `seed` alongside an
-#'   out-of-range `B` reported the `seed` message (#440).
+#'   first.
 #' @param B,seed The arguments to validate.
 #' @param fn_name Character; the caller's name, for the error message prefix.
 #' @return `B` coerced to integer.
@@ -91,15 +79,9 @@
 			call. = FALSE
 		)
 	}
-	# `Inf` slips through the branch above entirely -- `Inf < 1` is FALSE and
-	# `Inf != round(Inf)` is FALSE -- and reaches `as.integer()`. The
-	# `!is.finite()` term inside `.exceeds_integer_max()` is what catches it.
-	# Using the shared abs()-based predicate here is also deliberately
-	# defensive: the positivity branch above already establishes `B >= 1`, but
-	# if it is ever reordered, relaxed, or moved behind a flag, this predicate
-	# still rejects a huge negative `B`, where a bare `>` would pass it to
-	# `as.integer()` and reproduce the `NA_integer_` bug this branch exists to
-	# fix. (#440)
+	# `Inf` slips through the branch above (`Inf < 1` and `Inf != round(Inf)`
+	# are FALSE); `!is.finite()` inside `.exceeds_integer_max()` catches it
+	# before `as.integer()`.
 	if (.exceeds_integer_max(B)) {
 		stop(
 			sprintf("%s(): `B` %s.", fn_name, .format_int_max_range(B)),
@@ -170,13 +152,9 @@
 			V[, k] <- solve(Sig, Psi_full[, k])
 		},
 		error = function(e) {
-			# Carry the original message: this handler catches EVERY error from
-			# the loop, not only rank deficiency (a `Psi_full` whose row count
-			# does not match the selected support raises "'b' (m x 1) must be
-			# compatible with 'a' (p x p)"), and relabeling that as a rank
-			# problem would misdirect the diagnosis. (Note: a NON-FINITE entry in
-			# `Psi_full` does NOT error here -- `solve()` propagates NA/NaN
-			# silently -- so it is not an example of this, #403 review round 4.)
+			# Carry the original message: this handler catches every error from
+			# the loop (e.g. a `Psi_full` row-count mismatch), not only rank
+			# deficiency.
 			stop(
 				"simultaneousCIs(method = \"bootstrap\"): the centered Gram ",
 				"matrix on the selected support is not invertible, so the ",
@@ -193,7 +171,7 @@
 	F_mat
 }
 
-#' Per-unit regression IF, high-dimensional (p >= NT) regime (#142 Phase 2)
+#' Per-unit regression IF, high-dimensional (p >= NT) regime
 #'
 #' @description
 #' The full-design desparsified construction of `debiasedATT()` (#31), generalized
@@ -281,22 +259,16 @@
 #' heterogeneous-cohort regime. This returns the DEBIASED per-cell values so the
 #' propensity channel matches the debiased center.
 #'
-#' Each cell value mirrors `debiasedATT()` (`att_db = sum(a*theta) + mean(score)`,
-#' the high-dimensional FETWFE theory): `tau_db[j] = cell_targets[,j]' theta_q1
-#' + mean_n((X v_j) * resid)`, with `v_j = riesz_lasso(Sig, cell_targets[,j],
-#' lambda_node_j)` -- the SAME q=1 nuisance / residuals / nodewise machinery the
-#' regression channel uses (`.build_regression_if_highdim()`). Center and variance
-#' share that machinery but are not byte-identical: the band center desparsifies
-#' the *pooled* event-time direction (one `riesz_lasso` solve on `targets[,k]`),
-#' while the propensity channel pools the *per-cell* debiased values; because
-#' `riesz_lasso` is nonlinear in its target the two agree only at leading order
-#' (the residual is second-order in the *variance* -- it perturbs the per-effect
-#' SE by a few percent on the test fixture -- not a vanishing term in the point
-#' estimate). This removes the first-order post-selection inconsistency (a
-#' bridge-zeroed cohort contributing 0 vs its O(1) debiased magnitude); the
-#' residual is the deliberate scope boundary of #309 (coverage validation #295).
-#' Deterministic (no RNG; `riesz_lasso` is deterministic and the nuisance was
-#' already data-seeded).
+#' Each cell value mirrors `debiasedATT()`: `tau_db[j] = cell_targets[,j]' theta_q1`
+#' `+ mean_n((X v_j) * resid)`, with `v_j = riesz_lasso(Sig, cell_targets[,j],`
+#' `lambda_node_j)` -- the same q=1 nuisance / residuals / nodewise machinery the
+#' regression channel uses (`.build_regression_if_highdim()`). Because the band
+#' center desparsifies the pooled event-time direction (`targets[,k]`) while the
+#' propensity channel pools per-cell debiased values, and `riesz_lasso` is
+#' nonlinear in its target, the two agree only at leading order (a second-order
+#' variance residual). This removes the first-order post-selection inconsistency
+#' (a bridge-zeroed cohort contributing 0 vs its O(1) debiased magnitude); the
+#' residual is the deliberate scope boundary of #309. Deterministic (no RNG).
 #'
 #' @param X Numeric `NT x p`; the FULL (uncentered) design.
 #' @param resid Numeric length `NT`; the q=1 nuisance residuals (shared with
@@ -329,9 +301,6 @@
 ) {
 	n <- N * T
 	p <- ncol(X)
-	# Same full, uncentered Gram as .build_regression_if_highdim(); the caller
-	# hoists and shares it so the regression and propensity channels do ONE
-	# O(NT p^2) crossprod, not two (matters at large p, e.g. the #88 run).
 	if (is.null(Sig)) {
 		Sig <- crossprod(X) / n
 	}
@@ -422,9 +391,9 @@
 #' @param N,T Integers; units and periods. (Period arg named `T` to match the
 #'   sibling variance helpers `.assemble_joint_cov_var2()` / `.build_jacobian()`.)
 #' @param A Optional `G x K` matrix `[a_1 ... a_K]` precomputed by the caller. When
-#'   supplied (the high-dim `event_study` path, #309) it is the DEBIASED cohort
-#'   effect matrix and `J_list` / `theta_sel` are ignored; when `NULL` (fixed-p) it
-#'   is built from `J_list %*% theta_sel` (post-selection, byte-identical to before).
+#'   supplied (the high-dim `event_study` path, #309) it is the debiased cohort
+#'   effect matrix and `J_list` / `theta_sel` are ignored; when `NULL` (fixed-p)
+#'   it is built from `J_list %*% theta_sel`.
 #' @param caller Character scalar; the user-facing entry point on whose behalf
 #'   this helper runs, prefixed to the cohort-count guard's error message so the
 #'   user sees the function they actually called. The helper is shared by
@@ -444,13 +413,7 @@
 	caller = "simultaneousCIs()"
 ) {
 	pi_hat <- cohort_probs_overall[seq_len(G)]
-	# A = [a_1 ... a_K] (G x K). Fixed-p / post-selection builds it as
-	# a_k = J_list[[k]] %*% theta_sel; the high-dim event_study path (#309) passes a
-	# DEBIASED A (desparsified per-cohort-time effects), so a cohort the bridge
-	# zeroed contributes its non-zero debiased value to Sigma_2 -- matching the
-	# debiased band center rather than 0. The `matrix(., nrow = G)` forcing handles
-	# G == 1 (the bare vapply collapses to a length-K vector, which would break
-	# A[g, ] indexing for a single treated cohort).
+	# Force G x K so G == 1 does not collapse vapply() to a length-K vector.
 	if (is.null(A)) {
 		K <- length(J_list)
 		A <- matrix(
@@ -464,37 +427,14 @@
 		)
 	}
 	K <- ncol(A)
-	# Centered one-hot e_{W_i} - pi_hat (e = 0 for never-treated). Constant
-	# subtracted row c0 = pi_hat' A (length K); cohort-g rows carry A[g, ] - c0
-	# (one-hot e_g minus pi_hat), never-treated rows carry -c0.
 	c0 <- as.numeric(crossprod(pi_hat, A))
 	n_g <- round(N * pi_hat)
 	n_never <- N - sum(n_g)
-	# `N * pi_hat` must actually be (near-)integral: a corrupted
-	# `cohort_probs_overall` with non-integral `N * pi_hat` would otherwise round
-	# and silently absorb the residual into the never-treated row. The old
-	# `sum(n_g) + n_never != N` check was identically FALSE (n_never = N -
-	# sum(n_g)) and never bit; `abs(N * pi_hat - n_g)` does (#403).
-	#
-	# The tolerance needs BOTH a floor and a CEILING, and the ceiling is the
-	# load-bearing half:
-	#   Ceiling (0.25). `n_g = round(N * pi_hat)`, so `abs(N * pi_hat - n_g)` is
-	#     <= 0.5 BY CONSTRUCTION. Any tolerance that reaches 0.5 therefore makes
-	#     this condition identically FALSE -- the same dead-guard defect the
-	#     check replaced, just at the other end of the range. A bare
-	#     `sqrt(.Machine$double.eps) * N` reaches 0.5 at N = 2^25 = 33,554,432,
-	#     so it silently stopped guarding large panels; `min(0.25, .)` cannot.
-	#   Body (`8 * N * eps`). `pi_hat` always arrives as `n_g / N` (see
-	#     `.compute_cohort_probs()`), so the only LEGITIMATE deviation is the
-	#     `N * (n_g / N) - n_g` round-trip error, bounded by `n_g * eps <= N *
-	#     eps`. Measured: exactly 0 on real fits; exhaustively over every
-	#     `(N <= 5000, n_g <= N)` the worst case is 4.5e-13, and sampling up to
-	#     N = 1e12 leaves >= 16x headroom under `8 * N * eps`.
-	#   Floor (`sqrt(.Machine$double.eps)`). Dominates for N < 2^23 = 8,388,608,
-	#     preserving the pre-existing small-N behavior so this cannot introduce a
-	#     NEW false positive on any panel size seen in practice.
-	# Genuine corruption produces an O(1) deviation, orders of magnitude above
-	# either end. (#403)
+	# Verify `N * pi_hat` is near-integral so corrupted `cohort_probs_overall`
+	# cannot silently absorb rounding residuals into the never-treated row (#403).
+	# Ceiling 0.25 keeps the guard active at large N (since `abs(N * pi_hat - n_g)`
+	# <= 0.5 by construction); `8 * N * eps` covers `N * (n_g / N) - n_g`
+	# round-trip rounding; `sqrt(eps)` floors small N.
 	tol <- min(
 		0.25,
 		max(sqrt(.Machine$double.eps), 8 * N * .Machine$double.eps)
@@ -537,9 +477,8 @@
 #' zero-cross-term `Var(f_i) = V_1 + V_2` (Thm C.1 Step 5). Effects
 #' `.band_nondegenerate()` classes degenerate are excluded from the max.
 #'
-#' When `F_pi_mat` is `NULL` (all non-event_study families, both regimes) the
-#' `eta` stream is NOT drawn and the draw is byte-identical to the single-channel
-#' Phase-1/2 behavior.
+#' When `F_pi_mat` is `NULL` (all non-event_study families, both regimes), the
+#' `eta` stream is not drawn.
 #'
 #' @param var_ref Numeric scalar; the degeneracy reference variance, in variance
 #'   units, which the function scales by `n^2`.
@@ -576,50 +515,35 @@
 	# `.band_nondegenerate()` gets the reference on that scale too.
 	nondeg <- .band_nondegenerate(col_ss, n_obs_sq * var_ref, w2)
 	sd_k <- sqrt(col_ss)
-	# Per-effect SE. The regression channel: crossprod(F)/n^2 = cluster Sigma_1 /
-	# cadjust, so the matching SE restores the finite-sample factor
-	# cadjust = N/(N-1). The propensity channel's multinomial Sigma_2 carries NO
-	# cadjust (the anchor colSums(F_pi^2)/n^2 == diag(Sigma_2) is exact), so
-	# cadjust is applied to the regression channel ONLY -- the unique scaling that
-	# makes the event_study bootstrap SE equal the analytic cluster event_study SE
-	# to machine precision. cadjust is deliberately NOT applied to the
-	# studentization (`col_ss` above): the sup-t `crit` below calibrates on the
-	# empirical per-unit IF correlation cov2cor(Sigma_1 + Sigma_2). For the
-	# Sigma_2 = 0 families that equals the analytic cluster correlation (a uniform
-	# scale cancels in cov2cor); for event_study (Sigma_2 != 0) it differs from
-	# the analytic qmvnorm's cov2cor(cadjust*Sigma_1 + Sigma_2) by an O(1/N)
-	# weighting shift (see #302 for the optional exact-match draw scaling). The
-	# high-dimensional channel reuses the same cadjust for uniformity -- making
-	# its bands marginally (N/(N-1)) wider than debiasedATT's regression SE, which
-	# omits it; harmless, and -> 1 as N grows.
+	# Apply cadjust = N/(N-1) to the regression channel only (matching analytic
+	# cluster Sigma_1, while multinomial Sigma_2 carries no cadjust), so the
+	# event_study bootstrap SE matches the analytic cluster SE to machine
+	# precision. cadjust is deliberately NOT applied to the studentization
+	# (`col_ss` above): `crit` calibrates on cov2cor(Sigma_1 + Sigma_2), giving
+	# an O(1/N) weighting shift vs analytic qmvnorm for event_study (#302).
+	# Reused on the high-dim channel for uniformity (marginally wider than
+	# debiasedATT()'s regression SE).
 	cadjust <- N / (N - 1)
 	ses <- sqrt((cadjust * css_reg + css_pi) / n_obs_sq)
 
 	draw_boot <- function() {
 		Xi <- .draw_multipliers(N, B, multiplier) # N x B
 		G <- crossprod(F_mat[, nondeg, drop = FALSE], Xi) # K_nd x B
-		# Independent propensity-channel multiplier stream `eta`, drawn ONLY when
-		# F_pi is present and placed AFTER the `xi` draw so the single-channel
-		# (F_pi = NULL) RNG stream is byte-identical to Phase 1/2.
 		if (!is.null(F_pi_mat)) {
 			Eta <- .draw_multipliers(N, B, multiplier) # N x B, independent of Xi
 			G <- G + crossprod(F_pi_mat[, nondeg, drop = FALSE], Eta)
 		}
 		apply(abs(G) / sd_k[nondeg], 2, max) # length-B sup-t sample T_b
 	}
-	# With 0 or 1 non-degenerate effect the sup-t statistic reduces to the
-	# pointwise |Z|/sd, whose 1-alpha quantile is exactly qnorm(1 - alpha/2); use
-	# it directly rather than the Monte-Carlo estimate (which can dip below the
-	# pointwise value and make a K=1 band anti-conservative) -- and skip the draw
-	# entirely (drawing would also take max() over an empty set when every effect
-	# is degenerate). `boot_max = NULL` signals this branch to the caller.
+	# With 0 or 1 non-degenerate effect, sup-t reduces to pointwise |Z|/sd
+	# (exact quantile qnorm(1 - alpha/2)); skip the draw (also avoids empty max()
+	# when all effects are degenerate). `boot_max = NULL` signals this branch.
 	if (sum(nondeg) <= 1L) {
 		crit <- stats::qnorm(1 - alpha / 2)
 		boot_max <- NULL
 	} else {
-		# Conv A: a non-NULL seed gives reproducible draws and is restored
-		# afterward; a NULL seed draws from the ambient RNG (do NOT wrap -- that
-		# would re-seed).
+		# Non-NULL seed: reproducible draw with RNG restored; NULL: draw from
+		# ambient RNG (do not wrap -- restoring RNG would repeat identical draws).
 		boot_max <- if (is.null(seed)) {
 			draw_boot()
 		} else {
@@ -631,14 +555,9 @@
 			names = FALSE,
 			type = 7
 		)
-		# Floor the Monte-Carlo sup-t quantile at the pointwise Gaussian value
-		# (#393). The true sup-t quantile is >= qnorm(1 - alpha/2) (a sup over
-		# K >= 1 standardized effects stochastically dominates a single |Z|), but
-		# the B-draw MC estimate can dip below it under strong cross-effect
-		# correlation, returning a "simultaneous" band strictly inside its own
-		# pointwise band. Mirrors the K <= 1 branch above and the scalar wild-
-		# bootstrap floor (`.debiased_att_wild_boot()`, #363). Free when the MC
-		# estimate is already >= z.
+		# Floor MC sup-t quantile at qnorm(1 - alpha/2) (#393): under strong
+		# cross-effect correlation, the B-draw estimate can dip below the
+		# pointwise quantile and put the simultaneous band inside the pointwise one.
 		crit <- max(crit, stats::qnorm(1 - alpha / 2))
 	}
 
@@ -689,13 +608,9 @@
 	num_treats <- length(treat_inds)
 	sel_treat_inds_shifted <- fit_ctx$sel_treat_inds_shifted
 	cohort_probs_overall <- fit_ctx$cohort_probs_overall
-	# High-dimensional full `p >= NT`: build the per-effect full theta-space
-	# directions `targets = A' a_beta` (A the inverse fusion transform), the
-	# input to the full-design desparsified construction. The desparsified path
-	# is FETWFE-only; a non-fetwfe `p >= NT` fit (e.g. betwfe) leaves `targets`
-	# NULL and falls through to the fixed-p selected-support construction, after
-	# the post-selection warning at `.simultaneous_cis_impl()`'s step 7b (#433).
-	# Fixed-p (`p < NT`) likewise leaves `targets` NULL.
+	# Full theta-space directions `targets = A' a_beta` for high-dim FETWFE only
+	# (non-fetwfe `p >= NT` fits and fixed-p fits leave `targets = NULL` and use
+	# the selected-support construction).
 	targets <- NULL
 	cell_targets <- NULL
 	a_att <- NULL
@@ -712,21 +627,15 @@
 		)
 		a_beta_mat <- matrix(0, p, K)
 		a_beta_mat[treat_inds, ] <- t(psi_tes_mat)
-		targets <- crossprod(A, a_beta_mat) # p x K full theta-space directions
-		# Per-cell full theta-space directions (#309): cell_targets[, j] =
-		# A' e_{treat_inds[j]}, the direction whose debiased value is the
-		# desparsified per-cohort-time effect tau_db_j. Only the event_study
-		# propensity channel needs them (its Sigma_2 must be desparsified too).
+		targets <- crossprod(A, a_beta_mat)
+		# Per-cell directions `A' e_{treat_inds[j]}` for high-dim event_study Sigma_2.
 		if (identical(family, "event_study")) {
 			E_cells <- matrix(0, p, num_treats)
 			E_cells[cbind(treat_inds, seq_len(num_treats))] <- 1
-			cell_targets <- crossprod(A, E_cells) # p x num_treats
+			cell_targets <- crossprod(A, E_cells)
 		}
-		# Overall-ATT theta-space direction (cohort_probs-weighted), the direction
-		# the shared CV penalty constant is selected on (#295 D2: one lambda_c for
-		# point + band). `.build_att_beta_direction()` builds it for debiasedATT()
-		# too; its roxygen says what that sharing guarantees under
-		# `lambda_c = "cv"`.
+		# Overall-ATT direction shared with debiasedATT() for `lambda_c = "cv"`;
+		# see `.build_att_beta_direction()`.
 		a_beta_att <- .build_att_beta_direction(
 			first_inds = first_inds,
 			num_treats = num_treats,
@@ -737,16 +646,9 @@
 		)
 		a_att <- as.numeric(crossprod(A, a_beta_att))
 	}
-	# event_study carries the non-zero cohort-probability (propensity)
-	# variance channel Sigma_2: build the SAME per-effect Jacobian list the
-	# analytic path uses (`.simultaneous_cis_impl()`'s step 10). NULL for the
-	# other families (Sigma_2 = 0). On an empty selected support
-	# (`d_inv_treat_sel = NULL`, the #304 fall-through; see
-	# `.simultaneous_cis_impl()`'s step 8) the propensity channel uses the
-	# debiased `j_cells` / `A_db` instead
-	# (`.simultaneous_bootstrap_regression_highdim()`), NOT this `J_list`, so skip
-	# the build (it would otherwise crash on `ncol(NULL)` in
-	# `.build_j_list_for_family`).
+	# Skip `J_list` on empty selected support (`d_inv_treat_sel = NULL` would
+	# crash `.build_j_list_for_family()` on `ncol(NULL)`); the high-dim
+	# propensity channel uses `j_cells` / `A_db` instead.
 	J_list <- if (
 		identical(family, "event_study") &&
 			length(sel_treat_inds_shifted) > 0L
@@ -764,11 +666,8 @@
 	} else {
 		NULL
 	}
-	# Cell-space cohort-weight Jacobians (#309): the SAME coefficients as J_list
-	# but on the identity per-cell map (`d_inv_treat_sel = I`), so the high-dim
-	# propensity channel can re-pool the debiased per-cell effects as
-	# A_db[, k] = j_cells[[k]] %*% tau_db. Only built for high-dim event_study
-	# (cell_targets non-NULL); NULL otherwise -> fixed-p post-selection path.
+	# Identity-map cohort-weight Jacobians for re-pooling debiased per-cell
+	# effects (`A_db[, k] = j_cells[[k]] %*% tau_db`) in high-dim event_study.
 	j_cells <- if (identical(family, "event_study") && !is.null(cell_targets)) {
 		.build_j_list_for_family(
 			family = family,
@@ -859,10 +758,6 @@
 	family_spec,
 	highdim_spec
 ) {
-	# Regime dispatch. With `highdim_spec$targets` (the full-design per-effect
-	# theta-space directions), use the full-design desparsified construction
-	# (#31 generalized to K effects -- uniformly valid, NOT post-selection).
-	# Otherwise the fixed-p selected-support construction.
 	reg <- if (!is.null(highdim_spec$targets)) {
 		.simultaneous_bootstrap_regression_highdim(
 			boot_opts = boot_opts,
@@ -880,22 +775,9 @@
 	estimates_used <- reg$estimates_used
 	A_db <- reg$A_db
 
-	# Propensity (cohort-probability) channel `F_pi`: non-zero only for the
-	# event_study family, whose pooled event-time effects weight cohorts by the
-	# estimated cohort probabilities. Built for event_study in BOTH regimes.
-	# NULL for the other families (`Sigma_2 = 0`); see
-	# `.simultaneous_bootstrap_crit()` for what that means for the draw.
-	#
-	# FIXED-P passes the post-selection effects (`A = NULL` -> the helper builds
-	# `A = J_list %*% theta_sel`), so the bootstrap and analytic `Sigma_2` agree
-	# to machine precision.
-	#
-	# HIGH-DIM (#309) passes the DEBIASED per-cohort effect matrix `A_db` (built
-	# by `.simultaneous_bootstrap_regression_highdim()` from desparsified per-cell
-	# `tau_db`), so a cohort the bridge zeroed contributes its non-zero debiased
-	# value to `Sigma_2` -- matching the debiased band CENTER. (A_db is NULL on
-	# the high-dim path only if the caller did not supply `cell_targets`, in
-	# which case it safely falls back to post-selection.)
+	# Propensity channel `F_pi` for `event_study` only (`A = NULL` on fixed-p
+	# uses post-selection `J_list %*% theta_sel`; high-dim passes debiased
+	# `A_db`).
 	F_pi_mat <- if (identical(family_spec$family, "event_study")) {
 		.build_propensity_if(
 			J_list = family_spec$J_list,
@@ -932,9 +814,6 @@
 		estimates_used = estimates_used
 	)
 
-	# Band center `estimates_used`, from the regime's regression-channel helper.
-	# Both the band endpoints and the adjusted-p `t_stat`
-	# (`.simultaneous_bootstrap_adjusted_p()`) use it.
 	ci <- data.frame(
 		effect = family_spec$effect_labels,
 		estimate = estimates_used,
@@ -1021,33 +900,17 @@
 	A_db <- NULL
 	cell_diag <- NULL
 	lambda_cv <- NULL
-	# High-dim nuisance (#303): an internal q=1 fused lasso (NOT the q<1 bridge
-	# theta_hat), the SAME nuisance debiasedATT() uses -- its l1 rate is what
-	# the high-dimensional FETWFE theory controls the orthogonalization remainder
-	# through.
 	theta_q1 <- .fit_q1_nuisance(X_final, y_final[seq_len(n)], N, T)
-	# q=1 residuals over the FULL design (debiasedATT convention).
 	resid_q1 <- as.numeric(
 		y_final[seq_len(n)] - theta_q1[1] - X_final %*% theta_q1[-1]
 	)
-	# Hoist the full Gram once and share it across every high-dim channel -- the
-	# regression IF, the CV penalty selection (#295), and the per-cell propensity
-	# desparsification (#309) -- so they do ONE O(NT p^2) crossprod, not several.
+	# Hoist full uncentered Gram once across CV, regression IF, and per-cell
+	# propensity desparsification.
 	Sig_hd <- crossprod(X_final) / n
-	# Resolve the node-penalty constant ONCE on the overall-ATT direction (#295
-	# D2: one `lambda_c` serves the point estimate AND every band effect).
-	# `.simultaneous_cis_bootstrap_dispatch()` builds `a_att` with
-	# `.build_att_beta_direction()`, which debiasedATT() also calls; that helper's
-	# roxygen says what the sharing guarantees under `lambda_c = "cv"`. Each
-	# effect's `lambda_node_k` then scales the shared constant by its own
-	# `max(|a_k|)` inside `.build_regression_if_highdim()`. The SAME resolved
-	# `lambda_c_used` also scales the #309 per-cell propensity directions
-	# (`.build_debiased_treat_cells_highdim()`) -- D2's "one constant" extended to
-	# the propensity channel. NB: the CV feasibility gate is on the overall-ATT
-	# direction `a_att` only, so a per-cell propensity direction is not
-	# guaranteed KKT-feasible at this shared constant; that is surfaced by the
-	# per-cell `propensity_feasibility` / `converged` diagnostics and the per-fit
-	# feasibility warning.
+	# Resolve `lambda_c` once on `a_att` (shared with `debiasedATT()`; see
+	# `.build_att_beta_direction()`). Note: the CV feasibility gate checks
+	# `a_att` only, so per-cell propensity directions are not guaranteed
+	# KKT-feasible at `lambda_c_used` and are surfaced by per-cell diagnostics.
 	lambda_c_used <- lambda_c
 	if (identical(lambda_c, "cv")) {
 		lambda_cv <- .cv_lambda_node(
@@ -1073,24 +936,11 @@
 		riesz_tol = riesz_tol,
 		Sig = Sig_hd
 	)
-	# Debias the band center (the high-dimensional FETWFE theory): the q=1
-	# plug-in plus the per-effect desparsified correction `colSums(F_mat)/(N*T)`
-	# (`debiasedATT()`'s `mean(score)`, the per-effect generalization of
-	# `att_db = sum(a*theta) + mean(score)`), so `estimates_used` equals
-	# `debiasedATT()$att` for the matching overall-ATT contrast. The q=1 plug-in
-	# `crossprod(targets, theta_q1[-1])` is the per-effect generalization of
-	# `sum(a_theta * theta)`. Centering on the post-selection bridge estimate
-	# instead would carry the selection bias (variance -> 0 with N, bias does
-	# not) and undercover.
+	# Debias band center (`q = 1` plug-in + `colSums(F_mat) / (N * T)`) so it
+	# equals `debiasedATT()$att` for the matching overall-ATT contrast and avoids
+	# post-selection bias.
 	estimates_q1 <- as.numeric(crossprod(targets, theta_q1[-1]))
 	estimates_used <- estimates_q1 + colSums(F_mat) / (N * T)
-	# Desparsify the propensity channel too (#309): for event_study, build the
-	# DEBIASED per-cohort effect matrix A_db so Sigma_2 matches the debiased
-	# center (a bridge-zeroed cohort contributes its non-zero debiased value,
-	# not 0). Per-cell `tau_db` reuses the SAME q=1 nuisance / residuals /
-	# nodewise machinery as the band center; A_db re-pools them through the
-	# cohort-weight Jacobian coefficients `j_cells` (built on the identity
-	# per-cell map, so A_db[g, k] = (j_cells[[k]] %*% tau_db)[g]).
 	if (identical(family, "event_study") && !is.null(cell_targets)) {
 		cells <- .build_debiased_treat_cells_highdim(
 			X_final,
@@ -1193,16 +1043,10 @@
 #' @keywords internal
 #' @noRd
 .warn_simultaneous_bootstrap_feasibility <- function(F_mat, cell_diag) {
-	# High-dimensional regime: warn if any per-effect nodewise
-	# direction did not meet its KKT feasibility constraint or converge (its band
-	# may be unreliable; the returned diagnostics flag which effects).
 	if (isTRUE(attr(F_mat, "highdim"))) {
 		dg <- attr(F_mat, "diagnostics")
 		bad <- !.riesz_feasible(dg$feasibility, dg$lambda_node) |
 			!dg$converged
-		# Fold in the per-cell propensity-channel directions (#309): they also feed
-		# the band (through Sigma_2), so an infeasible cell direction is equally a
-		# reliability flag.
 		if (!is.null(cell_diag)) {
 			bad <- c(
 				bad,
@@ -1244,22 +1088,10 @@
 #' @noRd
 .simultaneous_bootstrap_adjusted_p <- function(bc, estimates_used) {
 	ses <- bc$ses
-	# Single-step max-T adjusted p-values. With > 1
-	# non-degenerate effect: from the bootstrap sup-t distribution,
-	# p_k = mean_b{ T_b >= |estimate_k| / se_k }. With a single non-degenerate
-	# effect `boot_max` is NULL and the band uses the exact qnorm crit, so the
-	# matching dual is the two-sided normal p-value 2 * pnorm(-|z|) (mirrors the
-	# analytic K = 1 path).
-	# Degeneracy semantics (#325): the band endpoints use `ses` directly (finite
-	# for every effect), while the adjusted p-value gates on `bc$nondeg`
-	# (`.band_nondegenerate()` on the combined column sums `col_ss`). So an
-	# effect classified degenerate (`nondeg = FALSE`) still gets a finite band
-	# from its `ses`, yet an `NA` adjusted p-value: the package's
-	# degenerate-effect convention, not an inconsistency. The two gates cannot
-	# disagree the other way: `nondeg` implies
-	# `col_ss > 0`, and `ses^2 = (cadjust*css_reg + css_pi)/n^2 >= col_ss/n^2 > 0`
-	# since `cadjust >= 1`, so `ses > 0` whenever `nondeg` -- the `& ses > 0` here is
-	# a defensive belt against floating-point only.
+	# Degenerate effects (`!bc$nondeg`) get finite bands from `ses` but `NA`
+	# adjusted p-values (`& ses > 0` is a floating-point belt since `nondeg`
+	# implies `col_ss > 0` and `ses > 0`). When `boot_max` is NULL (<= 1
+	# non-degenerate effect), use two-sided `2 * pnorm(-|t|)`.
 	t_stat <- ifelse(bc$nondeg & ses > 0, abs(estimates_used) / ses, NA_real_)
 	adjusted_p_values <- if (is.null(bc$boot_max)) {
 		2 * stats::pnorm(-abs(t_stat))
@@ -1270,13 +1102,8 @@
 			numeric(1)
 		)
 	}
-	# Floor the adjusted p-values at the pointwise two-sided p (#393) -- the dual
-	# of the crit floor in `.simultaneous_bootstrap_crit()`. The single-step
-	# max-T p is population-level >= the pointwise p (the sup over K >= 1 effects
-	# dominates |Z|), but the MC estimate `mean(boot_max >= t)` can dip below it
-	# under strong cross-effect correlation. No-op for the K <= 1 branch (already
-	# the pointwise value) and NA-preserving for degenerate effects (`t_stat` is
-	# NA there -> pmax(NA, NA)).
+	# Floor at pointwise two-sided p (#393) -- dual of the crit floor in
+	# `.simultaneous_bootstrap_crit()` (NA-preserving via `pmax(NA, NA)`).
 	pmax(adjusted_p_values, 2 * stats::pnorm(-abs(t_stat)))
 }
 
@@ -1304,24 +1131,17 @@
 	lambda_cv,
 	cell_diag
 ) {
-	# High-dimensional fits append the per-effect nodewise-direction diagnostics
-	# (feasibility = ||Sig v - a||_inf, the KKT certificate; convergence flags;
-	# the penalties used). These are aligned with the K effects / CI rows.
 	if (isTRUE(attr(F_mat, "highdim"))) {
 		d <- attr(F_mat, "diagnostics")
 		out$feasibility <- d$feasibility
 		out$converged <- d$converged
 		out$lambda_node <- d$lambda_node
-		# The node-penalty constant actually used (CV-selected when "cv", #295).
 		out$lambda_c <- lambda_c_used
 		out$lambda_c_selection <- if (identical(lambda_c, "cv")) {
 			"cv"
 		} else {
 			"fixed"
 		}
-		# When lambda_c = "cv", surface the CV diagnostics (grid, per-grid
-		# feasibility / CV losses, and whether the theory-scale fallback fired),
-		# matching debiasedATT()'s `$lambda_cv` (one node, resolved on a_att; #402).
 		if (!is.null(lambda_cv)) {
 			out$lambda_cv <- lambda_cv[c(
 				"cv_loss",
@@ -1332,11 +1152,8 @@
 				"bailed"
 			)]
 		}
-		# The high-dim event_study propensity channel desparsifies num_treats extra
-		# per-cohort-cell directions (#309); they also feed the band (via Sigma_2)
-		# and the per-fit feasibility warning, so expose their diagnostics too --
-		# otherwise a cell-direction infeasibility trips the warning but has no entry
-		# in the per-effect `feasibility` / `converged` the user is told to inspect.
+		# Surface per-cell propensity diagnostics so a cell-direction
+		# feasibility warning has corresponding returned fields.
 		if (!is.null(cell_diag)) {
 			out$propensity_feasibility <- cell_diag$feasibility
 			out$propensity_converged <- cell_diag$converged
