@@ -3,8 +3,8 @@
 #' @title Validate targeted-sparsity arguments of `genCoefs()`
 #' @description RNG-free validation shared by `genCoefs()` and `genCoefsCore()`.
 #'   Both `NULL` selects uniform-`density` mode. Non-degeneracy (`V2 > 0`,
-#'   non-zero cohort effects) is checked in `genCoefsCore()` after `beta` is
-#'   assembled.
+#'   not-all-zero cohort effects) is checked in `genCoefsCore()` after `beta`
+#'   is assembled.
 #' @param n_signal_cohorts `NULL` or integer-valued scalar in `1..(G - 1)`.
 #' @param treat_base_levels `NULL` or finite numeric vector of length `G`.
 #' @param G Integer; resolved treated-cohort count.

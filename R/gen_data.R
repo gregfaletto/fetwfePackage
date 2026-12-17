@@ -158,7 +158,6 @@ simulateData <- function(
 	T <- coefs_obj$T
 	d <- coefs_obj$d
 	beta <- coefs_obj$beta
-	# Map `NA` -> `NULL` so `simulateDataCore()` skips `set.seed()`.
 	if (is.null(seed)) {
 		warning(
 			"As of fetwfe 1.24.0, simulateData() draws from the ambient random-number generator by default and no longer reuses coefs_obj$seed. Pass an integer to `seed` for a reproducible panel, or seed = NA to use the ambient generator without this warning."
