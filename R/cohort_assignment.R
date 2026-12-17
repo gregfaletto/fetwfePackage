@@ -1,34 +1,17 @@
-# Covariate-dependent cohort-assignment internals for the FETWFE
-# simulator (#162). Four helpers:
-#
-#   .gen_assignment_coefs()    draws gamma (and cutpoints) given type/strength.
-#   .compute_cohort_prob_matrix()    N x (G+1) per-unit propensity matrix.
-#   .sample_cohort_assignments() per-unit categorical draws of W_i in 0..R.
-#   .expected_cohort_probs()   length-(G+1) MC estimate of E[pi_g(X)].
-#
-# All four are @keywords internal @noRd. The factoring of
-# .compute_cohort_prob_matrix() avoids duplicating the multinomial-softmax
-# and ordered-cumprobs logic in both the sampler and the truth-
-# derivation MC integrator (round-1 reviewer / sentinel convergence).
+# Covariate-dependent cohort-assignment internals for the FETWFE simulator.
 
 #' Validate a non-negative numeric scalar argument (with optional NULL allowance)
 #'
-#' Shared validator for the `assignment_strength` and
-#' `assignment_interaction_strength` arguments on `genCoefs()` and the
-#' `strength` argument on `.gen_assignment_coefs()`. Centralizes the
-#' "non-negative numeric scalar" check that existed at three sites
-#' before #191 added `assignment_interaction_strength`. Errors with a
-#' user-readable message naming the offending argument.
+#' Shared validator for `assignment_strength` and
+#' `assignment_interaction_strength` on `genCoefs()` and `strength` on
+#' `.gen_assignment_coefs()`. Errors with a message naming the offending
+#' argument.
 #'
 #' @param x The value to validate.
-#' @param name Character; the user-facing name of the argument (used in
-#'   the error message).
-#' @param allow_null Logical; if `TRUE`, `x = NULL` is accepted as a
-#'   valid default. Used for `assignment_interaction_strength`'s
-#'   `NULL` fall-through to `assignment_strength`. Default `FALSE`.
+#' @param name Character; argument name used in the error message.
+#' @param allow_null Logical; if `TRUE`, `x = NULL` is accepted (default `FALSE`).
 #'
-#' @return Invisibly `NULL`. Called for its side-effect (`stop()` on
-#'   invalid input).
+#' @return Invisibly `NULL` (called for its `stop()` side effect).
 #'
 #' @keywords internal
 #' @noRd
@@ -77,59 +60,29 @@
 #'   normal) gamma draw. `strength = 0` yields gamma = 0 so the
 #'   cohort-probability distribution reduces to uniform 1/(G+1) by
 #'   construction.
-#' @param interactions Optional. A list of canonicalized length-2
-#'   integer-pair vectors `list(c(j, k), ...)` whose elementwise products
-#'   `X[, j] * X[, k]` augment the propensity linear predictor. The list
-#'   is assumed to be canonicalized + deduplicated by the caller
-#'   (`genCoefs()`). Defaults to `NULL` (no interactions; v1.14.0
-#'   behavior is preserved byte-identically, including RNG ordering).
-#'   New in 1.14.1.
-#' @param interaction_strength Optional non-negative numeric scalar.
-#'   Scales the Gaussian draws of the interaction coefficients
-#'   independently of `strength`. Defaults to `NULL`, which falls
-#'   through to `strength`. New in 1.14.1.
-#' @param seed Optional integer for reproducibility. `NA` (or `NULL`) means
-#'   "draw from the ambient random-number generator" --- no `set.seed()` is
-#'   called.
+#' @param interactions Optional list of canonicalized, deduplicated length-2
+#'   integer pairs `list(c(j, k), ...)` whose products `X[, j] * X[, k]`
+#'   augment the propensity linear predictor. Default `NULL`.
+#' @param interaction_strength Optional non-negative numeric scalar scaling the
+#'   Gaussian draws of `delta`. Default `NULL` falls through to `strength`.
+#' @param seed Optional integer for reproducibility (`NA` or `NULL` uses the
+#'   ambient RNG without calling `set.seed()`).
 #'
-#' @return A list with elements `type`, `strength`, `coefs`, `interactions`,
-#'   `delta`, `interaction_strength`, and (for `"ordered"`) `cutpoints`.
-#'   For multinomial, `coefs` is a `d x G` matrix; column `g` is
-#'   `gamma_g` (the never-treated reference cohort has `gamma_0 = 0`
-#'   implicitly), and `delta` is a `K x G` matrix of per-cohort
-#'   interaction coefficients (or `NULL` when no interactions). For
-#'   ordered, `coefs` is a length-`d` vector (one shared `gamma`),
-#'   `delta` is a length-`K` vector (or `NULL`), and `cutpoints` is a
-#'   length-`G` vector of cutpoints chosen so the marginal cohort
-#'   probabilities are uniform 1/(G+1). `interaction_strength` is
-#'   `NULL` when no interactions; otherwise the effective scaling
-#'   factor used for the `delta` draws.
+#' @return A list with `type`, `strength`, `coefs`, `interactions`, `delta`,
+#'   `interaction_strength`, and (for `"ordered"`) `cutpoints`. For multinomial,
+#'   `coefs` is `d x G` (`gamma_0 = 0` implicitly) and `delta` is `K x G` (or
+#'   `NULL`). For ordered, `coefs` is length `d`, `delta` is length `K` (or
+#'   `NULL`), and `cutpoints` is length `G`.
 #'
 #' @details
-#' The ordered cutpoints are chosen by root-finding on the
-#' marginal-uniform condition: for each `g` in `1..R`, solve
+#' Ordered cutpoints solve
 #' `E_X[plogis(alpha_g - gamma^T X - delta^T X_int)] = g / (G + 1)` via
-#' `uniroot()` over a Monte Carlo reference sample of the augmented
-#' linear predictor (standard McCullagh proportional-odds parameterization
-#' with the subtraction convention: high augmented linpred shifts mass UP
-#' the ordinal scale toward never-treated; low augmented linpred shifts
-#' mass toward the earliest-adopting cohort). At `strength = 0` (gamma = 0)
-#' AND no interactions the cutpoints collapse to `qlogis((1:G) / (G + 1))`
-#' and the marginal probabilities are exactly uniform. At positive
-#' strength the marginal probabilities are approximately uniform up to
-#' MC noise.
-#'
-#' The `uniroot()` search interval is `c(-200, 200)` to accommodate
-#' stress-test usage at very high strength (linpred ranges scale with
-#' strength * sqrt(d); for stress-test usage at strength = 50 the
-#' cutpoints can land near +/- 50, which would exceed a narrower
-#' interval).
-#'
-#' The augmented linear predictor extends the standard multinomial-logit
-#' / proportional-odds parameterization (see Faletto 2025 for
-#' the linear-in-X form). Interaction terms are user-specified pairwise
-#' products of covariate columns and remain within the paper's framework
-#' because the multinomial-logit MLE with interaction features still
+#' `uniroot()` over a Monte Carlo reference sample (McCullagh proportional-odds
+#' subtraction convention: high linpred shifts mass toward never-treated, low
+#' toward earliest-adopting). The `uniroot()` interval `c(-200, 200)`
+#' accommodates high-strength stress tests (linpred scales with
+#' `strength * sqrt(d)`). Interaction terms remain within Faletto (2025)'s
+#' framework because the multinomial-logit MLE with interaction features still
 #' satisfies Assumption (Psi-IF) via M-estimator theory.
 #'
 #' @keywords internal
@@ -193,14 +146,7 @@
 	} else {
 		NULL
 	}
-	# Root-find on the marginal-uniform condition: solve for alpha_g such
-	# that mean(plogis(alpha_g - linpred_mc)) = g / (G + 1). At strength = 0
-	# and no interactions, linpred_mc is identically 0 and the cutpoints
-	# reduce to qlogis((1:G) / (G + 1)) by construction. With interactions,
-	# the MC sample integrates over the augmented covariate distribution so
-	# the marginal-uniform invariant is preserved up to MC noise. See
-	# Faletto 2025 for the linear-in-X form; this extends the
-	# parameterization to include user-specified pairwise interactions.
+	# Root-find alpha_g so mean(plogis(alpha_g - linpred_mc)) = g / (G + 1).
 	M_cutpoints <- 5000L
 	X_mc <- matrix(
 		rnorm(M_cutpoints * d),
@@ -239,24 +185,14 @@
 
 #' Build the per-pair pairwise-product augmentation matrix `X_int`
 #'
-#' Returns the `N x K` matrix whose column `k` is the elementwise product
-#' `X[, j_k] * X[, k_k]` for the `k`-th pair `c(j_k, k_k)` in
-#' `interactions`. Used only inside the propensity model --- the outcome
-#' design matrix never sees `X_int`.
-#'
-#' Centralized to one helper so the live propensity computation in
-#' `.compute_cohort_prob_matrix()` and the ordered cutpoint root-finder's
-#' Monte Carlo sample in `.gen_assignment_coefs()` use byte-identical
-#' construction logic. See `.workflow/WORKFLOW_LESSONS.md` section 14 (Class A
-#' drift discipline).
+#' Returns the `N x K` matrix whose column `k` is `X[, j_k] * X[, k_k]` for
+#' pair `k` in `interactions`. Used only inside the propensity model --- the
+#' outcome design matrix never sees `X_int`.
 #'
 #' @param X Numeric matrix, `N x d`.
-#' @param interactions A list of canonicalized length-2 integer-pair
-#'   vectors. `NULL` or empty list returns `NULL`.
-#'
-#' @return Numeric matrix `N x K`, or `NULL` when no interactions are
-#'   specified.
-#'
+#' @param interactions List of canonicalized length-2 integer pairs (`NULL` or
+#'   empty returns `NULL`).
+#' @return Numeric matrix `N x K`, or `NULL`.
 #' @keywords internal
 #' @noRd
 .build_x_int <- function(X, interactions) {
@@ -299,9 +235,6 @@
 	stopifnot(is.matrix(X))
 	stopifnot(!is.null(assignment_coefs))
 	type <- assignment_coefs$type
-	# Interactions (NULL or empty list -> no augmentation; v1.14.0 byte path).
-	# See Faletto 2025 for the linear-in-X form; this extends the
-	# parameterization to include user-specified pairwise interactions.
 	interactions <- assignment_coefs$interactions
 	delta <- assignment_coefs$delta
 	has_int <- !is.null(interactions) && length(interactions) > 0L
@@ -326,28 +259,10 @@
 			linpred <- linpred + as.numeric(X_int %*% delta)
 		}
 		cutpoints <- assignment_coefs$cutpoints
-		# Ordinal scale W' = 1..R+1 in temporal-adoption order with never-
-		# treated at the top:
-		#
-		#   slot 1 = cohort 1 (earliest treated)
-		#   slot 2 = cohort 2
-		#   ...
-		#   slot G = cohort G (latest treated)
-		#   slot G+1 = never-treated ("treatment timing -> infinity")
-		#
-		# Standard McCullagh proportional-odds parameterization with the
-		# subtraction convention:
-		#
-		#   P(W' <= g | X) = plogis(alpha_g - gamma^T X)   for g = 1..R.
-		#
-		# Low gamma^T x makes the cumulative prob LARGE -> mass concentrates
-		# on LOW W' (earliest-adopting cohorts). High gamma^T x makes the
-		# cumulative prob SMALL -> mass concentrates on HIGH W' (later
-		# cohorts and, at the extreme, never-treated). As gamma^T X
-		# increases monotonically from -infinity to +infinity, the modal
-		# cohort traverses the ordinal scale in order: cohort 1 -> cohort 2
-		# -> ... -> cohort G -> never-treated. gamma is the propensity for
-		# being LATER on the treatment-timing scale.
+		# Ordinal scale W' = 1..(G + 1) in adoption order with never-treated
+		# last: P(W' <= g | X) = plogis(alpha_g - linpred) (McCullagh
+		# subtraction convention: high linpred shifts mass toward later
+		# cohorts and never-treated).
 		cumprobs <- vapply(
 			cutpoints,
 			function(a) stats::plogis(a - linpred),
@@ -361,17 +276,14 @@
 				ncol = length(cutpoints)
 			)
 		}
-		# Probabilities in ORDINAL order [cohort 1, cohort 2, ..., cohort G,
-		# never-treated]:
+		# Ordinal order [cohort 1, ..., cohort G, never-treated]:
 		probs_ord <- cbind(
 			cumprobs[, 1, drop = FALSE],
 			cumprobs[, -1, drop = FALSE] -
 				cumprobs[, -ncol(cumprobs), drop = FALSE],
 			1 - cumprobs[, ncol(cumprobs)]
 		)
-		# Rearrange to the package's COHORT-LABEL order [cohort 0 (never-
-		# treated), cohort 1, ..., cohort G] so the rest of the simulator
-		# (which indexes cohort 0 = never as the first column) is unaffected.
+		# Rearrange to cohort-label order [cohort 0 (never-treated), 1, ..., G].
 		R_local <- ncol(probs_ord) - 1L
 		probs <- cbind(
 			probs_ord[, R_local + 1L, drop = FALSE],
@@ -405,10 +317,6 @@
 	probs <- .compute_cohort_prob_matrix(X, assignment_coefs)
 	N <- nrow(probs)
 	u <- stats::runif(N)
-	# Row-cumulative probs: rowSums(u >= cumprobs_mat) returns the number
-	# of bins each u_i exceeds, equivalently the cohort label W_i in 0..R.
-	# The last cumulative prob is exactly 1, so u_i strictly less than 1
-	# always falls in some bin (u_i == 1 occurs with probability 0).
 	cumprobs_mat <- t(apply(probs, 1, cumsum))
 	assignments <- rowSums(u >= cumprobs_mat)
 	# Cap at G defensively (in case of floating-point edge cases where
@@ -449,15 +357,13 @@
 	seed = NULL
 ) {
 	# Validate `distribution` BEFORE seeding: `.apply_seed()` mutates the ambient
-	# RNG, so validating after it (the old `else stop()`) would advance the
-	# caller's stream on a bad `distribution` + non-NULL `seed` before erroring
-	# (the #399 seed-before-validation anti-pattern's doubly-masked sibling; #403).
+	# RNG, so validating after it would advance the caller's stream on a bad
+	# `distribution` + non-NULL `seed` before erroring.
 	distribution <- match.arg(distribution, c("gaussian", "uniform"))
 	.apply_seed(seed)
 	X_mc <- if (distribution == "gaussian") {
 		matrix(rnorm(M * d), nrow = M, ncol = d)
 	} else {
-		# "uniform" (validated above)
 		a <- sqrt(3)
 		matrix(stats::runif(M * d, min = -a, max = a), nrow = M, ncol = d)
 	}
@@ -468,26 +374,13 @@
 
 #' Draw auxiliary cohort counts under the covariate-dependent DGP
 #'
-#' Under non-marginal `assignment_type`, the `indep_counts` slot of the
-#' simulated data must come from the SAME DGP as the main sample (BL2
-#' fix per round-1 review). Drawing it from the uniform multinomial,
-#' as the marginal path does, would silently break the
-#' asymptotic-exactness guarantee for `indep_counts`-using downstream tests.
+#' Under non-marginal `assignment_type`, `indep_counts` must come from the same
+#' DGP as the main sample (drawing from a uniform multinomial would break the
+#' asymptotic-exactness guarantee). Reuses `.retry_until_rank_ok()` and returns
+#' only the count vector.
 #'
-#' Re-uses the same joint-(X, W) draw + rank-condition retry loop as
-#' `.generateBaseEffectsCovariate()` but only returns the count vector
-#' (not the design-matrix bits).
-#'
-#' @param N Integer. Number of units.
-#' @param d Integer >= 1. Number of covariates.
-#' @param T Integer. Number of time periods (kept for signature parity
-#'   with `.drawCovariates()`; the count vector doesn't depend on T).
-#' @param G Integer. Number of treated cohorts.
-#' @param distribution Character. Covariate distribution.
-#' @param guarantee_rank_condition Logical. If TRUE, retry until each
-#'   cohort has at least `d + 1` units.
-#' @param assignment_coefs Non-NULL assignment-coefs object.
-#' @param max_iters Integer. Maximum retry attempts. Default 100.
+#' @param N,d,T,G,distribution,guarantee_rank_condition,assignment_coefs,max_iters
+#'   As in `.retry_until_rank_ok()` (`T` is kept for `.drawCovariates()` parity).
 #'
 #' @return Integer vector of length `G + 1` of cohort counts, summing to N.
 #' @keywords internal
@@ -610,12 +503,8 @@
 				d,
 				suggestion
 			)
-			# When interactions are present (K > 0L), .gen_assignment_coefs()
-			# stores the effective interaction strength on assignment_coefs.
-			# Surface it so the user knows which knob to lower; the value is
-			# the effective (post-fallthrough) value, which equals
-			# assignment_strength when assignment_interaction_strength was
-			# left at its NULL default (per round-1 Q2 + RC1).
+			# Surface the effective (post-fallthrough) interaction_strength when
+			# interactions are present so the user knows which knob to lower.
 			if (!is.null(assignment_coefs$interaction_strength)) {
 				msg <- paste0(
 					msg,
