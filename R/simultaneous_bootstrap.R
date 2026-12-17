@@ -266,9 +266,9 @@
 #' center desparsifies the pooled event-time direction (`targets[,k]`) while the
 #' propensity channel pools per-cell debiased values, and `riesz_lasso` is
 #' nonlinear in its target, the two agree only at leading order (a second-order
-#' variance residual, removing the first-order post-selection inconsistency of a
-#' bridge-zeroed cohort contributing 0 vs its O(1) debiased magnitude).
-#' Deterministic (no RNG).
+#' variance residual). This removes the first-order post-selection inconsistency
+#' (a bridge-zeroed cohort contributing 0 vs its O(1) debiased magnitude); the
+#' residual is the deliberate scope boundary of #309. Deterministic (no RNG).
 #'
 #' @param X Numeric `NT x p`; the FULL (uncentered) design.
 #' @param resid Numeric length `NT`; the q=1 nuisance residuals (shared with
@@ -518,9 +518,10 @@
 	# Apply cadjust = N/(N-1) to the regression channel only (matching analytic
 	# cluster Sigma_1, while multinomial Sigma_2 carries no cadjust), so the
 	# event_study bootstrap SE matches the analytic cluster SE to machine
-	# precision. Omitted from `col_ss` studentization (giving an O(1/N) weighting
-	# shift vs analytic qmvnorm for event_study), and reused on the high-dim
-	# channel for uniformity (making its bands marginally wider than
+	# precision. cadjust is deliberately NOT applied to the studentization
+	# (`col_ss` above): `crit` calibrates on cov2cor(Sigma_1 + Sigma_2), giving
+	# an O(1/N) weighting shift vs analytic qmvnorm for event_study (#302).
+	# Reused on the high-dim channel for uniformity (marginally wider than
 	# debiasedATT()'s regression SE).
 	cadjust <- N / (N - 1)
 	ses <- sqrt((cadjust * css_reg + css_pi) / n_obs_sq)
@@ -528,8 +529,6 @@
 	draw_boot <- function() {
 		Xi <- .draw_multipliers(N, B, multiplier) # N x B
 		G <- crossprod(F_mat[, nondeg, drop = FALSE], Xi) # K_nd x B
-		# Independent propensity-channel stream `eta`, drawn only when F_pi_mat
-		# is present and after `xi` so the single-channel RNG stream is unchanged.
 		if (!is.null(F_pi_mat)) {
 			Eta <- .draw_multipliers(N, B, multiplier) # N x B, independent of Xi
 			G <- G + crossprod(F_pi_mat[, nondeg, drop = FALSE], Eta)
@@ -543,8 +542,8 @@
 		crit <- stats::qnorm(1 - alpha / 2)
 		boot_max <- NULL
 	} else {
-		# Non-NULL seed: reproducible draw with RNG restored afterward; NULL:
-		# draw from ambient RNG (do not re-seed).
+		# Non-NULL seed: reproducible draw with RNG restored; NULL: draw from
+		# ambient RNG (do not wrap -- restoring RNG would repeat identical draws).
 		boot_max <- if (is.null(seed)) {
 			draw_boot()
 		} else {
@@ -778,7 +777,7 @@
 
 	# Propensity channel `F_pi` for `event_study` only (`A = NULL` on fixed-p
 	# uses post-selection `J_list %*% theta_sel`; high-dim passes debiased
-	# `A_db`, falling back to post-selection if `cell_targets` was omitted).
+	# `A_db`).
 	F_pi_mat <- if (identical(family_spec$family, "event_study")) {
 		.build_propensity_if(
 			J_list = family_spec$J_list,
@@ -905,7 +904,8 @@
 	resid_q1 <- as.numeric(
 		y_final[seq_len(n)] - theta_q1[1] - X_final %*% theta_q1[-1]
 	)
-	# Hoist full uncentered Gram once across CV, regression IF, and per-cell IF.
+	# Hoist full uncentered Gram once across CV, regression IF, and per-cell
+	# propensity desparsification.
 	Sig_hd <- crossprod(X_final) / n
 	# Resolve `lambda_c` once on `a_att` (shared with `debiasedATT()`; see
 	# `.build_att_beta_direction()`). Note: the CV feasibility gate checks
@@ -936,8 +936,9 @@
 		riesz_tol = riesz_tol,
 		Sig = Sig_hd
 	)
-	# Debias band center (`q = 1` plug-in + `colSums(F_mat) / (N * T)`) to match
-	# `debiasedATT()$att` and avoid post-selection bias.
+	# Debias band center (`q = 1` plug-in + `colSums(F_mat) / (N * T)`) so it
+	# equals `debiasedATT()$att` for the matching overall-ATT contrast and avoids
+	# post-selection bias.
 	estimates_q1 <- as.numeric(crossprod(targets, theta_q1[-1]))
 	estimates_used <- estimates_q1 + colSums(F_mat) / (N * T)
 	if (identical(family, "event_study") && !is.null(cell_targets)) {

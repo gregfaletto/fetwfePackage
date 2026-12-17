@@ -284,8 +284,8 @@
 #' `isTRUE(x$catt_band_applied)` (so a missing, zero-length, or `NA` slot skips
 #' rather than erroring, and a `ci_type = "simultaneous"` fit whose band came
 #' back `NULL` is skipped; on package-built objects `catt_band_applied == TRUE`
-#' implies `ci_type == "simultaneous"`), at least two cohorts, and finite
-#' strictly positive `se` (degenerate / selected-out rows are exempt).
+#' implies `ci_type == "simultaneous"`), at least two cohorts, and all `se`
+#' finite and strictly positive (degenerate / selected-out rows are exempt).
 #' @keywords internal
 #' @noRd
 .check_ci_band_width <- function(x, cls) {
@@ -725,7 +725,8 @@
 #
 # Callers keep the event-study gate (`print` gates on a live
 # `.event_study_quiet(x)` call, `summary` on the cached `x$event_study`); only
-# the rendering skeleton is shared.
+# the rendering skeleton is shared. Absorbing the gate would collapse the two
+# independent facts asserted by `test-event-study-present-in-print-summary-174.R`.
 #-------------------------------------------------------------------------------
 
 #' @title Parenthetical naming the standard-error flavor
@@ -807,9 +808,9 @@
 #' fit and `print.summary.<class>` renders it directly.
 #'
 #' @details
-#' - Fit-time bands use `.fit_band_for_family()`'s `"analytic"` default, so both
-#'   `fetwfe` and non-`fetwfe` `p >= NT` fits need the notice (with different
-#'   remedies from `.highdim_band_remedy()`).
+#' - `.fit_band_for_family()` passes no `method`, taking the `"analytic"`
+#'   default, so both `fetwfe` and non-`fetwfe` `p >= NT` fits need the notice
+#'   (with different remedies from `.highdim_band_remedy()`).
 #' - `isTRUE(calc_ses)` is load-bearing: a `p >= NT` `fetwfe(gls = FALSE)` fit
 #'   can carry `ci_type = "simultaneous"` with all-`NA` `catt_df` bounds.
 #'   `band_applied` cannot be inferred from band width because
@@ -819,9 +820,9 @@
 #'   unlike the warning: at fit time `#304` is a `message()` suppressed by
 #'   `.fit_band_for_family()`, so without this notice an interactive user would
 #'   see all-zero bounds under a `[simultaneous 95% CI]` header with no caveat.
-#' - Print/summary run no validator, so each guard is its own `if` with
-#'   `isTRUE()`, and `is.numeric()` prevents lexicographic comparisons like
-#'   `"356" >= 60 * 5`.
+#' - No method-entry precondition runs before these reads, so each guard is its
+#'   own `if`, wrapping the numeric comparison in `isTRUE()`, and `is.numeric()`
+#'   prevents lexicographic comparisons like `"356" >= 60 * 5`.
 #'
 #' @param ci_type Character scalar or `NULL`; the object's `ci_type` slot.
 #' @param p,N,T_ Numeric scalars; the design's column count, unit count, and
@@ -912,9 +913,9 @@
 #' `R/broom_methods.R`, writes the bounds into a data frame and never prints.
 #'
 #' @details
-#' - Print/summary callers pass fit-time `x$alpha` and run no validator (so
-#'   `NA` `att_se` propagates as `[NA, NA]`); `.tidy_estimator_output()` validates
-#'   via `.check_for_tidy()` and passes `1 - conf.level`.
+#' - Print/summary callers pass fit-time `x$alpha` and call no method-entry
+#'   precondition; `.tidy_estimator_output()` calls `.check_for_tidy()` and
+#'   passes `1 - conf.level`.
 #' - `unname()` strips names from `x$att["estimate"]` / `x$att["se"]` at the
 #'   summary site so the return is always unnamed.
 #'
