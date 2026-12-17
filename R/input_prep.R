@@ -1,16 +1,11 @@
-# Input preparation and panel/design setup for the ETWFE / bridge fitting
-# core. Split out of R/core_funcs.R for issue #186 (no behavior change). Holds
-# the input validation, design-matrix prep, and cohort-probability helpers that
-# run before the GLS step (see R/gls_machinery.R).
+# Input validation, design-matrix prep, and cohort-probability helpers run
+# before the GLS step (see R/gls_machinery.R).
 
 #' @title Validate that `in_sample_counts` is fully named with unique names
-#' @description `prep_for_etwfe_core()` and `check_etwfe_core_inputs()` both
-#'   require `in_sample_counts` to have one uniquely-named entry per cohort.
-#'   Factored out of the two byte-identical validation blocks (#325) so the
-#'   error message lives in a single place.
-#' @param in_sample_counts The (named) count vector to validate.
-#' @return `invisible(NULL)`; errors via `stop()` if the names are missing or
-#'   non-unique.
+#' @description Shared check for `prep_for_etwfe_core()` and
+#'   `check_etwfe_core_inputs()`.
+#' @param in_sample_counts Named cohort count vector to validate.
+#' @return `invisible(NULL)`; stops if names are missing or non-unique.
 #' @keywords internal
 #' @noRd
 .validate_in_sample_counts_named_unique <- function(in_sample_counts) {
@@ -30,103 +25,43 @@
 #' @title Prepare Transformed Design Matrix and Response for ETWFE Regression
 #'
 #' @description
-#' Generates all matrix- and vector-level inputs required by the bridge/OLS
-#' fitting step inside \code{\link{etwfe_core}}.
-#' Its responsibilities include: estimating or assembling the covariance
-#' matrix `\Omega`; performing the GLS whitening transformation;
-#' (optionally) appending ridge-penalty rows; computing cohort probability
-#' weights; and returning both raw and scaled versions of the final design
-#' matrix.
+#' Prepares matrix/vector inputs for the bridge/OLS fitting cores: optional
+#' variance-component estimation and GLS whitening (when `gls = TRUE`), optional
+#' `twfeCovs` column collapse, column scaling, optional ridge-row augmentation,
+#' and cohort probability estimation.
 #'
-#' @param verbose Logical.  If \code{TRUE}, prints timing information for
-#'   each major sub-task.  Default \code{FALSE}.
-#' @param sig_eps_sq,sig_eps_c_sq Numeric or \code{NA}.  Observation-level
-#'   and unit-level variance components.  If either is \code{NA},
-#'   they are estimated via \code{estOmegaSqrtInv()}.
-#' @param y Numeric vector of length \(N\times T\).  Centered response.
-#' @param X_ints Numeric matrix.  Full design matrix in the \emph{original}
-#'   parameterization.
-#' @param X_mod Numeric matrix.  Same dimensions as \code{X_ints}.  In the
-#'   ETWFE path this is usually a transformed version, but for OLS it is
-#'   often identical to \code{X_ints}.
-#' @param N,T,G,d,p,num_treats Integers giving key problem dimensions:
-#'   number of units, time periods, treated cohorts, covariates,
-#'   total parameters, and base treatment-effect parameters, respectively.
-#' @param add_ridge Logical.  Whether to append rows that implement a small
-#'   L2 penalty on the \emph{untransformed} coefficients.  Default \code{FALSE}.
-#' @param first_inds Integer vector (length \(G\)).  Column indices of the
-#'   first base treatment-effect for each cohort within the block of
-#'   \code{num_treats} columns.
-#' @param in_sample_counts Integer vector of cohort sizes in the estimation
-#'   sample (see \code{check_etwfe_core_inputs}).
-#' @param indep_count_data_available Logical.  Indicates whether
-#'   \code{indep_counts} contains valid cohort counts from an independent
-#'   sample; affects the probability calculations below.
-#' @param indep_counts Optional integer vector.  Cohort counts from an
-#'   independent sample; only used when
-#'   \code{indep_count_data_available = TRUE}.  Default \code{NA}.
-#' @param is_fetwfe Logical.  If \code{TRUE}, a fusion transformation matrix
-#'   has been applied upstream (this matters for how the optional ridge rows
-#'   are constructed).  Required (no default): the prior default of
-#'   \code{TRUE} produced GitHub #74 (BETWFE silently inherited the FETWFE
-#'   augmentation basis).  All four caller sites
-#'   (\code{fetwfe_core}, \code{etwfe_core}, \code{betwfe_core},
-#'   \code{twfeCovs_core}) must pass this argument explicitly.
-#' @param is_twfe_covs Logical.  If \code{TRUE}, columns will be removed and
-#'   consolidated as required for `twfeCovs()`.  Default \code{FALSE}.
-#' @param fusion_structure Character; one of `"cohort"` (default) or
-#'   `"event_study"`. Forwarded to `.append_ridge_rows()` (and thence the
-#'   full inverse-fusion matrix) when `add_ridge = TRUE && is_fetwfe`.
-#' @param d_inv_treat Optional `num_treats x num_treats` numeric matrix; the
-#'   user-supplied already-inverted treatment-effect fusion block
-#'   (`solve(fusion_matrix)`, #236), forwarded to `.append_ridge_rows()`.
-#'   Default `NULL`.
+#' @param verbose Logical; print timing info (default `FALSE`).
+#' @param sig_eps_sq,sig_eps_c_sq Numeric variance components or `NA` (estimated
+#'   via `estOmegaSqrtInv()` when `gls = TRUE`).
+#' @param y Numeric centered response vector (length `N * T`).
+#' @param X_ints,X_mod Numeric `NT x p` original and (for FETWFE) transformed
+#'   design matrices.
+#' @param N,T,G,d,p,num_treats Integers; panel and design dimensions.
+#' @param add_ridge Logical; append L2 ridge rows on the original coefficient
+#'   scale (default `FALSE`).
+#' @param first_inds Integer vector (length `G`); 1-based starting column
+#'   indices per cohort inside the treatment block.
+#' @param in_sample_counts Integer vector of estimation-sample cohort counts.
+#' @param indep_count_data_available Logical; whether `indep_counts` is supplied.
+#' @param indep_counts Optional independent-sample cohort counts (default `NA`).
+#' @param is_fetwfe Logical; whether a fusion transform was applied upstream
+#'   (affects ridge-row basis). Required (no default) so all four callers
+#'   (`fetwfe_core`, `etwfe_core`, `betwfe_core`, `twfeCovs_core`) pass it
+#'   explicitly (the prior `TRUE` default caused #74 on BETWFE).
+#' @param is_twfe_covs Logical; collapse design for `twfeCovs()` (default
+#'   `FALSE`).
+#' @param fusion_structure Character; `"cohort"` (default) or `"event_study"`,
+#'   forwarded to `.append_ridge_rows()`.
+#' @param d_inv_treat Optional `num_treats x num_treats` inverted user
+#'   `fusion_matrix` (`solve(fusion_matrix)`), forwarded to
+#'   `.append_ridge_rows()`. Default `NULL`.
+#' @param gls Logical; if `FALSE`, skip variance estimation and GLS whitening.
 #'
-#' @details
-#' The routine carries out the following steps in order:
-#' \enumerate{
-#'   \item \strong{Variance-Component Handling}\newline
-#'     Calls \code{estOmegaSqrtInv()} when either variance component is
-#'     unknown; otherwise uses supplied values.
-#'   \item \strong{GLS Transformation}\newline
-#'     Forms \(\Omega = \sigma_\varepsilon^2 I_T + \sigma_{\varepsilon c}^2 J_T\)
-#'     and multiplies both \code{y} and \code{X_mod} on the left by
-#'     \(\sqrt{\sigma_\varepsilon^2}\,\Omega^{-1/2} \otimes I_N\).
-#'   \item \strong{Optional Ridge Augmentation}\newline
-#'     If \code{add_ridge = TRUE}, appends \(p\) rows to the scaled design
-#'     matrix and response, thereby imposing a tiny L2 penalty equal to
-#'     \code{lambda_ridge}.  When \code{is_fetwfe = TRUE} the rows are first
-#'     premultiplied by the inverse fusion transformation so the penalty
-#'     applies on the original coefficient scale.
-#'   \item \strong{Cohort Probability Estimation}\newline
-#'     Computes \eqn{\hat\pi_g = n_g / \sum_{s=1}^G n_s} from the in-sample
-#'     counts; when an independent split is available the same is done for
-#'     \code{indep_counts}.
-#' }
-#'
-#' @return A list with everything \code{etwfe_core} needs next:
-#'   \describe{
-#'     \item{\code{X_final_scaled}}{Design matrix after GLS transform
-#'       and column-wise scaling (and ridge rows if requested).}
-#'     \item{\code{X_final}}{Design matrix after GLS transform but before scaling.}
-#'     \item{\code{y_final}}{Response after GLS transform (and augmentation).}
-#'     \item{\code{scale_center}, \code{scale_scale}}{Vectors used to undo
-#'       column scaling.}
-#'     \item{\code{cohort_probs}}{Vector of \(\hat\pi_g \mid \text{treated}\)
-#'       from the estimation sample.}
-#'     \item{\code{cohort_probs_overall}}{Vector of unconditional
-#'       probabilities \(P(W=g)\).}
-#'     \item{\code{indep_cohort_probs}, \code{indep_cohort_probs_overall}}{Same
-#'       probabilities if an independent split was provided; otherwise \code{NA}.}
-#'     \item{\code{sig_eps_sq}, \code{sig_eps_c_sq}}{Possibly estimated
-#'       variance components carried forward.}
-#'     \item{\code{lambda_ridge}}{Numeric scalar.  Value of the ridge penalty
-#'       used (or \code{NA} if none).}
-#'     \item{\code{twfe_covs_treat_inds}}{Integer vector of treatment-column
-#'       indices in the collapsed twfeCovs design (from
-#'       \code{.collapse_design_for_twfe_covs()}); \code{NULL} on every other
-#'       path (#337).}
-#'   }
+#' @return List with `X_final_scaled`, `X_final`, `y_final`, `scale_center`,
+#'   `scale_scale`, `cohort_probs`, `cohort_probs_overall`,
+#'   `indep_cohort_probs`, `indep_cohort_probs_overall`, `sig_eps_sq`,
+#'   `sig_eps_c_sq`, `lambda_ridge`, and `twfe_covs_treat_inds` (`NULL` except
+#'   for `twfeCovs`).
 #' @keywords internal
 #' @noRd
 prep_for_etwfe_regression <- function(
@@ -154,10 +89,8 @@ prep_for_etwfe_regression <- function(
 	gls = TRUE
 ) {
 	if (gls) {
-		# Default: estimate the variance components (REML when not supplied) and
-		# GLS-whiten the design. This is where `estOmegaSqrtInv()` hard-stops at
-		# `p >= N(T - 1)` (its REML guard) -- the reason `gls = FALSE` exists for the
-		# high-dimensional path.
+		# REML inside `estOmegaSqrtInv()` stops at `p >= N(T - 1)`, which is
+		# why `gls = FALSE` exists for the high-dimensional path.
 		gls_res <- .estimate_variance_and_gls(
 			y = y,
 			X_ints = X_ints,
@@ -174,21 +107,16 @@ prep_for_etwfe_regression <- function(
 		sig_eps_sq <- gls_res$sig_eps_sq
 		sig_eps_c_sq <- gls_res$sig_eps_c_sq
 	} else {
-		# gls = FALSE (#307): skip whitening AND variance-component estimation
-		# entirely. The high-dimensional (`p >= NT`) path, where REML cannot estimate
-		# Omega -- the `debiasedATT()` cluster-robust sandwich SE needs no Omega
-		# (paper Decision D1 / gregfaletto/fetwfe#90). Use the un-whitened
-		# (fusion-transformed) design `X_mod`; leave the variance components NA
-		# (`calc_ses` is forced FALSE in `fetwfe_core()`).
+		# High-dimensional (`p >= NT`) path: skip whitening and variance
+		# estimation (`debiasedATT()`'s cluster-robust sandwich SE needs no
+		# Omega; `calc_ses` is forced FALSE in `fetwfe_core()`).
 		y_final <- as.numeric(y)
 		X_final <- X_mod
 		sig_eps_sq <- NA_real_
 		sig_eps_c_sq <- NA_real_
 	}
 
-	# Treatment-column indices in the (possibly collapsed) design. Only the
-	# twfeCovs collapse re-lays-out the columns; every other path derives its own
-	# treatment indices, so this stays NULL there. (#337)
+	# Non-NULL only on the twfeCovs collapse path.
 	twfe_covs_treat_inds <- NULL
 	if (is_twfe_covs) {
 		coll <- .collapse_design_for_twfe_covs(
@@ -258,65 +186,21 @@ prep_for_etwfe_regression <- function(
 #' Prepare Data & Design Matrix for ETWFE/TWFE Workflows
 #'
 #' @description
-#' A helper that converts raw **panel data** into the core objects required by
-#' `etwfe_core()`, `twfeCovs_core()`, and related fitting routines.  The function
-#' (i) keeps only the relevant variables, (ii) delegates cohort identification,
-#' covariate/factor processing, and design-matrix construction (`X_ints`, `y`)
-#' to \code{prepXints()}, and (iii) performs a battery of **sanity checks** on
-#' cohort counts before estimation proceeds.
+#' Subsets `pdata` to required columns, calls `prepXints()` to build `X_ints`
+#' and `y`, and validates cohort counts (`G >= 1`, never-treated units present,
+#' unique cohort names, and `indep_counts` consistency when provided).
 #'
-#' @param pdata A **data.frame** in long (unit x time) format containing at
-#'   least the columns named in `response`, `time_var`, `unit_var`,
-#'   `treatment`, and `covs`.
-#' @param response Character; name of the response variable column.
-#' @param time_var Character; name of the time variable column.
-#' @param unit_var Character; name of the unit variable column.
-#' @param treatment Character; name of the treatment indicator column.
-#' @param covs Character vector of additional covariate column names, processed
-#'   by `prepXints()`.  May be empty.
-#' @param verbose Logical; print progress/timing information?
-#' @param indep_count_data_available Logical; `TRUE` when *independent* cohort
-#'   counts are supplied in `indep_counts` and should be validated.
-#' @param indep_counts Optional integer vector with length
-#'   `1 + G` (never-treated plus `G` treated cohorts) giving cohort sizes in an
-#'   independent sample.  Only used when
-#'   `indep_count_data_available = TRUE`.
+#' @param pdata Panel `data.frame` in long (unit x time) format.
+#' @param response,time_var,unit_var,treatment Character column names in `pdata`.
+#' @param covs Character vector of covariate column names (may be empty).
+#' @param verbose Logical; print progress messages.
+#' @param indep_count_data_available Logical; whether `indep_counts` is supplied.
+#' @param indep_counts Optional length-`(1 + G)` integer vector of independent
+#'   cohort counts.
 #'
-#' @return A named **list** ready to be passed into the "_core" estimators:
-#' \describe{
-#'   \item{pdata}{The processed data frame returned by `prepXints()`.}
-#'   \item{covs}{The surviving covariate names returned by `prepXints()`.}
-#'   \item{X_ints}{Design matrix with unit FE, time FE, covariates,
-#'     treatment dummies and their interactions (dimensions \(N T \times p\)).}
-#'   \item{y}{Centered response vector of length \(N T\).}
-#'   \item{y_mean}{Mean of the original (pre-centering) response. Preserved so
-#'     `augment()` can return fitted values on the original response scale.}
-#'   \item{N, T}{Integers - number of unique units and time periods.}
-#'   \item{d}{Integer - number of covariates (after factor dummy expansion).}
-#'   \item{p}{Integer - total number of columns in `X_ints`.}
-#'   \item{in_sample_counts}{Named integer vector of length `1 + G` with cohort
-#'     sizes in the estimation sample (first entry = never-treated).}
-#'   \item{num_treats}{Integer - total number of base treatment-effect
-#'     parameters in `X_ints`.}
-#'   \item{first_inds}{Integer vector (length `G`) giving the first column
-#'     index of each cohort's treatment-effect block inside `X_ints`.}
-#'   \item{G}{Integer - number of treated cohorts detected.}
-#' }
-#'
-#' @details
-#' The routine executes the following steps:
-#' \enumerate{
-#'   \item **Column subset** - drops all variables not explicitly required.
-#'   \item **Design-matrix construction** - hands the subsetted data to
-#'     `prepXints()` (see its documentation for cohort, covariate, factor, and
-#'     interaction processing).
-#'   \item **Cohort diagnostics** - verifies that
-#'     \eqn{G \ge 1}, at least one never-treated unit exists, cohort names are
-#'     unique, and (if provided) `indep_counts` are dimensionally consistent.
-#' }
-#'
-#' Any violation of the checks triggers an informative `stop()` message so that
-#' higher-level functions fail fast.
+#' @return Named list with `pdata`, `covs`, `X_ints`, `y`, `y_mean` (retained
+#'   for `augment()`), `N`, `T`, `d`, `p`, `in_sample_counts`, `num_treats`,
+#'   `first_inds`, `first_year`, and `G`.
 #'
 #' @keywords internal
 #' @noRd
@@ -331,10 +215,8 @@ prep_for_etwfe_core <- function(
 	indep_count_data_available,
 	indep_counts
 ) {
-	# Subset pdata to include only the key columns
 	pdata <- pdata[, c(response, time_var, unit_var, treatment, covs)]
 
-	# Proceed to generate design matrix and other objects
 	res <- prepXints(
 		data = pdata,
 		time_var = time_var,
@@ -439,20 +321,10 @@ prep_for_etwfe_core <- function(
 ) {
 	stopifnot(nrow(X_gls) == N * T)
 
-	# #431 item 3: call `.base_cols()` rather than re-deriving the pre-treatment
-	# column-count formula inline. `d * (1 + G + T - 1)` expands to
-	# `d + G*d + (T-1)*d`, so this is algebraically identical -- and the #339
-	# comment six lines below documents an off-by-one caused by precisely this
-	# kind of inline re-derivation.
+	# Use `.base_cols()` and `getTreatInds()` rather than inline column-count
+	# formulas so the pre-collapse layout stays in sync with the etwfe path.
 	X <- X_gls[, 1:(.base_cols(G, T, d) + num_treats)]
 
-	# Treatment columns in the (pre-collapse) GLS design. Use the validated helper
-	# getTreatInds() rather than an inline formula, so the pre-collapse treatment
-	# block matches the etwfe path exactly and cannot drift. This fixes a previous
-	# off-by-one: the old inline `first_treat_ind <- G + T - 1 + d*(1 + G + T - 1)`
-	# was the *count* of pre-treatment columns, so `first_treat_ind:(...)` started
-	# one column too low -- it pulled the last covariate-interaction column into the
-	# treatment block and dropped the last treatment column (#339).
 	treat_inds <- getTreatInds(G = G, T = T, d = d, num_treats = num_treats)
 	stopifnot(length(treat_inds) == num_treats)
 
@@ -467,19 +339,14 @@ prep_for_etwfe_core <- function(
 	}
 	stopifnot(all(!is.na(treat_inds_mat)))
 
-	# The collapsed per-cohort treatment columns are cbind'd AFTER the
-	# non-treatment block (cohort FE + time FE + covariate main effects), so the
-	# treatment block is the trailing G columns. Derive treat_inds from that
-	# actual placement and return it as the single source of truth, so the
-	# "treatment = trailing G columns" contract is not independently re-encoded by
-	# callers such as .ols_estimator_core() (#337).
+	# Return `treat_inds` from actual placement (trailing G columns) as the
+	# single source of truth for `.ols_estimator_core()`.
 	n_non_treat <- G + T - 1 + d
 	X_collapsed <- cbind(X[, 1:n_non_treat], treat_inds_mat)
 
 	p_short <- ncol(X_collapsed)
 	treat_inds_collapsed <- (n_non_treat + 1):p_short
 
-	# p_short == n_non_treat + G already implies length(treat_inds_collapsed) == G.
 	stopifnot(p_short == n_non_treat + G)
 
 	list(
@@ -564,53 +431,19 @@ prep_for_etwfe_core <- function(
 #' @title Validate Inputs for the ETWFE Core Estimator
 #'
 #' @description
-#' Performs a complete set of argument, dimension, and consistency checks
-#' for \code{\link{etwfe_core}}.
-#' The function halts with informative error messages whenever a necessary
-#' condition is violated (e.g., negative variances, inconsistent cohort
-#' counts, or ill-posed significance levels).
-#' When all checks pass it returns a compact list of derived quantities
-#' used downstream by the core estimator.
+#' Validates dimensions, variance components (Section 2 of Faletto 2025),
+#' cohort counts, `indep_counts`, `alpha`, and flags for the core estimators,
+#' returning derived cohort metadata.
 #'
-#' @param in_sample_counts Integer named vector. Length `G+1`.
-#'   The first element must be the number of never-treated units; the
-#'   remaining `G` elements give the number of units in each treated
-#'   cohort.  Names must be unique and correspond to cohort identifiers.
-#' @param N Integer. Total number of unique units in the (filtered) data.
-#' @param T Integer. Total number of time periods.
-#' @param sig_eps_sq Numeric scalar or \code{NA}.  Prespecified observation-level
-#'   variance component (see Section 2 of Faletto 2025).  If \code{NA},
-#'   it will later be estimated.
-#' @param sig_eps_c_sq Numeric scalar or \code{NA}.  Prespecified unit-level
-#'   random-effect variance component.  If \code{NA}, it will later be estimated.
-#' @param indep_counts Optional integer vector.  Cohort counts from an
-#'   independent sample.  Must have the same length and ordering as
-#'   \code{in_sample_counts}.  Default is \code{NA}.
-#' @param verbose Logical.  Forwarded verbosity flag.  Default \code{FALSE}.
-#' @param alpha Numeric in \eqn{(0,1)}.  Significance level requested for
-#'   confidence intervals.  Default \code{0.05}.
-#' @param add_ridge Logical.  Whether a small ridge penalty will later be
-#'   applied inside \code{etwfe_core}.  Used only to customize warning
-#'   messages.  Default \code{FALSE}.
+#' @param in_sample_counts Named integer vector (length `G + 1`; never-treated
+#'   first) of cohort counts with unique names.
+#' @param N,T Integers; unique units and time periods (`>= 2`).
+#' @param sig_eps_sq,sig_eps_c_sq Numeric variance components or `NA`.
+#' @param indep_counts Optional length-`(G + 1)` integer vector or `NA`.
+#' @param verbose,add_ridge Logical flags.
+#' @param alpha Numeric significance level in `(0, 1)`.
 #'
-#' @details
-#' Key validations include:
-#' \itemize{
-#'   \item Ensuring the total of \code{in_sample_counts} equals \code{N}.
-#'   \item Checking that at least one never-treated unit is present.
-#'   \item Verifying that cohort names are unique and counts non-negative.
-#'   \item Confirming that \eqn{1 \le G \le T-1}.
-#'   \item Basic sanity checks for all numeric scalars (\code{alpha} inside \eqn{(0,1)}, non-negative variances, etc.).
-#'   \item All structural requirements on \code{indep_counts} when supplied.
-#' }
-#'
-#' @return A list with three elements:
-#'   \describe{
-#'     \item{\code{G}}{Integer. The number of treated cohorts `=length(in_sample_counts)-1`).}
-#'     \item{\code{c_names}}{Character vector of cohort names (length `G`).}
-#'     \item{\code{indep_count_data_available}}{Logical. \code{TRUE} if
-#'       valid \code{indep_counts} were supplied, \code{FALSE} otherwise.}
-#'   }
+#' @return List with `G`, `c_names`, and `indep_count_data_available`.
 #' @keywords internal
 #' @noRd
 check_etwfe_core_inputs <- function(
@@ -628,17 +461,16 @@ check_etwfe_core_inputs <- function(
 
 	c_names <- names(in_sample_counts)[2:(G + 1)]
 
-	stopifnot(N >= 2) # bare minimum, 2 units at 2 times
+	stopifnot(N >= 2)
 
-	stopifnot(T >= 2) # bare minimum, 2 units at 2 times
+	stopifnot(T >= 2)
 
 	if (any(!is.na(sig_eps_sq))) {
 		stopifnot(is.numeric(sig_eps_sq) | is.integer(sig_eps_sq))
 		stopifnot(length(sig_eps_sq) == 1)
-		# `> 0` (not `>= 0`): `sig_eps_sq = 0` makes the GLS transform's
-		# `1 / sqrt(sig_eps_sq)` non-finite (#185). Matches the public validator
-		# `.collect_etwfe_input_violations()` (utility.R), which rejects `<= 0`;
-		# `sig_eps_c_sq` correctly still allows `0` (no unit-level effects).
+		# `> 0` (not `>= 0`): `sig_eps_sq = 0` makes GLS `1 / sqrt(sig_eps_sq)`
+		# non-finite (matches `.collect_etwfe_input_violations()`; `sig_eps_c_sq`
+		# still allows `0`).
 		stopifnot(sig_eps_sq > 0)
 	}
 
@@ -657,9 +489,8 @@ check_etwfe_core_inputs <- function(
 	}
 	.validate_in_sample_counts_named_unique(in_sample_counts)
 
-	# Mirror prep_for_etwfe_core()'s friendly message (#208) so that whichever
-	# validator fires first, the user sees the same actionable text rather than
-	# an opaque `stopifnot` failure.
+	# Mirror `prep_for_etwfe_core()`'s message so whichever validator fires
+	# first emits actionable text rather than `stopifnot()`.
 	if (G < 1) {
 		stop(
 			"No treated cohorts detected in data. fetwfe, etwfe, betwfe, and twfeCovs require at least one treated cohort (one cohort of units that adopt treatment, plus never-treated units)."
