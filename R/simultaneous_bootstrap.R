@@ -692,10 +692,9 @@
 	# High-dimensional full `p >= NT`: build the per-effect full theta-space
 	# directions `targets = A' a_beta` (A the inverse fusion transform), the
 	# input to the full-design desparsified construction. The desparsified path
-	# is FETWFE-only (the only estimator with a regularized `p >= NT` fit); a
-	# non-fetwfe `p >= NT` fit (e.g. betwfe) leaves `targets` NULL and falls
-	# through to the fixed-p selected-support construction, after the
-	# post-selection warning at `.simultaneous_cis_impl()`'s step 7b (#433).
+	# is FETWFE-only; a non-fetwfe `p >= NT` fit (e.g. betwfe) leaves `targets`
+	# NULL and falls through to the fixed-p selected-support construction, after
+	# the post-selection warning at `.simultaneous_cis_impl()`'s step 7b (#433).
 	# Fixed-p (`p < NT`) likewise leaves `targets` NULL.
 	targets <- NULL
 	cell_targets <- NULL
