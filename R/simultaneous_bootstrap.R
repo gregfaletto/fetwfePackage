@@ -890,9 +890,8 @@
 	# `.simultaneous_bootstrap_crit()` for what that means for the draw.
 	#
 	# FIXED-P passes the post-selection effects (`A = NULL` -> the helper builds
-	# `A = J_list %*% theta_sel`): the selected estimate is unbiased by selection
-	# consistency, so the bootstrap and analytic `Sigma_2` agree to machine
-	# precision.
+	# `A = J_list %*% theta_sel`), so the bootstrap and analytic `Sigma_2` agree
+	# to machine precision.
 	#
 	# HIGH-DIM (#309) passes the DEBIASED per-cohort effect matrix `A_db` (built
 	# by `.simultaneous_bootstrap_regression_highdim()` from desparsified per-cell
