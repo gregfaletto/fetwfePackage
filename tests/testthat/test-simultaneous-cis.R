@@ -1,8 +1,6 @@
 library(testthat)
 library(fetwfe)
 
-# Returns both coefs and sim so the Monte Carlo test can draw per-rep panels
-# and compute true event-time effects from coefs$beta.
 make_simul_cis_panel <- function(
 	seed = 7,
 	G = 3,
@@ -80,7 +78,8 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 	expect_lt(sci_10$critical_value, sci_05$critical_value)
 	expect_lt(sci_05$critical_value, sci_01$critical_value)
 
-	# With all effects non-degenerate (m = K), neither end of the clamp binds.
+	# m = K makes the reported Bonferroni value the upper end of the critical
+	# value's clamp (#551), so these check that neither end binds.
 	expect_identical(sum(is.finite(sci_10$adjusted_p_values)), sci_10$K)
 	expect_lt(sci_10$pointwise_critical_value, sci_10$critical_value)
 	expect_lt(sci_10$critical_value, sci_10$bonferroni_critical_value)
@@ -95,7 +94,6 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 	expect_equal(unname(implied_se), unname(es$se), tolerance = 1e-10)
 })
 
-# 500-rep Monte Carlo simultaneous coverage check (opt-in via env var).
 # N = 500 keeps finite-sample shrinkage bias small so the band isolates FWER.
 test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	skip_on_cran()

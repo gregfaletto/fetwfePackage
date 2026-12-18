@@ -1,6 +1,5 @@
 # Event-study multiplier bootstrap tests (regression + propensity channels).
 
-# Skip on CRAN: event-study simultaneous bootstrap suite.
 skip_on_cran()
 
 .es_boot_fit <- function(
@@ -46,7 +45,8 @@ skip_on_cran()
 	(sc$ci$pointwise_ci_high - sc$ci$estimate) / sc$pointwise_critical_value
 }
 
-# Rebuild event_study dispatch state to test .build_propensity_if() directly.
+# Rebuild .simultaneous_cis_impl() / .simultaneous_cis_bootstrap_dispatch()
+# event_study state to test .build_propensity_if() directly.
 .es_dispatch_state <- function(fit) {
 	N <- fit$N
 	T_ <- fit$T

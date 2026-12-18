@@ -28,7 +28,6 @@ library(fetwfe)
 test_that("simultaneousCIs() K=0 degenerate branch returns collapsed point bands (#225)", {
 	skip_if_not_installed("mvtnorm")
 
-	# Confirm empty treatment support with calc_ses = TRUE.
 	expect_true(all(.deg_fit_225$beta_hat[.deg_fit_225$treat_inds] == 0))
 	expect_true(.deg_fit_225$calc_ses)
 
@@ -113,7 +112,7 @@ test_that(".assemble_joint_cov_var2 (K=1) matches getSecondVarTermOLS on an even
 	coi <- offs$cohort_offsets_int
 	Sigma_pi_hat <- fetwfe:::.multinomial_cov(cpo[1:G])
 
-	# Require |V_e| > 1 so Sigma_2 is non-zero (single-cohort event times give 0).
+	# Require |V_e| > 1 (single-cohort event times always give Sigma_2 = 0).
 	e <- 0L
 	V_e <- which(coi <= T_ - e)
 	expect_gt(length(V_e), 1L)

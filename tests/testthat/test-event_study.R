@@ -65,7 +65,7 @@ test_that("eventStudy ETWFE point estimates match hand-computed weights x tes", 
 	expected_e1 <- w1 * tes[first_inds[1] + 1] + w2 * tes[first_inds[2] + 1]
 	expect_equal(es$estimate[2], expected_e1, tolerance = 1e-10)
 
-	# Event time 2: only cohort 1 contributes (cohort 2 needs t = 5 > T).
+	# Event time 2: only cohort 1 (cohort 2 needs t = 5 > T).
 	expected_e2 <- tes[first_inds[1] + 2]
 	expect_equal(es$estimate[3], expected_e2, tolerance = 1e-10)
 	expect_equal(es$n_cohorts, c(2L, 2L, 1L))
@@ -368,7 +368,6 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 }
 
 test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe and betwfe", {
-	# Skip on CRAN: multi-fit cross-validated SE parity suite.
 	skip_on_cran()
 
 	sim <- make_es_panel(seed = 101, R = 4, T = 6, d = 0, N = 160)

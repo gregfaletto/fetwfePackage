@@ -3,7 +3,7 @@
 library(testthat)
 library(fetwfe)
 
-# Shared panel fixture cached across all four estimators.
+# Shared panel fixture across all four estimators.
 .cs_setup <- function(seed = 20260525) {
 	coefs <- genCoefs(
 		G = 3,
@@ -106,7 +106,6 @@ test_that("cohortStudy preserves content of result$catt_df", {
 
 test_that("cohortStudy column types are well-formed", {
 	res <- .cs_fit("fetwfe")
-	# Fixture carries standard errors.
 	expect_true(res$calc_ses)
 	cs <- cohortStudy(res)
 	expect_true(is.character(cs$cohort) || is.numeric(cs$cohort))

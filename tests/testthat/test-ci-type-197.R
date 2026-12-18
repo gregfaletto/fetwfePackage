@@ -1,9 +1,8 @@
 # Fit-time ci_type wiring, pointwise compatibility, degradation, and tidiers.
 
-# Skip on CRAN: cross-estimator ci_type interaction suite.
 skip_on_cran()
 
-# Consecutive-cohort panel with R = 4 so >= 2 cohorts remain non-degenerate.
+# Shared consecutive-cohort panel (R = 4).
 make_ci_panel <- function(
 	seed = 101,
 	R = 4,
@@ -48,7 +47,8 @@ make_scattered_degenerate_panel <- function(n_per = 40, T = 7, seed = 909) {
 	do.call(rbind, rows)
 }
 
-# Add per-unit AR(1) shocks so the cluster sandwich differs from default SEs.
+# Mirrors helper-se-type.R's make_ar1_panel() at R = 4; AR(1) shocks make the
+# cluster sandwich differ from default SEs.
 make_ci_ar1_panel <- function(seed = 7, N = 150, rho = 0.85, sd_e = 1) {
 	set.seed(seed)
 	sim_coefs <- genCoefs(G = 4, T = 6, d = 2, density = 0.5, eff_size = 2)

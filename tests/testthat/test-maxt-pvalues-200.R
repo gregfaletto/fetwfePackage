@@ -1,6 +1,5 @@
 # Single-step max-T multiplicity-adjusted p-values and critical-value clamping.
 
-# Skip on CRAN: multi-fit max-T adjusted p-value suite.
 skip_on_cran()
 
 test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
@@ -302,7 +301,6 @@ test_that("catt_df and eventStudy() p-values lie within [p, min(1, m p)] for eve
 		expect_gte(sum(fin_es), 2L)
 	}
 
-	# Verify cohort 3 reaches the far tail and event time 2 stays <= Bonferroni.
 	cd <- fits$etwfe$catt_df
 	r3 <- as.character(cd$cohort) == "3"
 	expect_identical(sum(r3), 1L)
