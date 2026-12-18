@@ -1,38 +1,10 @@
 library(testthat)
 library(fetwfe)
 
-# Snapshot-based guardrail for `print.<class>(x)` and `print.summary.<class>(x)`
-# across all four estimators (`fetwfe`, `etwfe`, `betwfe`, `twfeCovs`). Locks
-# the current printed output of each method against ten markdown goldens under
-# tests/testthat/_snaps/print-method-snapshot.md so any byte drift surfaces as
-# a failing test. Issue #77 step 1 of 2 (the follow-up consolidates the three
-# `R/*_class.R` print/summary bodies into a shared helper; this guardrail
-# protects that refactor). Extended by #439, which consolidated five rendering
-# pieces shared between the print and summary bodies.
-#
-# TWO fixtures, deliberately. Do not merge them.
-#
-# `pdata` (N=30, T=5, R=2, seed=123) is the only parameter set all four
-# estimators can fit without error: `etwfe()` rejects larger (T, R) due to
-# pure-OLS rank deficiency (the bridge regression in `fetwfe()`/`betwfe()`
-# absorbs it). But it yields G == d == 2, and the Model Details block prints
-# `Treated cohorts (G)` and `Covariates (d)` as `%d` on same-typed integers --
-# so on this fixture alone a G/d transposition renders identically and is
-# invisible to the entire suite. Measured during #439's plan review: swapping
-# those two rows left the suite at FAIL 0 / PASS 526.
-#
-# `pdata_distinct` (N=40, T=6, R=3, seed=123, one covariate) exists solely to
-# break that symmetry: N=40, T=6, G=3, d=1, p=41 are five distinct values, so
-# any transposition among them changes the rendered output. It is fetwfe-only,
-# which is fine -- `.cat_model_details()` is class-agnostic.
-#
-# `generate_panel_data()` itself lives in `tests/testthat/helper-panel-fixture.R`,
-# which testthat sources before any test file (#91 consolidated what had been 14
-# inline copies). This comment previously said the body was duplicated verbatim
-# here; that stopped being true at #91.
-
-# generate_panel_data() is defined in tests/testthat/helper-panel-fixture.R
-# (sourced by testthat before this file runs; issue #91).
+# Snapshot guardrails for print.<class>() and print.summary.<class>() across
+# all four estimators (tests/testthat/_snaps/print-method-snapshot.md).
+# Keep two fixtures: pdata has G == d == 2 (which all four estimators can fit),
+# while pdata_distinct has distinct N, T, G, d so transposing rows changes output.
 
 pdata <- generate_panel_data(N = 30, T = 5, R = 2, seed = 123)
 
@@ -45,12 +17,7 @@ fit_fetwfe <- fetwfe(
 	response = "y",
 	covs = c("cov1", "cov2"),
 	verbose = FALSE,
-	# Pin to BIC so the snapshot is stable across the v1.13.0 default
-	# change. The CV path's stochastic fold assignment would produce a
-	# different `Lambda*` in the printed output (only deterministic given
-	# the seed, but locking the seed here couples the snapshot to the
-	# CV-implementation details rather than to the print-method format,
-	# which is what this guardrail is for).
+	# Pin to BIC so snapshots do not depend on CV fold selection.
 	lambda_selection = "bic"
 )
 
@@ -72,14 +39,10 @@ fit_betwfe <- betwfe(
 	response = "y",
 	covs = c("cov1", "cov2"),
 	verbose = FALSE,
-	# Pin to BIC for the same reason as fit_fetwfe above.
 	lambda_selection = "bic"
 )
 
-# twfeCovs (#439). The fourth estimator class had no golden at all, and it is
-# the ONLY caller that passes `include_event_study = FALSE` -- so it is the one
-# class whose output must contain no event-study section, and the only golden
-# anywhere covering that branch of the two refactored functions.
+# twfeCovs uses include_event_study = FALSE (no event-study section).
 fit_twfecovs <- twfeCovs(
 	pdata = pdata,
 	time_var = "time",
@@ -90,9 +53,7 @@ fit_twfecovs <- twfeCovs(
 	verbose = FALSE
 )
 
-# The distinct-dimension fixture (#439). See the header comment for why this is
-# a separate fixture rather than a tweak to `pdata`. `covs = "cov1"` (one
-# covariate, not two) is what makes d = 1 rather than 2.
+# Distinct-dimension fixture (covs = "cov1" gives d = 1 != G = 3).
 pdata_distinct <- generate_panel_data(N = 40, T = 6, R = 3, seed = 123)
 
 fit_distinct <- fetwfe(
@@ -103,10 +64,7 @@ fit_distinct <- fetwfe(
 	response = "y",
 	covs = "cov1",
 	verbose = FALSE,
-	# Pin to BIC for the same reason as fit_fetwfe above. This call must stay
-	# byte-identical to `fit_distinct` in
-	# tests/testthat/test-print-summary-single-source-439.R, which asserts the
-	# same Model Details lines these goldens lock.
+	# Keep byte-identical to fit_distinct in test-print-summary-single-source-439.R.
 	lambda_selection = "bic"
 )
 
@@ -133,10 +91,6 @@ test_that("print.betwfe output is stable", {
 test_that("print.summary.betwfe output is stable", {
 	expect_snapshot(print(summary(fit_betwfe)))
 })
-
-# ------------------------------------------------------------------------------
-# #439: the fourth estimator class, and the distinct-dimension fixture.
-# ------------------------------------------------------------------------------
 
 test_that("print.twfeCovs output is stable", {
 	expect_snapshot(print(fit_twfecovs))

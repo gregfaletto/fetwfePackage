@@ -1,26 +1,20 @@
 library(testthat)
 library(fetwfe)
 
-# Helper functions to compute expected dimensions:
 compute_num_treats <- function(T, R) {
 	T * R - (R * (R + 1)) / 2
 }
 
-# For full interactions:
 compute_p_int <- function(T, R, d) {
 	num_treats <- compute_num_treats(T, R)
 	R + (T - 1) + d + d * R + d * (T - 1) + num_treats + num_treats * d
 }
 
-# For no interactions:
 compute_p_no_int <- function(T, R, d) {
 	num_treats <- compute_num_treats(T, R)
 	R + (T - 1) + d + num_treats
 }
 
-# ------------------------------------------------------------------------------
-# Test 1: Output structure and dimensions when gen_ints = TRUE
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore (with interactions) returns expected output", {
 	N <- 120
 	T_val <- 30
@@ -43,7 +37,6 @@ test_that("simulateDataCore (with interactions) returns expected output", {
 		gen_ints = TRUE
 	)
 
-	# Check list names (X now instead of X_int)
 	expected_names <- c(
 		"X",
 		"y",
@@ -65,14 +58,10 @@ test_that("simulateDataCore (with interactions) returns expected output", {
 		expect_true(nm %in% names(res))
 	}
 
-	# Check dimensions of X and y
 	expect_equal(dim(res$X), c(N * T_val, p_int))
 	expect_equal(length(res$y), N * T_val)
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: Output structure and dimensions when gen_ints = FALSE
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore (without interactions) returns expected output", {
 	N <- 120
 	T_val <- 30
@@ -102,9 +91,6 @@ test_that("simulateDataCore (without interactions) returns expected output", {
 	expect_equal(res$p, p_no_int)
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: Reproducibility test (seed)
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore is reproducible with same seed", {
 	N <- 120
 	T_val <- 30
@@ -149,9 +135,6 @@ test_that("simulateDataCore is reproducible with same seed", {
 	expect_equal(res1$att_true, res2$att_true)
 })
 
-# ------------------------------------------------------------------------------
-# Test 4: Error when beta has incorrect length for gen_ints = TRUE
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore errors when beta has wrong length (with interactions)", {
 	N <- 120
 	T_val <- 30
@@ -178,9 +161,6 @@ test_that("simulateDataCore errors when beta has wrong length (with interactions
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 5: Error when beta has incorrect length for gen_ints = FALSE
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore errors when beta has wrong length (without interactions)", {
 	N <- 120
 	T_val <- 30
@@ -207,9 +187,6 @@ test_that("simulateDataCore errors when beta has wrong length (without interacti
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 6: Check that outputs (X and y) are non-missing.
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore returns non-missing X and y", {
 	N <- 120
 	T_val <- 30
@@ -237,10 +214,6 @@ test_that("simulateDataCore returns non-missing X and y", {
 	expect_true(all(!is.na(res$y)))
 })
 
-
-# ------------------------------------------------------------------------------
-# Test 7: When distribution is "uniform", covariates are bounded between -sqrt(3) and sqrt(3)
-# ------------------------------------------------------------------------------
 test_that("Covariates are uniformly bounded when distribution = 'uniform'", {
 	N <- 120
 	T_val <- 30
@@ -249,7 +222,6 @@ test_that("Covariates are uniformly bounded when distribution = 'uniform'", {
 	sig_eps_sq <- 5
 	sig_eps_c_sq <- 5
 	num_treats <- T_val * R_val - (R_val * (R_val + 1)) / 2
-	# For gen_ints = FALSE, expected p = R + (T-1) + d + num_treats.
 	p_expected <- compute_p_int(T_val, R_val, d_val)
 	beta <- rnorm(p_expected)
 
@@ -266,9 +238,7 @@ test_that("Covariates are uniformly bounded when distribution = 'uniform'", {
 		distribution = "uniform"
 	)
 
-	# In the no-interactions case, the design matrix X is built as:
-	# X = [cohort_fe, time_fe, X_long, treat_mat_long]
-	# The covariate part is in columns (R + (T-1) + 1) to (R + (T-1) + d)
+	# Covariates follow cohort and time FEs.
 	base_cols <- R_val + (T_val - 1)
 	cov_cols <- seq(from = base_cols + 1, to = base_cols + d_val)
 	covariates <- sim_data$X[, cov_cols, drop = FALSE]
@@ -278,9 +248,6 @@ test_that("Covariates are uniformly bounded when distribution = 'uniform'", {
 	expect_true(all(covariates <= a + 1e-6))
 })
 
-# ------------------------------------------------------------------------------
-# Test 8: Covariates are constant over time for each unit.
-# ------------------------------------------------------------------------------
 test_that("Covariates are constant over time within each unit", {
 	N <- 50
 	T_val <- 20
@@ -305,18 +272,13 @@ test_that("Covariates are constant over time within each unit", {
 		distribution = "gaussian"
 	)
 
-	# The design matrix X = [cohort_fe, time_fe, X_long, treat_mat_long].
-	# The covariate part is in columns (R + (T-1) + 1):(R + (T-1) + d)
 	base_cols <- R_val + (T_val - 1)
 	cov_cols <- seq(from = base_cols + 1, to = base_cols + d_val)
 	covariates <- sim_data$X[, cov_cols, drop = FALSE]
 
-	# Because covariates were generated as X_long = X (N x d) repeated each T times,
-	# for each unit (each block of T rows) the covariate values should be identical.
 	X_long_mat <- matrix(NA, nrow = N, ncol = d_val)
 	for (i in 1:N) {
 		rows <- ((i - 1) * T_val + 1):(i * T_val)
-		# For each covariate, check that all values in the block are equal.
 		X_long_mat[i, ] <- apply(
 			covariates[rows, , drop = FALSE],
 			2,
@@ -330,10 +292,6 @@ test_that("Covariates are constant over time within each unit", {
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 9: The output can be used to create a panel data frame
-#         that is accepted by fetwfe().
-# ------------------------------------------------------------------------------
 test_that("Output from simulateDataCore can be passed to fetwfe()", {
 	N <- 30
 	T_val <- 10
@@ -358,9 +316,6 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 		distribution = "gaussian"
 	)
 
-	# Now call fetwfe() with this panel data frame.
-	# Note: Since the simulated data come from a simplified process,
-	# we can use an empty list for indep_counts and leave noise variance as provided.
 	result <- fetwfe(
 		pdata = sim_data$pdata,
 		time_var = sim_data$time_var,
@@ -377,10 +332,7 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 	expect_false(is.na(result$att_hat))
 })
 
-# ------------------------------------------------------------------------------
-# Test 10: The output can be used to create a panel data frame
-#         that is accepted by fetwfe() even when d = 0.
-# ------------------------------------------------------------------------------
+# d = 0 case.
 test_that("Output from simulateDataCore can be passed to fetwfe()", {
 	N <- 30
 	T_val <- 10
@@ -405,9 +357,6 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 		distribution = "uniform"
 	)
 
-	# Now call fetwfe() with this panel data frame.
-	# Note: Since the simulated data come from a simplified process,
-	# we can use an empty list for indep_counts and leave noise variance as provided.
 	result <- fetwfe(
 		pdata = sim_data$pdata,
 		time_var = sim_data$time_var,
@@ -424,11 +373,7 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 	expect_false(is.na(result$att_hat))
 })
 
-# ------------------------------------------------------------------------------
-# Test 11: Error when R >= T
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore errors when R >= T", {
-	# For example, set T = 5 and R = 5 (since R should be <= T-1).
 	N <- 30
 	T_val <- 5
 	R_val <- 5
@@ -450,16 +395,11 @@ test_that("simulateDataCore errors when R >= T", {
 			gen_ints = FALSE,
 			distribution = "gaussian"
 		),
-		regexp = "G <= T - 1" # Expect an error message indicating G must be <= T-1
+		regexp = "G <= T - 1"
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 12: T = 2 is supported (2x2); only T < 2 errors (#251)
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore accepts T = 2 (2x2) and errors only when T < 2", {
-	# T = 2 is now supported down to the 2x2 case (#251); it produces a valid
-	# single-cohort panel rather than erroring. Only T < 2 is rejected.
 	N <- 30
 	T_val <- 2
 	R_val <- 1
@@ -484,7 +424,6 @@ test_that("simulateDataCore accepts T = 2 (2x2) and errors only when T < 2", {
 	expect_equal(sim$G, 1)
 	expect_s3_class(sim$pdata, "data.frame")
 
-	# T < 2 still errors (the simulateDataCore T floor).
 	expect_error(
 		simulateDataCore(
 			N,
@@ -501,11 +440,7 @@ test_that("simulateDataCore accepts T = 2 (2x2) and errors only when T < 2", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 13: Error when N < R
-# ------------------------------------------------------------------------------
 test_that("simulateDataCore errors when N < R", {
-	# For example, if there are 3 units and 4 treated cohorts, that's impossible.
 	N <- 3
 	T_val <- 5
 	R_val <- 4
@@ -527,13 +462,10 @@ test_that("simulateDataCore errors when N < R", {
 			gen_ints = FALSE,
 			distribution = "gaussian"
 		),
-		regexp = "N >= G" # Expect an error message indicating N must be at least G
+		regexp = "N >= G"
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 14: Input from genCoefsCore() works.
-# ------------------------------------------------------------------------------
 test_that("Input from genCoefsCore() works", {
 	N <- 30
 	T_val <- 3
@@ -568,7 +500,6 @@ test_that("Input from genCoefsCore() works", {
 		seed = 789
 	)
 
-	# Check list names (X now instead of X_int)
 	expected_names <- c(
 		"X",
 		"y",
@@ -590,7 +521,6 @@ test_that("Input from genCoefsCore() works", {
 		expect_true(nm %in% names(sim_data))
 	}
 
-	# Check dimensions of X and y
 	expect_equal(nrow(sim_data$X), N * T_val)
 	expect_equal(ncol(sim_data$X), p_int)
 	expect_equal(length(sim_data$y), N * T_val)
