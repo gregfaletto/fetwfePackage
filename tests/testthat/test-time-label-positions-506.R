@@ -1,17 +1,9 @@
 library(testthat)
 library(fetwfe)
 
-# Issue #506: the post-fit accessors map time labels to period positions
-# through the sorted time values the fit saw (`.fit_time_values()`), so a fit
-# gives the same eventStudy(), cohortTimeATTs(), simultaneousCIs() and catt_df
-# however its time variable is coded, and cohortTimeATTs() and the cohort family
-# of simultaneousCIs() label with the panel's own time values.
-#
-# One synthetic panel is fitted with its time column coded 1..8 (the reference)
-# and recoded three ways: in steps of 2, with a gap, and as YYYYMM across a year
-# boundary. Every recoded fit is compared with the reference fit.
+# Invariance of post-fit accessors to time-column coding (steps of 2, gaps,
+# YYYYMM) and .fit_time_values() label-mapping checks.
 
-# Multi-coding time-label position stress suite (#495).
 skip_on_cran()
 
 .coefs506 <- genCoefs(
@@ -41,7 +33,6 @@ skip_on_cran()
 	twfeCovs = twfeCovs
 )
 
-# The panel with its k-th smallest time value replaced by `codes[k]`.
 .recode506 <- function(pd, time_var, codes) {
 	u <- sort(unique(pd[[time_var]]))
 	stopifnot(length(codes) == length(u))
@@ -49,8 +40,6 @@ skip_on_cran()
 	pd
 }
 
-# Each fit is computed once and cached; a fit that errored re-raises its error
-# in every block that asks for it.
 .fits506 <- new.env()
 .cached506 <- function(key, expr) {
 	if (!exists(key, envir = .fits506, inherits = FALSE)) {
@@ -63,7 +52,6 @@ skip_on_cran()
 	fit
 }
 
-# `est_name` fitted on the synthetic panel under `coding` ("ref" is 1..8).
 .fit506 <- function(
 	est_name,
 	coding,
@@ -88,7 +76,6 @@ skip_on_cran()
 	})
 }
 
-# A data frame's columns, without its class, attributes or the `drop` columns.
 .plain506 <- function(d, drop = character(0)) {
 	data.frame(
 		unclass(d)[setdiff(names(d), drop)],
@@ -97,10 +84,7 @@ skip_on_cran()
 	)
 }
 
-# Columns that hold a simultaneous band or its p-values, which pass through
-# mvtnorm's quasi-Monte Carlo integration: another BLAS can move them past the
-# default tolerance (#541), so they compare at 1e-4, every other column at the
-# default.
+# Band/p-value columns use mvtnorm QMC, so compare at 1e-4 across BLAS builds.
 .band_cols506 <- c(
 	"ci_low",
 	"ci_high",
@@ -125,8 +109,6 @@ skip_on_cran()
 	)
 }
 
-# The checks shared by every fixture, each comparing a recoded fit `alt` with
-# its reference fit `ref`.
 .expect_event_study_agrees506 <- function(alt, ref) {
 	es_alt <- eventStudy(alt)
 	es_ref <- eventStudy(ref)
@@ -152,8 +134,7 @@ skip_on_cran()
 	}
 	expect_identical(alt$catt_band_applied, ref$catt_band_applied)
 }
-# The cohort family's `effect` labels differ across codings by design and have
-# blocks of their own, so they are left out.
+# Drop cohort effect labels here; they differ by coding (tested separately).
 .expect_sci_agrees506 <- function(alt, ref, families) {
 	for (fam in families) {
 		sci_alt <- simultaneousCIs(alt, family = fam)
@@ -182,16 +163,12 @@ skip_on_cran()
 		expect_equal(cta_alt[[col]], cta_ref[[col]], info = col)
 	}
 }
-# cohortTimeATTs() labels each cell with the time value at the cell's period.
-# `codes` holds the recoded panel's sorted time values and `ref_values` the
-# reference panel's, in the same order.
 .expect_cta_labels506 <- function(alt, ref, codes, ref_values) {
 	time_alt <- cohortTimeATTs(alt)$time
 	time_ref <- cohortTimeATTs(ref)$time
 	expect_equal(time_alt, codes[match(time_ref, ref_values)])
 	expect_true(all(time_alt %in% codes))
 }
-# The cohort family labels each cohort with the label `catt_df` carries.
 .expect_cohort_family_labels506 <- function(fit) {
 	expect_identical(
 		simultaneousCIs(fit, family = "cohort")$ci$effect,
@@ -235,8 +212,7 @@ for (est_name in c("fetwfe", "etwfe", "betwfe")) {
 
 		test_that(paste0(lab, "simultaneousCIs() agrees with the 1..8 fit"), {
 			skip_if_not_installed("lme4")
-			# For etwfe() and betwfe() the all_post_treatment family reads no
-			# cohort offsets, so it is compared for fetwfe() only.
+			# For etwfe()/betwfe(), all_post_treatment reads no cohort offsets.
 			.expect_sci_agrees506(
 				.fit506(est_name, coding),
 				.fit506(est_name, "ref"),
@@ -331,14 +307,6 @@ test_that("event-study fusion, gap coding: cohortTimeATTs() and the cohort famil
 	.expect_cohort_family_labels506(alt)
 })
 
-# ----------------------------------------------------------------------------
-# A panel whose cohorts adopt at periods 3, 5 and 6 of 7, plus never-treated
-# units, built as `test-event-study-present-in-print-summary-174.R` builds it.
-# Its cohorts' positions are not the consecutive 2, 3, 4.
-# ----------------------------------------------------------------------------
-
-# 30 units per entry of `adopt_periods` (`NA` is never-treated), over
-# `T_panel` periods; the defaults give the panel above.
 .scattered_panel506 <- function(
 	adopt_periods = c(3L, 5L, 6L, NA),
 	T_panel = 7L
@@ -382,8 +350,6 @@ test_that("event-study fusion, gap coding: cohortTimeATTs() and the cohort famil
 }
 .scattered_codes506 <- as.integer(2000 + 2 * (0:6))
 
-# `etwfe()` on the scattered panel, with its years coded 1..7 ("ref") or in
-# steps of 2 ("steps2").
 .fit_scattered506 <- function(coding) {
 	.cached506(paste("scattered", coding, sep = "|"), {
 		pd <- .scattered_panel506()
@@ -427,12 +393,6 @@ test_that("scattered cohorts in steps of 2: catt_df agrees with the 1..7 fit, wi
 	expect_true(alt$catt_band_applied)
 })
 
-# ----------------------------------------------------------------------------
-# The same builder with cohorts adopting at periods 3, 5, 6 and 8 of 8 and no
-# never-treated units, so the fit truncates the panel
-# (`allow_no_never_treated`).
-# ----------------------------------------------------------------------------
-
 .truncated_codes506 <- as.integer(2000 + 2 * (0:7))
 
 .fit_truncated506 <- function(coding) {
@@ -441,7 +401,7 @@ test_that("scattered cohorts in steps of 2: catt_df agrees with the 1..7 fit, wi
 		if (coding != "ref") {
 			pd <- .recode506(pd, "year", .truncated_codes506)
 		}
-		# The fits warn that they truncate the panel.
+		# Suppresses the panel-truncation warning.
 		suppressWarnings(etwfe(
 			pdata = pd,
 			time_var = "year",
@@ -463,12 +423,6 @@ test_that("no never-treated units, in steps of 2: eventStudy() and cohortTimeATT
 	expect_true(alt$catt_band_applied)
 })
 
-# ----------------------------------------------------------------------------
-# bacondecomp::divorce, the paper's data application, with its years as given
-# ("ref") and in steps of 2 ("steps2"). Its fits are slow, so its blocks skip
-# on CRAN.
-# ----------------------------------------------------------------------------
-
 .divorce_panel506 <- function() {
 	data("divorce", package = "bacondecomp", envir = environment())
 	divorce[divorce$sex == 2, ]
@@ -481,15 +435,13 @@ test_that("no never-treated units, in steps of 2: eventStudy() and cohortTimeATT
 	as.integer(yrs[1] + 2L * (seq_along(yrs) - 1L))
 }
 
-# `fetwfe()` with the paper's call (`q = 0.5` and three covariates), or
-# `etwfe()` without covariates.
 .fit_divorce506 <- function(est_name, coding) {
 	.cached506(paste("divorce", est_name, coding, sep = "|"), {
 		pd <- .divorce_panel506()
 		if (coding != "ref") {
 			pd <- .recode506(pd, "year", .divorce_codes506())
 		}
-		# The divorce fits warn about the units and covariates they drop.
+		# Divorce fits warn about dropped units and covariates.
 		suppressWarnings(
 			if (est_name == "fetwfe") {
 				fetwfe(
@@ -558,10 +510,6 @@ test_that("divorce in steps of 2, etwfe() without covariates: eventStudy() and c
 	.expect_cta_agrees506(alt, ref)
 })
 
-# ----------------------------------------------------------------------------
-# `.fit_time_values()` directly.
-# ----------------------------------------------------------------------------
-
 test_that("a covariate named like a time dummy leaves the map intact (steps of 2)", {
 	skip_if_not_installed("lme4")
 	pd <- .sim506$pdata
@@ -599,8 +547,7 @@ test_that(".fit_time_values() returns the sorted time values the fit saw, or NUL
 	fit <- .fit506("etwfe", "steps2")
 	expect_identical(.fit_time_values(fit), .codes506$steps2)
 
-	# `fit` with `f()` applied to the names of its time-dummy block, in both
-	# copies of the design an etwfe() fit carries.
+	# etwfe() carries two X_ints copies; update both.
 	rename_block <- function(f) {
 		x <- fit
 		block <- x$G + seq_len(x$T - 1L)
@@ -615,15 +562,12 @@ test_that(".fit_time_values() returns the sorted time values the fit saw, or NUL
 	colnames(unnamed$X_ints) <- NULL
 	colnames(unnamed$internal$X_ints) <- NULL
 	expect_null(.fit_time_values(unnamed))
-	# Two block names swapped, so the values are not increasing.
 	expect_null(.fit_time_values(rename_block(function(nm) {
 		replace(nm, 1:2, nm[2:1])
 	})))
-	# One block name without its `t_` prefix.
 	expect_null(.fit_time_values(rename_block(function(nm) {
 		replace(nm, 1L, sub("^t_", "", nm[1L]))
 	})))
-	# One block name whose suffix is not an integer.
 	expect_null(.fit_time_values(rename_block(function(nm) {
 		replace(nm, 1L, "t_x")
 	})))

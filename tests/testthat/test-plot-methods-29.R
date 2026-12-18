@@ -1,15 +1,13 @@
 library(testthat)
 library(fetwfe)
 
-# Issue #29: plot.fetwfe / plot.fetwfe_etwfe / plot.betwfe methods. Three S3
-# methods, each delegating to .plot_estimator(). Returns a ggplot object;
-# selection encoding (shape + color by `selected`) appears for fetwfe /
-# betwfe only; uniform styling for etwfe.
+# plot() methods for fetwfe, fetwfe_etwfe, betwfe, and simultaneous_cis
+# (ggplot output, selection encoding, missing-SE, and 1-2 row event studies).
 
 .plot_setup <- function() {
 	set.seed(2026)
 	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# seed = NA uses the ambient RNG without the seed = NULL warning.
 	simulateData(coefs, N = 60, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = NA)
 }
 
@@ -28,10 +26,6 @@ library(fetwfe)
 	get(est, envir = .plot_fit_cache, inherits = FALSE)
 }
 
-# ----------------------------------------------------------------------
-# 1) All three plot methods return a ggplot object for both `type` values.
-# ----------------------------------------------------------------------
-
 test_that("plot.fetwfe / .fetwfe_etwfe / .betwfe return ggplot objects (both types)", {
 	skip_if_not_installed("ggplot2")
 	cases <- list(
@@ -42,36 +36,19 @@ test_that("plot.fetwfe / .fetwfe_etwfe / .betwfe return ggplot objects (both typ
 	for (cls in names(cases)) {
 		for (ty in c("catt", "event_study")) {
 			p <- plot(cases[[cls]], type = ty)
-			# expect_s3_class doesn't accept `info=`; embed context in
-			# the test_that label instead. Failure messages already
-			# print the iteration index.
 			expect_s3_class(p, "ggplot")
 		}
 	}
 })
 
-# ----------------------------------------------------------------------
-# 2) Default `type` is "event_study" (preserves pre-PR behavior; the old
-#    plot.fetwfe / .etwfe / .betwfe in R/event_study.R were event-study
-#    only).
-# ----------------------------------------------------------------------
-
 test_that("default type is 'event_study'", {
 	skip_if_not_installed("ggplot2")
 	res <- .plot_fit("fetwfe")
-	# Compare the build-time data shape to detect which view we got.
-	# "event_study" view uses eventStudy() output (one row per event_time);
-	# "catt" view uses catt_df (one row per cohort = R rows).
 	p_default <- plot(res)
 	p_event <- plot(res, type = "event_study")
 	expect_equal(nrow(p_default$data), nrow(p_event$data))
 	expect_equal(nrow(p_default$data), nrow(eventStudy(res)))
 })
-
-# ----------------------------------------------------------------------
-# 3) conf_int = FALSE drops the error-bar layer; conf_int = TRUE (default)
-#    includes it.
-# ----------------------------------------------------------------------
 
 test_that("conf_int = FALSE drops the error-bar layer", {
 	skip_if_not_installed("ggplot2")
@@ -99,17 +76,9 @@ test_that("conf_int = FALSE drops the error-bar layer", {
 	}
 })
 
-# ----------------------------------------------------------------------
-# 4) Selection encoding: fetwfe / betwfe carry a `selected` aesthetic
-#    (manual shape + color scales); etwfe does NOT.
-# ----------------------------------------------------------------------
-
 test_that("selection encoding appears only for fetwfe / betwfe", {
 	skip_if_not_installed("ggplot2")
-	# Helper: does the plot have ANY scale named "Selected"? ggplot2
-	# normalizes the `color` aesthetic to British `colour` internally,
-	# so we check by scale name (set via `name = "Selected"` in the
-	# manual scales) rather than by aesthetic-key string match.
+	# Match scale name ("Selected"); ggplot2 normalizes the color aesthetic name.
 	has_selected_scale <- function(p) {
 		any(vapply(
 			p$scales$scales,
@@ -117,37 +86,23 @@ test_that("selection encoding appears only for fetwfe / betwfe", {
 			logical(1L)
 		))
 	}
-	# fetwfe / betwfe in the CATT view: TRUE (manual shape and color
-	# scales for `selected`). The default view is `event_study` (which
-	# doesn't carry a `selected` encoding), so we explicitly pass
-	# `type = "catt"` to exercise the selection path.
+	# Use type = "catt"; event_study has no selection encoding.
 	expect_true(
 		has_selected_scale(plot(.plot_fit("fetwfe"), type = "catt"))
 	)
 	expect_true(
 		has_selected_scale(plot(.plot_fit("betwfe"), type = "catt"))
 	)
-	# etwfe in the CATT view: FALSE (no selection -> no `Selected` scale).
 	expect_false(
 		has_selected_scale(plot(.plot_fit("etwfe"), type = "catt"))
 	)
 })
-
-# ----------------------------------------------------------------------
-# 5) Invalid `type` is rejected by match.arg().
-# ----------------------------------------------------------------------
 
 test_that("invalid `type` is rejected", {
 	skip_if_not_installed("ggplot2")
 	res <- .plot_fit("fetwfe")
 	expect_error(plot(res, type = "wrong"), "should be one of")
 })
-
-# ----------------------------------------------------------------------
-# 6) Without ggplot2, plot() stops with its method's own message. The
-#    plot() calls run under a mock of base::requireNamespace() that
-#    reports ggplot2 alone as missing, after the fits are built.
-# ----------------------------------------------------------------------
 
 test_that("plot() stops with its method's message when ggplot2 is missing", {
 	fits <- list(
@@ -201,13 +156,7 @@ test_that("plot() stops with its method's message when ggplot2 is missing", {
 	)
 })
 
-# ----------------------------------------------------------------------
-# 7) Fits without standard errors (#505).
-# ----------------------------------------------------------------------
-
-# One named fit without standard errors, on #505's design. The gls = FALSE fit
-# calls fetwfe() directly, so it is not handed the simulator's variance
-# components (see fetwfe()'s gls = FALSE checks).
+# Call fetwfe() directly for gls = FALSE so simulator variances are not passed.
 .no_se_fit_505 <- function(name) {
 	cf <- genCoefs(G = 3, T = 4, d = 2, density = 0.5, eff_size = 2, seed = 123)
 	sim <- simulateData(
@@ -320,12 +269,7 @@ test_that("on a fit with standard errors the catt plot draws the fit's own bound
 	}
 })
 
-# ----------------------------------------------------------------------
-# 8) One- and two-row event studies (#515).
-# ----------------------------------------------------------------------
-
-# One cohort, adopting in period `adopt` of five beside never-treated units,
-# reaches event times 0 to 5 - adopt.
+# One cohort adopting in period adopt of 5 reaches event times 0..(5 - adopt).
 .one_cohort_fit_515 <- function(adopt) {
 	set.seed(515)
 	pd <- expand.grid(
