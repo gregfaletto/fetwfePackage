@@ -1,7 +1,7 @@
 library(testthat)
 library(fetwfe)
 
-# Panel fixture helpers live in helper-panel-fixture.R.
+# generate_*_panel_data() live in helper-panel-fixture.R.
 
 test_that("betwfe returns expected output structure with valid input", {
 	skip_if_not_installed("lme4")
@@ -925,7 +925,7 @@ test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 
 	output_lines <- capture.output(print(res, order_by = "pvalue"))
 
-	# Match the CATT header regardless of the CI-type label suffix.
+	# Match the CATT header regardless of the band label suffix.
 	header_idx <- grep(
 		"Cohort Average Treatment Effects \\(CATT\\)",
 		output_lines

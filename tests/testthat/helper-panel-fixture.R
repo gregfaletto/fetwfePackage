@@ -74,7 +74,6 @@ generate_bad_panel_data <- function(N = 30, T = 10, seed = 123) {
 }
 
 # Minimal N = 3, T = 3 panel (never-treated, t = 2, t = 3).
-# Draw cov1 before y when include_cov1 = TRUE to preserve fixed-seed outputs.
 generate_minimal_panel_data <- function(seed = 123, include_cov1 = TRUE) {
 	set.seed(seed)
 

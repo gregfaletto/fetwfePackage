@@ -1,7 +1,7 @@
 library(testthat)
 library(fetwfe)
 
-# Panel fixture helpers live in helper-panel-fixture.R.
+# generate_*_panel_data() live in helper-panel-fixture.R.
 
 test_that("twfeCovs returns expected output structure with valid input", {
 	skip_if_not_installed("lme4")
@@ -700,7 +700,7 @@ test_that("tibbles work as input to twfeCovs", {
 # Test 30: small-cohort covariate design fits (d + 1 gate is etwfe-only).
 test_that("twfeCovs fits a small-cohort covariate design without the d+1 gate (#395)", {
 	skip_if_not_installed("lme4")
-	# R = 9 across N = 30 has cohorts < d + 1; collapsed twfeCovs stays full rank.
+	# Some cohorts have < d + 1 units; collapsed twfeCovs stays full rank.
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 123)
 	args <- list(
 		pdata = df,
@@ -878,7 +878,7 @@ test_that("twfeCovs returns a classed object with working print + coef methods (
 	expect_equal(coef(fit), fit$beta_hat)
 })
 
-# Shared simulated panel for twfeCovs S3 method tests.
+# Shared simulated panel for S3 method tests.
 .twfeCovs_method_sim <- function() {
 	simulateData(
 		genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 1),

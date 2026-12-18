@@ -1,7 +1,7 @@
 library(testthat)
 library(fetwfe)
 
-# Panel fixture helpers live in helper-panel-fixture.R.
+# generate_*_panel_data() live in helper-panel-fixture.R.
 
 # Pre-rewrite per-unit-loop processCovs() baseline for equivalence tests.
 processCovs_reference <- function(
@@ -616,11 +616,12 @@ test_that("processCovs vectorized output matches reference implementation", {
 })
 
 test_that("processCovs vectorized output matches reference with non-lex-sortable unit IDs", {
-	# Unsorted insertion order catches first-period broadcast re-sort bugs.
+	# Keep units in unsorted insertion order so a broadcast re-sort is observable.
 	unit_order <- c("Alpha", "delta", "Bravo", "charlie")
 	T_n <- 4L
 	times_vals <- seq_len(T_n)
-	# Distinct per-unit cov1 values vary over time and avoid the constant drop.
+	# Distinct first-period cov1 values vary over time so a misaligned broadcast
+	# changes cell values (and cov1 avoids the constant-across-units drop).
 	first_vals <- c(Alpha = 10, delta = 20, Bravo = 30, charlie = 40)
 	df_nonlex <- do.call(
 		rbind,
@@ -685,6 +686,7 @@ test_that("etwfeWithSimulatedData end-to-end unchanged after processCovs rewrite
 		seed = 20260519
 	)
 	res <- etwfeWithSimulatedData(sim)
+	# Smoke check (finiteness only); equivalence is checked against reference above.
 	expect_true(is.finite(res$att_hat))
 	expect_true(is.finite(res$att_se))
 	expect_gt(res$att_se, 0)
