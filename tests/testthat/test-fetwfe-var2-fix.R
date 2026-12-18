@@ -1,21 +1,10 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# Tests for the FETWFE att_var_2 Jacobian fix (issue #46, version 1.8.0).
-#
-# Prior to v1.8.0 the internal `getSecondVarTermDataApp()` (which backs FETWFE's
-# overall-ATT SE component `att_var_2`) used the outer-loop variable for the
-# off-diagonal Jacobian coefficient. The fix uses the column index, matching the
-# paper and the parallel `getSecondVarTermOLS()` in `R/variance_machinery.R`. The
-# same fix flows through `.event_study_var2()`.
-# ------------------------------------------------------------------------------
+# Tests `getSecondVarTermDataApp()` (R/variance_machinery.R) for the
+# column-index off-diagonal Jacobian term in FETWFE's `att_var_2`.
 
-# Helper: deterministically fit FETWFE on R=3, T=6, d=0, N=300. Returns a list
-# with the package fit and all the internals needed to reconstruct the variance
-# formula by hand. This regime is chosen because the buggy-vs-fixed gap in
-# att_var_2 is large enough (~37%) to make the MC and anti-regression
-# assertions reliable.
+# Regime chosen for a large buggy-vs-fixed gap in att_var_2.
 .make_var2_fit <- function() {
 	set.seed(31)
 	coefs <- genCoefs(
@@ -54,9 +43,8 @@ library(fetwfe)
 	)
 	d_inv_treat_sel <- d_inv_full[, sel_treat_inds_shifted, drop = FALSE]
 
-	# sel_inds[[g]] matches getSecondVarTermDataApp's internal convention:
-	# the FULL cohort-g block in 1:num_treats indexing (rows of d_inv_treat_sel),
-	# NOT the restriction to the selected-theta support.
+	# Full cohort-g block in 1:num_treats indexing (rows of d_inv_treat_sel),
+	# not restricted to selected theta support.
 	sel_inds <- list()
 	for (g in 1:R_val) {
 		first_ind_g <- first_inds[g]
@@ -79,8 +67,8 @@ library(fetwfe)
 	)
 }
 
-# Hand-built overall-ATT var_2 quadratic form. `off_use_outer` selects the buggy
-# (outer-loop) or correct (column-index) off-diagonal Jacobian construction.
+# `off_use_outer` selects the wrong (outer-loop) vs right (column-index)
+# off-diagonal Jacobian index.
 .overall_var_2 <- function(fit, off_use_outer) {
 	R_val <- fit$G
 	T_val <- fit$T
@@ -116,15 +104,10 @@ library(fetwfe)
 		(N_val * T_val)
 }
 
-# ------------------------------------------------------------------------------
-# Test 1: hand-computed reference matches getSecondVarTermDataApp's output.
-# ------------------------------------------------------------------------------
 test_that("FETWFE att_var_2 helper matches the Jacobian by hand", {
 	fit <- .make_var2_fit()
 	var2_handcomputed <- .overall_var_2(fit, off_use_outer = FALSE)
 
-	# Call the package's helper through getTeResults2 by re-invoking
-	# getSecondVarTermDataApp directly.
 	var2_helper <- fetwfe:::getSecondVarTermDataApp(
 		sel_treat_inds_shifted = fit$sel_treat_inds_shifted,
 		cohort_probs_overall = fit$cohort_probs_overall,
@@ -140,17 +123,11 @@ test_that("FETWFE att_var_2 helper matches the Jacobian by hand", {
 	expect_equal(var2_helper, var2_handcomputed, tolerance = 1e-10)
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: corrected var_2 matches a multinomial-resampling Monte Carlo.
-# Isolates var_2 from var_1 and from bridge-selection noise by holding beta_hat
-# fixed and resampling pi_hat from a multinomial. The corrected var_2 should
-# match Var(g(pi_hat)) within MC noise; the buggy var_2 should not.
-# ------------------------------------------------------------------------------
+# Isolates var_2 by holding beta_hat fixed and resampling pi_hat multinomially.
 test_that("FETWFE corrected var_2 matches a multinomial-resampling MC", {
-	skip_on_cran() # MC test with small randomness; gate to local + CI
+	skip_on_cran()
 	fit <- .make_var2_fit()
 
-	# g(pi) holding beta_hat fixed: pooled ATT as a function of cohort probs.
 	beta_treat_sel <- as.numeric(
 		fit$d_inv_treat_sel %*% fit$theta_hat_treat_sel
 	)
@@ -161,7 +138,7 @@ test_that("FETWFE corrected var_2 matches a multinomial-resampling MC", {
 
 	cp <- fit$cohort_probs_overall
 	S <- sum(cp)
-	p_full <- c(cp, 1 - S) # add the never-treated proportion to make it a probability vector
+	p_full <- c(cp, 1 - S)
 
 	g_fn <- function(pi_vec) {
 		Sv <- sum(pi_vec)
@@ -177,8 +154,6 @@ test_that("FETWFE corrected var_2 matches a multinomial-resampling MC", {
 	}
 	mc_var <- var(g_draws)
 
-	# Route var2_corrected through the package helper directly so the MC
-	# assertion validates the production code (not just the in-test formula).
 	var2_corrected <- fetwfe:::getSecondVarTermDataApp(
 		sel_treat_inds_shifted = fit$sel_treat_inds_shifted,
 		cohort_probs_overall = fit$cohort_probs_overall,
@@ -190,42 +165,18 @@ test_that("FETWFE corrected var_2 matches a multinomial-resampling MC", {
 		G = fit$G,
 		d_inv_treat_sel = fit$d_inv_treat_sel
 	)
-	# Buggy formula is reconstructed in-test (the helper after the fix no
-	# longer produces it); see Test 3 for the anti-regression structural check.
 	var2_buggy <- .overall_var_2(fit, off_use_outer = TRUE)
 
-	# Corrected var_2 should match MC within 5% at 10k draws.
 	expect_lt(abs(var2_corrected / mc_var - 1), 0.05)
-	# Buggy var_2 should be visibly off by at least 15% on this panel.
-	# (Plan-review round 1 verification at 50k draws found ratio 0.73.)
 	expect_gt(abs(var2_buggy / mc_var - 1), 0.15)
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: helper output differs from the buggy formula by a non-trivial amount.
-# Anti-regression: a future revert of the index swap would re-introduce the bug
-# and this test would catch it even without MC sampling.
-# ------------------------------------------------------------------------------
 test_that("FETWFE att_var_2 helper differs from the buggy formula (anti-regression)", {
 	fit <- .make_var2_fit()
 	var2_corrected <- .overall_var_2(fit, off_use_outer = FALSE)
 	var2_buggy <- .overall_var_2(fit, off_use_outer = TRUE)
 
-	# On this panel the buggy/corrected ratio is ~0.73 (per the post-execution
-	# review of PR #45). Demand at least 10% relative difference so a future
-	# revert is caught even in the presence of any other small changes.
 	expect_gt(abs(var2_corrected / var2_buggy - 1), 0.10)
-	# Both should be finite positive; sanity check.
 	expect_gt(var2_corrected, 0)
 	expect_gt(var2_buggy, 0)
 })
-
-# ------------------------------------------------------------------------------
-# Test 4 from earlier revisions (".event_study_var2_fetwfe matches its
-# hand-computed Jacobian") was removed per #76 Item 7a: the
-# "hand-computed" reference reproduced the helper's own loop structure
-# step-for-step, so passing only confirmed the helper was consistent
-# with itself rather than against an independent reference. Tests 2
-# (MC validation) and 3 (anti-regression) above are the load-bearing
-# var2 coverage.
-# ------------------------------------------------------------------------------
