@@ -298,13 +298,10 @@ etwfe <- function(
 	)
 	ci_type <- match.arg(ci_type)
 
-	# Normalize `covs` to a character vector if a one-sided formula was
-	# supplied (#28).
 	covs <- .process_covs_input(covs)
 
 	covs_orig <- covs
 
-	# Steps 3-5: input validation + auto-truncation + design-matrix prep.
 	prep <- .run_estimator_input_prep(
 		pdata = pdata,
 		time_var = time_var,
@@ -527,13 +524,8 @@ etwfeWithSimulatedData <- function(
 	se_type = "default",
 	ci_type = c("simultaneous", "pointwise")
 ) {
-	# `se_type` and `ci_type` are deliberately forwarded without `match.arg()`:
-	# `etwfe()` runs the same calls on them, so repeating them here would
-	# validate each argument twice. Partial matches ("conserv", "point") and the
-	# untouched length-2 `ci_type` default both resolve identically downstream,
-	# because the callee's formal defaults are byte-identical to this wrapper's.
-	# Do not restore them (#440).
-
+	# Forward `se_type`/`ci_type` without `match.arg()`: `etwfe()` runs the
+	# same `match.arg()` calls, with identical formal defaults.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- etwfe(
