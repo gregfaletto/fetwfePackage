@@ -1,17 +1,10 @@
 library(testthat)
 library(fetwfe)
 
-# Issue #40 Phase 1: the event-study fusion transform. These pin the new
-# constructor genInvEventStudyFusionTransformMat() against the paper's closed
-# form (Faletto 2025, Lemma event.study.sing.val.lem): it must invert the
-# event-study differencing exactly, and the implied D must meet the Lemma's
-# singular-value bounds sigma_max <= sqrt(6), sigma_min >= 1/(T sqrt(2T)).
+# Event-study fusion transform: genInvEventStudyFusionTransformMat() inversion,
+# singular-value bounds, recovery on event-time truth, and option composition.
 
-# Direct event-study differencing theta = D^{(2)}_ES beta, implemented from the
-# paper's *prose* (independent of the inverse's matrix form, so a common error
-# is unlikely): cohort 1 contributes its base term tau_{g1,g1} plus
-# adjacent-event-time differences; each later cohort k >= 2 contributes
-# same-event-time differences against the preceding cohort.
+# Direct forward differencing theta = D_ES beta (independent of D^{-1}).
 .es_difference <- function(beta, first_inds, n_k, G) {
 	theta <- numeric(length(beta))
 	c1 <- first_inds[1]:(first_inds[1] + n_k[1] - 1L)
@@ -51,8 +44,6 @@ test_that("genInvEventStudyFusionTransformMat exactly inverts the event-study di
 		)
 		expect_equal(dim(Dinv), c(s$num_treats, s$num_treats))
 
-		# (a) Round-trip: D^{-1} applied to the event-study differences of a
-		# random effect vector recovers that effect vector.
 		set.seed(40)
 		beta <- rnorm(s$num_treats)
 		theta <- .es_difference(beta, s$first_inds, s$n_k, G)
@@ -63,8 +54,6 @@ test_that("genInvEventStudyFusionTransformMat exactly inverts the event-study di
 			info = sprintf("G=%d T=%d", G, T)
 		)
 
-		# (b) Gold standard: build the forward operator D independently (the
-		# differencing applied to each basis column) and check D^{-1} D = I.
 		D <- apply(
 			diag(s$num_treats),
 			2,
@@ -92,7 +81,6 @@ test_that("event-study D meets the Lemma's singular-value bounds (#40)", {
 			s$first_inds,
 			G
 		)
-		# D's singular values are the reciprocals of D^{-1}'s.
 		sv_inv <- svd(Dinv)$d
 		sigma_max_D <- 1 / min(sv_inv)
 		sigma_min_D <- 1 / max(sv_inv)
@@ -108,9 +96,6 @@ test_that("event-study fusion reduces to the all-ones spine when G = 1 (#40)", {
 		s$first_inds,
 		1
 	)
-	# With a single cohort there is no cross-cohort fusion, so D^{-1} is the
-	# n1 x n1 all-ones lower-triangular matrix -- identical to the default
-	# two-way fusion inverse.
 	default <- fetwfe:::genInvTwoWayFusionTransformMat(
 		s$num_treats,
 		s$first_inds,
@@ -121,13 +106,6 @@ test_that("event-study fusion reduces to the all-ones spine when G = 1 (#40)", {
 	expect_true(all(Dinv[upper.tri(Dinv)] == 0))
 })
 
-# ---------------------------------------------------------------------------
-# Recovery (#40): when the true treatment effects vary ONLY by event time
-# (constant across cohorts at each e), the event-study penalty recovers them
-# with smaller error than the default within-cohort fusion. The truth is built
-# directly in (g,t) space and `simulateData()` generates y = X %*% beta, so the
-# comparison is not tautological.
-# ---------------------------------------------------------------------------
 test_that("event_study recovers event-time-structured truth better than default (#40)", {
 	G <- 3L
 	T <- 6L
@@ -143,8 +121,7 @@ test_that("event_study recovers event-time-structured truth better than default 
 	n_k <- c(diff(first_inds), num_treats - first_inds[G] + 1L)
 
 	skip_on_cran()
-	# Pure event-study truth: tau_{g, g+e} = 1 + 0.5 * e, identical across
-	# cohorts at each event time e.
+	# Truth built directly in (g, t) space so the comparison is non-tautological.
 	es_tes <- numeric(num_treats)
 	for (g in seq_len(G)) {
 		for (e in 0:(n_k[g] - 1L)) {
@@ -152,8 +129,6 @@ test_that("event_study recovers event-time-structured truth better than default 
 		}
 	}
 
-	# Averaged over seeds so the comparison is flake-resistant: assert on the
-	# mean ratio and that event_study wins on a clear majority of seeds.
 	ratios <- vapply(
 		c(40L, 41L, 42L, 7L, 99L),
 		function(sd) {
@@ -193,11 +168,6 @@ test_that("event_study recovers event-time-structured truth better than default 
 	expect_gte(sum(ratios < 1), 4L)
 })
 
-# ---------------------------------------------------------------------------
-# Coverage (#40): event_study composes with the configurations the threading
-# touches (d = 0, se_type = "cluster", add_ridge = TRUE), and an in-repo
-# guard that fusion_structure = "cohort" is the no-arg path.
-# ---------------------------------------------------------------------------
 test_that("event_study composes with d=0 / cluster / add_ridge; default matches (#40)", {
 	skip_on_cran()
 	sim <- simulateData(
@@ -207,7 +177,6 @@ test_that("event_study composes with d=0 / cluster / add_ridge; default matches 
 		sig_eps_c_sq = 0.5,
 		seed = 11
 	)
-	# fusion_structure = "cohort" == omitting it.
 	f_omit <- suppressWarnings(fetwfeWithSimulatedData(
 		sim,
 		lambda_selection = "bic"
@@ -220,7 +189,6 @@ test_that("event_study composes with d=0 / cluster / add_ridge; default matches 
 	expect_equal(f_omit$beta_hat, f_def$beta_hat)
 	expect_equal(f_omit$att_hat, f_def$att_hat)
 
-	# (a) d = 0.
 	sim0 <- simulateData(
 		genCoefs(G = 3, T = 5, d = 0, density = 0.5, eff_size = 2, seed = 12),
 		N = 150,
@@ -236,7 +204,6 @@ test_that("event_study composes with d=0 / cluster / add_ridge; default matches 
 	expect_identical(f0$fusion_structure, "event_study")
 	expect_true(is.finite(f0$att_hat) && is.finite(f0$att_se))
 
-	# (c) add_ridge = TRUE: ridge rows are built in the event-study D^{-1} basis.
 	fr <- suppressWarnings(fetwfeWithSimulatedData(
 		sim,
 		lambda_selection = "bic",
@@ -245,7 +212,6 @@ test_that("event_study composes with d=0 / cluster / add_ridge; default matches 
 	))
 	expect_true(is.finite(fr$att_hat) && is.finite(fr$att_se))
 
-	# (b) cluster SE: exercises the variance-machinery threading.
 	fc <- suppressWarnings(fetwfeWithSimulatedData(
 		sim,
 		fusion_structure = "event_study",
@@ -255,10 +221,6 @@ test_that("event_study composes with d=0 / cluster / add_ridge; default matches 
 	expect_true(any(is.finite(fc$catt_df$se) & fc$catt_df$se > 0))
 })
 
-# ---------------------------------------------------------------------------
-# Plumbing sanity (#40): a small event_study fit yields finite, well-formed
-# accessor output across catt_df / eventStudy() / simultaneousCIs().
-# ---------------------------------------------------------------------------
 test_that("event_study fit produces well-formed accessor output (#40)", {
 	skip_if_not_installed("mvtnorm")
 	sim <- simulateData(

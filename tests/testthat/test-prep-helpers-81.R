@@ -1,14 +1,6 @@
-# Direct return-shape tests for the helpers extracted from
-# prep_for_etwfe_regression() in #81. Each helper is also exercised
-# end-to-end by every fit-side test; these tests lock the return-list
-# names/shapes so future return-shape drift in an individual helper is
-# caught at the helper boundary, not 20 stack frames later.
+# Direct return-shape and column-mapping tests for internal helpers extracted
+# from prep_for_etwfe_regression().
 
-# ------------------------------------------------------------------------------
-# .estimate_variance_and_gls(): when variance components are supplied,
-# the helper should pass them through unchanged and return a transformed
-# (y_gls, X_gls) of the right shape.
-# ------------------------------------------------------------------------------
 test_that(".estimate_variance_and_gls returns expected list shape (#81)", {
 	set.seed(1)
 	N <- 5
@@ -37,11 +29,6 @@ test_that(".estimate_variance_and_gls returns expected list shape (#81)", {
 	expect_equal(out$sig_eps_c_sq, 0.5)
 })
 
-# ------------------------------------------------------------------------------
-# .collapse_design_for_twfe_covs(): given a synthetic design matrix sized
-# to satisfy the column-slicing arithmetic, the helper should return a
-# (N*T) x p_short matrix with p_short = R + T - 1 + d + R.
-# ------------------------------------------------------------------------------
 test_that(".collapse_design_for_twfe_covs returns expected shape (#81)", {
 	R <- 2L
 	T <- 4L
@@ -67,28 +54,16 @@ test_that(".collapse_design_for_twfe_covs returns expected shape (#81)", {
 	expect_equal(out$p_short, R + T - 1 + d + R)
 	expect_equal(ncol(out$X_collapsed), out$p_short)
 	expect_equal(nrow(out$X_collapsed), N * T)
-	# treat_inds is the trailing R (= G) treatment columns -- the single source
-	# of truth for the collapsed-design layout consumed by the core (#337).
 	expect_equal(out$treat_inds, (R + T - 1 + d + 1):out$p_short)
 	expect_equal(length(out$treat_inds), R)
 
-	# #339 regression: the collapse must sum the genuine treatment columns
-	# (getTreatInds()), NOT an off-by-one range. Each treatment column is summed
-	# into exactly one cohort, so the collapsed treatment block totals the sum of
-	# all getTreatInds() columns of X_gls -- a total that shifts if the
-	# pre-collapse extraction drifts by even one column (the previous inline
-	# formula started one column too low, pulling in a covariate-interaction
-	# column and dropping the last treatment column).
 	gti <- fetwfe:::getTreatInds(G = R, T = T, d = d, num_treats = num_treats)
 	expect_equal(
 		sum(out$X_collapsed[, out$treat_inds]),
 		sum(X_gls[, gti])
 	)
 
-	# #343: a grand-total check cannot catch a CROSS-COHORT permutation (columns
-	# summed into the wrong cohort give the same overall total). Pin each
-	# collapsed treatment column to the sum of exactly its cohort's getTreatInds()
-	# columns -- mirroring the collapse's own per-cohort loop.
+	# Per-cohort sums catch cross-cohort permutations that the grand total misses.
 	for (g in 1:R) {
 		inds_g <- fetwfe:::.cohort_block_inds(g, R, first_inds, num_treats)
 		expect_equal(
@@ -98,10 +73,6 @@ test_that(".collapse_design_for_twfe_covs returns expected shape (#81)", {
 	}
 })
 
-# ------------------------------------------------------------------------------
-# .append_ridge_rows(): with add_ridge = FALSE, the helper should pass
-# inputs through unchanged and return lambda_ridge = NA.
-# ------------------------------------------------------------------------------
 test_that(".append_ridge_rows is a no-op when add_ridge = FALSE (#81)", {
 	N <- 4
 	T <- 3
@@ -129,12 +100,7 @@ test_that(".append_ridge_rows is a no-op when add_ridge = FALSE (#81)", {
 	expect_true(is.na(out$lambda_ridge))
 })
 
-# ------------------------------------------------------------------------------
-# .compute_cohort_probs(): the two normalizations (within-treated and
-# overall) should match the documented formulae on a simple count vector.
-# ------------------------------------------------------------------------------
 test_that(".compute_cohort_probs returns expected shape and values (#81)", {
-	# 100 total: 50 never-treated, 30 cohort 1, 20 cohort 2.
 	in_sample_counts <- c(50L, 30L, 20L)
 	out <- fetwfe:::.compute_cohort_probs(
 		in_sample_counts = in_sample_counts,

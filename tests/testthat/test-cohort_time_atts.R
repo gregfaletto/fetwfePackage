@@ -1,15 +1,6 @@
-# Tests for cohortTimeATTs() and tidy.cohortTimeATTs() (#280).
-#
-# The pivotal correctness test cross-checks the per-cell standard error against
-# simultaneousCIs(family = "all_post_treatment") --- the *independent* per-cell
-# pointwise SE already in the package --- to floating-point precision. (Verified
-# bite-y: scaling the var_1 formula in cohort_time_atts.R by a constant, e.g.
-# (N * T) -> (N * T * 2), or dropping the 1/(N*T) scaling, blows this comparison
-# far past the 1e-8 tolerance and fails the cross-check for all three
-# estimators. Note that dropping the sig_eps_sq factor is a no-op here because
-# the fixtures fit with sig_eps_sq = 1, so it is not a valid bite check.)
+# cohortTimeATTs() and tidy.cohortTimeATTs(): shape, per-cell SE cross-check
+# against simultaneousCIs(family = "all_post_treatment"), fusion/NA rules, tidy.
 
-# ---- Shared fixtures (fit once at collection time) --------------------------
 .cta_coefs <- genCoefs(
 	G = 4,
 	T = 6,
@@ -31,8 +22,7 @@
 	betwfe = betwfeWithSimulatedData(.cta_dat)
 )
 
-# A low-density FETWFE fit that reliably fuses cells to exactly zero, for the
-# fused-away convention test (7 of 14 cells fused at this seed/density).
+# Low-density fit that partially fuses cells to zero.
 .cta_fused_fit <- fetwfeWithSimulatedData(
 	simulateData(
 		genCoefs(G = 4, T = 6, d = 2, density = 0.2, eff_size = 2, seed = 101),
@@ -86,9 +76,6 @@ test_that("time labels match cohort adoption time + event time", {
 		cta <- cohortTimeATTs(res)
 		for (lab in unique(cta$cohort)) {
 			tt <- cta$time[cta$cohort == lab]
-			# Synthetic fixtures: cohort label is the (numeric) adoption time,
-			# and the cohort's cells run at consecutive calendar times from
-			# there.
 			expect_equal(tt[1], as.numeric(lab))
 			if (length(tt) > 1L) {
 				expect_equal(diff(tt), rep(1, length(tt) - 1L))
@@ -98,7 +85,6 @@ test_that("time labels match cohort adoption time + event time", {
 })
 
 test_that("per-cell SE matches simultaneousCIs(all_post_treatment)", {
-	# Slow all-post-treatment simultaneousCIs() cross-check (#495).
 	skip_on_cran()
 	for (nm in names(.cta_fits)) {
 		res <- .cta_fits[[nm]]
@@ -108,12 +94,10 @@ test_that("per-cell SE matches simultaneousCIs(all_post_treatment)", {
 			family = "all_post_treatment",
 			alpha = res$alpha
 		)
-		# Same cell ordering (precondition for element-wise SE comparison).
 		expect_equal(sci$ci$estimate, cta$estimate)
 		pc <- sci$pointwise_critical_value
 		se_ref <- (sci$ci$pointwise_ci_high - sci$ci$pointwise_ci_low) /
 			(2 * pc)
-		# Non-vacuity: these q = 0.5 fits have finite SEs.
 		expect_true(all(is.finite(cta$se)))
 		expect_equal(length(se_ref), length(cta$se))
 		expect_lt(max(abs(cta$se - se_ref)), 1e-8)
@@ -121,11 +105,7 @@ test_that("per-cell SE matches simultaneousCIs(all_post_treatment)", {
 })
 
 test_that("cluster se_type per-cell SE matches simultaneousCIs", {
-	# Slow cluster simultaneousCIs() cross-check (#495).
 	skip_on_cran()
-	# Exercises the Liang-Zeger sandwich path (se_type = "cluster") for both the
-	# theta-space mask (fetwfe) and the beta-space mask (etwfe). simultaneousCIs()
-	# recomputes from the same stored se_type, so it remains the ground truth.
 	cluster_fits <- list(
 		fetwfe = fetwfeWithSimulatedData(.cta_dat, se_type = "cluster"),
 		etwfe = etwfeWithSimulatedData(.cta_dat, se_type = "cluster")
@@ -167,7 +147,6 @@ test_that("CI bounds are pointwise Wald and respond to alpha", {
 	z <- stats::qnorm(1 - a / 2)
 	expect_equal(cta$ci_low, cta$estimate - z * cta$se)
 	expect_equal(cta$ci_high, cta$estimate + z * cta$se)
-	# Wider alpha => narrower interval.
 	cta_wide <- cohortTimeATTs(res, alpha = 0.20)
 	w05 <- cta$ci_high - cta$ci_low
 	w20 <- cta_wide$ci_high - cta_wide$ci_low
@@ -178,14 +157,11 @@ test_that("fused-away cells follow the zero/NA convention", {
 	cta <- cohortTimeATTs(.cta_fused_fit)
 	fused <- cta$se == 0
 	expect_gt(sum(fused), 0) # fixture genuinely fuses cells
-	# SE is psi-driven, never gated on the estimate: a zero SE is exactly the
-	# set of cells the penalty zeroed out.
 	expect_true(all(cta$estimate[fused] == 0))
 	expect_true(all(cta$ci_low[fused] == 0))
 	expect_true(all(cta$ci_high[fused] == 0))
 	expect_true(all(is.na(cta$p_value[fused])))
 	expect_true(all(!cta$selected[fused]))
-	# Surviving cells keep a positive SE and a finite p-value.
 	expect_true(all(cta$se[!fused] > 0))
 	expect_true(all(is.finite(cta$p_value[!fused])))
 	expect_true(all(cta$selected[!fused]))
@@ -199,12 +175,9 @@ test_that("selected column equals (estimate != 0) for bridge estimators", {
 })
 
 test_that("no-SE fit (q >= 1) yields all-NA SE/CI/p but keeps estimates", {
-	# Bridge SEs are undefined for q >= 1 (the fit sets calc_ses = FALSE), the
-	# contract-valid way the NA-SE path actually arises.
 	res_q1 <- fetwfeWithSimulatedData(.cta_dat, q = 1)
 	expect_false(isTRUE(res_q1$internal$calc_ses))
 	cta <- cohortTimeATTs(res_q1)
-	# Estimates are unaffected by the SE gate.
 	expect_equal(cta$estimate, unname(res_q1$beta_hat[res_q1$treat_inds]))
 	expect_true(all(is.na(cta$se)))
 	expect_true(all(is.na(cta$ci_low)))
@@ -213,10 +186,7 @@ test_that("no-SE fit (q >= 1) yields all-NA SE/CI/p but keeps estimates", {
 })
 
 test_that("fully fused fit (no cells selected) yields all-NA SEs", {
-	# When the penalty zeroes the ENTIRE treatment block there is no selected
-	# support to recompute the Gram from, so calc_ses is FALSE and every cell
-	# gets se/ci/p = NA (not se = 0) --- distinct from the partial-fusion case,
-	# and matching eventStudy()'s identical guard. (Documented in @return `se`.)
+	# Empty support -> calc_ses = FALSE -> NA SEs (distinct from partial-fusion 0).
 	all_fused <- fetwfeWithSimulatedData(
 		simulateData(
 			genCoefs(
@@ -263,21 +233,17 @@ test_that("tidy.cohortTimeATTs renames columns and computes statistic", {
 		) %in%
 			names(td)
 	))
-	# term encodes both axes.
 	expect_match(td$term[1], "^cohort_.*_time_.*$")
 	expect_equal(td$term, paste0("cohort_", cta$cohort, "_time_", cta$time))
-	# Pass-through columns.
 	expect_equal(td$std.error, cta$se)
 	expect_equal(td$conf.low, cta$ci_low)
 	expect_equal(td$conf.high, cta$ci_high)
 	expect_equal(td$time, cta$time)
-	# statistic = estimate / se where se > 0, else NA (independent recompute).
 	expect_equal(
 		td$statistic,
 		ifelse(cta$se > 0, cta$estimate / cta$se, NA_real_)
 	)
 
-	# etwfe (no selection) tidies without a `selected` column.
 	td_e <- broom::tidy(cohortTimeATTs(.cta_fits$etwfe))
 	expect_false("selected" %in% names(td_e))
 })
