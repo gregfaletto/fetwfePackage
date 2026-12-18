@@ -43,8 +43,7 @@ skip_on_cran()
 	crossprod(M) / n
 }
 
-# Manual p >= NT panel (simulateData enforces N >= (G + 1)(d + 1));
-# N = 20, T = 8, d = 12 => p = 376 >> NT = 160.
+# Hand-built p >= NT panel: N = 20, T = 8, d = 12 => p = 376 >> NT = 160.
 .make_highdim_panel <- function() {
 	set.seed(3)
 	N <- 20L
@@ -288,6 +287,7 @@ test_that("lambda_c scales the nodewise penalty and shrinks the debiasing direct
 })
 
 test_that("debiasedATT warns when the nodewise solver does not fully resolve", {
+	# Tiny penalty + capped iterations: KKT feasibility bound not met.
 	expect_warning(
 		debiasedATT(hd_fix, lambda_c = 1e-6, riesz_max_iter = 200L),
 		"feasibility"

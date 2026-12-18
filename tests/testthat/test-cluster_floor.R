@@ -6,14 +6,18 @@ library(fetwfe)
 # `.floor_cohort_prob_var()`, and `.floor_psd_diag_core()`. Behavioral tests for
 # the matrix and cohort-probability floors live in
 # `test-matrix-floor-conditions-470.R` and `test-cohort-prob-floor-474.R`.
-#
 # Guardrail scope: walks the installed package namespace AST (so it runs under
 # `R CMD check`). Cluster-sandwich quadratic forms must appear literally inside a
 # recognized floor call (`.clf_floor_fns`) in the same expression. Expected sets
 # are literals -- never regenerate them from failure output.
-# `.floor_variance_diag()` and `.floor_cohort_prob_var()` are intentionally
-# outside `.clf_floor_fns` (not sandwich forms). Condition suppression > 1 frame
-# up is outside lexical reach and covered by the behavioral floor tests.
+# WHAT GETS THROUGH (lexical guardrail boundary):
+#   * Extra unfloored forms inside an already-listed function via a helper whose
+#     formal is not `sandwich_full`, or non-symbol aliases (slices, lists, `assign()`).
+#   * Decoy floor calls on degenerate inputs, discarded results, or operand sanitizers.
+#   * `.floor_variance_diag()` and `.floor_cohort_prob_var()`, both outside
+#     `.clf_floor_fns` (A5b's threshold-name scan still covers their call sites).
+#   * Condition suppression > 1 frame up (e.g. `.fit_band_for_family()`'s band
+#     capture/re-raise, tested behaviorally in the two files above).
 
 # --- Unit tests on the scalar helper -----------------------------------------
 
@@ -106,7 +110,7 @@ test_that(".floor_cluster_quad respects custom thresholds", {
 # --- Vectorized floor family unit tests --------------------------------------
 # Message assertions use `fixed = TRUE` (templates contain regex metacharacters).
 
-# Collect conditions of `class` (muffling only matched warnings).
+# Collect warnings of `class` (muffling only that class; errors propagate).
 .clf_collect <- function(expr, class) {
 	got <- list()
 	withCallingHandlers(
@@ -224,7 +228,6 @@ test_that(".floor_cluster_quad_diag floors the diagonal and nothing else", {
 	expect_equal(out[1, 2], 3)
 	expect_equal(out[2, 1], -7)
 	expect_equal(diag(out), c(0, 2))
-	# Shares the scalar helper's subject phrase so the smoke filter covers both.
 	expect_true(grepl(
 		"Negative cluster-sandwich quadratic form",
 		conditionMessage(ws[[1]]),
@@ -256,7 +259,7 @@ test_that(".floor_cluster_quad_diag passes through what it should", {
 		error = function(e) e
 	)
 	expect_s3_class(e, "fetwfe_negative_variance_catastrophic")
-	# Sentence-cased at error tier so lowercase smoke filter matches warnings only.
+	# Error tier sentence-cases the subject, so lowercase literal does not match.
 	expect_true(grepl(
 		"Cluster-sandwich quadratic form on the covariance diagonal",
 		conditionMessage(e),
@@ -383,8 +386,7 @@ test_that(".floor_psd_diag_core respects custom thresholds", {
 
 .clf_quad_ops <- c("%*%", "crossprod", "tcrossprod")
 
-# Recognized cluster-sandwich floor functions (`.floor_variance_diag()` and
-# `.floor_cohort_prob_var()` are intentionally absent; A10 pins per-site pairing).
+# Recognized cluster-sandwich floor functions (A10 pins per-site pairing).
 .clf_floor_fns <- c(".floor_cluster_quad", ".floor_cluster_quad_diag")
 
 # Condition-suppressing calls disallowed around a floor call or its caller.
@@ -457,7 +459,7 @@ test_that(".floor_psd_diag_core respects custom thresholds", {
 	args[[positional[1]]]
 }
 
-# Innermost recognized floor call among `ancestors` (outermost-first), or NA.
+# Index of innermost recognized floor call in `ancestors` (outermost-first), or NA.
 .clf_floor_ancestor_index <- function(ancestors) {
 	hit <- NA_integer_
 	for (i in seq_along(ancestors)) {
@@ -722,6 +724,8 @@ test_that("every cluster-sandwich floor routes through .floor_cluster_quad", {
 	expect_setequal(floor_callees, expected_floor_callees)
 
 	# --- A6: sandwich_full mention inventory (exact literal set) -----------
+	# Catches new functions reaching `sandwich_full` via slices, lists, `assign()`,
+	# or a formal of that name (which A1 misses), and listed ones dropping it.
 	expected_sandwich_fns <- c(
 		".assemble_cluster_robust_sandwich",
 		".assemble_joint_cov_var1",
@@ -798,9 +802,9 @@ test_that("no call site neuters .floor_cluster_quad's diagnostic contract", {
 	)
 
 	# --- A5c: floor-family formals pinned by name --------------------------
-	# Catches new opt-out formals (e.g. `diagnose = FALSE`); defaults are pinned
-	# by unit tests above, and `.floor_cohort_prob_var()`'s body by
-	# `test-cohort-prob-floor-474.R`.
+	# Pins every helper in the floor family by name to catch opt-out formals
+	# (e.g. `diagnose = TRUE`, passed `FALSE` at one site); defaults are tested
+	# above and `.floor_cohort_prob_var()`'s body in `test-cohort-prob-floor-474.R`.
 	expect_identical(
 		paste(names(formals(fetwfe:::.floor_cluster_quad)), collapse = ", "),
 		"q, site, err_threshold, warn_threshold"
@@ -895,8 +899,8 @@ test_that("no .floor_cluster_quad() site is reachable from the protected region"
 
 	# --- A12: no unmodeled dynamic or S3 dispatch in reachable set ---------
 	# Guards against runtime calls (like `.call_te()`'s `eval()`) or S3 generics
-	# hiding edges from A11's call-head walk. Only `.build_propensity_if()` uses
-	# one (`do.call(rbind, blocks)`).
+	# hiding edges from A11's call-head walk. Among reachable functions, only
+	# `.build_propensity_if()` uses one (`do.call(rbind, blocks)`).
 	dyn_verbs <- c(
 		"eval",
 		"evalq",

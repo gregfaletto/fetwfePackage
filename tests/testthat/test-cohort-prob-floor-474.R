@@ -7,9 +7,9 @@ library(fetwfe)
 #   2. `getSecondVarTermOLS()` (`att_var_2`, OLS estimators)
 #   3. `getSecondVarTermDataApp()` (`att_var_2`, `fetwfe`)
 #   4. `.event_study_var2()` (`var_2_e`, per pooled event time)
-# Message assertions use `fixed = TRUE` and closing-quote site anchors (sites 2
-# and 3 share the `att_var_2` suffix). `.floor_cohort_prob_var()` is outside
-# `test-cluster_floor.R`'s `.clf_floor_fns`, so this file tests its behavior.
+# Message assertions use `fixed = TRUE` and full closing-quote site labels
+# (sites 2 and 3 share the `att_var_2` suffix). `.floor_cohort_prob_var()` is
+# outside `test-cluster_floor.R`'s `.clf_floor_fns`, so this file tests its behavior.
 
 skip_on_cran()
 
@@ -22,7 +22,7 @@ skip_on_cran()
 # Catastrophic tier opens with sentence-cased subject.
 .CPF474_SUBJECT_CAP <- "Cohort-probability variance"
 
-# Negating Sigma_pi_hat scales linearly: 1 -> warning tier, 1e4 -> error tier.
+# On this fixture, negating Sigma_pi_hat scales the form linearly: 1 warns, 1e4 errors.
 .CPF474_WARN_SCALE <- 1
 .CPF474_ERR_SCALE <- 1e4
 # Direct `simultaneousCIs()` needs a gentler scale: off-diagonals are not

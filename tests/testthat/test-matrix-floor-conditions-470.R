@@ -6,8 +6,8 @@ library(fetwfe)
 # re-raises outside `test-cluster_floor.R`'s lexical guardrail.
 # Message assertions use `fixed = TRUE` (templates contain `(`, `)`, `.`, `-`)
 # and closing-quote site anchors (`'simultaneous_cis_impl/Sigma'` vs
-# `'simultaneous_cis_impl/Sigma_1'` share a prefix). Do not key on the bare
-# subject phrase, which also appears on the scalar sites.
+# `'simultaneous_cis_impl/Sigma_1'` share a prefix). Do not key on
+# "Negative cluster-sandwich quadratic form", which also appears at scalar sites.
 
 skip_on_cran()
 
@@ -123,7 +123,7 @@ test_that("warn = 2 eventStudy errors rather than downgrading the band (#470)", 
 })
 
 # Pins `if (!is.null(fatal)) stop(fatal)` in `.fit_band_for_family()`;
-# `scale = 100` pushes `Sigma_1` diagonal below -1.
+# on this fixture, `scale = 100` pushes `Sigma_1` diagonal below -1.
 test_that("the catastrophic tier propagates out of a fetwfe() fit (#470)", {
 	.mfc470_skip()
 	sim <- .mfc470("sim")
