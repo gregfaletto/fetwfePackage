@@ -1,34 +1,15 @@
-# Cross-accessor guardrail for the shared access-time inference
-# scaffold (#400, Phase 1 -- the blocking prerequisite for the refactor).
-#
-# NB the next two sentences are STALE (tracked in #430): the sequence they
-# describe has been single-sourced in .recompute_gram_and_sandwich() since
-# #413/#414, so there are no longer several copies to drift apart. They are left
-# as written -- rewriting them is #430's job, not this file's -- but do not read
-# them as a description of the tree. The two sentences after those are still
-# accurate: this file does pin the anchors and the literal values, and there
-# genuinely was no unified cross-accessor fixture before it.
-#
-# The "resolve selected support -> recompute Gram inverse -> cluster sandwich"
-# sequence is duplicated across eventStudy(), cohortTimeATTs(), and
-# simultaneousCIs() (R/event_study.R, R/cohort_time_atts.R, R/simultaneous_cis.R).
-# If any copy drifts, the accessors silently report INCONSISTENT SEs for the same
-# fit. This file pins the three cross-accessor SE/estimate anchors AND literal
-# pre-refactor values on a shared fit. There was no unified cross-accessor fixture
-# before this (only pairwise checks in test-cohort_time_atts.R / test-simultaneous-cis.R).
-#
-# simultaneousCIs() exposes no `se` column; the pointwise SE is recovered from the
-# pointwise CI half-width. That recovery is algebraically alpha-invariant, so the
-# `alpha = fit$alpha` passed below is defensive (matches the fit), not load-bearing.
+# Cross-accessor guardrail for `.recompute_gram_and_sandwich()`: pins
+# cross-accessor estimate/SE agreement (Part 1), absolute SE snapshots (Part 2),
+# and `calc_ses = FALSE` degradation (Part 3). `simultaneousCIs()` has no `se`
+# column, so pointwise SE is recovered from the pointwise CI half-width.
 
 .g400_dat <- local({
 	cf <- genCoefs(G = 4, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 101)
 	simulateData(cf, N = 160, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 101)
 })
 
-# fetwfe (partial selection) + etwfe (no selection) + betwfe (13/14),
-# each at se_type default and cluster -> exercises the NA-sentinel, partial-support,
-# and cluster-sandwich branches of the scaffold. Built once at collection time.
+# Six fixtures covering `fetwfe`, `etwfe`, and `betwfe` at `se_type = "default"`
+# and `"cluster"` (partial-support, NA-sentinel, and cluster-sandwich paths).
 .g400_fits <- list(
 	"fetwfe/default" = fetwfeWithSimulatedData(
 		.g400_dat,
@@ -64,61 +45,22 @@
 	)
 )
 
-# q = 1 -> has_valid_ses = FALSE: the reachable SE-unavailable path.
+# q = 1 gives `calc_ses = FALSE` (SE-unavailable path).
 .g400_fit_q1 <- fetwfeWithSimulatedData(.g400_dat, q = 1, verbose = FALSE)
 
 .g400_se_of_sci <- function(sci) {
 	(sci$ci$pointwise_ci_high - sci$ci$estimate) / sci$pointwise_critical_value
 }
 
-# --- Part 1: cross-accessor equality (no longer the first-class guard) ---------
-#
-# Measured at a45407b: BOTH mutations inside .recompute_gram_and_sandwich()
-# (scaling sandwich_full, scaling gram_inv) leave this entire block green,
-# because after the #400 fold both sides of every anchor call that helper -- so
-# each anchor now compares the helper against itself. The absolute pins in
-# Part 2 are the first-class regression guard now (#429). These anchors are
-# kept because they still catch a divergence introduced OUTSIDE the shared
-# helper, in an accessor's own assembly of the result.
-#
-# That residual used to be the whole story, and it is why these anchors were not
-# deleted: until #429 PR B they were the ONLY assertions in this file covering
-# simultaneousCIs()'s SE path, because the original eighteen Part 2 pins read
-# eventStudy(), cohortStudy() and cohortTimeATTs() and none of them went through
-# simultaneousCIs() at all. Measured on the #451 review: scaling Sigma one level
-# downstream of the scaffold (`Sigma <- 1.5 * (Sigma_1 + Sigma_2)`, now in
-# .simultaneous_cis_analytic_gaussian()) fired 18 failures, every one of them
-# here and none in Part 2.
-#
-# Which set up the same trap one layer up: .assemble_joint_cov_var1/2 are ALREADY
-# shared helpers, so the next consolidation routing both sides of these anchors
-# through one of them hollows this block exactly as the #400 fold hollowed it
-# against the scaffold.
-#
-# THAT IS NOW PRE-EMPTED (#429 PR B). Each of the six Part 2 blocks carries a
-# FOURTH pinned vector, .g400_se_of_sci(simultaneousCIs(fit, family = "cohort")),
-# so simultaneousCIs()'s SE assembly has an absolute pin on every fixture --
-# twenty-four pins in Part 2, not eighteen. An absolute pin cannot be hollowed by
-# consolidating the two things being compared, because there is only one thing.
-# Re-measured 2026-08-17 on the finished file: the same Sigma mutation now fires
-# 24 failures, 18 in Part 1 and exactly one in each of the six Part 2 blocks.
-#
-# The fourth vector's VALUE equals the cohortStudy() pin sitting a few lines
-# above it in the same block: in ALL SIX blocks the seven printed digits are
-# character-identical, which you can confirm without running anything by
-# comparing the literal pairs in each block.
-# That is not a defect and not avoidable by changing family (event_study
-# reproduces eventStudy()$se, all_post_treatment reproduces
-# cohortTimeATTs()$se): the agreement IS what Anchor C asserts. The point of
-# pinning it separately is that Anchor C can no longer tell the two paths
-# apart, and one absolute value should survive on the simultaneousCIs() side
-# when it goes fully hollow.
+# --- Part 1: cross-accessor equality -----------------------------------------
+# Catches divergence in accessor-level assembly outside the shared scaffold
+# (Part 2's absolute pins guard `.recompute_gram_and_sandwich()` itself, plus
+# `simultaneousCIs()`'s own SE assembly).
 
 .g400_expect_anchors <- function(fit, label) {
 	a <- fit$alpha
 
-	# Anchor A -- per-(g, t) cell: cohortTimeATTs row <-> all_post_treatment effect.
-	# Estimates are the identical contrast (both `tes[idx]`), so exact.
+	# Anchor A: cohortTimeATTs <-> all_post_treatment (identical `tes[idx]`).
 	cta <- cohortTimeATTs(fit)
 	ap <- simultaneousCIs(fit, family = "all_post_treatment", alpha = a)
 	expect_equal(
@@ -129,8 +71,7 @@
 	)
 	expect_lt(max(abs(cta$se - .g400_se_of_sci(ap))), 1e-12)
 
-	# Anchor B -- per-event-time: eventStudy <-> event_study. Compare finite rows
-	# only.
+	# Anchor B: eventStudy <-> event_study (finite rows only).
 	es <- eventStudy(fit)
 	esr <- simultaneousCIs(fit, family = "event_study", alpha = a)
 	fin <- is.finite(es$se)
@@ -143,8 +84,7 @@
 	)
 	expect_lt(max(abs(es$se[fin] - .g400_se_of_sci(esr)[fin])), 1e-12)
 
-	# Anchor C -- per-cohort: cohortStudy (the fit-time scaffold) <-> cohort family.
-	# The etwfe estimate side carries ~1e-15 mean-of-block rounding -> tolerance.
+	# Anchor C: cohortStudy <-> cohort.
 	cs <- cohortStudy(fit)
 	co <- simultaneousCIs(fit, family = "cohort", alpha = a)
 	expect_equal(
@@ -162,7 +102,7 @@ test_that("cross-accessor routing anchors: accessors agree, but are blind to cha
 	}
 })
 
-# --- Part 2: pre-refactor snapshot (the "AND to pre-refactor values" half) ------
+# --- Part 2: absolute SE snapshots ------------------------------------------
 
 test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default fixture (#400 guardrail)", {
 	fit <- .g400_fits[["fetwfe/default"]]
@@ -196,14 +136,8 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default f
 		),
 		tolerance = 1e-6
 	)
-	# #429: the fourth pin -- simultaneousCIs()'s OWN SE assembly, recovered by
-	# .g400_se_of_sci(). Its value equals the cohortStudy() pin above (here,
-	# character-identical at seven digits); that agreement is Anchor C's
-	# invariant, and Part 1's header says why pinning it separately is the point.
-	# DO NOT "simplify" this to
-	# expect_equal(.g400_se_of_sci(...), cohortStudy(fit)$se): that converts an
-	# absolute pin back into precisely the parity assertion consolidation
-	# hollows.
+	# Pin `simultaneousCIs()`'s own SE assembly separately as an absolute literal
+	# (do not replace with `cohortStudy(fit)$se`, which collapses back to parity).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -213,23 +147,6 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default f
 	)
 })
 
-# The cluster fixture needs its own ABSOLUTE pins, and the reason is structural.
-# Anchor C (Part 1) cross-checks fit-time cohortStudy() against access-time
-# simultaneousCIs(). Before the #400 fold those were two independent
-# implementations, so that comparison detected drift in either. After the fold
-# BOTH sides call .recompute_gram_and_sandwich(), so Anchor C compares the helper
-# against itself and a change inside the helper moves both sides together. Proven
-# by mutation: perturbing sandwich_full by 5% inside the helper fails Anchor C on
-# pre-fold code (3 failures) and passes it entirely on post-fold code.
-#
-# The general lesson, worth remembering beyond this file: a cross-implementation
-# parity test loses ALL of its power the moment the two implementations it
-# compares are consolidated. Absolute pins do not have that failure mode.
-#
-# Part 2 above pins only fetwfe/default, leaving no absolute cluster-sandwich
-# value anywhere -- and the one other test that catches such a mutation
-# (test-getCohortATTsFinal-unification.R) covers only the OLS branch
-# (sel_feat_inds = NULL), so the BRIDGE cluster path had no check at all.
 test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/cluster fixture (#400 guardrail)", {
 	fit <- .g400_fits[["fetwfe/cluster"]]
 	expect_equal(
@@ -262,8 +179,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/cluster f
 		),
 		tolerance = 1e-6
 	)
-	# #429: the fourth pin -- see the fetwfe/default block for the rationale and
-	# for the "do not simplify this into a cohortStudy() comparison" prohibition.
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -273,38 +189,8 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/cluster f
 	)
 })
 
-# The remaining four fixtures, pinned for the same structural reason (#429).
-# Before this, Part 2 covered fetwfe/default and fetwfe/cluster only, so a
-# mutation inside .recompute_gram_and_sandwich() reddened 3 of what should be 18
-# assertions -- Part 1's anchors having gone hollow, nothing else in the file
-# could see it. With all six pinned, scaling sandwich_full reddens the three
-# `cluster` blocks (the `default` SEs never see it -- the helper returns
-# sandwich_full = NULL unless se_type == "cluster") and scaling gram_inv reddens
-# the three `default` ones (the `cluster` SEs never see it --
-# .compute_cluster_robust_sandwich() solves its own crossprod(X_S_centered) and
-# never touches the helper's gram_inv). The two mutations are exact
-# complements; together they reach 18 of those 18 assertions. (That count is the
-# three eventStudy/cohortStudy/cohortTimeATTs vectors per fixture. #429 PR B
-# added a fourth, simultaneousCIs()-based vector to each block, taking Part 2 to
-# twenty-four; the two mutations above were measured against the original
-# eighteen and have not been re-measured against the fourth.)
-#
-# Two notes for the reader:
-#
-#   * Six inline blocks here, while Part 1 loops one helper over all six
-#     fixtures. The reason is consistency: the fetwfe/default and fetwfe/cluster
-#     blocks were already written this way, and matching them beats mixing two
-#     shapes in one section. What matters is that each fixture gets its own name
-#     in the reporter, so "how many fixtures did this mutation reach?" is
-#     answered by counting failing test names rather than by parsing info=
-#     strings off one aggregated test -- but a loop delivers that too, by
-#     building the name with paste0(), which is exactly what
-#     test-singular-gram-call-site-policy-429.R does. Either shape is fine here;
-#     inline is not load-bearing.
-#   * betwfe's cohortTimeATTs()$se[4] is EXACTLY zero on both betwfe fixtures.
-#     That is a real pinned value, not a placeholder: the bridge selects that
-#     cell out (13 of 14 cells selected on this fixture -- see the comment at
-#     the top of this file).
+# On both `betwfe` fixtures below, `cohortTimeATTs()$se[4]` is exact 0 because
+# the bridge selects out that cell (13 of 14 cells selected).
 
 test_that("scaffold SEs match pinned pre-refactor values on the etwfe/default fixture (#400 guardrail, #429)", {
 	fit <- .g400_fits[["etwfe/default"]]
@@ -338,8 +224,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the etwfe/default fi
 		),
 		tolerance = 1e-6
 	)
-	# #429: the fourth pin -- see the fetwfe/default block for the rationale and
-	# for the "do not simplify this into a cohortStudy() comparison" prohibition.
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -381,8 +266,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/default f
 		),
 		tolerance = 1e-6
 	)
-	# #429: the fourth pin -- see the fetwfe/default block for the rationale and
-	# for the "do not simplify this into a cohortStudy() comparison" prohibition.
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -424,8 +308,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the etwfe/cluster fi
 		),
 		tolerance = 1e-6
 	)
-	# #429: the fourth pin -- see the fetwfe/default block for the rationale and
-	# for the "do not simplify this into a cohortStudy() comparison" prohibition.
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -467,8 +350,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/cluster f
 		),
 		tolerance = 1e-6
 	)
-	# #429: the fourth pin -- see the fetwfe/default block for the rationale and
-	# for the "do not simplify this into a cohortStudy() comparison" prohibition.
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -482,7 +364,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/cluster f
 
 test_that("an SE-unavailable fit degrades consistently: accessors -> NA, simultaneousCIs -> stop (#400 guardrail)", {
 	fq <- .g400_fit_q1
-	expect_false(isTRUE(fq$internal$calc_ses)) # guard: genuinely has_valid_ses = FALSE
+	expect_false(isTRUE(fq$internal$calc_ses))
 
 	es_se <- eventStudy(fq)$se
 	expect_true(length(es_se) > 0 && all(is.na(es_se)))
@@ -492,14 +374,6 @@ test_that("an SE-unavailable fit degrades consistently: accessors -> NA, simulta
 	expect_error(simultaneousCIs(fq, family = "event_study"), "calc_ses")
 	expect_error(simultaneousCIs(fq, family = "all_post_treatment"), "calc_ses")
 
-	# NB: the fits exercised here degrade because has_valid_ses = FALSE, which is
-	# NOT the *shared-scaffold* singular-Gram branch (recomputed selected-support
-	# Gram singular -> res_gram$calc_ses = FALSE; the two accessors degrade to NA
-	# while simultaneousCIs STOPs "not invertible"). An ordinary fit cannot reach
-	# that branch from an ACCESS-TIME caller -- has_valid_ses = TRUE already
-	# implies the fit's own getGramInv() on that support succeeded -- but a
-	# hand-modified one can, and the fit-time caller getCohortATTsFinal() reaches
-	# it outright. For the canonical statement of what is reachable from where,
-	# and the tests that pin each route, see the roxygen on
-	# .recompute_gram_and_sandwich() in R/variance_machinery.R.
+	# Exercises `calc_ses = FALSE` from `q = 1`, not the singular-Gram branch
+	# (see `.recompute_gram_and_sandwich()` in `R/variance_machinery.R`).
 })
