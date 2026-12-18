@@ -1,20 +1,14 @@
-# Coefficient generators and treatment-effect truth extraction for the
-# simulation pipeline: `genCoefs()`, its core (`genCoefsCore()`), and
-# `getTes()` / `getActualCohortTes()`. Moved from R/gen_funcs.R in
-# 1.9.25.
+# Coefficient generators and treatment-effect truth extraction.
 
-#' @title Validate the targeted-sparsity arguments of `genCoefs()` (#332)
-#' @description Shared, RNG-free validation of `n_signal_cohorts` /
-#'   `treat_base_levels` for `genCoefs()` and `genCoefsCore()`. Both `NULL`
-#'   (the default) is the uniform-`density` mode and is accepted silently. The
-#'   numeric non-degeneracy of the resulting cohort effects (`att != 0`,
-#'   `V2 > 0`) is enforced separately by a build-time assertion in
-#'   `genCoefsCore()` once `beta` is assembled.
-#' @param n_signal_cohorts `NULL`, or a length-1 value coercible to a positive
-#'   integer in `1..(G - 1)` (the count of signal cohorts beyond the baseline).
-#' @param treat_base_levels `NULL`, or a finite numeric vector of length `G`.
-#' @param G Integer; the resolved cohort count.
-#' @return `invisible(NULL)`; errors via `stop()` on an invalid spec.
+#' @title Validate targeted-sparsity arguments of `genCoefs()`
+#' @description RNG-free validation shared by `genCoefs()` and `genCoefsCore()`.
+#'   Both `NULL` selects uniform-`density` mode. Non-degeneracy (`V2 > 0`,
+#'   not-all-zero cohort effects) is checked in `genCoefsCore()` after `beta`
+#'   is assembled.
+#' @param n_signal_cohorts `NULL` or integer-valued scalar in `1..(G - 1)`.
+#' @param treat_base_levels `NULL` or finite numeric vector of length `G`.
+#' @param G Integer; resolved treated-cohort count.
+#' @return `invisible(NULL)`.
 #' @keywords internal
 #' @noRd
 .validate_targeted_sparsity <- function(
@@ -23,7 +17,7 @@
 	G
 ) {
 	if (is.null(n_signal_cohorts) && is.null(treat_base_levels)) {
-		return(invisible(NULL)) # uniform-`density` mode
+		return(invisible(NULL))
 	}
 	if (!is.null(n_signal_cohorts) && !is.null(treat_base_levels)) {
 		stop(
@@ -365,17 +359,10 @@ genCoefs <- function(
 	verbose = FALSE,
 	R = NULL
 ) {
-	# Resolve the canonical cohort count (G), mapping the deprecated `R`
-	# alias and warning if it is supplied (#41). The body below uses `G`
-	# directly.
 	G <- .resolve_cohort_count_arg(G, R, "genCoefs")
 
-	# Validate the targeted-sparsity arguments (#332) up front (pure checks,
-	# consume no RNG). Both NULL => uniform-`density` mode, byte-identical.
 	.validate_targeted_sparsity(n_signal_cohorts, treat_base_levels, G)
 
-	# Validate the scalar arguments (single-sourced across genCoefs /
-	# genCoefsCore so the user-visible error text stays identical; #401).
 	.validate_gen_coefs_scalars(
 		T = T,
 		G = G,
@@ -394,7 +381,6 @@ genCoefs <- function(
 		))
 	}
 
-	# Interactions × marginal cross-check
 	if (!is.null(assignment_interactions) && assignment_type == "marginal") {
 		stop(paste0(
 			"assignment_interactions can only be specified when assignment_type ",
@@ -403,7 +389,6 @@ genCoefs <- function(
 		))
 	}
 
-	# Interactions structural validation + canonicalize + dedupe
 	if (!is.null(assignment_interactions)) {
 		if (!is.list(assignment_interactions)) {
 			stop(
@@ -439,10 +424,6 @@ genCoefs <- function(
 			}
 			canon[[k]] <- c(min(j, k_idx), max(j, k_idx))
 		}
-		# Dedupe. Silent by default (per Decision Log Q1: users verify via
-		# coefs$assignment_coefs$interactions inspection); when verbose =
-		# TRUE the canonicalize/dedup step emits a message naming the
-		# count of removed pairs.
 		deduped <- list()
 		for (k in seq_along(canon)) {
 			already <- FALSE
@@ -463,12 +444,9 @@ genCoefs <- function(
 			))
 		}
 		assignment_interactions <- deduped
-		# Note: assignment_interactions = list() (empty list, e.g. from a
-		# user passing list() directly) is treated as equivalent to NULL
-		# downstream — see Decision Log RC2 maintainer override.
+		# Empty `list()` is treated as equivalent to `NULL` downstream.
 	}
 
-	# Interaction strength validation
 	.validate_strength_arg(
 		assignment_interaction_strength,
 		"assignment_interaction_strength",
@@ -496,9 +474,8 @@ genCoefs <- function(
 		)
 	}
 
-	# Draw assignment coefficients under a deterministic seed offset so
-	# the propensity-coefs stream is independent of the main beta draw
-	# but reproducible from the same `seed`.
+	# Deterministic +1L seed offset keeps propensity coefs independent of `beta`
+	# draws while remaining reproducible from `seed`.
 	if (assignment_type == "marginal") {
 		assignment_coefs <- NULL
 	} else {
@@ -514,7 +491,6 @@ genCoefs <- function(
 		)
 	}
 
-	# Create an S3 object of class "FETWFE_coefs"
 	obj <- list(
 		beta = core_obj$beta,
 		theta = core_obj$theta,
@@ -667,23 +643,17 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 	}
 	distribution <- match.arg(distribution, c("gaussian", "uniform"))
 
-	# Unpack components from the coefs object
 	beta <- coefs_obj$beta
 	G <- coefs_obj$G
 	T <- coefs_obj$T
 	d <- coefs_obj$d
 
-	# Backward-compat: saved-from-v1.13.x FETWFE_coefs objects don't have
-	# these slots; coerce a missing $assignment_type to "marginal" so the
-	# upgrade path doesn't crash downstream.
+	# Older serialized `FETWFE_coefs` objects omit `$assignment_type`.
 	assignment_type <- if (is.null(coefs_obj$assignment_type)) {
 		"marginal"
 	} else {
 		coefs_obj$assignment_type
 	}
-	# Assignment-strength scaling, carried onto the FETWFE_tes object so
-	# print()/summary() can describe the DGP (#189). NULL for FETWFE_coefs
-	# objects saved before 1.14.0; only displayed for non-marginal DGPs.
 	assignment_strength <- coefs_obj$assignment_strength
 
 	num_treats <- getNumTreats(G = G, T = T)
@@ -707,23 +677,14 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 		att_true <- as.numeric(mean(actual_cohort_tes))
 		cohort_weights <- rep(1 / G, G)
 	} else {
-		# Compute E[pi_g(X)] under the propensity-score DGP via MC
-		# integration. Reserved-offset seed convention: +2L from main seed.
-		# This matches paper Eq. att.estimator.weighted:
-		#   tau_ATT = sum_{g in treated} (N_g / N_tau) * tau_ATT(g)
-		# at the population level, where N_g / N_tau converges to
-		#   E[pi_g(X)] / sum_{g' treated} E[pi_g'(X)].
+		# Population-level cohort weights matching eq `att.estimator.weighted`
+		# via MC integration of E[pi_g(X)] (reserved +2L seed offset).
 		mc_seed <- if (is.null(coefs_obj$seed)) {
 			NULL
 		} else {
 			coefs_obj$seed + 2L
 		}
-		# Convention A (#254): getTes() is an analysis/truth function, so compute
-		# the expected cohort probabilities under the fixed seed `mc_seed` but
-		# RESTORE the caller's RNG -- it must not perturb the user's stream. When
-		# `mc_seed` is NULL/NA (coefs built without a seed, or with seed = NA) the
-		# draw is from the ambient RNG (non-deterministic truth, as before) and is
-		# still restored.
+		# Preserve caller's RNG (truth accessor must not perturb ambient RNG).
 		expected_probs <- .with_preserved_rng(
 			mc_seed,
 			.expected_cohort_probs(
@@ -734,25 +695,16 @@ getTes <- function(coefs_obj, distribution = "gaussian") {
 				seed = NULL
 			)
 		)
-		# expected_probs is length (G + 1); index 1 is never-treated,
-		# indices 2..R+1 are treated cohorts.
+		# Index 1 is never-treated; indices 2..(G + 1) are treated cohorts.
 		treated_probs <- expected_probs[2:(G + 1)]
 		cohort_weights <- as.numeric(treated_probs / sum(treated_probs))
 		att_true <- as.numeric(sum(cohort_weights * actual_cohort_tes))
 	}
 
-	# Cohort adoption times in the simulator's convention: cohort g adopts
-	# at calendar time g + 1 (cohort 0 = never-treated, by convention
-	# encoded in the panel's `time` integer values 1..T). Stored so
-	# downstream tooling (e.g., `tidy.FETWFE_tes`) can label rows with the
-	# same scheme that `tidy()` uses on a fitted panel.
 	cohort_times <- as.integer(seq_len(G) + 1L)
 
-	# True per-event-time effects (periods since adoption): the same aggregation
-	# `.event_study_core()` targets, applied to the DGP's true cells. For a
-	# synthetic genCoefs DGP cohorts adopt consecutively (offsets 2..G+1) and
-	# `first_inds = getFirstInds(G, T)`; these equal a fit's resolved indices, so
-	# this truth matches `eventStudy()`'s estimand (bound by test, #388).
+	# Cohorts adopt consecutively (offsets 2..G+1), so `getFirstInds(G, T)`
+	# equals a fit's resolved `first_inds`.
 	actual_event_time_tes <- .true_event_time_effects(
 		cell_effects = beta[treat_inds],
 		first_inds = first_inds,
@@ -900,21 +852,15 @@ genCoefsCore <- function(
 	seed = NULL,
 	R = NULL
 ) {
-	# Resolve the canonical cohort count (G), mapping the deprecated `R`
-	# alias and warning if it is supplied (#41). The body below uses `G`
-	# directly.
 	G <- .resolve_cohort_count_arg(G, R, "genCoefsCore")
 
 	fusion_structure <- match.arg(fusion_structure)
 
-	# Defensive re-validation (genCoefsCore is exported and callable directly).
-	# All argument validation runs before `.apply_seed()` so an invalid-arg
-	# error does not advance the caller's ambient RNG (#399); the
-	# targeted-sparsity check in particular is a pure, RNG-free check (#332).
+	# Re-validate defensively (`genCoefsCore` is exported); all argument
+	# validation must run before `.apply_seed()` so invalid-arg errors do not
+	# advance RNG.
 	.validate_targeted_sparsity(n_signal_cohorts, treat_base_levels, G)
 
-	# Validate the scalar arguments (single-sourced across genCoefs /
-	# genCoefsCore so the user-visible error text stays identical; #401).
 	.validate_gen_coefs_scalars(
 		T = T,
 		G = G,
@@ -927,8 +873,6 @@ genCoefsCore <- function(
 	stopifnot(T >= 2)
 	stopifnot(G <= T - 1)
 
-	# Seed only after all argument validation, so an invalid-arg error does not
-	# advance the caller's ambient RNG (#399).
 	.apply_seed(seed)
 
 	num_treats <- getNumTreats(G = G, T = T)
@@ -939,21 +883,8 @@ genCoefsCore <- function(
 
 	targeted <- !is.null(n_signal_cohorts) || !is.null(treat_base_levels)
 	if (!targeted) {
-		# ---- Default uniform-`density` path. Kept VERBATIM so that, when the
-		#      targeted-sparsity args are unset, the RNG stream (the rbinom at this
-		#      line, re-drawn on an all-zero result, then the rfunc sign draw whose
-		#      length depends on it) and hence `theta`/`beta` are byte-identical to
-		#      pre-#332 behavior. ----
-		# Make sure at least one feature is selected. The retry is rejection
-		# sampling and terminates with probability 1, but the expected number of
-		# attempts is 1 / (1 - (1 - density)^p), which grows without bound as
-		# `density` approaches 0 -- so a legal-but-degenerate `density` (e.g.
-		# 1e-300, which passes .validate_gen_coefs_scalars()) would otherwise
-		# spin forever with no diagnostic (#436). Cap the attempts and fail with
-		# an actionable message instead. The cap bounds how many times the draw
-		# below is repeated; it does not change the draw, so the RNG stream --
-		# and hence `theta`/`beta` -- stays byte-identical for every input that
-		# terminates today.
+		# Cap rejection sampling so tiny `density` (e.g. 1e-300) fails cleanly
+		# instead of spinning.
 		max_tries <- 10000L
 		tries <- 0L
 		pass_condition <- FALSE
@@ -984,31 +915,15 @@ genCoefsCore <- function(
 		}
 
 		num_coefs <- length(theta_inds)
-		# Generate signs of coefficients in transformed space, and bias away from
-		# 0.5 (as described in paper)
+		# Bias signs away from 0.5 (as in paper).
 		signs <- rfunc(num_coefs, prob = 0.6)
 
 		theta[theta_inds] <- eff_size * signs
 	} else {
-		# ---- Targeted-sparsity path (#332): place a small, heterogeneous signal
-		#      on the per-cohort fused BASE levels and leave everything else --
-		#      including the covariate/interaction blocks -- at zero, so
-		#      `s = ||theta||_0` is exactly the treatment-signal count. FULLY
-		#      DETERMINISTIC: no rbinom/rfunc/sample/rnorm here, so this branch
-		#      cannot perturb the default RNG stream and is reproducible from its
-		#      args alone.
-		#
-		#      `theta[treat_inds]` are FUSED differences; `treat_inds[first_inds[g]]`
-		#      is cohort g's base level. Cohort 1's base (`first_inds[1]`) is the
-		#      unique all-ones column of the inverse treatment-fusion transform --
-		#      it lifts EVERY cohort's effect equally, contributing to `att` but
-		#      0 to the cohort-weight variance V2. The count mode therefore SKIPS
-		#      cohort 1 and writes distinct magnitudes on cohorts 2..(k+1), which
-		#      load only cohorts {g..G} (a nested staircase) and so produce
-		#      heterogeneous cohort effects (V2 > 0). The build-time assertion
-		#      after `beta` is assembled enforces the same non-degeneracy for the
-		#      free-form `treat_base_levels` vector. See issue #332 (high-dim
-		#      p > NT desparsified-ATT coverage study). ----
+		# Targeted sparsity (RNG-free): cohort 1's base (`first_inds[1]`) is
+		# the all-ones column of the inverse treatment-fusion transform (0
+		# contribution to V2), so count mode skips it and writes cohorts
+		# 2..(k + 1) to ensure heterogeneous cohort effects (V2 > 0).
 		ts_first_inds <- getFirstInds(G = G, T = T)
 		ts_treat_inds <- getTreatInds(
 			G = G,
@@ -1025,9 +940,7 @@ genCoefsCore <- function(
 		}
 	}
 
-	# Now we have coefficients that are sparse in the appropriate feature space.
-	# The last step is to transform them to the original feature space. Since
-	# theta = D %*% beta, beta = solve(D) %*% theta.
+	# Transform sparse `theta` back to `beta = solve(D) %*% theta`.
 	beta <- rep(as.numeric(NA), p)
 
 	beta[1:G] <- genBackwardsInvFusionTransformMat(G) %*% theta[1:G]
@@ -1037,15 +950,13 @@ genCoefsCore <- function(
 		theta[(G + 1):(G + T - 1)]
 
 	if (d > 0) {
-		# Coefficients corresponding to X don't need to be transformed
+		# Main covariate coefs are not fusion-transformed.
 		stopifnot(all(is.na(beta[(G + T - 1 + 1):(G + T - 1 + d)])))
 		beta[(G + T - 1 + 1):(G + T - 1 + d)] <- theta[
 			(G + T - 1 + 1):(G + T - 1 + d)
 		]
 
-		# Cohort-X interactions (one cohort at a time, with all interactions for
-		# X. So G blocks of size d.)
-
+		# Cohort-X interactions (G blocks of size d).
 		for (j in 1:d) {
 			first_ind_j <- G + T - 1 + d + j
 			last_ind_j <- G + T - 1 + d + (G - 1) * d + j
@@ -1079,8 +990,6 @@ genCoefsCore <- function(
 		stopifnot(all(is.na(beta[(.base_cols(G, T, d) + 1):p])))
 	}
 
-	# Base treatment effects: need to identify indices of first treatment
-	# effect for each cohort
 	first_inds <- getFirstInds(G = G, T = T)
 
 	treat_inds <- getTreatInds(G = G, T = T, d = d, num_treats = num_treats)
@@ -1104,7 +1013,7 @@ genCoefsCore <- function(
 			(.base_cols(G, T, d) + num_treats + 1):p
 		])))
 
-		# Treatment effect-X interactions
+		# Treatment-X interactions.
 		for (j in 1:d) {
 			first_ind_j <- .base_cols(G, T, d) + num_treats + j
 			last_ind_j <- .base_cols(G, T, d) +
@@ -1129,20 +1038,10 @@ genCoefsCore <- function(
 
 	stopifnot(all(!is.na(beta)))
 
-	# Targeted-sparsity non-degeneracy contract (#332): in targeted mode the point
-	# of the DGP is a NON-degenerate, HETEROGENEOUS cohort effect. The two guards
-	# below catch the two DEGENERATE failure modes on the assembled `beta`
-	# (intrinsic to it, DGP-weight-independent): all-zero cohort effects (=> overall
-	# att = 0) and all-equal cohort effects (=> V2 = 0). Between them they reject
-	# `eff_size = 0`, an all-zero `treat_base_levels`, and the homogeneous trap
-	# (e.g. signal only on cohort 1's all-ones base, or any constant
-	# `treat_base_levels`) -- for either fusion_structure -- without the caller
-	# having to reason about the fused map. Note they do NOT prove `att != 0` for an
-	# arbitrary mixed-sign free-form `treat_base_levels` (equal-and-opposite levels
-	# could cancel to att ~ 0 while keeping V2 > 0); the roxygen only promises
-	# V2 > 0 for the explicit vector, which is the caller's responsibility on that
-	# escape hatch. (The count mode cannot reach either failure given the validated
-	# 1 <= k <= G-1, but the check is cheap insurance.)
+	# Targeted-sparsity non-degeneracy: reject all-zero (att == 0) and
+	# all-equal (V2 == 0) cohort effects (e.g. signal only on cohort 1's
+	# all-ones base). Mixed-sign `treat_base_levels` can still cancel to
+	# att ~ 0 while keeping V2 > 0.
 	if (targeted) {
 		catt_built <- getActualCohortTes(
 			G = G,
@@ -1151,13 +1050,8 @@ genCoefsCore <- function(
 			coefs = beta,
 			num_treats = num_treats
 		)
-		# Scale-relative degeneracy tolerance (#399): `catt_built` is a linear
-		# map of the treatment coefficients `beta[treat_inds]`, so a
-		# floating-point cancellation (e.g. equal-and-opposite
-		# `treat_base_levels`) lands many orders of magnitude below the
-		# coefficient scale, while a legitimately small `eff_size` DGP stays AT
-		# the coefficient scale. Comparing to `tol * max(1, scale)` (not exact
-		# `== 0`) rejects the former without false-rejecting the latter.
+		# Scale-relative tolerance catches floating-point cancellation without
+		# false-rejecting legitimately small `eff_size` DGPs.
 		catt_tol <- sqrt(.Machine$double.eps) *
 			max(1, max(abs(beta[treat_inds])))
 		if (all(abs(catt_built) < catt_tol)) {
@@ -1180,9 +1074,6 @@ genCoefsCore <- function(
 		}
 	}
 
-	# Confirm beta satisfies input requirements of simulateDataCore() (make
-	# up values for N, sig_eps_sq, and sig_eps_c_sq that meet requirements)
-
 	testSimulateDataCoreInputs(
 		beta = beta,
 		G = G,
@@ -1197,22 +1088,13 @@ genCoefsCore <- function(
 }
 
 
-#' Calculate True Cohort Average Treatment Effects from Coefficients
-#'
-#' Given a full coefficient vector and information about treatment effect indices,
-#' this function calculates the true average treatment effect for each cohort by
-#' averaging the relevant treatment effect coefficients.
-#'
-#' @param G Integer. Number of treated cohorts.
-#' @param first_inds Integer vector. `first_inds[g]` is the index (within the
-#'   block of treatment effect coefficients) of the first treatment effect for cohort `g`.
-#' @param treat_inds Integer vector. Indices in the full `coefs` vector that
-#'   correspond to the block of all treatment effect coefficients.
-#' @param coefs Numeric vector. The full true coefficient vector \eqn{\beta}.
-#' @param num_treats Integer. Total number of treatment effect parameters.
-#'
-#' @return A numeric vector of length G, where the g-th element is the true
-#'   average treatment effect for cohort g.
+#' Calculate true cohort ATTs from full coefficient vector
+#' @param G Integer; number of treated cohorts.
+#' @param first_inds Integer vector; cohort start indices within treatment block.
+#' @param treat_inds Integer vector; treatment-effect indices in `coefs`.
+#' @param coefs Numeric vector; full coefficient vector \eqn{\beta}.
+#' @param num_treats Integer; total number of treatment-effect parameters.
+#' @return Numeric vector of length `G`.
 #' @keywords internal
 #' @noRd
 getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
@@ -1226,32 +1108,13 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 	return(actual_cohort_tes)
 }
 
-#' @title Validate the scalar arguments shared by genCoefs() and genCoefsCore()
-#' @description Single-sources the user-visible error text for the `T` / `G` /
-#'   `d` / `density` / `eff_size` scalar checks (#401). Both entry points
-#'   re-validate defensively (`genCoefsCore()` is exported and callable
-#'   directly), so this keeps the messages identical across the two.
+#' @title Validate scalar arguments shared by `genCoefs()` and `genCoefsCore()`
 #' @keywords internal
 #' @noRd
 .validate_gen_coefs_scalars <- function(T, G, d, density, eff_size) {
-	# The `is.na()` clause in each block below closes #436's second hole:
-	# NA_real_, NA_integer_ and NaN pass `is.numeric()`. For `T`, `G`, `d` and
-	# `density` that meant the comparison which follows evaluated to NA and
-	# `if (NA)` raised R's own `missing value where TRUE/FALSE needed` instead
-	# of the block's message. `eff_size` failed DIFFERENTLY and is worth calling
-	# out, because the obvious one-sentence summary is wrong for it: its check
-	# has no comparison at all, so a missing value passed validation outright
-	# and died later in the `beta` assembly on
-	# `all(!is.na(beta[...])) is not TRUE` (measured). Either way no wrong
-	# answer was ever returned -- only a cryptic message.
-	# (Bare `NA` is logical, so `is.numeric()` already caught it.) EACH CLAUSE
-	# MUST SIT AFTER ITS `length(x) != 1` CLAUSE: `||` errors on a length-2
-	# operand under this package's R (>= 4.4.0) floor, so `is.na()` first turns
-	# a length-2 fixture into `'length = 2' in coercion to 'logical(1)'` --
-	# a different, worse error (measured). Placing it before the comparisons is
-	# for readability only; `NA || TRUE` is TRUE, so it would also work last.
-
-	# Check that T is a numeric scalar and at least 2.
+	# `is.na()` catches `NA_real_`/`NA_integer_`/`NaN` (which pass
+	# `is.numeric()`). Each `is.na()` MUST follow `length(x) != 1`: `||` errors
+	# on length > 1 under R >= 4.4.0.
 	if (!is.numeric(T) || length(T) != 1 || is.na(T) || T < 2) {
 		stop(
 			"T must be a numeric value greater than or equal to 2",
@@ -1259,7 +1122,6 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 		)
 	}
 
-	# Check that G is a numeric scalar and at least 1.
 	if (!is.numeric(G) || length(G) != 1 || is.na(G) || G < 1) {
 		stop(
 			"G must be a numeric value greater than or equal to 1 (at least one treated cohort)",
@@ -1267,17 +1129,14 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 		)
 	}
 
-	# Check that G does not exceed T - 1.
 	if (G > T - 1) {
 		stop("G must be less than or equal to T - 1", call. = FALSE)
 	}
 
-	# Check that d is a numeric scalar and is non-negative.
 	if (!is.numeric(d) || length(d) != 1 || is.na(d) || d < 0) {
 		stop("d must be a non-negative numeric value", call. = FALSE)
 	}
 
-	# Check that density is a numeric scalar in (0, 1] (1 = fully dense, non-sparse).
 	if (
 		!is.numeric(density) ||
 			length(density) != 1 ||
@@ -1291,7 +1150,6 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 		)
 	}
 
-	# Check that eff_size is numeric.
 	if (!is.numeric(eff_size) || length(eff_size) != 1 || is.na(eff_size)) {
 		stop("eff_size must be a numeric value", call. = FALSE)
 	}

@@ -9,12 +9,12 @@
 # flipping that FALSE to TRUE -- which would make every high-dim degenerate fit
 # start warning -- was invisible.
 #
-# Item 7. The degenerate early return's data.frame() (step 7 of
+# Item 7. The degenerate early return's data.frame() (in
 # .simultaneous_cis_impl()) had no absolute column-name pin on this arm. Adding,
 # removing or reordering a column there was invisible to the high-dim path.
 # (test-degenerate-jacobian-225.R now carries the same pin on the fixed-p arm.)
 #
-# THE TWO PINS ARE REDUNDANT TODAY. The step-7 early return's
+# THE TWO PINS ARE REDUNDANT TODAY. The early return's
 # `if (length(sel_treat_inds_shifted) == 0L && !highdim_fetwfe_bootstrap)` is a
 # SINGLE outer guard; the inner if/else below it chooses only between warning()
 # and message(), and both branches fall through to one `ses <- rep(0, K)` and
@@ -133,7 +133,7 @@ test_that("the #304 policy keeps the fit silent while simultaneousCIs() warns (#
 		# force its local calc_ses <- FALSE (.event_study_core(),
 		# R/event_study.R), which closes .finish_event_study()'s
 		# `identical(ci_type, "simultaneous") && calc_ses` gate -- and that is
-		# the SAME condition as the step-7 degenerate branch in
+		# the SAME condition as the degenerate branch in
 		# .simultaneous_cis_impl(). A fixture that reaches one cannot
 		# reach the other. The fit itself calls the helper exactly once, for the
 		# COHORT family only, so a direct call is the only coverage the
@@ -187,7 +187,7 @@ test_that("the #304 policy keeps the fit silent while simultaneousCIs() warns (#
 #
 # THIS BLOCK IS NOT SELF-PROTECTING, and the dependency is declared rather than
 # assumed: a NON-degenerate fit returns these same six column names from the
-# ordinary path too (the step-12 `ci <- data.frame(...)` in
+# ordinary path too (the `ci <- data.frame(...)` in
 # .simultaneous_cis_impl()), so nothing asserted below would notice if the
 # fixture stopped being degenerate. What rules that out is
 # the invariants block at the top of this file (`all(catt_hats == 0)` plus

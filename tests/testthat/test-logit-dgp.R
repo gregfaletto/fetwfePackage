@@ -564,8 +564,8 @@ test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 # ------------------------------------------------------------------------------
 # Test 11 (#191, lightweight): v1.14.0 backward-compat round-trip.
 #
-# Mirrors the v1.13.x backward-compat defensive pattern at
-# R/gen_data.R:122-129 and R/gen_coefs.R:345-352. A hand-constructed
+# Mirrors the `is.null(coefs_obj$assignment_type)` fallback in simulateData()
+# and getTes(). A hand-constructed
 # FETWFE_coefs object missing the new 1.14.1 slots ($interaction_strength,
 # $assignment_coefs$interactions, $assignment_coefs$delta) must round-trip
 # through simulateData() and getTes() without error so the package's

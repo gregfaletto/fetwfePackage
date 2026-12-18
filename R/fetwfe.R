@@ -439,9 +439,6 @@ fetwfe <- function(
 		c("default", "conservative", "cluster")
 	)
 	ci_type <- match.arg(ci_type)
-	# #307: `gls = FALSE` skips GLS whitening + variance-component estimation (the
-	# high-dimensional `p >= NT` path, where REML cannot estimate Omega). Validate
-	# it and its interactions before any heavy work.
 	if (!is.logical(gls) || length(gls) != 1L || is.na(gls)) {
 		stop(
 			"fetwfe(): `gls` must be a single logical (TRUE or FALSE).",
@@ -465,31 +462,18 @@ fetwfe <- function(
 			)
 		}
 	}
-	# Record whether the user explicitly passed `fusion_structure` so we can
-	# emit a one-line override notice when a custom `fusion_matrix` is also
-	# supplied (the matrix wins for the treatment block; #236).
+	# Capture before `match.arg()` for the custom `fusion_matrix` override notice.
 	fusion_structure_supplied <- !missing(fusion_structure)
 	fusion_structure <- match.arg(fusion_structure)
-	# #185 A2: `se_type` (validated immediately via match.arg above) and
-	# `lambda_selection` (validated downstream) intentionally use different
-	# timing -- match.arg gives a precise, abbreviation-aware error at the call
-	# site, whereas `lambda_selection` is validated downstream by
-	# `checkFetwfeInputs()` as part of the collect-all-violations pattern, so a
-	# user passing both a bad `lambda_selection` and a bad `cv_folds` /
-	# `cv_seed` sees all the violations at once.
+	# `se_type` uses `match.arg()` above for an abbreviation-aware error;
+	# `lambda_selection` is validated downstream by `checkFetwfeInputs()`
+	# (collect-all-violations pattern alongside `cv_folds` / `cv_seed`).
 
-	# Normalize `covs` to a character vector if a one-sided formula was
-	# supplied (#28). All downstream code assumes the character-vector
-	# form; this is the only place that needs to know about formulas.
 	covs <- .process_covs_input(covs)
 
-	# Capture original user-supplied args so they can be stored on the output
-	# for `augment()` when it needs to re-prep `data`.
-	# `covs` in particular gets reassigned later to its post-factor-expansion
-	# form; we want the original on the output.
+	# Retain pre-factor-expansion `covs` for `augment()`.
 	covs_orig <- covs
 
-	# Steps 3-5: input validation + auto-truncation + design-matrix prep.
 	prep <- .run_estimator_input_prep(
 		pdata = pdata,
 		time_var = time_var,
@@ -531,28 +515,15 @@ fetwfe <- function(
 
 	rm(prep)
 
-	# T == 2 is the unique no-fusion configuration: it forces G = 1,
-	# num_treats = 1, and a degenerate time-FE block, so every fused block is
-	# trivial and no fusion penalty applies. The bridge penalty then reduces to
-	# individual shrinkage of the (single) treatment effect rather than fusing
-	# anything. This is fetwfe-specific (etwfe/twfeCovs are unpenalized; betwfe
-	# applies the bridge to the raw coefficients and never fuses), so the warning
-	# lives here in fetwfe() rather than in the shared input prep. A late-adopting
-	# single cohort with T >= 3 still fuses the time fixed effects, so it does NOT
-	# warn (T is known here, after prep).
+	# `T == 2` is the unique no-fusion case (fetwfe-specific; `T >= 3` with
+	# `G == 1` still fuses time FEs).
 	if (T == 2) {
 		warning(
 			"No fusion penalty applies at T = 2 (a single treatment effect and a single time difference leave nothing to fuse); the bridge penalty reduces to individual shrinkage."
 		)
 	}
 
-	# User-supplied custom fusion matrix (#236). Validated here -- after prep
-	# (so `num_treats`, `G`, `T` are known) and before `fetwfe_core()`. When
-	# supplied, `d_inv_treat <- solve(fusion_matrix)` overrides
-	# `fusion_structure` for the base treatment-effect block and (when `d > 0`)
-	# all covariate-by-treatment interaction blocks throughout the fit and
-	# is stored on the object for the access-time accessors (eventStudy(),
-	# simultaneousCIs()).
+	# Validate after prep so `num_treats`, `G`, and `T` are known.
 	d_inv_treat <- .validate_fusion_matrix(
 		fusion_matrix = fusion_matrix,
 		num_treats = num_treats,
@@ -847,15 +818,10 @@ fetwfeWithSimulatedData <- function(
 	fusion_matrix = NULL,
 	gls = TRUE
 ) {
-	# `se_type`, `ci_type` and `fusion_structure` are deliberately forwarded
-	# without `match.arg()`: `fetwfe()` runs the same calls on them, so
-	# repeating them here would validate each argument twice. Partial matches
-	# ("conserv", "point", "event") and the untouched length-2 defaults both
-	# resolve identically downstream, because the callee's formal defaults are
-	# byte-identical to this wrapper's. Do not restore them (#440).
-	# `lambda_selection` is likewise validated downstream by
-	# `checkFetwfeInputs()` (collect-all-violations pattern).
-
+	# Forward `se_type`/`ci_type`/`fusion_structure` without `match.arg()`:
+	# `fetwfe()` runs the same `match.arg()` calls, with identical formal
+	# defaults. `lambda_selection` is validated downstream by
+	# `checkFetwfeInputs()`.
 	sim <- .unpack_simulated_obj(simulated_obj)
 
 	res <- fetwfe(

@@ -1,40 +1,9 @@
-#-------------------------------------------------------------------------------
-# S3 helpful-error layer for the `catt_df` class (issue #136).
-#
-# As of fetwfe 1.11.0 the columns of `result$catt_df` were renamed to a
-# snake_case convention matching `eventStudy(result)`:
-#
-#   Cohort       -> cohort
-#   Estimated TE -> estimate
-#   SE           -> se
-#   ConfIntLow   -> ci_low
-#   ConfIntHigh  -> ci_high
-#   P_value      -> p_value
-#
-# The `selected` column (fetwfe / betwfe only) is unchanged.
-#
-# To make migration of pre-1.11.0 user scripts loud and actionable rather
-# than silently returning NULL, every `catt_df` carries class
-# c("catt_df", "data.frame"). The six S3 methods below intercept access
-# and assignment by the old column names via `[[`, `$`, `[`, `[[<-`,
-# `$<-`, `[<-` and stop() with a message pointing to the new name. Any
-# other column access falls through to the data.frame method via
-# NextMethod().
-#
-# NSE access (dplyr, ggplot, subset) strips the catt_df class as usual
-# and surfaces the standard "object not found" error -- the NEWS rename
-# table compensates for that case. The interceptors only catch the
-# `[[` / `$` / `[` triplet (plus their `<-` counterparts) on the raw
-# frame, which is where the bulk of migration friction lives.
-#-------------------------------------------------------------------------------
+# S3 interceptors for `catt_df` that turn pre-1.11.0 Title-Case column access
+# or assignment into a migration error; other access falls through via
+# NextMethod(). NSE access (dplyr, ggplot, subset) bypasses these methods.
 
-#' @title Old -> new column-name mapping for `catt_df` (internal)
-#' @description
-#' Single source of truth for the 1.10.0 -> 1.11.0 rename. Consulted by
-#' the six S3 helpful-error methods below and asserted on by a
-#' regression-guard test in `tests/testthat/test-catt_df-helpful-errors.R`.
-#' @keywords internal
-#' @noRd
+# Single source of truth for the pre-1.11.0 -> snake_case rename; asserted on
+# in tests/testthat/test-catt_df-helpful-errors.R.
 .catt_df_rename_map <- c(
 	"Cohort" = "cohort",
 	"Estimated TE" = "estimate",
@@ -44,29 +13,14 @@
 	"P_value" = "p_value"
 )
 
-#' @title Test whether a name argument should fire the migration error
-#' @description
-#' Shared guard used by both the read-side (`[[`, `$`, `[`) and write-side
-#' (`[[<-`, `$<-`, `[<-`) S3 methods. Returns `TRUE` iff `name` is a
-#' character scalar that matches one of the pre-1.11.0 column names in
-#' `.catt_df_rename_map`. Anything else (numeric indices, logical masks,
-#' multi-element character vectors, new names) falls through.
-#'
-#' Note: factor selectors fall through silently (`is.character()`
-#' returns `FALSE` for factors). That edge case is exotic enough that
-#' we accept the gap rather than complicate the gate; see SPEC's
-#' `Surprises & Discoveries`.
-#' @keywords internal
-#' @noRd
+# Shared read/write guard. Factor selectors fall through because
+# is.character() is FALSE for factors (accepted gap).
 .fires_for <- function(name) {
 	is.character(name) &&
 		length(name) == 1L &&
 		name %in% names(.catt_df_rename_map)
 }
 
-#' @title Build the standard migration-message stop() for an old name
-#' @keywords internal
-#' @noRd
 .catt_df_renamed_error <- function(name) {
 	new_name <- .catt_df_rename_map[[name]]
 	stop(
@@ -137,21 +91,14 @@
 #' @method [ catt_df
 #' @export
 `[.catt_df` <- function(x, i, j, ...) {
-	# Distinguish x[i] (single-index column selection) from x[i, ]
-	# (single-index row selection with explicit trailing comma) and
-	# x[i, j] (two-index form). The call form is the only reliable
-	# signal: nargs() counts positional arguments, where x[i, ] has
-	# nargs() == 3 (j is positionally present but empty) and x[i]
-	# has nargs() == 2. `drop` and other named args are not counted
-	# by nargs() because nargs() ignores named arguments.
+	# Use nargs() to distinguish x[i] (col selection, nargs() <= 2) from
+	# x[i, ] / x[i, j] (nargs() >= 3, where empty j still counts).
 	col_arg <- NULL
 	if (nargs() <= 2L) {
-		# x[i] form: i is the column selector (possibly missing for x[]).
 		if (!missing(i)) {
 			col_arg <- i
 		}
 	} else {
-		# x[i, j] or x[, j] form: j is the column selector.
 		if (!missing(j)) {
 			col_arg <- j
 		}
@@ -234,20 +181,12 @@
 #' @method [<- catt_df
 #' @export
 `[<-.catt_df` <- function(x, i, j, ..., value) {
-	# Mirror `[.catt_df`'s nargs() trick, shifted by one: `[<-` has an
-	# extra positional `value` argument, so the column-selection
-	# one-index form `df[i] <- v` has nargs() == 3, and the two-index
-	# forms `df[i, j] <- v` / `df[i, ] <- v` / `df[, j] <- v` have
-	# nargs() == 4.
 	col_arg <- NULL
 	if (nargs() <= 3L) {
-		# x[i] <- v form: i is the column selector (possibly missing
-		# for x[] <- v).
 		if (!missing(i)) {
 			col_arg <- i
 		}
 	} else {
-		# x[i, j] <- v or x[, j] <- v form: j is the column selector.
 		if (!missing(j)) {
 			col_arg <- j
 		}

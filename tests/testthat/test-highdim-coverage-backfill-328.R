@@ -1,13 +1,6 @@
-# Coverage backfill for the high-dimensional desparsified inference cluster
-# (#328, from the 2026-06-19 review Lens 4). Test hardening only -- no production
-# change. Item 1 (scattered x lambda_c="cv") is already covered by
-# test-aatt-scattered-cv-323.R; gap "T=2 x G>=2" is infeasible (G <= T-1) and
-# "no-never-treated x high-dim" is not a distinct path (allow_no_never_treated
-# auto-truncates to low-dim), so neither is tested here.
-
-# Cheap full-p>=NT fixture (mirrors test-simultaneous-bootstrap-highdim-142.R):
-# G=3,T=5,d=22,N=40 -> p=390 >= NT=200. sig_eps_sq / sig_eps_c_sq must be supplied
-# (REML cannot estimate them when p >= N(T-1)).
+# High-dimensional (p >= NT) fixture: G = 3, T = 5, d = 22, N = 40 gives
+# p = 390 >= NT = 200. sig_eps_sq and sig_eps_c_sq must be supplied because
+# REML cannot estimate them when p >= N(T - 1).
 .hd_fit_328 <- function(q) {
 	coefs <- genCoefs(
 		G = 3,
@@ -38,24 +31,16 @@
 	)
 }
 
-# ------------------------------------------------------------------------------
-# Gap 2: q in {0.25, 0.5, 1} through the high-dim debiased / bootstrap paths.
-# The high-dim regime accepts any valid q (the gate is regime-aware,
-# R/debiased_att.R) because it re-fits its own q=1 fused-lasso nuisance from
-# the full design (#303), so the debiased point estimate and the regression
-# variance channel are invariant to the input fit's q. (The SE's cohort-weight
-# channel `var_weight` is q-dependent -- the fit's stored `att_var_2` when
-# present (q < 1) else the `.plugin_v2()` recompute (q >= 1, where `att_var_2`
-# is NA) -- so the SE itself varies with q.)
-# ------------------------------------------------------------------------------
+# High-dim debiasedATT() refits its own q = 1 nuisance, so `att` and `var_reg`
+# are q-invariant while `var_weight` (and thus `se`) varies with q.
 test_that("high-dim debiasedATT() accepts q in {0.25,0.5,1} and the point estimate is q-invariant (#328)", {
 	skip_on_cran()
 	f025 <- .hd_fit_328(0.25)
 	f05 <- .hd_fit_328(0.5)
-	expect_gte(ncol(f05$internal$X_final), nrow(f05$internal$X_final)) # p >= NT
+	expect_gte(ncol(f05$internal$X_final), nrow(f05$internal$X_final))
 	f1 <- .hd_fit_328(1)
 
-	# the bridge fits genuinely differ across q (so invariance below is non-trivial)
+	# Non-vacuity: bridge fits differ across q.
 	expect_false(isTRUE(all.equal(f05$att_hat, f1$att_hat)))
 	expect_false(isTRUE(all.equal(f05$att_hat, f025$att_hat)))
 
@@ -63,23 +48,16 @@ test_that("high-dim debiasedATT() accepts q in {0.25,0.5,1} and the point estima
 	d05 <- debiasedATT(f05)
 	d1 <- debiasedATT(f1)
 
-	# every q is accepted in the high-dim regime, with a finite positive SE.
 	for (d in list(d025, d05, d1)) {
 		expect_s3_class(d, "debiased_att")
 		expect_true(is.finite(d$att) && is.finite(d$se) && d$se > 0)
-		expect_false(is.null(d$lambda_node)) # high-dim diagnostics present
+		expect_false(is.null(d$lambda_node))
 	}
 
-	# The debiased point estimate AND the regression variance channel
-	# are invariant to the input q (they depend only on the full design and
-	# the internal q=1 nuisance, not the bridge `theta_hat`).
 	expect_equal(d1$att, d05$att, tolerance = 1e-9)
 	expect_equal(d025$att, d05$att, tolerance = 1e-9)
 	expect_equal(d1$var_reg, d05$var_reg, tolerance = 1e-9)
 	expect_equal(d025$var_reg, d05$var_reg, tolerance = 1e-9)
-	# the SE's cohort-weight channel `var_weight` is q-dependent (att_var_2 for
-	# q < 1, the .plugin_v2() recompute for q >= 1), so the SE legitimately varies
-	# with q -- confirm it actually moves (not q-invariant).
 	expect_false(isTRUE(all.equal(d05$se, d1$se)))
 })
 
@@ -102,16 +80,10 @@ test_that("high-dim simultaneousCIs(bootstrap) accepts q in {0.25,0.5,1}; band c
 		expect_true(all(is.finite(b$ci$simultaneous_ci_low)))
 		expect_true(all(is.finite(b$ci$simultaneous_ci_high)))
 	}
-	# the desparsified band center is the debiased estimate -> q-invariant.
 	expect_equal(b1$ci$estimate, b05$ci$estimate, tolerance = 1e-9)
 	expect_equal(b025$ci$estimate, b05$ci$estimate, tolerance = 1e-9)
 })
 
-# ------------------------------------------------------------------------------
-# Gap 3: minimal panels (d=0 no covariates; G=1 single cohort) through the
-# debiased / band paths. Both are low-dimensional (p < NT) but were exercised by
-# no debiasedATT()/simultaneousCIs() test before.
-# ------------------------------------------------------------------------------
 test_that("debiasedATT() and simultaneousCIs() run on a d=0 (no-covariate) panel (#328)", {
 	skip_if_not_installed("lme4")
 	coefs <- genCoefs(
@@ -139,11 +111,11 @@ test_that("debiasedATT() and simultaneousCIs() run on a d=0 (no-covariate) panel
 		q = 0.5,
 		verbose = FALSE
 	)
-	expect_lt(ncol(fit$internal$X_final), nrow(fit$internal$X_final)) # fixed-p
+	expect_lt(ncol(fit$internal$X_final), nrow(fit$internal$X_final))
 	db <- debiasedATT(fit)
 	expect_true(is.finite(db$att) && is.finite(db$se) && db$se > 0)
-	expect_null(db$lambda_node) # fixed-p: no high-dim diagnostics
-	# Eq. `debiased.ols.identity` (#507).
+	expect_null(db$lambda_node)
+	# Eq. `debiased.ols.identity`.
 	et <- etwfe(
 		pdata = dat$pdata,
 		time_var = dat$time_var,
@@ -162,7 +134,7 @@ test_that("debiasedATT() and simultaneousCIs() run on a d=0 (no-covariate) panel
 		seed = 1
 	)
 	expect_identical(sc$regime, "fixed-p")
-	expect_identical(nrow(sc$ci), 3L) # G = 3 cohorts
+	expect_identical(nrow(sc$ci), 3L)
 	fin <- is.finite(sc$ci$simultaneous_ci_low)
 	expect_true(all(
 		sc$ci$simultaneous_ci_low[fin] <= sc$ci$estimate[fin] &
@@ -199,7 +171,7 @@ test_that("debiasedATT() and simultaneousCIs() run on a G=1 (single-cohort) pane
 	)
 	db <- debiasedATT(fit)
 	expect_true(is.finite(db$att) && is.finite(db$se) && db$se > 0)
-	# Eq. `debiased.ols.identity` (#507).
+	# Eq. `debiased.ols.identity`.
 	et <- etwfe(
 		pdata = dat$pdata,
 		time_var = dat$time_var,
@@ -212,16 +184,12 @@ test_that("debiasedATT() and simultaneousCIs() run on a G=1 (single-cohort) pane
 	expect_equal(db$att, et$att_hat, tolerance = 1e-4)
 
 	sc <- simultaneousCIs(fit, family = "cohort")
-	expect_identical(nrow(sc$ci), 1L) # single cohort -> K = 1
-	# K = 1 bypasses the correlation machinery: the simultaneous critical value
-	# collapses to the pointwise qnorm(1 - alpha/2).
+	expect_identical(nrow(sc$ci), 1L)
+	# K = 1 collapses the simultaneous critical value to pointwise qnorm.
 	expect_equal(sc$critical_value, sc$pointwise_critical_value)
 	expect_equal(sc$critical_value, stats::qnorm(1 - 0.05 / 2))
 })
 
-# ------------------------------------------------------------------------------
-# Gap 5: schema pins for tidy.simultaneous_cis and debiasedATTWithSimulatedData.
-# ------------------------------------------------------------------------------
 test_that("tidy.simultaneous_cis returns the documented column schema (#328)", {
 	skip_if_not_installed("lme4")
 	coefs <- genCoefs(
@@ -275,7 +243,6 @@ test_that("tidy.simultaneous_cis returns the documented column schema (#328)", {
 				all(vapply(td[-1], is.numeric, NA)),
 				info = info
 			)
-			# the tidy columns mirror the source object's ci frame.
 			expect_equal(td$estimate, sci$ci$estimate, info = info)
 			expect_equal(td$conf.low, sci$ci$simultaneous_ci_low, info = info)
 		}
@@ -321,8 +288,6 @@ test_that("debiasedATTWithSimulatedData() returns the debiased_att schema, fixed
 		tolerance = 1e-9
 	)
 
-	# high-dim: the wrapper passes the simulator's true sigmas through, so the
-	# p >= NT fit is constructible; the result carries the high-dim diagnostics.
 	coefs_hd <- genCoefs(
 		G = 3,
 		T = 5,
@@ -340,5 +305,5 @@ test_that("debiasedATTWithSimulatedData() returns the debiased_att schema, fixed
 	)
 	dws_hd <- debiasedATTWithSimulatedData(dat_hd, q = 0.5)
 	check_schema(dws_hd, "high-dim")
-	expect_false(is.null(dws_hd$lambda_node)) # high-dim diagnostics present
+	expect_false(is.null(dws_hd$lambda_node))
 })

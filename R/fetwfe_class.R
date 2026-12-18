@@ -3,22 +3,12 @@
 #' @name fetwfe-class
 NULL
 
-#—--------------------------------------------------------------------
-# coef() method (unchanged)
-#—--------------------------------------------------------------------
 #' @export
 coef.fetwfe <- function(object, ...) {
 	.check_for_coef(object)
 	object$beta_hat
 }
 
-#—--------------------------------------------------------------------
-# print() / summary() / print.summary() methods. Method bodies live in
-# R/class_helpers.R as `.print_estimator_output()`,
-# `.summary_estimator_output()`, `.print_summary_estimator_output()`;
-# each per-class method here is a thin wrapper delegating there (see
-# R/class_helpers.R; issue #77 step 2).
-#—--------------------------------------------------------------------
 #' @export
 print.fetwfe <- function(
 	x,
@@ -62,16 +52,8 @@ print.summary.fetwfe <- function(x, ...) {
 	)
 }
 
-#-------------------------------------------------------------------------------
-# Constructor validator (#85). Asserts the documented invariants for a
-# `fetwfe`-classed object every time one is constructed. Called from the
-# bottom of `fetwfe()` (R/fetwfe.R) before `class(out) <- "fetwfe"`.
-#
-# The list of expected slots is the source-of-truth for what a well-formed
-# `fetwfe` object looks like; the doc-slot-parity test (#70) cross-checks
-# that this list matches the rendered @return docs.
-#-------------------------------------------------------------------------------
-
+# Source of truth for `fetwfe` slots (checked against live fits in
+# test-class-validators.R).
 .EXPECTED_SLOTS_FETWFE <- c(
 	"att_hat",
 	"att_se",
@@ -113,14 +95,9 @@ print.summary.fetwfe <- function(x, ...) {
 	"treatment",
 	"covs",
 	"ci_type",
-	# #460: whether the fit-time cohort-family simultaneous band was actually
-	# applied to `catt_df`. Mirrors its position in the out-list literal
-	# (`R/utility.R`), immediately after `ci_type`.
 	"catt_band_applied",
 	"fusion_structure",
-	# #236: the user-supplied forward fusion matrix D_N (NULL when not
-	# supplied). Always present on freshly built fits (kept inside the
-	# `out <- list(...)` literal so the name survives a NULL value).
+	# Kept in out-list literal so slot name survives when NULL.
 	"fusion_matrix",
 	"internal"
 )
@@ -134,22 +111,11 @@ print.summary.fetwfe <- function(x, ...) {
 	"calc_ses",
 	"variance_components",
 	"first_year",
-	# #236: the inverted custom fusion block solve(fusion_matrix) (NULL when
-	# not supplied). Consumed by eventStudy() / simultaneousCIs().
+	# Inverted custom fusion block solve(fusion_matrix) (NULL when not supplied).
 	"d_inv_treat"
 )
 
-#' @title Validate a `fetwfe`-classed object's contracts
-#' @description
-#' Asserts the cross-slot invariants of a well-formed `fetwfe` object.
-#' Stops with a structured error message on violation. Called from the
-#' bottom of `fetwfe()` (R/fetwfe.R) before class assignment. Also callable
-#' externally (`fetwfe:::.validate_fetwfe(x)`) for use by method-entry
-#' preconditions (#86).
-#' @param x An object to validate as `fetwfe`-shaped.
-#' @return `invisible(x)` if all contracts hold; `stop()`s otherwise.
-#' @keywords internal
-#' @noRd
+# Constructor and method-entry contract validator for `fetwfe` objects.
 .validate_fetwfe <- function(x) {
 	cls <- "fetwfe"
 	.stop_if_missing_slots(x, .EXPECTED_SLOTS_FETWFE, cls)

@@ -1,19 +1,7 @@
-# Parametric simultaneous confidence intervals over families of treatment
-# effects for fetwfe / etwfe / betwfe / twfeCovs (#192).
-#
-# The simultaneous (family-wise) critical value c_{1 - alpha} is the
-# (1 - alpha) quantile of max_k |Z_k| under Z ~ N(0, cov2cor(Sigma)), computed
-# deterministically via mvtnorm::qmvnorm(). The joint covariance Sigma is
-# reconstructed at call time from the fit's stored slots (mirroring how
-# eventStudy() reconstructs per-event-time variances) using the K-effect
-# generalizations of the package's variance machinery
-# (.assemble_joint_cov_var1 / .assemble_joint_cov_var2 in
-# R/variance_machinery.R).
+# Parametric simultaneous CIs over treatment-effect families for
+# fetwfe / etwfe / betwfe / twfeCovs.
 
-# Bare column names referenced inside ggplot2::aes() in
-# plot.simultaneous_cis() are intentional (NSE); declare them here so R CMD
-# check doesn't emit a "no visible binding for global variable" NOTE (matches
-# the pattern in R/plot.R and R/event_study.R).
+# NSE column names for ggplot2::aes() in plot.simultaneous_cis() (R CMD check).
 
 #' @importFrom mvtnorm qmvnorm pmvnorm GenzBretz
 NULL
@@ -473,29 +461,11 @@ simultaneousCIs.betwfe <- simultaneousCIs.fetwfe
 #' @export
 simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
-#-------------------------------------------------------------------------------
-# The exact error simultaneousCIs() raises when the recomputed Gram on the
-# selected support is singular, on the ANALYTIC path only. Single-sourced
-# (#429): the live call site below, tests/testthat/test-recompute-gram-sandwich-400.R
-# and tests/testthat/test-singular-gram-call-site-policy-429.R all read this, so
-# the copies cannot drift. Previously the live text and the test's were two
-# hand-kept literals and no test read the live one -- rewriting it left the
-# whole suite green.
-#
-# What pins the TEXT is narrower than what pins the routing. Every
-# expect_identical() against this constant is a tautology with respect to its
-# content, since both sides read the same symbol; those assertions pin that the
-# call site still routes THIS message through the helper unmodified (mutating
-# either reddens them). The only thing holding the wording itself is the pair of
-# grepl(..., fixed = TRUE) anchors in test-singular-gram-call-site-policy-429.R,
-# which run against the message a live simultaneousCIs() call actually raised.
-#
-# NOT for the bootstrap path: .simultaneous_cis_bootstrap()'s singular-Gram
-# error lives in R/simultaneous_bootstrap.R and says something different. This
-# message's remedy sentence is "use method = 'bootstrap'", which would be
-# nonsense there.
-#-------------------------------------------------------------------------------
-
+# Analytic-path singular-Gram stop message (shared with tests; wording is
+# pinned only by `grepl(..., fixed = TRUE)` in
+# `test-singular-gram-call-site-policy-429.R` — `expect_identical()` against
+# this symbol does not pin its wording). Not for the bootstrap path, which has
+# its own message in `R/simultaneous_bootstrap.R`.
 .SINGULAR_GRAM_ANALYTIC_STOP_MSG <- paste0(
 	"simultaneousCIs(): the Gram matrix on the selected support is not ",
 	"invertible; the analytic method's assumptions are not satisfied. ",
@@ -503,42 +473,18 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 )
 
 #' @title Text of the high-dimensional post-selection-fallback warning
-#' @description Builds the message signaled (as the classed condition
-#'   `"fetwfe_highdim_postselection_band"`) whenever a `p >= NT` call returns
-#'   the fixed-`p` post-selection band rather than a uniformly-valid one (#433).
-#'   One text, two leads: on a non-`fetwfe` fit the estimator itself has no
-#'   desparsified band on either route; on a `fetwfe` fit the *analytic route*
-#'   builds none, even though `method = "bootstrap"` would. The remedy sentence
-#'   comes from `.highdim_band_remedy()` (`R/utility.R`); see that helper for
-#'   its callers.
-#' @details Three substrings are load-bearing and must survive any rewording.
-#'   `no desparsified band` is the discriminating anchor the #433 tests match on
-#'   (`fixed = TRUE`) and it must appear on **both** branches -- including the
-#'   `fetwfe` one, where it describes the analytic route rather than the
-#'   estimator, because `tests/testthat/test-simultaneous-bootstrap-highdim-142.R`
-#'   asserts it on an analytic call against a `fetwfe` fit. `unreliable` is what
-#'   `tests/testthat/test-betwfe-highdim-band-coverage-308.R` and
-#'   `test-simultaneous-bootstrap-highdim-142.R` currently match the #308
-#'   warning through (their `under-?cover` alternative never matches, because
-#'   the text writes `UNDER-COVERS` and `grepl()` is case-sensitive; that is
-#'   issue #458's to repair, not this text's). And `method = "bootstrap"` is the
-#'   `fetwfe` remedy the tests read.
-#'
-#'   **The `<caller>():` prefix is a parameter, not a literal.** Every message
-#'   in this file carries the name of the door whose contract it is about, and
-#'   this is the first one reachable through *two* public doors: the
-#'   `simultaneousCIs()` accessor and `eventStudy()` (via
-#'   `.fit_band_for_family()`, whose fit-time caller opts out and whose
-#'   event-study caller opts in). Hardcoding `simultaneousCIs()` was wrong on
-#'   the `eventStudy()` route -- worst on the non-`fetwfe` branch, where the
-#'   remedy is `use a fetwfe() fit` and so names no accessor at all, leaving the
-#'   prefix pointing at a function the user neither called nor is being sent to.
-#'   A new caller must pass its own name.
+#' @description Builds the `"fetwfe_highdim_postselection_band"` warning text
+#'   when a `p >= NT` call returns the fixed-`p` post-selection band. Remedy
+#'   text comes from `.highdim_band_remedy()` (`R/utility.R`).
+#' @details Three substrings are pinned by tests and must survive rewording:
+#'   `no desparsified band` (on both branches), `unreliable`, and
+#'   `method = "bootstrap"` (on the `fetwfe` branch). `caller` is a parameter
+#'   rather than hardcoded because both `simultaneousCIs()` and `eventStudy()`
+#'   reach this warning; new callers must pass their own name.
 #' @param is_fetwfe Logical scalar; `inherits(x, "fetwfe")`.
-#' @param caller Character scalar; the public function the user called, written
-#'   as it would be typed (`"simultaneousCIs()"`, `"eventStudy()"`). Used only
-#'   as the message prefix.
-#' @return A length-1 character; the full warning message.
+#' @param caller Character scalar; public function prefix (e.g.
+#'   `"simultaneousCIs()"`, `"eventStudy()"`).
+#' @return Length-1 character warning message.
 #' @keywords internal
 #' @noRd
 .highdim_postselection_band_message <- function(
@@ -571,17 +517,13 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 }
 
 #' @title Shared worker for simultaneousCIs()
-#' @description Reconstructs the K x K joint covariance from the fit's stored
-#'   slots, computes the simultaneous critical value via `mvtnorm::qmvnorm()`,
-#'   and assembles the `simultaneous_cis` result. See the file-level comment.
 #' @param x A validated fitted estimator object.
-#' @param family Character (already `match.arg`-resolved by the caller).
-#' @param alpha Numeric significance level, or `NULL` to inherit `.alpha_of(x)`
-#'   (the level the fit's bands were built at).
-#' @param contrasts For `family = "custom"`, the `K x num_treats` contrast
-#'   matrix; `NULL` otherwise.
+#' @param family Character (already `match.arg`-resolved).
+#' @param alpha Numeric significance level, or `NULL` to inherit `.alpha_of(x)`.
+#' @param contrasts `K x num_treats` contrast matrix for `family = "custom"`,
+#'   else `NULL`.
 #' @param has_valid_ses Logical; from `.check_for_simultaneous_cis()`.
-#' @return An object of S3 class `"simultaneous_cis"`.
+#' @return A `"simultaneous_cis"` object.
 #' @keywords internal
 #' @noRd
 .simultaneous_cis_impl <- function(
@@ -598,32 +540,12 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	riesz_max_iter = 5000L,
 	riesz_tol = 1e-9,
 	cv_time_budget = Inf,
-	# Severity of the high-dim (p >= NT) all-zero degenerate early-exit: a direct
-	# user accessor call warns (default); the silent fit-time band precompute
-	# (`.apply_simultaneous_catt_band()`, wrapped in suppressMessages()) passes
-	# FALSE so it stays a message() and fitting does not chatter. See #304.
+	# Loud defaults on the worker so new callers inherit warnings; internal
+	# callers control severity via `.fit_band_for_family()`.
 	warn_degenerate_highdim = TRUE,
-	# Severity of the high-dim (p >= NT) post-selection-fallback warning (#433),
-	# the same convention one line up. A direct accessor call warns (default);
-	# `.fit_band_for_family()` forwards its own parameter, which the fit-time
-	# precompute leaves FALSE and the eventStudy() path sets TRUE. Note this
-	# default is TRUE while `.fit_band_for_family()`'s is FALSE: the loud
-	# default belongs on the worker so a future caller inherits the warning
-	# rather than inheriting silence.
 	warn_highdim_postselection = TRUE,
-	# Name of the PUBLIC door the user called, used only as the #433 message
-	# prefix (every message in this file names its own door). The default is
-	# right for the accessor's own dispatch body; the eventStudy() route overrides it
-	# through `.fit_band_for_family()`. See
-	# `.highdim_postselection_band_message()`'s @details.
 	warn_caller = "simultaneousCIs()"
 ) {
-	# --- 1. Argument validation (mvtnorm guard deferred to step 11). ---
-	# `alpha = NULL` (the accessor default) inherits the level the fit's catt_df /
-	# displayed simultaneous bands were built at (`.alpha_of(x)`), matching
-	# `eventStudy()` and every other accessor (#324); an explicit `alpha`
-	# overrides. Internal callers (the fit-time band precompute, the event-study
-	# bounds helper) always pass an explicit `alpha`, so they are unaffected.
 	if (is.null(alpha)) {
 		alpha <- .alpha_of(x)
 	}
@@ -640,7 +562,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		B <- .validate_boot_args(B, seed, "simultaneousCIs")
 	}
 
-	# --- 2. Read fit slots. ---
 	is_fetwfe <- inherits(x, "fetwfe")
 	X_final <- x$internal$X_final
 	y_final <- x$internal$y_final
@@ -660,19 +581,12 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	var_ref <- .bridge_response_scale(sig_eps_sq, y_final[seq_len(N * T_)])^2 /
 		(N * T_)
 
-	# --- 3. Resolve cohort-time offsets + first_inds (same helper eventStudy
-	#        uses; preserves scattered-cohort support). ---
 	offs <- .resolve_cohort_offsets_and_first_inds(x, G = G, T = T_)
 	cohort_offsets_int <- offs$cohort_offsets_int
 	first_inds <- offs$first_inds
 
-	# twfeCovs estimates a single pooled treatment effect PER COHORT (so
-	# `treat_inds` has length G = num_treats, and each effect is already a
-	# cohort ATT), not one effect per (g, t) cell. There is therefore no
-	# event-time or per-cell structure to expand: only the `cohort` and
-	# `custom` families are well-defined (this is why eventStudy() excludes
-	# twfeCovs). Override first_inds to the per-cohort
-	# singletons and reject the per-cell families with a clear message.
+	# twfeCovs has one pooled effect per cohort (no per-(g, t) cells), so only
+	# "cohort" and "custom" are defined and `first_inds` is `1:G`.
 	if (inherits(x, "twfeCovs")) {
 		if (!family %in% c("cohort", "custom")) {
 			stop(
@@ -688,8 +602,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		first_inds <- seq_len(G)
 	}
 
-	# --- 4. Build the K x num_treats psi_tes matrix (row k = the contrast
-	#        that picks effect k out of the (g, t) treatment-effect vector). ---
 	psi_tes_mat <- .build_psi_tes_for_family(
 		family = family,
 		contrasts = contrasts,
@@ -716,14 +628,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		cohort_labels = offs$cohort_labels
 	)
 
-	# --- 5. Edge case 1: no valid SEs -> stop(), EXCEPT the Omega-free band. ---
-	# `calc_ses = FALSE` fits carry no analytic SEs. The one
-	# exception is the desparsified high-dimensional band: a `p >= NT` fetwfe fit
-	# under `method = "bootstrap"` builds a cluster-robust simultaneous band from the
-	# empirical per-unit influence function -- no GLS whitening, no `sig_eps_sq` --
-	# exactly as debiasedATT() does for the overall ATT (#307, #313). Every other
-	# calc_ses = FALSE case still errors. `p`, `N`, `T_`,
-	# `is_fetwfe`, and the resolved `method` are all already in scope here.
+	# Allow `calc_ses = FALSE` only for the Omega-free high-dim fetwfe
+	# bootstrap path (builds its empirical per-unit IF without GLS/Omega).
 	proceed_omega_free_highdim <- !isTRUE(has_valid_ses) &&
 		is_fetwfe &&
 		identical(method, "bootstrap") &&
@@ -748,9 +654,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		)
 	}
 
-	# --- 6. Determine the selected support (theta-space for FETWFE, beta-space
-	#        for the OLS family + BETWFE); single-sourced via
-	#        .resolve_selected_support(). ---
 	sup <- .resolve_selected_support(
 		x,
 		treat_inds = treat_inds,
@@ -765,20 +668,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	theta_sel <- sup$theta_sel
 	d_inv_treat_sel <- sup$d_inv_treat_sel
 
-	# --- 7. Degenerate support: the bridge zeroed every treatment effect. Normally
-	#        return a degenerate all-zero band. EXCEPT the high-dim (p >= NT) fetwfe
-	#        BOOTSTRAP case (#304): there the desparsified band center (see
-	#        `.simultaneous_bootstrap_regression_highdim()`) is generally NON-zero and
-	#        informative -- the bootstrap re-fits its OWN q=1 nuisance and builds
-	#        `targets` from the full design, both selection-independent -- so fall
-	#        THROUGH to the desparsified dispatch below rather than the all-zero band.
-	#        Every other case still returns the degenerate band: fixed-p (an all-zero
-	#        bridge genuinely means an empty support / zero estimate, consistent with
-	#        selection consistency), `method = "analytic"` (no Gram inverse in
-	#        high-dim anyway), and non-fetwfe high-dim (betwfe -- no desparsified
-	#        path). A direct accessor call to one of those WARNS (the debiased center
-	#        is bypassed); the silent fit-time precompute passes
-	#        `warn_degenerate_highdim = FALSE` and keeps the message(). ---
+	# All-zero selected support returns a degenerate band, EXCEPT high-dim
+	# fetwfe bootstrap: its desparsified center refits q = 1 on the full design
+	# and is generally non-zero.
 	highdim_fetwfe_bootstrap <- is_fetwfe &&
 		identical(method, "bootstrap") &&
 		(p >= N * T_)
@@ -821,39 +713,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		))
 	}
 
-	# --- 7b. High-dimensional (p >= NT) post-selection fallback (#433). Every
-	#         `p >= NT` call that reaches this point builds the fixed-p
-	#         post-selection band on the selected support -- a band the #308
-	#         coverage study measures at roughly 0.09 against 0.95 nominal --
-	#         EXCEPT the one route that builds the uniformly-valid desparsified
-	#         band: a fetwfe fit under `method = "bootstrap"`. So warn on the
-	#         complement of that route. This covers a non-fetwfe fit on EITHER
-	#         method (the fold-in of the old bootstrap-only #308 warning) and a
-	#         fetwfe fit on the analytic default.
-	#
-	#         Placement is load-bearing in both directions. It sits AFTER the
-	#         degenerate early return above, so an all-zero-support fit keeps
-	#         only its own #304 condition (warning twice about one band is
-	#         noise, and the #304 text already says "treat this as unreliable");
-	#         and BEFORE the analytic Sigma assembly, so the user learns the
-	#         band is post-selection even on the calls that go on to fail at
-	#         the singular-Gram `stop()` in step 9 (`on_singular = "stop"` with
-	#         `.SINGULAR_GRAM_ANALYTIC_STOP_MSG`, whose own text is written for
-	#         this same `p >= NT` set).
-	#
-	#         It is NOT a promise that a call which warns is a call that
-	#         returns a band. A warn-then-stop is reachable and measured:
-	#         force a singular selected-support Gram on a `p >= NT` fit and
-	#         this site warns, then step 9 stops. Three further `stop()`s
-	#         follow (the cov2cor failure, the invalid-correlation guard, and
-	#         the mvtnorm guard). A singular Gram in this regime is the
-	#         package's signature failure mode, not an exotic case.
-	#
-	#         Signaled as a CLASSED condition, not a plain string: the three
-	#         internal `eventStudy()` callers (print / summary / plot) muffle it
-	#         by class via `.event_study_quiet()`, and users can catch it the
-	#         same way. A bare `warning(msg)` here would pass every text-matching
-	#         test while silently disarming that muffling. ---
+	# Placement is load-bearing: after the degenerate early-exit (avoid double
+	# warning) and before analytic Sigma assembly (warn even if singular-Gram
+	# stop fires below). Must stay a classed warningCondition so
+	# `.event_study_quiet()` can muffle it by class.
 	if (
 		p >= N * T_ &&
 			!highdim_fetwfe_bootstrap &&
@@ -866,26 +729,16 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		))
 	}
 
-	# --- 8. Shape Psi (p_sel x K): map each effect's per-cell contrast into the
-	#        selected support (theta-space for FETWFE, beta-space for OLS family).
-	#        Used by both the analytic Sigma assembly and the bootstrap IF. The
-	#        empty selected-support case (`d_inv_treat_sel = NULL`) is reachable ONLY
-	#        via the #304 high-dim-bootstrap fall-through above (every other empty
-	#        support returned at the degenerate early-exit); there the high-dim
-	#        branch uses `targets` (full design), never this `Psi`, so a `K x 0`
-	#        placeholder suffices and must just not error on `m %*% NULL`. ---
+	# Empty `sel_treat_inds_shifted` is reachable only on the high-dim
+	# bootstrap fall-through (which uses full-design `targets`, not `Psi`);
+	# K x 0 placeholder avoids `m %*% NULL`.
 	Psi <- if (length(sel_treat_inds_shifted) == 0L) {
 		matrix(0, nrow = K, ncol = 0L)
 	} else {
 		t(psi_tes_mat %*% d_inv_treat_sel)
 	}
 
-	# --- Bootstrap method (#142): perturb the per-unit IF matrix instead of the
-	#     analytic qmvnorm critical value. Runs BEFORE getGramInv() so the
-	#     high-dimensional p >= NT regime (singular Gram, no analytic inverse) is
-	#     reachable, and returns early with the same S3 shape. The preparation
-	#     and the bootstrap itself are in `.simultaneous_cis_bootstrap_dispatch()`
-	#     (R/simultaneous_bootstrap.R). ---
+	# Runs before `getGramInv()` so singular high-dim Gram is reachable.
 	if (identical(method, "bootstrap")) {
 		boot_opts <- list(
 			alpha = alpha,
@@ -933,13 +786,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		))
 	}
 
-	# --- 9. (analytic only) getGramInv() + (if cluster) the cluster-robust
-	#        sandwich, reusing the eventStudy machinery. ---
-	# Single-sourced across the accessors (#400). simultaneousCIs STOPs on a
-	# singular selected-support Gram (the event-study / cohort-time accessors
-	# degrade to NA instead) -- the one genuine policy difference, carried by
-	# `on_singular`. The NA/`sel_treat_inds_shifted` sentinel mapping the inline
-	# form used only gated optional `stopifnot`s in getGramInv, never `gram_inv`.
+	# Unlike `eventStudy()`/`cohortTimeATTs()`, `simultaneousCIs()` stops on a
+	# singular selected-support Gram.
 	gs <- .recompute_gram_and_sandwich(
 		X_final = X_final,
 		y_final = y_final,
@@ -968,9 +816,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		treat_block_mask = treat_block_mask
 	)
 
-	# --- 10. Sigma_2: per-effect Jacobian list. The cohort-probability piece
-	#         is non-zero only when an effect pools across cohorts (its valid
-	#         set V_k has more than one cohort). ---
 	J_list <- .build_j_list_for_family(
 		family = family,
 		K = K,
@@ -990,7 +835,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		T = T_
 	)
 
-	# --- 11. Combine + critical value. ---
 	stage11 <- if (is_indep || !identical(se_type, "conservative")) {
 		.simultaneous_cis_analytic_gaussian(
 			Sigma_1 = Sigma_1,
@@ -1018,7 +862,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	crit <- stage11$crit
 	adjusted_p_values <- stage11$adjusted_p_values
 
-	# --- 12. Assemble the K-row $ci data frame + result. ---
 	ci <- data.frame(
 		effect = effect_labels,
 		estimate = estimates,
@@ -1041,26 +884,18 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 }
 
-#' @title Analytic tight Gaussian stage-11 band calculation
-#' @description Combines `Sigma_1 + Sigma_2` and computes per-effect standard
-#'   errors, the simultaneous max-T critical value via `mvtnorm::qmvnorm()`,
-#'   and single-step max-T adjusted p-values for the tight Gaussian branch
-#'   (`default` / `cluster` / `indep_counts`) of `.simultaneous_cis_impl()`.
-#' @param Sigma_1 Numeric `K x K` regression-coefficient joint covariance
-#'   matrix from `.assemble_joint_cov_var1()`.
-#' @param Sigma_2 Numeric `K x K` cohort-probability joint covariance matrix
-#'   from `.assemble_joint_cov_var2()`.
-#' @param estimates Numeric vector of length `K`; family point estimates.
-#' @param K Positive integer scalar; number of effects in the family.
-#' @param alpha Numeric scalar significance level in `(0, 1)`.
-#' @param pointwise_crit Numeric scalar pointwise normal critical value
-#'   `qnorm(1 - alpha / 2)`.
-#' @param var_ref Non-negative numeric scalar scale reference passed to
-#'   `.band_nondegenerate()`.
-#' @param w2 Passed to `.band_nondegenerate()`; see its `w2`.
-#' @return Named list `list(ses = ses, crit = crit, adjusted_p_values = adjusted_p_values)`
-#'   where `ses` and `adjusted_p_values` are numeric vectors of length `K` and
-#'   `crit` is a numeric scalar.
+#' @title Analytic tight Gaussian band calculation
+#' @description Tight Gaussian branch (`default` / `cluster` / `indep_counts`):
+#'   combines `Sigma_1 + Sigma_2` and computes per-effect SEs, max-T critical
+#'   value (`mvtnorm::qmvnorm()`), and single-step adjusted p-values.
+#' @param Sigma_1,Sigma_2 `K x K` covariance blocks from
+#'   `.assemble_joint_cov_var1()` and `.assemble_joint_cov_var2()`.
+#' @param estimates Numeric vector of length `K`.
+#' @param K Positive integer; number of effects.
+#' @param alpha Numeric significance level in `(0, 1)`.
+#' @param pointwise_crit Numeric scalar `qnorm(1 - alpha / 2)`.
+#' @param var_ref,w2 Passed to `.band_nondegenerate()`.
+#' @return Named list `list(ses, crit, adjusted_p_values)`.
 #' @keywords internal
 #' @noRd
 .simultaneous_cis_analytic_gaussian <- function(
@@ -1073,29 +908,17 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	var_ref,
 	w2
 ) {
-	# Tight Gaussian (default / cluster / indep): Sigma = Sigma_1 + Sigma_2.
 	Sigma <- Sigma_1 + Sigma_2
-	# Floored with the #470 diagnostic (pre-split label kept on purpose). Under
-	# `se_type = "cluster"` this floor provably cannot bind --
-	# `.assemble_joint_cov_var1()` and `.assemble_joint_cov_var2()` have both
-	# already floored their own diagonals, so the sum is non-negative -- it
-	# guards the model-based path where `.assemble_joint_cov_var1()` floors
-	# nothing.
+	# Guards the model-based path, where `.assemble_joint_cov_var1()` does not
+	# floor its diagonal; label `"simultaneous_cis_impl/Sigma"` is pinned.
 	ses <- sqrt(.floor_variance_diag(
 		diag(Sigma),
 		"simultaneous_cis_impl/Sigma"
 	))
 
-	# Effects `.band_nondegenerate()` classes degenerate are kept out of the
-	# correlation matrix (cov2cor() needs positive diagonal entries), so
-	# the simultaneous critical value is computed over the non-degenerate
-	# sub-family.
+	# Exclude degenerate effects before `cov2cor()` (requires positive diag).
 	nondeg <- .band_nondegenerate(diag(Sigma), var_ref, w2)
 	if (sum(nondeg) <= 1L) {
-		# Zero or one non-degenerate effect: no joint correlation to
-		# integrate; the per-effect critical value is exact, and the
-		# single-step max-T adjusted p-value reduces to the pointwise Wald
-		# p-value for the lone non-degenerate effect (NA for degenerate ones).
 		crit <- pointwise_crit
 		adjusted_p_values <- rep(NA_real_, K)
 		nd_one <- which(nondeg)
@@ -1105,7 +928,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		}
 	} else {
 		Sigma_nd <- Sigma[nondeg, nondeg, drop = FALSE]
-		# Numerical-instability guard around cov2cor().
 		rho <- tryCatch(
 			stats::cov2cor(Sigma_nd),
 			error = function(e) {
@@ -1133,12 +955,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				call. = FALSE
 			)
 		}
-		# Paper grounding: Theorem 6.4(c') tight
-		# Gaussianity (Faletto 2025) gives the joint
-		# Z = sqrt(N) * (theta_hat - theta_0) -> N(0, V); the simultaneous
-		# (1 - alpha) critical value is the (1 - alpha) quantile of
-		# max_k |Z_k / sqrt(V_kk)|, computed by mvtnorm::qmvnorm() over the
-		# correlation matrix cov2cor(V) (Hothorn, Bretz, Westfall 2008).
+		# Theorem 6.4(c') tight Gaussianity (Faletto 2025); max-T quantile
+		# over `cov2cor(Sigma_nd)` (Hothorn, Bretz, Westfall 2008).
 		m_nd <- sum(nondeg)
 		maxpts <- .mvtnorm_maxpts(m_nd)
 		crit_abseps <- .mvtnorm_crit_abseps(alpha, m_nd)
@@ -1154,8 +972,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				maxpts = crit_maxpts,
 				abseps = crit_abseps
 			)
-			# Single-step max-T adjusted p-values over the non-degenerate
-			# sub-family, in the same RNG-protected region.
 			pval_out <- .maxt_adjusted_p_nd_core(
 				estimates,
 				ses,
@@ -1179,13 +995,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				m_nd
 			)
 		}
-		# Clamp to the exact bounds on the max-T quantile, the pointwise
-		# critical value and the Bonferroni one over the non-degenerate
-		# effects: the duals of `.maxt_adjusted_p_nd()`'s bounds, so the
-		# band and the adjusted p-values stay duals (#551). Fall back to
-		# the conservative Bonferroni critical value if qmvnorm() returns a
-		# non-finite or negative quantile so the band never becomes NA or
-		# anti-conservative.
+		# Clamp to exact [pointwise, Bonferroni(m_nd)] bounds (dual of
+		# `.maxt_adjusted_p_nd()`); fall back to Bonferroni if non-finite or
+		# negative so the band never becomes NA or anti-conservative.
 		bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
 		raw_crit <- rng_out$crit
 		crit <- if (
@@ -1208,14 +1020,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 }
 
-#' @title Analytic conservative Cauchy-Schwarz Bonferroni stage-11 fallback
-#' @description Computes Cauchy-Schwarz conservative standard errors,
-#'   Bonferroni critical value, and Bonferroni-adjusted p-values for the
-#'   same-data `se_type = "conservative"` branch of `.simultaneous_cis_impl()`,
-#'   and emits the fallback message.
+#' @title Analytic conservative Cauchy-Schwarz Bonferroni fallback
 #' @inheritParams .simultaneous_cis_analytic_gaussian
-#' @param bonferroni_crit Numeric scalar Bonferroni critical value
-#'   `qnorm(1 - alpha / (2 * K))`.
+#' @param bonferroni_crit Numeric scalar `qnorm(1 - alpha / (2 * K))`.
 #' @return Named list with the same shape as
 #'   `.simultaneous_cis_analytic_gaussian()`.
 #' @keywords internal
@@ -1230,32 +1037,18 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	var_ref,
 	w2
 ) {
-	# Conservative same-data: the Cauchy-Schwarz upper bound does not
-	# generalize to a K x K matrix. Fall back to Bonferroni-corrected
-	# pointwise CIs on the conservative scalar SEs.
-	# `v1` is floored with the #470 diagnostic (pre-split label kept): this
-	# branch runs only on `.assemble_joint_cov_var1()`'s model-based path,
-	# which does not floor its own diagonal, so this floor guards against an
-	# SE of exactly 0.
+	# Model-based `Sigma_1` is not pre-floored; label `"simultaneous_cis_impl/Sigma_1"`
+	# is pinned.
 	v1 <- .floor_variance_diag(
 		diag(Sigma_1),
 		"simultaneous_cis_impl/Sigma_1"
 	)
-	# `v2` is deliberately left as bare `pmax()` with no diagnostic: it is a
-	# structural no-op, because `.assemble_joint_cov_var2()` has already
-	# floored this diagonal itself (numeric `out <- matrix(0, K, K)` filled
-	# with `as.numeric()`), kept as defense in depth should that invariant
-	# ever stop holding (#470). Note that if `.assemble_joint_cov_var2()`'s
-	# floor is ever removed, this bare `pmax()` absorbs the negative value
-	# and suppresses the #474 diagnostic (same silent-revert trade-off noted
-	# on `.floor_cluster_quad_diag()` in `R/cluster_floor.R`).
+	# Bare `pmax()` is defense in depth (`.assemble_joint_cov_var2()` already
+	# floors its diagonal); removing that upstream floor would silently absorb
+	# negatives here.
 	v2 <- pmax(diag(Sigma_2), 0)
 	ses <- .cauchy_schwarz_se(v1, v2)
 	crit <- if (K == 1L) pointwise_crit else bonferroni_crit
-	# Bonferroni-adjusted p-values -- the dual of the Bonferroni band --
-	# computed from the same Cauchy-Schwarz ses, and NA for the effects
-	# `.band_nondegenerate()` classes degenerate on the variance bound
-	# `ses^2` (see `.cauchy_schwarz_se()`).
 	pw_cons <- ifelse(
 		.band_nondegenerate(ses^2, var_ref, w2),
 		2 * stats::pnorm(-abs(estimates / ses)),
@@ -1713,17 +1506,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	invisible(NULL)
 }
 
-# .maxt_adjusted_p_nd_core
 #' @title Core single-step max-T adjusted p-values with integration diagnostics
-#' @description Evaluates the single-step max-T adjusted p-values via
-#'   `.mvtnorm_maxpts()`, `.mvtnorm_pval_abseps()`, and
-#'   `.mvtnorm_pmvnorm_with_retry()`, returning the clamped adjusted p-values
-#'   together with structured completion diagnostics for
-#'   `.warn_mvtnorm_tolerance()`.
 #' @inheritParams .maxt_adjusted_p_nd
-#' @return A list with elements `adjusted_p_values`, `n_missed`,
-#'   `n_tol_missed`, `max_error`, `worst_abseps`, `n_other_missed`,
-#'   `other_msg`, and `any_retried`.
+#' @return List with `adjusted_p_values`, `n_missed`, `n_tol_missed`,
+#'   `max_error`, `worst_abseps`, `n_other_missed`, `other_msg`, `any_retried`.
 #' @keywords internal
 #' @noRd
 .maxt_adjusted_p_nd_core <- function(estimates, ses, nondeg, rho) {
@@ -1800,45 +1586,19 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 }
 
-# .maxt_adjusted_p_nd
 #' @title Single-step max-T multiplicity-adjusted p-values
-#' @description Computes the single-step max-T (family-wise) adjusted p-value for
-#'   each non-degenerate effect in a family, the dual of the simultaneous band's
-#'   critical value (up to numerical integration error). Both are kept within
-#'   their exact bounds: see the
-#'   details below, and the critical-value clamp in
-#'   `.simultaneous_cis_analytic_gaussian()`.
-#'   For effect `k` with standardized
-#'   statistic `z_k = estimate_k / se_k`, the adjusted p-value is
-#'   `1 - P(max_j |Z_j| <= |z_k|)` for `Z ~ N(0, rho)`, evaluated via
-#'   `mvtnorm::pmvnorm()` over the **same** non-degenerate correlation matrix the
-#'   band uses (Hothorn, Bretz & Westfall 2008; `multcomp`-style single step).
-#' @param estimates Numeric vector of length `K`; the family's point estimates.
-#' @param ses Numeric vector of length `K`; the per-effect standard errors
-#'   (`sqrt(diag(Sigma))`).
-#' @param nondeg Logical vector of length `K`; `TRUE` for the effects
-#'   `.band_nondegenerate()` classes non-degenerate, with `sum(nondeg) >= 2`.
-#' @param rho The `sum(nondeg) x sum(nondeg)` correlation matrix
-#'   `cov2cor(Sigma[nondeg, nondeg])` (the band's `rho`).
-#' @return Numeric vector of length `K`: the adjusted p-value for each
-#'   non-degenerate effect, `NA_real_` for degenerate effects.
-#' @details Must be called inside the caller's `.Random.seed` save/restore region
-#'   (each effect resets `set.seed(1L)` before `mvtnorm::GenzBretz()`).
-#'   `.simultaneous_cis_analytic_gaussian()` calls `.maxt_adjusted_p_nd_core()`
-#'   directly so any `fetwfe_mvtnorm_tolerance` warning fires once outside
-#'   `.with_preserved_rng()` rather than inside it. Integration budget, adaptive
-#'   tolerance, retry, and warning emission are single-sourced in
-#'   `.mvtnorm_maxpts()`, `.mvtnorm_pval_abseps()`,
-#'   `.mvtnorm_pmvnorm_with_retry()`, and `.warn_mvtnorm_tolerance()` (see
-#'   "Numerical integration" in [simultaneousCIs()]). Each value is clamped to
-#'   `[p_k, min(1, m * p_k)]`, where `p_k = 2 * pnorm(-|z_k|)` is the effect's
-#'   pointwise p-value and `m = sum(nondeg)`. Both ends are exact bounds for any
-#'   correlation matrix: the event `max_j |Z_j| >= |z_k|` contains
-#'   `|Z_k| >= |z_k|` (the floor), and is the union of the `m` events
-#'   `|Z_j| >= |z_k|`, each of probability `p_k` (the cap). The clamp absorbs the
-#'   quasi-Monte-Carlo integration error, which can carry the estimate past
-#'   either bound where it is small, and the cancellation of `1 - pmvnorm()` to
-#'   exactly 0 at large `|z_k|` (#551).
+#' @description Computes `1 - P(max_j |Z_j| <= |z_k|)` for `Z ~ N(0, rho)`
+#'   (Hothorn, Bretz & Westfall 2008), clamped to `[p_k, min(1, m * p_k)]`
+#'   (exact bounds absorbing QMC error and `1 - pmvnorm()` cancellation at
+#'   large `|z_k|`).
+#' @param estimates,ses Numeric vectors of length `K`.
+#' @param nondeg Logical length `K` (`sum(nondeg) >= 2`).
+#' @param rho Correlation matrix `cov2cor(Sigma[nondeg, nondeg])`.
+#' @return Numeric length `K` (`NA_real_` for degenerate effects).
+#' @details Must run inside the caller's `.Random.seed` save/restore region
+#'   (resets `set.seed(1L)` per effect). `.simultaneous_cis_analytic_gaussian()`
+#'   calls `.maxt_adjusted_p_nd_core()` directly so `fetwfe_mvtnorm_tolerance`
+#'   fires once outside `.with_preserved_rng()`.
 #' @keywords internal
 #' @noRd
 .maxt_adjusted_p_nd <- function(estimates, ses, nondeg, rho) {
@@ -1853,30 +1613,15 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	core$adjusted_p_values
 }
 
-# .band_nondegenerate
 #' @title Which effects of a band's family are non-degenerate
-#' @description An effect is non-degenerate when its variance per unit of
-#'   squared contrast weight, `v / w2`, exceeds `.Machine$double.eps` times the
-#'   larger of the family's largest such variance and the reference `v_ref`.
-#'
-#'   Everything the band hands this rule is in the response's squared units:
-#'   `diag(Sigma_1 + Sigma_2)` on the tight branch, the squared Cauchy-Schwarz
-#'   standard errors on the conservative branch, and the column sums of squares
-#'   in `.simultaneous_bootstrap_crit()`. The reference
-#'   `.simultaneous_cis_impl()` builds, the square of `.bridge_response_scale()`'s
-#'   scale over `N * T`, is in those units too, so the classification does not
-#'   depend on the response's units (#489). Dividing by `w2` keeps it from
-#'   depending on the scale of a contrast's weights either (#501).
-#'
-#'   Paper: Remark `nondegeneracy.remark`.
-#' @param v Numeric vector; the family's effect variances, or a common positive
-#'   multiple of them.
-#' @param v_ref Numeric scalar; the reference variance, on the same scale as
-#'   `v`.
-#' @param w2 Numeric vector the length of `v`, or a scalar; each effect's
-#'   squared contrast-row norm. An effect whose `w2` is 0 is degenerate.
-#' @return Logical vector the length of `v`; `TRUE` for a non-degenerate
-#'   effect.
+#' @description Non-degenerate when `v_unit > .Machine$double.eps *
+#'   max(v_unit, v_ref)` (`v_unit = v / w2`, `0` where `w2 == 0`; Remark
+#'   `nondegeneracy.remark`). `v_ref` keeps classification invariant to
+#'   response units and dividing by `w2` keeps it invariant to contrast scaling.
+#' @param v Numeric vector of effect variances (or common positive multiple).
+#' @param v_ref Numeric scalar reference variance on the same scale as `v`.
+#' @param w2 Numeric vector/scalar of squared contrast-row norms (`0` -> degenerate).
+#' @return Logical vector (`TRUE` = non-degenerate).
 #' @keywords internal
 #' @noRd
 .band_nondegenerate <- function(v, v_ref, w2) {
@@ -1885,23 +1630,12 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	v_unit > .Machine$double.eps * max(v_unit, v_ref)
 }
 
-# .cauchy_schwarz_se
 #' @title Conservative (Cauchy-Schwarz) combined standard error
-#' @description Combines the two per-effect variance components into the
-#'   conservative standard error used by the conservative fallback band:
-#'   `v1` is the first-order / OLS-sandwich term (`diag(Sigma_1)`) and `v2` is
-#'   the cohort-probability term (`diag(Sigma_2)`). With the cross-covariance
-#'   left unrestricted, the Cauchy-Schwarz upper bound on
-#'   `Var(component_1 + component_2)` is `v1 + v2 + 2 * sqrt(v1 * v2)`, whose
-#'   square root equals `sqrt(v1) + sqrt(v2)` (the sum of the two component
-#'   SEs). This is the per-effect band analog of the conservative overall-ATT
-#'   SE assembled in `getTeResults*()`.
-#' @param v1 Numeric vector (length `K`, entries `>= 0`); the first variance
-#'   component per effect (`diag(Sigma_1)`).
-#' @param v2 Numeric vector (length `K`, entries `>= 0`); the second variance
-#'   component per effect (`diag(Sigma_2)`).
-#' @return Numeric vector (length `K`): the conservative combined SE per effect,
-#'   `sqrt(v1 + v2 + 2 * sqrt(v1 * v2))` (equivalently `sqrt(v1) + sqrt(v2)`).
+#' @description `sqrt(v1 + v2 + 2 * sqrt(v1 * v2))` (equivalently
+#'   `sqrt(v1) + sqrt(v2)`), matching the conservative overall-ATT SE.
+#' @param v1,v2 Non-negative numeric vectors of length `K` (`diag(Sigma_1)`,
+#'   `diag(Sigma_2)`).
+#' @return Numeric vector of length `K`.
 #' @keywords internal
 #' @noRd
 .cauchy_schwarz_se <- function(v1, v2) {
@@ -1909,26 +1643,15 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 }
 
 #' @title Assemble a `simultaneous_cis` result object
-#' @description Single-sources the shared out-list schema of the three
-#'   `simultaneous_cis` assembly sites: the normal analytic return and the
-#'   degenerate all-zero early return in `.simultaneous_cis_impl()`, and the
-#'   bootstrap return in `R/simultaneous_bootstrap.R`. All three carry the same
-#'   eight core fields; the bootstrap path additionally passes `extras`
-#'   (`method`/`B`/`seed`/`multiplier`/`regime`) and appends its high-dim
-#'   diagnostics AFTER this call. Keeping the schema single-sourced keeps the
-#'   analytic and bootstrap objects aligned for `print`/`tidy`/`plot` (#401
-#'   item 6).
-#' @param ci The per-effect CI data frame.
-#' @param adjusted_p_values Numeric vector (length `K`) of adjusted p-values.
+#' @description Shared schema builder for the analytic, degenerate, and
+#'   bootstrap returns (bootstrap appends `extras` and high-dim diagnostics).
+#' @param ci Per-effect CI data frame.
+#' @param adjusted_p_values Numeric vector of length `K`.
 #' @param critical_value,pointwise_critical_value,bonferroni_critical_value
-#'   Numeric scalars; the simultaneous, pointwise, and Bonferroni critical
-#'   values.
-#' @param family Character; the CI family.
-#' @param alpha Numeric; the significance level.
-#' @param K Integer; the number of effects.
-#' @param extras Named list of fields appended after the core eight (e.g. the
-#'   bootstrap `method`/`B`/`seed`/`multiplier`/`regime`). Default empty.
-#' @return A list with class `"simultaneous_cis"`.
+#'   Numeric scalar critical values.
+#' @param family,alpha,K Family name, significance level, and effect count.
+#' @param extras Named list of additional fields (default empty).
+#' @return A `"simultaneous_cis"` list.
 #' @keywords internal
 #' @noRd
 .assemble_simultaneous_cis_result <- function(
@@ -1959,88 +1682,32 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	out
 }
 
-#' @title Fit a simultaneous band for one CI family (quiet-by-default, fault-tolerant)
-#' @description Single-sources the band-attach skeleton shared by the two
-#'   fit-time band helpers: `.apply_simultaneous_catt_band()` (cohort family,
-#'   this file) and `.event_study_simultaneous_bounds()` (`R/event_study.R`,
-#'   event-study family). Calls the #192 worker under `suppressMessages()` and
-#'   a `tryCatch()` that degrades to `NULL`, then defensively checks the row
-#'   count. The `warn_degenerate_highdim = FALSE` silence policy (#304) -- keep
-#'   the high-dim degenerate notice a `message()` the user only gets by calling
-#'   `simultaneousCIs()` / `eventStudy()` directly -- is the lockstep concern
-#'   single-sourced here (#401 item 7). Each caller keeps its own specifics (the
-#'   cohort `has_valid_ses` guard; the event-study `NA`-masking).
-#' @details **The #304 lockstep does not extend to #433.** The two callers
-#'   choose differently on the post-selection-fallback warning: the fit-time
-#'   precompute stays silent (fitting must not chatter), while
-#'   `.event_study_simultaneous_bounds()` opts in, because a direct
-#'   `eventStudy()` call hands a user an under-covering band programmatically
-#'   and is row 4 of issue #433's own table. That is why
-#'   `warn_highdim_postselection` is a **parameter** here rather than a
-#'   hardcoded `FALSE` like its #304 sibling; `print()` / `summary()` /
-#'   `plot()`, which reach `eventStudy()` internally, muffle the resulting
-#'   classed condition at their own call sites via `.event_study_quiet()`.
-#' @details **The #433 condition is deferred past the `tryCatch()`, and that is
-#'   a correctness requirement rather than tidiness.** Signaling it inside the
-#'   protected region makes `options(warn = 2)` convert it to an error that the
-#'   `error = function(e) NULL` handler swallows, so the band degrades to
-#'   `NULL` and `eventStudy()` silently returns the POINTWISE interval under a
-#'   `[simultaneous 95% CI]` header -- narrower, so it over-rejects, with no
-#'   condition of any kind raised. The body captures the condition with a
-#'   class-keyed `withCallingHandlers()` and re-raises it after the
-#'   `tryCatch()`, before either `NULL` return, which preserves the
-#'   warn-then-degrade shape and leaves `.event_study_quiet()`'s muffle
-#'   working. Pinned by
-#'   `tests/testthat/test-highdim-postselection-band-warning-433.R`.
-#' @details **Deferred conditions (#433, #470, #474, #579).** Alongside
-#'   `fetwfe_highdim_postselection_band`, this helper defers the variance-floor
-#'   conditions raised by `.floor_cluster_quad_diag()`,
-#'   `.floor_variance_diag()`, and `.floor_cohort_prob_var()`
-#'   (`fetwfe_negative_variance_floored` and
-#'   `fetwfe_negative_variance_catastrophic`) as well as
-#'   `fetwfe_mvtnorm_tolerance` (signaled by `.warn_mvtnorm_tolerance()` when
-#'   `mvtnorm` integration misses tolerance). Each warning class is
-#'   captured and muffled by a class-keyed `withCallingHandlers()` inside the
-#'   `tryCatch()` and re-raised below it so `options(warn = 2)` cannot convert
-#'   it into a swallowed error that silently degrades simultaneous bands to
-#'   pointwise. `fetwfe_negative_variance_catastrophic` is captured by a
-#'   class-specific `tryCatch()` handler that returns `NULL` and re-raised with
-#'   `stop()`, so a broken PSD invariant fails loudly rather than degrading; an
-#'   ordinary error still degrades to `NULL`. `.event_study_quiet()` muffles
-#'   only `fetwfe_highdim_postselection_band`, so the variance-floor and
-#'   `fetwfe_mvtnorm_tolerance` conditions surface on `eventStudy()`, `print()`,
-#'   `summary()`, `plot()`, and fit-time cohort routes. **This block owns the
-#'   deferral inventory**; `R/cluster_floor.R` and
-#'   `.apply_simultaneous_catt_band()` point here rather than restating it.
-#' @details **The re-raise ORDER is load-bearing: `stop(fatal)` comes first,
-#'   so a catastrophic #470 condition supersedes pending warnings.**
-#'   Re-raising a warning first hands a `tryCatch(warning = )` caller a warning
-#'   and never reaches `stop(fatal)`, and gives a `warn = 2` caller the wrong
-#'   error. Pending warnings (`fetwfe_highdim_postselection_band`,
-#'   `fetwfe_negative_variance_floored`, and `fetwfe_mvtnorm_tolerance`) are
-#'   re-raised in order after `stop(fatal)` and before either `NULL` return.
-#' @param x A fully-classed estimator object.
-#' @param family Character; `"cohort"` or `"event_study"`.
-#' @param alpha Numeric; the significance level.
-#' @param expected_rows Integer; the row count `sci$ci` must have to be usable
-#'   (`nrow(x$catt_df)` for cohort, `length(estimates)` for event study); a
-#'   mismatch returns `NULL`.
-#' @param warn_highdim_postselection Logical; forwarded to the worker as the
-#'   severity of the `p >= NT` post-selection-fallback warning (#433). **The
-#'   `FALSE` default is load-bearing, not a style choice**:
-#'   `tests/testthat/test-degenerate-band-policy-429.R` calls this helper
-#'   positionally with four arguments inside `expect_no_warning()`, so flipping
-#'   the default silently changes what that test asserts. Do not "tidy" it to
-#'   match the worker's `TRUE`; the worker is loud by default on purpose, and
-#'   this helper is the door every internal route comes through.
-#' @param warn_caller Character; the public function name the #433 message is
-#'   prefixed with, forwarded to the worker. Declared AFTER
-#'   `warn_highdim_postselection` on purpose: `test-degenerate-band-policy-429.R`
-#'   calls this helper with four positional arguments, so only appending is
-#'   safe. The `"simultaneousCIs()"` default is inert while
-#'   `warn_highdim_postselection` is `FALSE`.
-#' @return A list `list(ci_low, ci_high, adjusted_p_values)`, or `NULL` to fall
-#'   back to pointwise.
+#' @title Fit a simultaneous band for one CI family (fault-tolerant)
+#' @description Shared wrapper for `.apply_simultaneous_catt_band()` and
+#'   `.event_study_simultaneous_bounds()`: runs `.simultaneous_cis_impl()`
+#'   under `suppressMessages()` with `warn_degenerate_highdim = FALSE`,
+#'   degrades to `NULL` on ordinary errors or row-count mismatch, and defers
+#'   specific classed conditions past `tryCatch()`.
+#' @details **Deferred conditions (owns the deferral inventory).**
+#'   `fetwfe_highdim_postselection_band`, `fetwfe_negative_variance_floored`,
+#'   and `fetwfe_mvtnorm_tolerance` are captured and muffled inside `tryCatch()`
+#'   and re-raised outside it so `options(warn = 2)` cannot convert them into
+#'   swallowed errors that silently degrade simultaneous bands to pointwise.
+#'   `fetwfe_negative_variance_catastrophic` is captured by a class-specific
+#'   `tryCatch()` handler (a `stop()` inside it would be caught by the sibling
+#'   `error` handler) and re-raised via `stop(fatal)` **before** pending
+#'   warnings and before either `NULL` return, so a broken PSD invariant
+#'   supersedes warnings while a warn-then-degrade call still warns and
+#'   degrades. `.event_study_quiet()` muffles only
+#'   `fetwfe_highdim_postselection_band`.
+#' @param x A fitted estimator object.
+#' @param family `"cohort"` or `"event_study"`.
+#' @param alpha Numeric significance level.
+#' @param expected_rows Expected row count of `sci$ci` (mismatch -> `NULL`).
+#' @param warn_highdim_postselection Logical; **must default to `FALSE`** (tests
+#'   call this helper positionally with 4 args inside `expect_no_warning()`).
+#' @param warn_caller Public caller prefix forwarded to the worker.
+#' @return `list(ci_low, ci_high, adjusted_p_values)` or `NULL`.
 #' @keywords internal
 #' @noRd
 .fit_band_for_family <- function(
@@ -2051,31 +1718,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	warn_highdim_postselection = FALSE,
 	warn_caller = "simultaneousCIs()"
 ) {
-	# The #433 condition is CAPTURED here and re-raised below, OUTSIDE the
-	# `tryCatch(error = )`. Signaling it inside is a wrong-answer bug under
-	# `options(warn = 2)`: R converts the warning to an error, that error is
-	# raised inside the protected region, `sci` comes back NULL, and
-	# `.event_study_simultaneous_bounds()` falls through to the POINTWISE
-	# bounds -- so `eventStudy()` returns a narrower interval under a
-	# `[simultaneous 95% CI]` header with no error, no warning and no message.
-	# Measured on a p = 356 / N*T = 300 betwfe fit: ci_low moved from the
-	# simultaneous (0, 0.8358, 1.4812, 4.3304) to the pointwise
-	# (0, 0.9868, 1.6653, 4.4265), i.e. a silent over-rejection.
-	#
-	# The handler is keyed on the class, so no other condition is intercepted
-	# and no error is muffled; the re-raise is a plain `warning(<condition>)`,
-	# so the class survives and `.event_study_quiet()`'s outer calling handler
-	# still muffles it -- including under `warn = 2`, where a muffle beats the
-	# conversion. Under `warn = 2` an UNmuffled call now errors, which is the
-	# semantics the user asked for.
-	#
-	# The #470 conditions ride the same mechanism, for the same reason: the
-	# variance-floor warning would be converted by `warn = 2` and swallowed
-	# here, and the catastrophic tier would be swallowed outright, so a fit
-	# built on a broken PSD invariant would return the POINTWISE band under a
-	# simultaneous header -- the identical wrong-answer shape. A list rather
-	# than a single slot for the warnings, because nothing guarantees at most
-	# one firing per invocation and the cost of being wrong is a lost warning.
+	# Capture deferred warnings/errors inside `tryCatch()` and re-raise below
+	# (see `@details`). Lists for floor/mvtnorm so multiple firings aren't lost.
 	pending <- NULL
 	pending_floor <- list()
 	pending_mvtnorm <- list()
@@ -2107,24 +1751,16 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				invokeRestart("muffleWarning")
 			}
 		),
-		# CAPTURED here, NOT re-raised here. The capture is the mechanism.
-		# `stop(e)` from inside this handler does NOT escape this `tryCatch()`:
-		# the sibling `error = function(e) NULL` below is still established and
-		# catches it on the way out, so the band degrades to NULL exactly as it
-		# would have without the handler. Measured on both trees. Handler
-		# ORDER decides which handler runs; it has nothing to do with whether
-		# the error escapes, so do not write a comment here claiming it does.
+		# Must capture (not `stop(e)`): sibling `error = function(e) NULL` would
+		# catch an error raised inside this handler.
 		fetwfe_negative_variance_catastrophic = function(e) {
 			fatal <<- e
 			NULL
 		},
 		error = function(e) NULL
 	)
-	# Re-raised BEFORE the two NULL returns, so the warn-then-degrade shape is
-	# preserved for the DEGRADING case: a call that warned at step 7b and then
-	# hit the singular-Gram `stop()` at step 9 still warns AND still degrades
-	# to pointwise, as it did before this deferral. It is NOT preserved for
-	# warn-then-**stop**, and that is deliberate -- see the `@details` block.
+	# Re-raise order is load-bearing: `stop(fatal)` first, then pending warnings
+	# before either `NULL` return (see `@details`).
 	if (!is.null(fatal)) {
 		stop(fatal)
 	}
@@ -2150,44 +1786,23 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 }
 
-#' @title Recompute a fit's cohort-family CIs as simultaneous bands (fit-time)
-#' @description Internal helper for the `ci_type = "simultaneous"` default
-#'   (#197). Calls the #192 worker `.simultaneous_cis_impl()` for the cohort
-#'   family and returns the simultaneous lower/upper bounds aligned to the
-#'   fit's `catt_df` cohort row order. Degrades gracefully: when standard
-#'   errors are unavailable (`calc_ses = FALSE`), the family is degenerate, or
-#'   fewer than two effects have positive variance (`sum(nondeg) <= 1`, which
-#'   includes but is not limited to `K = 1`), the worker returns bounds equal to
-#'   the existing pointwise bounds (no widening) and any error short-circuits to
-#'   `NULL` (leave `catt_df` unchanged).
-#' @param x A fully-classed `fetwfe`/`fetwfe_etwfe`/`betwfe`/`twfeCovs` object.
-#' @param alpha Numeric; the alpha the fit's `catt_df` was built at (`x$alpha`
-#'   for all four classes; twfeCovs gained an `alpha` slot in #204). Passed
-#'   explicitly so all four callers agree.
-#' @param has_valid_ses Logical; `res$calc_ses` from the core (read off the
-#'   classed object by the caller).
-#' @return A list with elements `ci_low`, `ci_high`, and `adjusted_p_values`
-#'   (numeric vectors of length `G`, aligned to `x$catt_df` cohort order), or
-#'   `NULL` to signal "leave `catt_df` unchanged".
+#' @title Recompute cohort-family CIs as simultaneous bands (fit-time)
+#' @description Returns simultaneous bounds and adjusted p-values aligned to
+#'   `x$catt_df` cohort order, or `NULL` when SEs are unavailable or band
+#'   construction degrades.
+#' @param x A fitted `fetwfe`/`fetwfe_etwfe`/`betwfe`/`twfeCovs` object.
+#' @param alpha Numeric significance level.
+#' @param has_valid_ses Logical; whether valid SEs are available.
+#' @return `list(ci_low, ci_high, adjusted_p_values)` (length `G`) or `NULL`.
 #' @keywords internal
 #' @noRd
 .apply_simultaneous_catt_band <- function(x, alpha, has_valid_ses) {
-	# If no valid SEs, nothing to widen -> leave the pointwise bounds (which
-	# are NA / 0 in this case) untouched.
 	if (!isTRUE(has_valid_ses)) {
 		return(NULL)
 	}
-	# Cohort family. Positional alignment: `.build_psi_tes_for_family(family =
-	# "cohort")` iterates g = 1:G in cohort-block order, the same order
-	# `getCohortATTsFinal()` builds `catt_df`, so `sci$ci` is already
-	# row-aligned to `catt_df`. This call site silences the worker's advisory
-	# output by three mechanisms (`suppressMessages()` and
-	# `warn_degenerate_highdim = FALSE` in `.fit_band_for_family()`, plus
-	# `warn_highdim_postselection = FALSE` below). Silence is a per-caller
-	# choice (`R/event_study.R` passes TRUE for the third), so any fourth
-	# advisory mechanism belongs here; deferred diagnostic conditions (variance
-	# floors and `fetwfe_mvtnorm_tolerance`) still propagate per
-	# `.fit_band_for_family()`'s `@details`.
+	# Positional alignment relies on `.build_psi_tes_for_family("cohort")`
+	# matching `catt_df` order. Deferred diagnostic conditions still propagate
+	# per `.fit_band_for_family()` `@details`.
 	.fit_band_for_family(
 		x,
 		"cohort",
@@ -2198,27 +1813,14 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 }
 
 #' @title Apply the fit's `ci_type` to its cohort-family bounds (fit-time)
-#' @description Internal finalizer for the `ci_type` default (#197). Given a
-#'   fully-classed estimator object, if `ci_type == "simultaneous"` it
-#'   overwrites `catt_df`'s `ci_low`/`ci_high` with the cohort-family
-#'   simultaneous band (via `.apply_simultaneous_catt_band()`), re-validates,
-#'   and returns the updated object. For `ci_type == "pointwise"` (or when the
-#'   band degrades to `NULL`) it is a no-op pass-through. Hoisted out of the
-#'   four entry-point tails to avoid a 4-site copy (WORKFLOW_LESSONS section 14).
-#'
-#'   It also **records the outcome**, not only applies it (#460): the returned
-#'   object's `catt_band_applied` slot says whether the overwrite happened.
-#'   Before #460 the only thing downstream could read was `ci_type`, which
-#'   records what the user asked for and is left untouched when the band comes
-#'   back `NULL` -- so a fit whose band degraded rendered a `simultaneous`
-#'   header over bounds that are not a simultaneous band. The reader at the
-#'   other end is `.band_label()` (`R/class_helpers.R`), which labels the CATT
-#'   preview header from this slot.
-#' @param out A fully-classed `fetwfe`/`fetwfe_etwfe`/`betwfe`/`twfeCovs` object.
-#' @param alpha Numeric; the alpha the fit used (read from the fit's `alpha` slot).
-#' @return `out` with `catt_df` bounds overwritten when simultaneous, else
-#'   `out` unchanged; in both cases carrying `catt_band_applied` reflecting
-#'   whether the overwrite happened.
+#' @description When `out$ci_type == "simultaneous"`, applies
+#'   `.apply_simultaneous_catt_band()`, overwrites `catt_df` bounds/`p_value`
+#'   and sets `catt_band_applied = TRUE` (read by `.band_label()` in
+#'   `R/class_helpers.R`) if non-`NULL`, and re-validates via
+#'   `.assert_estimator_object()`.
+#' @param out A fitted `fetwfe`/`fetwfe_etwfe`/`betwfe`/`twfeCovs` object.
+#' @param alpha Numeric significance level.
+#' @return Updated `out` (or unchanged when pointwise or degraded).
 #' @keywords internal
 #' @noRd
 .finalize_ci_type <- function(out, alpha) {
@@ -2231,35 +1833,22 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		has_valid_ses = out$internal$calc_ses
 	)
 	if (!is.null(band)) {
-		# Overwrite the two interval-bound columns AND p_value with the
-		# simultaneous-band duals: under ci_type = "simultaneous" the p_value
-		# becomes the single-step max-T multiplicity-adjusted p-value that
-		# matches the band (#200). se / selected / estimate are untouched.
-		# (The catt_df S3 layer only intercepts the OLD Title-Case names;
-		# ci_low / ci_high / p_value fall through to `$<-.data.frame`.)
+		# `catt_df` S3 `$<-` only intercepts legacy Title-Case names; these fall
+		# through to `$<-.data.frame`.
 		cd <- out$catt_df
 		cd$ci_low <- band$ci_low
 		cd$ci_high <- band$ci_high
 		cd$p_value <- band$adjusted_p_values
 		out$catt_df <- cd
-		# #460: the positive signal. Nothing here sets it back to FALSE --
-		# the out-list literal in `.assemble_ols_estimator()` /
-		# `.assemble_bridge_estimator()` already did, on every path including
-		# the `ci_type != "simultaneous"` early return above.
+		# Initialized to FALSE in `.assemble_ols_estimator()` /
+		# `.assemble_bridge_estimator()`; only set TRUE on actual overwrite.
 		out$catt_band_applied <- TRUE
 	}
-	# Re-validate the final object (defense-in-depth; the ci_type slot + the
-	# widened-band contract C9/C10 are now in place). `.assert_estimator_object()`
-	# is class-dispatched off `out`, so no per-class name is hardcoded here.
 	.assert_estimator_object(out)
 	out
 }
 
-#' @title Build the K x num_treats psi_tes contrast matrix for a family
-#' @description Row `k` of the returned matrix is the contrast on the
-#'   per-`(g, t)` treatment-effect vector (`beta_hat[treat_inds]`) that defines
-#'   effect `k`. The point estimate for effect `k` is
-#'   `psi_tes_mat[k, ] %*% tes`.
+#' @title Build the `K x num_treats` `psi_tes` contrast matrix for a family
 #' @param family,contrasts,G,T,num_treats,cohort_offsets_int,first_inds,cohort_probs_overall
 #'   See `.simultaneous_cis_impl()`.
 #' @return A numeric `K x num_treats` matrix.
@@ -2302,11 +1891,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	}
 
 	if (family == "cohort") {
-		# Effect g = cohort g's ATT = mean(tes over cohort g's block).
-		# ORDER-INVARIANT (#258): rows are built in g = 1:G order, matching
-		# getCohortATTsFinal()'s catt_df row order, so
-		# .apply_simultaneous_catt_band() can positionally row-bind the resulting
-		# band to catt_df. Do NOT reorder without making that binding label-based.
+		# ORDER-INVARIANT: g = 1:G matches `getCohortATTsFinal()`'s `catt_df`
+		# row order for positional binding in `.apply_simultaneous_catt_band()`.
 		psi_tes <- matrix(0, nrow = G, ncol = num_treats)
 		for (g in 1:G) {
 			block <- .cohort_block_inds(g, G, first_inds, num_treats)
@@ -2316,13 +1902,9 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	}
 
 	if (family == "all_post_treatment") {
-		# One effect per (g, t) cell: the identity contrast.
 		return(diag(num_treats))
 	}
 
-	# family == "event_study": one effect per event time `.reached_event_times()`
-	# returns. Effect e pools the cells (g, e) over the valid cohort set V_e,
-	# with cohort-size weights.
 	event_times <- .reached_event_times(cohort_offsets_int, T)
 	K <- length(event_times)
 	psi_tes <- matrix(0, nrow = K, ncol = num_treats)
@@ -2345,20 +1927,14 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	psi_tes
 }
 
-#' @title Build the per-effect Jacobian list for a family's Sigma_2 block
-#' @description Returns a length-K list of per-effect cohort-weight Jacobians
-#'   (via `.build_jacobian()`), matching each family's valid cohort set. Only
-#'   `family = "event_study"` produces non-zero Jacobians; the cohort and
-#'   all-post-treatment families have no cohort-probability weighting in a
-#'   single effect, so their Jacobians (and hence `Sigma_2`) are zero. For
-#'   `family = "custom"`, `Sigma_2` is set to zero on the assumption that the
-#'   user's contrasts operate directly on the fixed per-cell effects; note this
-#'   is anti-conservative (not conservative) for a contrast that pools across
-#'   cohorts in a probability-weighted way, which does carry cohort-probability
-#'   variance.
+#' @title Build the per-effect Jacobian list for a family's `Sigma_2` block
+#' @description Non-zero only for `family = "event_study"`. Zero for `"cohort"`,
+#'   `"all_post_treatment"`, and `"custom"` (for `"custom"`, assumes contrasts
+#'   operate on fixed per-cell effects; anti-conservative if a custom contrast
+#'   pools cohorts with estimated probability weights).
 #' @param family,K,G,T,cohort_offsets_int,first_inds,cohort_probs_overall,d_inv_treat_sel
 #'   See `.simultaneous_cis_impl()`.
-#' @return A length-K list of numeric matrices (each `G x ncol(d_inv_treat_sel)`).
+#' @return Length-`K` list of `G x ncol(d_inv_treat_sel)` matrices.
 #' @keywords internal
 #' @noRd
 .build_j_list_for_family <- function(
@@ -2391,22 +1967,14 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		}))
 	}
 
-	# cohort / all_post_treatment / custom: no per-effect cohort-probability
-	# weighting -> Sigma_2 = 0. A single cohort's own ATT (cohort family) and a
-	# single (g, t) cell (all_post_treatment) do not depend on the estimated
-	# cohort probabilities; custom contrasts operate on the fixed per-cell
-	# effects. (Mirrors getCohortATTsFinal(), whose per-cohort SEs carry no
-	# var_2 term.)
 	rep(list(zero_jac), K)
 }
 
 #' @title Build the `effect` column labels for a family
 #' @param family,K,G,T,cohort_offsets_int See `.simultaneous_cis_impl()`.
-#' @param cohort_labels The cohort family labels cohort `g` `"Cohort "` plus
-#'   `cohort_labels[g]`, or, when `cohort_labels` is `NULL`, plus
-#'   `cohort_offsets_int[g]`. Which of the two its caller passes is
-#'   `.resolve_cohort_offsets_and_first_inds()`'s `cohort_labels` element.
-#' @return A character vector of length `K`.
+#' @param cohort_labels From `.resolve_cohort_offsets_and_first_inds()`; `NULL`
+#'   falls back to `cohort_offsets_int`.
+#' @return Character vector of length `K`.
 #' @keywords internal
 #' @noRd
 .effect_labels_for_family <- function(
@@ -2431,7 +1999,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	if (family == "all_post_treatment") {
 		return(paste0("cell_", seq_len(K)))
 	}
-	# custom
 	paste0("contrast_", seq_len(K))
 }
 
@@ -2462,24 +2029,14 @@ print.simultaneous_cis <- function(x, ...) {
 }
 
 #' @title Print the high-dimensional desparsified-band diagnostics
-#' @description Shared by `print.simultaneous_cis` and `print.debiased_att`: in
-#'   the high-dimensional (`p >= NT`) regime, surfaces the coverage note (the
-#'   scalar interval and the family-wise band are both validated in simulation) and
-#'   the nodewise-direction diagnostics (the resolved `lambda_c` / `lambda_node`
-#'   scale, the KKT feasibility certificate `||Sigma v - a||_inf <= lambda_node`,
-#'   and convergence) that the documentation tells users to inspect. `x` carries
-#'   `lambda_c` / `lambda_c_selection` / `lambda_node` / `feasibility` /
-#'   `converged` (and, for the event-study propensity channel, `propensity_*`).
-#' @param x A `simultaneous_cis` or `debiased_att` object in the high-dim regime.
-#' @return `invisible(NULL)`; called for its `cat()` side effects.
+#' @description Shared by `print.simultaneous_cis` and `print.debiased_att` in
+#'   the `p >= NT` regime (Theorems `debiased.highdim.joint.thm` and
+#'   `debiased.highdim.thm`).
+#' @param x A high-dim `"simultaneous_cis"` or `"debiased_att"` object.
+#' @return `invisible(NULL)`.
 #' @keywords internal
 #' @noRd
 .print_highdim_diagnostics <- function(x) {
-	# The p >= NT overall-ATT interval (Theorem `debiased.highdim.thm`, #88) and
-	# the family-wise *band* extension (Theorem `debiased.highdim.joint.thm`,
-	# #105/#113, ~0.92 family-wise coverage over the event-study family) are both
-	# validated near-nominally in simulation, so neither carries an experimental
-	# flag. The nodewise diagnostics below flag per-fit feasibility either way.
 	is_band <- inherits(x, "simultaneous_cis")
 	if (is_band) {
 		cat(
@@ -2505,10 +2062,8 @@ print.simultaneous_cis <- function(x, ...) {
 		max(x$lambda_node)
 	))
 	nk <- length(x$converged)
-	# KKT-feasible iff `||Sigma v - a||_inf <= lambda_node` to within the shared
-	# `.riesz_feasible()` tolerance (the band's feasibility gate and the
-	# per-fit feasibility warning use the same helper), so "K/K KKT-feasible" here means
-	# "no feasibility warning fired".
+	# Use `.riesz_feasible()` (matching the warning gate; strict `<=` fails
+	# when the solver binds near the tolerance).
 	nfeas <- sum(.riesz_feasible(x$feasibility, x$lambda_node))
 	feas_ratio <- x$feasibility / x$lambda_node
 	feas_ratio <- feas_ratio[is.finite(feas_ratio)]
@@ -2531,10 +2086,6 @@ print.simultaneous_cis <- function(x, ...) {
 			"  propensity channel (#309): %d/%d converged, %d/%d KKT-feasible\n",
 			sum(x$propensity_converged),
 			pk,
-			# same feasibility tolerance as the per-effect line above (via
-			# `.riesz_feasible()`; the nodewise solver routinely binds the
-			# constraint to ~1e-10, so a strict `<=` would report 0/K feasible
-			# exactly when the band's gate fired no warning).
 			sum(.riesz_feasible(
 				x$propensity_feasibility,
 				x$propensity_lambda_node
@@ -2590,11 +2141,6 @@ plot.simultaneous_cis <- function(x, ...) {
 	}
 	df <- x$ci
 	df$effect_idx <- seq_len(nrow(df))
-	# Two interval widths drawn together: the wider simultaneous band
-	# (error bars) and the narrower pointwise band (thick line range), so the
-	# family-wise vs per-effect coverage trade-off is visible. Bare column
-	# names inside aes() are declared via utils::globalVariables() at the top
-	# of this file (matches R/plot.R).
 	ggplot2::ggplot(
 		df,
 		ggplot2::aes(x = effect_idx, y = estimate)

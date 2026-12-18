@@ -1,11 +1,5 @@
-# Tests for the high-dimensional (full p >= NT) regime of the simultaneousCIs()
-# multiplier bootstrap (#142 Phase 2). There the analytic Gram inverse need not
-# exist, so the bootstrap uses the FULL-design desparsified construction
-# (debiasedATT()'s #31 nodewise directions generalized to K effects -- uniformly
-# valid, NOT post-selection). The simulator can make full p > NT
-# panels since #293 (small cohorts).
-
-# High-dimensional (p >= NT) bootstrap stress suite (#495).
+# High-dimensional (full p >= NT) simultaneousCIs() multiplier bootstrap tests
+# (full-design desparsified construction, uniformly valid).
 skip_on_cran()
 
 .make_highdim_sim_fit <- function() {
@@ -112,11 +106,6 @@ test_that("high-dim bootstrap is deterministic given a seed", {
 })
 
 test_that("event_study bootstrap uses the desparsified path in the high-dim regime (#299)", {
-	# #299: a full p >= NT event_study fit routes through the desparsified
-	# `targets` path (the regression-only guard was lifted), so it carries BOTH the
-	# full-design desparsified regression channel and the propensity channel
-	# `F_pi`, with `regime == "high-dimensional"` + nodewise diagnostics -- not the
-	# fixed-p selected-support fallback it used before #299.
 	bo <- simultaneousCIs(
 		hd_fit,
 		family = "event_study",
@@ -126,7 +115,6 @@ test_that("event_study bootstrap uses the desparsified path in the high-dim regi
 	)
 	expect_s3_class(bo, "simultaneous_cis")
 	expect_identical(bo$regime, "high-dimensional")
-	# nodewise diagnostics attached (the desparsified-path signature)
 	expect_true(all(
 		c("feasibility", "converged", "lambda_node") %in% names(bo)
 	))
@@ -167,37 +155,21 @@ test_that("too-small lambda_c warns for high-dim event_study (experimental)", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Debiasing anchor (#299): a cross-check against debiasedATT(). The high-dim
-# band center is the DEBIASED estimate (Theorem 6.6; see
-# `.simultaneous_bootstrap_regression_highdim()`). For a 1 x num_treats `custom`
-# contrast that matches debiasedATT()'s overall-ATT direction (cohort g loads its
-# treat_inds cells with cohort_probs[g] / (#cells in cohort g)), that center must
-# equal debiasedATT(fit)$att. RHS is the single-effect debiased ATT; LHS is the
-# simultaneousCIs high-dim center.
-#
-# Both sides obtain their nodewise direction from the shared `.solve_nodewise()`
-# primitive (#366), whose contract test is in test-debiased-att-highdim.R. This
-# block compares the two channels around it: the contrast-to-`a_th` mapping,
-# `colSums(F_mat)/(N*T)` versus `mean(score)`, the q=1 plug-in assembly, and the
-# arguments each passes to the shared primitive (debiasedATT() passes N = N_units
-# and its own lambda_c; .build_regression_if_highdim() passes its own N,
-# lambda_c, riesz_max_iter and riesz_tol), the gregfaletto/fetwfe#88 lockstep.
-# ------------------------------------------------------------------------------
+# Cross-check against debiasedATT() (both share `.solve_nodewise()`, so this
+# checks contrast mapping, q = 1 plug-in assembly, and arguments): the
+# high-dim overall-ATT debiased estimate (Theorem 6.6) must match.
 test_that("high-dim debiased band center equals debiasedATT()$att for the overall-ATT contrast", {
 	G <- hd_fit$G
 	T_ <- hd_fit$T
 	treat_inds <- hd_fit$treat_inds
 	num_treats <- length(treat_inds)
 	cohort_probs <- hd_fit$cohort_probs
-	# cohort of each treatment cell: T-1 cells for cohort 1, ..., T-G for cohort G
 	cohort_of_treat <- rep(seq_len(G), times = (T_ - 1):(T_ - G))
 	contrast <- numeric(num_treats)
 	for (g in seq_len(G)) {
 		idx <- which(cohort_of_treat == g)
 		contrast[idx] <- cohort_probs[g] / length(idx)
 	}
-	# overall-ATT direction: weights sum to sum(cohort_probs[1:G])
 	expect_equal(sum(contrast), sum(cohort_probs[seq_len(G)]))
 	contrast_mat <- matrix(contrast, nrow = 1L)
 
@@ -211,20 +183,11 @@ test_that("high-dim debiased band center equals debiasedATT()$att for the overal
 	)
 	expect_identical(sc$regime, "high-dimensional")
 	db <- debiasedATT(hd_fit)
-	# the load-bearing cross-check: equal to ~1e-9 (observed |diff| ~4e-16).
 	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-9)
 })
 
-# ------------------------------------------------------------------------------
-# Per-effect q=1 plug-in pin (#303, post-exec review). The cross-check above pins
-# ONE direction (via debiasedATT). This pins a MULTI-effect (K = 2) custom family
-# against a fully INDEPENDENT reconstruction: the q=1 nuisance plug-in
-# `sum(a_theta * theta_q1)` plus the manual nodewise correction
-# `mean((X v) resid_q1)` -- built here with `riesz_lasso` + a hand-rolled score,
-# NOT the implementation's `.build_regression_if_highdim`. Mutation-checkable:
-# reverting the high-dim band center from the q=1 plug-in (`estimates_q1`) to the
-# bridge `estimates` shifts these per-effect centers and fails the match.
-# ------------------------------------------------------------------------------
+# Direct K = 2 reconstruction of the q = 1 nuisance plug-in + nodewise
+# correction via riesz_lasso(), bypassing `.build_regression_if_highdim()`.
 test_that("high-dim custom per-effect centers match an independent q=1 reconstruction (#303)", {
 	X <- hd_fit$internal$X_final
 	y <- as.numeric(hd_fit$internal$y_final)
@@ -246,7 +209,6 @@ test_that("high-dim custom per-effect centers match an independent q=1 reconstru
 	theta_q1 <- fetwfe:::.fit_q1_nuisance(X, y, n / Tt, Tt)
 	resid <- as.numeric(y - theta_q1[1] - X %*% theta_q1[-1])
 	Sig <- crossprod(X) / n
-	# two distinct multi-effect contrasts (K = 2): first and last treatment cell.
 	C <- rbind(c(1, rep(0, nt - 1)), c(rep(0, nt - 1), 1))
 	recon <- apply(C, 1, function(cc) {
 		ab <- numeric(p)
@@ -270,18 +232,12 @@ test_that("high-dim custom per-effect centers match an independent q=1 reconstru
 		seed = 1
 	)
 	expect_identical(sc$regime, "high-dimensional")
-	# centers are B/seed-independent (plug-in + deterministic correction).
 	expect_equal(sc$ci$estimate, recon, tolerance = 1e-9)
 })
 
-# ------------------------------------------------------------------------------
-# Band / adjusted-p duality under debiasing (#299, plan-review item 1). The
-# adjusted-p `t_stat` MUST use the debiased center `estimates_used`, not the bridge
-# `estimates`, or the band and its adjusted p-values disagree on a bridge-zeroed
-# effect. Fixture: seed = 2 (same G=3,T=5,d=22,N=40 high-dim DGP) with
-# cv_seed = 1, where the bridge zeroes SOME-but-not-all event-study effects
-# (bridge e3 == 0 exactly, its debiased center is non-zero).
-# ------------------------------------------------------------------------------
+# Band / adjusted-p duality requires adjusted-p `t_stat` to use the debiased
+# center, not the bridge estimate. Seed 2 (cv_seed = 1) has bridge-zero
+# event-study effects whose debiased centers are non-zero.
 test_that("high-dim event_study band/adjusted-p duality holds with the debiased center (#299)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -313,8 +269,6 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 		cv_seed = 1L
 	)
 	expect_gte(ncol(fit2$internal$X_final), nrow(fit2$internal$X_final))
-	# the fixture genuinely zeroes SOME (not all) treatment cells in the bridge,
-	# so the path reaches the bootstrap AND has a bridge-zero effect.
 	n_sel <- sum(fit2$internal$theta_hat[-1][fit2$treat_inds] != 0)
 	expect_gt(n_sel, 0L)
 	expect_lt(n_sel, length(fit2$treat_inds))
@@ -327,12 +281,6 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 		seed = 1
 	)
 	expect_identical(bo$regime, "high-dimensional")
-	# bridge ES estimate for the last event time is exactly 0; the debiased center
-	# is not -- the configuration that makes the t_stat source decisive.
-	# `fit2` is high-dimensional (`regime == "high-dimensional"` above), so the
-	# analytic route returns the post-selection fallback band and warns (#433;
-	# asserted, not suppressed). Assign `an <-` inside `expect_warning()` to
-	# capture the band alongside the warning assertion.
 	expect_warning(
 		an <- simultaneousCIs(
 			fit2,
@@ -346,29 +294,16 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 	expect_gt(length(bridge_zero), 0L)
 	expect_true(any(abs(bo$ci$estimate[bridge_zero]) > 1e-6))
 
-	# On this fixture the band excludes 0 for the same effects whose adjusted
-	# p-value is < alpha (both use the debiased center).
 	excl0 <- (bo$ci$simultaneous_ci_low > 0) | (bo$ci$simultaneous_ci_high < 0)
 	sig <- bo$adjusted_p_values < bo$alpha
 	expect_identical(excl0, sig)
 
-	# A bridge-zero effect's adjusted p-value is driven by its DEBIASED center,
-	# so it is < 1.
 	expect_true(all(bo$adjusted_p_values[bridge_zero] < 0.95))
 })
 
-# ------------------------------------------------------------------------------
-# High-dim all-zero degenerate band WARNS, not a silent message (#299 review /
-# #304). When the bridge zeroes EVERY treatment effect at p >= NT, the upstream
-# degenerate early-exit returns an all-zero band BEFORE the debiased bootstrap
-# path. In the high-dim regime selection is NOT consistent and the debiased
-# center can be non-zero, so that all-zero band must not be read as "all effects
-# are zero" -- the early-exit warns() (instead of the fixed-p message()). Fixture:
-# seed = 6 (same high-dim DGP) zeroes all 9 treatment cells. Mutation-checkable:
-# reverting the early-exit to a plain message() (or dropping its `p >= N * T_`
-# guard) drops the warning and fails expect_warning(). Fixed-p behavior (a
-# message(), no warning) is unchanged -- covered by test-degenerate-jacobian-225.R.
-# ------------------------------------------------------------------------------
+# When the bridge zeroes every treatment cell at p >= NT, high-dim bootstrap
+# falls through to the informative desparsified band instead of taking the
+# all-zero degenerate early-exit.
 test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not the degenerate one (#304)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -398,17 +333,10 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5
 	)
-	# Fixture invariants: genuinely high-dim AND the bridge zeroed EVERY treat cell.
 	expect_gte(ncol(fit6$internal$X_final), nrow(fit6$internal$X_final))
 	expect_true(all(fit6$internal$theta_hat[-1][fit6$treat_inds] == 0))
 
-	# #304: the high-dim bootstrap now FALLS THROUGH to the desparsified band -- the
-	# debiased centers (Theorem 6.6) are non-zero and informative -- instead of the
-	# all-zero degenerate early-exit. So NO "zeroed out every" degenerate warning,
-	# and the band is informative.
-	# Capture warnings: assert NO degenerate ("zeroed out every") warning fires (the
-	# #304 fall-through is taken, not the all-zero early-exit), while tolerating the
-	# standing high-dim feasibility warning (orthogonal; fit-specific).
+	# Assert no degenerate warning while tolerating orthogonal feasibility warnings.
 	w <- character(0)
 	bo <- withCallingHandlers(
 		simultaneousCIs(
@@ -425,15 +353,13 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 	)
 	expect_false(any(grepl("zeroed out every|degenerate", w)))
 	expect_identical(bo$regime, "high-dimensional")
-	expect_false(all(bo$ci$estimate == 0)) # informative debiased centers
+	expect_false(all(bo$ci$estimate == 0))
 	ses <- (bo$ci$simultaneous_ci_high - bo$ci$estimate) / bo$critical_value
 	expect_true(all(is.finite(ses)) && all(ses > 0))
 	expect_true(any(
 		bo$ci$simultaneous_ci_low != bo$ci$simultaneous_ci_high
-	)) # non-degenerate
+	))
 
-	# event_study (the headline Theorem 6.6 family, which builds a J_list) must ALSO
-	# fall through to an informative band, not crash on the empty selected support.
 	wes <- character(0)
 	boES <- withCallingHandlers(
 		simultaneousCIs(
@@ -452,7 +378,6 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 	expect_false(all(boES$ci$estimate == 0))
 	expect_false(any(grepl("zeroed out every|degenerate", wes)))
 
-	# #303 identity: the overall-ATT band center == debiasedATT()$att at lambda_c=1.0.
 	G <- fit6$G
 	ti <- fit6$treat_inds
 	Tt <- fit6$T
@@ -474,7 +399,6 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 })
 
 test_that("gls=FALSE high-dim all-zero-bridge: calc_ses=FALSE, analytic errors, bootstrap informative (#304)", {
-	# Same seed=6 all-zero-bridge fixture, but gls=FALSE (no supplied variances).
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -502,19 +426,13 @@ test_that("gls=FALSE high-dim all-zero-bridge: calc_ses=FALSE, analytic errors, 
 		verbose = FALSE,
 		gls = FALSE
 	)
-	expect_true(all(fitF$internal$theta_hat[-1][fitF$treat_inds] == 0)) # all zeroed
-	# Part B: the degenerate gls=FALSE fit now reports calc_ses=FALSE (was TRUE) with
-	# NA SE (so the C1 SE-consistency validator passes at fit construction).
+	expect_true(all(fitF$internal$theta_hat[-1][fitF$treat_inds] == 0))
 	expect_false(isTRUE(fitF$internal$calc_ses))
 	expect_true(is.na(fitF$att_se))
-	# Part B reconciliation: analytic now errors at the calc_ses gate (was: returned
-	# the degenerate band because calc_ses was wrongly TRUE).
 	expect_error(
 		simultaneousCIs(fitF, family = "cohort", method = "analytic"),
 		"calc_ses = FALSE"
 	)
-	# Part A: bootstrap still falls through to the informative desparsified band
-	# (no degenerate warning; the feasibility warning is tolerated).
 	wF <- character(0)
 	boF <- withCallingHandlers(
 		simultaneousCIs(
@@ -534,13 +452,8 @@ test_that("gls=FALSE high-dim all-zero-bridge: calc_ses=FALSE, analytic errors, 
 	expect_false(all(boF$ci$estimate == 0))
 })
 
-# ------------------------------------------------------------------------------
-# Non-fetwfe (betwfe) high-dim bootstrap falls back to the fixed-p band, NOT an
-# error (#305 review, Major). The desparsified `targets` path is fetwfe-only; a
-# non-fetwfe p >= NT fit must leave `targets` NULL and route through the fixed-p
-# selected-support construction (regime == "fixed-p") -- for BOTH the propensity-
-# channel `event_study` family and a regression-channel family (`cohort`).
-# ------------------------------------------------------------------------------
+# The desparsified path is fetwfe-only; non-fetwfe p >= NT fits fall back to
+# the fixed-p selected-support band.
 test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an error (#305)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -570,13 +483,9 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5
 	)
-	# fixture invariant: genuinely high-dim (full p >= NT)
 	expect_gte(ncol(bfit$internal$X_final), nrow(bfit$internal$X_final))
 
 	for (fam in c("event_study", "cohort")) {
-		# #308: the fallback band substantially under-covers (the selected support
-		# here is non-empty, so this is NOT the #304 all-zero degenerate path), so a
-		# warning fires; the band is still returned (preserving #305).
 		expect_warning(
 			bo <- simultaneousCIs(
 				bfit,
@@ -588,19 +497,15 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 			"under-?cover|unreliable"
 		)
 		expect_s3_class(bo, "simultaneous_cis")
-		# load-bearing: non-fetwfe HD routes through the fixed-p selected-support
-		# path (NOT the fetwfe-only desparsified path, NOT a stop()).
 		expect_identical(bo$regime, "fixed-p")
-		expect_false("feasibility" %in% names(bo)) # no nodewise diagnostics
+		expect_false("feasibility" %in% names(bo))
 		expect_true(all(is.finite(bo$ci$simultaneous_ci_low)))
 		expect_true(all(is.finite(bo$ci$simultaneous_ci_high)))
 	}
 })
 
-# ---- The penalty scale is LIVE in production on family = "custom" (#366) ------
-# `.solve_nodewise()` scales its penalty by max(abs(a)). This block pins
-# scale-EQUIVARIANCE rather than a value, so it needs no reconstruction of `a`:
-# scaling the contrast by c must scale lambda_node by c.
+# `.solve_nodewise()` scales its penalty by max(abs(a)), so scaling the contrast
+# by c must scale `lambda_node` by c.
 test_that("high-dim custom-family lambda_node scales with the contrast (#366)", {
 	nt <- length(hd_fit$treat_inds)
 	C1 <- rbind(c(1, rep(0, nt - 1)), c(rep(0, nt - 1), 1))
@@ -622,6 +527,6 @@ test_that("high-dim custom-family lambda_node scales with the contrast (#366)", 
 
 	expect_identical(b1$regime, "high-dimensional")
 	expect_equal(b2$lambda_node, kk * b1$lambda_node, tolerance = 1e-12)
-	# Guard against a vacuous pass if lambda_node ever becomes constant.
+	# Guard against lambda_node == 0, which trivially passes above.
 	expect_gt(min(b2$lambda_node), min(b1$lambda_node))
 })

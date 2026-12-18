@@ -512,9 +512,8 @@ test_that("tidy.eventStudy() schema is locked across conf.int branches (#84 item
 		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = 0.5))
 	)
 
-	# Documented schema (broom convention) — hard-coded because the
-	# @return prose isn't \describe{}-structured. Source: roxygen at
-	# R/broom_methods.R:423-425.
+	# Documented schema (broom convention) — hard-coded because @return prose
+	# isn't \describe{}-structured; see tidy.eventStudy() in R/broom_methods.R.
 	expected_with_ci <- c(
 		"term",
 		"event_time",
