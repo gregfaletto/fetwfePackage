@@ -1,46 +1,15 @@
-# Issue #429 item 9: all TWENTY-ONE atomic conditions of
-# .validate_gen_coefs_scalars() -- find it by searching R/gen_coefs.R for
-# `.validate_gen_coefs_scalars <- function`; the line range this header used to
-# quote went stale the first time anything above it moved -- through BOTH
-# public doors.
+# Tests `.validate_gen_coefs_scalars()` (R/gen_coefs.R) through both
+# `genCoefs()` and `genCoefsCore()`.
 #
-# The validator is the single-sourced scalar gate that #401 folded out of
-# genCoefs() and genCoefsCore(). At the time, ten of the sixteen atomic
-# conditions it then had carried no message-anchored test, and the whole `G`
-# message literal was unpinned, so weakening most of them was invisible to the
-# two files that claim to cover this surface. #436 later added one condition
-# (`is.na()`) to each of the five blocks, taking the count to twenty-one. It
-# is not the fifth condition in each: it lands fourth in `T`, `G` and `d`,
-# fifth in `density`, and third in `eff_size`.
+# Message literals are required because both doors also carry `stopifnot()`
+# backstops on `G < 1`, `T < 2`, and `G > T - 1`; bare `expect_error()` would
+# pass on those backstops alone.
 #
-# Each cell asserts three things, and all three are needed:
-#   (1) the error message contains the condition's own literal, `fixed = TRUE`;
-#   (2) the two doors produce IDENTICAL messages (this is what shows the cell
-#       reached the single-sourced validator rather than some door-local check);
-#   (3) conditionCall() is NULL -- the `call. = FALSE` contract from #431 item 1.
-#
-# WHY THE MESSAGE LITERAL IS WHAT CARRIES THE POWER, not expect_error() alone.
-# Both doors carry THREE consecutive redundant backstops --
-# `stopifnot(G >= 1); stopifnot(T >= 2); stopifnot(G <= T - 1)`, in both
-# genCoefs() and genCoefsCore() -- so three of the twenty-one cells
-# (G < 1, T < 2, G > T - 1) error SOMEWHERE regardless of what the validator
-# does. A bare expect_error() on those would be satisfied by the backstop and
-# the mutant would walk.
-#
-# WHY THE FIXTURES CARRY NO OTHER ARGUMENTS. The two doors run their prologues
-# in different orders: genCoefsCore() runs .resolve_cohort_count_arg() (:898),
-# match.arg(fusion_structure) (:900) and .validate_targeted_sparsity() (:906)
-# BEFORE the scalar validator (:910), while genCoefs() runs the scalar validator
-# (:375) BEFORE match.arg() (:383). Keep every argument that genCoefsCore()
-# validates before :910 out of these fixtures -- `fusion_structure`,
-# `n_signal_cohorts`, `treat_base_levels` and the deprecated `R` alias -- or a
-# fixture bad in two ways at once will produce different messages from the two
-# doors and break assertion (2) for a reason unrelated to this item.
-#
-# This file SUPERSEDES nothing in test-genCoefs.R / test-genCoefsCore.R. Six of
-# these cells overlap with the ten assertions there, but those use bare
-# `regexp =` (and one, "density must be", is a truncated prefix), so the cells
-# here are strictly stronger; the older ones stay as door-level smoke tests.
+# Keep `fusion_structure`, `n_signal_cohorts`, `treat_base_levels`, and `R`
+# out of these fixtures: `genCoefsCore()` checks all four before
+# `.validate_gen_coefs_scalars()` (and checks `fusion_structure` in a different
+# order than `genCoefs()`), so a doubly-bad fixture could short-circuit the
+# scalar validator or break cross-door parity.
 
 .gcv429_base <- list(G = 3, T = 5, d = 2, density = 0.5, eff_size = 1)
 
@@ -105,10 +74,7 @@
 	)
 )
 
-# ------------------------------------------------------------------------------
-# SANITY BLOCK, first in the file. Without it, a change that made EVERY input
-# fail would leave all twenty-one negative cells green.
-# ------------------------------------------------------------------------------
+# Run first so an always-error regression cannot leave the negative cells green.
 test_that("the unmodified base arguments succeed through both doors (#429 item 9)", {
 	gc <- do.call(genCoefs, .gcv429_base)
 	expect_s3_class(gc, "FETWFE_coefs")
@@ -121,17 +87,9 @@ test_that("the unmodified base arguments succeed through both doors (#429 item 9
 test_that(".validate_gen_coefs_scalars() pins all twenty-one conditions on both doors (#429 item 9)", {
 	expect_length(.gcv429_cells, 21L)
 
-	# CAPTURE, DO NOT expect_error()-AND-REUSE. The loop below reads each
-	# captured condition through `msg_of()` / `call_of()`, which live in
-	# helper-condition-accessors.R and degrade to a readable value instead of
-	# raising; that file explains why. What is specific to THIS file:
-	#
-	# The hazard is reachable, not hypothetical. With `length(eff_size) != 1`
-	# dropped, genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = c(1, 2))
-	# succeeds and returns a FETWFE_coefs object (measured). That used to be
-	# harmless because the condition was the last cell in the list; #436's
-	# `eff_size NA` cell now sits after it, so dropping that one check WOULD
-	# hide the cell downstream of it if the accessors raised.
+	# Capture via tryCatch() + msg_of()/call_of() (helper-condition-accessors.R)
+	# so a non-error return (e.g. if `length(eff_size) != 1` is dropped) fails
+	# the cell instead of aborting the loop and hiding later cells.
 	for (cell in .gcv429_cells) {
 		args <- utils::modifyList(.gcv429_base, cell$over)
 
