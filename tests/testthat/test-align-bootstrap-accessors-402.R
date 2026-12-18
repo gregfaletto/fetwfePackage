@@ -16,7 +16,7 @@ skip_on_cran()
 	fetwfeWithSimulatedData(sim, q = 0.5, verbose = FALSE)
 }
 
-# High-dim single-sample fit (p = 390 > NT = 200) so lambda_c / budget are live.
+# High-dim single-sample fit (p > NT) so lambda_c / cv_time_budget are live.
 .mk402_highdim_fit <- function() {
 	cf <- genCoefs(G = 3, T = 5, d = 22, density = 0.5, eff_size = 2, seed = 1)
 	dat <- simulateData(
@@ -48,6 +48,7 @@ test_that("debiasedATT(method='bootstrap') runs on two-sample (indep_counts) fit
 	expect_true(isTRUE(ts_fit_402$indep_counts_used)) # guard: genuinely two-sample
 
 	alpha <- 0.05
+	# Substantive: debiasedATT()'s internal V2 anchor stops on a loading mismatch.
 	res <- debiasedATT(
 		ts_fit_402,
 		method = "bootstrap",
@@ -104,7 +105,8 @@ test_that("simultaneousCIs() validates cv_time_budget (#402)", {
 })
 
 test_that("cv_time_budget threads from simultaneousCIs() into the band's CV node, and $lambda_cv is surfaced (#402)", {
-	# Tiny cv_time_budget forces time fallback so threading and $lambda_cv fire.
+	# Tiny cv_time_budget forces the theory-scale fallback, which warns and
+	# which $lambda_cv records.
 	ws <- character(0)
 	sc <- withCallingHandlers(
 		simultaneousCIs(

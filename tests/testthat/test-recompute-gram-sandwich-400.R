@@ -69,7 +69,7 @@ test_that(".recompute_gram_and_sandwich() degrades vs stops on a singular select
 	expect_length(gs_ok$treat_block_mask, length(sel_feat_inds))
 })
 
-# Rebuilt locally so T <- 2L does not shadow base::T at file scope.
+# Fixture rebuilt locally so T <- 2L does not shadow base::T at file scope.
 test_that(".recompute_gram_and_sandwich() defaults to degrade and errors without a call (#429)", {
 	N <- 4L
 	T <- 2L

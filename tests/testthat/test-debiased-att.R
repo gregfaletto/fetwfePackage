@@ -151,7 +151,7 @@ test_that("on a fixed-p fit debiasedATT's var_reg matches eq. debiased.att.se co
 		X <- f$internal$X_final
 		y <- as.numeric(f$internal$y_final)
 		expect_lt(ncol(X), nrow(X), label = paste("p for", nm))
-		# Uncentered [1, X] Gram reference; 1e-4 absorbs the accessor's ridge.
+		# Uncentered [1, X] Gram reference; tolerance absorbs the accessor's ridge.
 		Z <- cbind(1, X)
 		e <- as.numeric(y - Z %*% f$internal$theta_hat)
 		w <- solve(crossprod(Z), .ref_a_theta(f))
@@ -193,6 +193,7 @@ test_that("debiased estimate differs from the fused att_hat", {
 })
 
 test_that("debiasedATT generalizes to event-study fits (fusion_structure threaded)", {
+	# Caught via debiasedATT()'s ATT-direction identity guard on expect_no_error().
 	f <- .make_fit("event_study")
 	expect_identical(f$fit$fusion_structure, "event_study")
 	db <- expect_no_error(debiasedATT(f$fit))
@@ -207,6 +208,8 @@ test_that("debiasedATT generalizes to event-study fits (fusion_structure threade
 })
 
 test_that("debiasedATT handles a custom fusion_matrix fit (#236)", {
+	# Custom fusion_matrix reports fusion_structure == "cohort"; debiasedATT()'s
+	# ATT-direction guard catches failure to thread internal$d_inv_treat.
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,

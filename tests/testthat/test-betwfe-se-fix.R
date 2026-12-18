@@ -58,7 +58,7 @@ test_that("BETWFE SE/SD ratio is ~1 under partial selection (MC)", {
 		att_se[i] <- res$att_se
 	}
 
-	# Generous MC bounds for 30 reps.
+	# Generous MC bounds.
 	cohort1_ratio <- mean(catt_se_1, na.rm = TRUE) / sd(catt_hat_1)
 	expect_gt(cohort1_ratio, 0.7)
 	expect_lt(cohort1_ratio, 1.5)

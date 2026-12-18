@@ -2,7 +2,8 @@ library(testthat)
 library(fetwfe)
 
 # simulateData() seed contract: NULL (ambient + warning), NA (silent ambient),
-# numeric (silent reproducible), and invalid-seed rejection.
+# single numeric (silent reproducible), and invalid-seed rejection.
+# The bare simulateData() calls below are the only live unseeded calls in tests.
 
 .seed250_coefs <- function() {
 	genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 123)

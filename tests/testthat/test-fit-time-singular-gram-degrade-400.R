@@ -3,6 +3,7 @@ library(fetwfe)
 
 # Public etwfe() reachability of getGramInv()'s singular-Gram degrade:
 # near-collinearity at 1e-6 passes lm.fit() (1e-7) but fails getGramInv().
+# Backstop for R/utility.R's note that getGramInv() catches singular designs.
 
 .singular_gram_panel <- function(near_dup) {
 	set.seed(3)
@@ -62,7 +63,8 @@ test_that("tighter collinearity is intercepted by the #395 rank gate instead (#4
 			response = "y",
 			se_type = "cluster"
 		),
-		# Phrase unique to lm.fit() NA-slope gate (not .check_cohort_rank_for_ols).
+		# Matches R/etwfe_core.R's anyNA(beta_hat_slopes) stop, not
+		# .check_cohort_rank_for_ols().
 		regexp = "rank-deficient.*aliased columns receive NA estimates"
 	)
 })

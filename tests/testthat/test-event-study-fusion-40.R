@@ -2,9 +2,9 @@ library(testthat)
 library(fetwfe)
 
 # Event-study fusion transform: genInvEventStudyFusionTransformMat() inversion,
-# singular-value bounds, recovery on event-time truth, and option composition.
+# Lemma event.study.sing.val.lem singular-value bounds, recovery, and options.
 
-# Direct forward differencing theta = D_ES beta (independent of D^{-1}).
+# Direct forward differencing theta = D^{(2)}_ES beta (independent of D^{-1}).
 .es_difference <- function(beta, first_inds, n_k, G) {
 	theta <- numeric(length(beta))
 	c1 <- first_inds[1]:(first_inds[1] + n_k[1] - 1L)
