@@ -193,7 +193,7 @@ test_that("C8 calc_ses: .validate_fetwfe() rejects non-scalar-logical calc_ses (
 		)
 	}
 
-	# print(show_internal = TRUE) hits C8 via .validate_fetwfe() before cat().
+	# print(show_internal = TRUE) hits C8 via .validate_fetwfe(), not cat().
 	res_print <- fit
 	res_print$calc_ses <- list(TRUE)
 	res_print$internal$calc_ses <- list(TRUE)

@@ -67,7 +67,7 @@ test_that("$<old name> fires helpful error on every renamed column", {
 	for (i in seq_along(.old_names)) {
 		old <- .old_names[[i]]
 		new <- .new_names[[i]]
-		# eval(substitute(...)) handles spaces in old names like "Estimated TE".
+		# $ does not evaluate its RHS; substitute() builds the call.
 		call <- substitute(df$X, list(X = as.name(old)))
 		expect_error(
 			eval(call),
@@ -259,7 +259,7 @@ test_that("print(catt_df) dispatches to print.data.frame and includes the snake_
 test_that("fetwfe()$catt_df carries class catt_df and the snake_case columns", {
 	set.seed(2026)
 	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# seed = NA uses the ambient RNG without the seed = NULL warning.
+	# Continue the ambient RNG set above.
 	sim <- simulateData(
 		coefs,
 		N = 120,
@@ -287,7 +287,7 @@ test_that("fetwfe()$catt_df carries class catt_df and the snake_case columns", {
 test_that("etwfe()$catt_df carries class catt_df and the snake_case columns (no `selected`)", {
 	set.seed(2026)
 	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# seed = NA uses the ambient RNG without the seed = NULL warning.
+	# Continue the ambient RNG set above.
 	sim <- simulateData(
 		coefs,
 		N = 120,

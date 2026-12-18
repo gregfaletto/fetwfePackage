@@ -108,6 +108,7 @@ test_that("idCohorts: balance + absorbing violations both surfaced in one messag
 })
 
 test_that("idCohorts: duplicate-time-period unit flagged alongside missing-period unit (issue #75)", {
+	# dup01 has nrow == T with only 2 distinct periods (isolates duplicate-time check).
 	df <- data.frame(
 		unit = c(
 			rep("good01", 3),

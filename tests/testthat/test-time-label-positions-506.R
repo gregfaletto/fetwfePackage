@@ -2,7 +2,7 @@ library(testthat)
 library(fetwfe)
 
 # Invariance of post-fit accessors to time-column coding (steps of 2, gaps,
-# YYYYMM) and .fit_time_values() label-mapping checks.
+# YYYYMM across a year boundary) and .fit_time_values() label-mapping checks.
 
 skip_on_cran()
 
@@ -307,6 +307,7 @@ test_that("event-study fusion, gap coding: cohortTimeATTs() and the cohort famil
 	.expect_cohort_family_labels506(alt)
 })
 
+# Cohorts adopt at 3, 5, 6 of 7 (not consecutive 2, 3, 4, so fallback can't match).
 .scattered_panel506 <- function(
 	adopt_periods = c(3L, 5L, 6L, NA),
 	T_panel = 7L
@@ -401,7 +402,7 @@ test_that("scattered cohorts in steps of 2: catt_df agrees with the 1..7 fit, wi
 		if (coding != "ref") {
 			pd <- .recode506(pd, "year", .truncated_codes506)
 		}
-		# Suppresses the panel-truncation warning.
+		# The fits warn that they truncate the panel.
 		suppressWarnings(etwfe(
 			pdata = pd,
 			time_var = "year",

@@ -10,7 +10,7 @@ library(fetwfe)
 test_that("print(res) and summary(res) render an Event Study section on consecutive-cohort synthetic fits", {
 	set.seed(2026)
 	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# seed = NA uses the ambient RNG without the seed = NULL warning.
+	# Continue the ambient RNG set above.
 	sim <- simulateData(
 		coefs,
 		N = 60,
@@ -72,8 +72,7 @@ test_that("print(res) and summary(res) render an Event Study section on divorce 
 	expect_match(out_summary, .es_header_pattern)
 })
 
-# Synthetic scattered-cohort panel (offsets 3, 5, 6 in T = 7) so this path is
-# covered even when bacondecomp is not installed.
+# Covers scattered cohorts even when bacondecomp is not installed.
 test_that("print(res) and summary(res) render an Event Study section on a synthetic scattered-cohort fit", {
 	set.seed(174)
 	T_panel <- 7L

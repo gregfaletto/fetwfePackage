@@ -7,7 +7,7 @@ library(fetwfe)
 .plot_setup <- function() {
 	set.seed(2026)
 	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# seed = NA uses the ambient RNG without the seed = NULL warning.
+	# Continue the ambient RNG set above.
 	simulateData(coefs, N = 60, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = NA)
 }
 

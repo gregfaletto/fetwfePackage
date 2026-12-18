@@ -64,7 +64,7 @@ test_that("fetwfe() invokes the REML estimator when sig values are NA", {
 		# Leave sig_eps_sq / sig_eps_c_sq at NA defaults so REML runs.
 		verbose = FALSE
 	)
-	expect_gt(res$sig_eps_c_sq, 0.1) # was ~1e-32 before
+	expect_gt(res$sig_eps_c_sq, 0.1)
 	expect_lt(res$sig_eps_c_sq, 10)
 })
 

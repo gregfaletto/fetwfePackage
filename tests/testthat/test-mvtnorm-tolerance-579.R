@@ -1095,7 +1095,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	))
 	expect_false(grepl("estimated error", msg_maxiter, fixed = TRUE))
 
-	# Non-finite/negative quantile falls back to Bonferroni critical value.
+	# Non-finite/negative quantile with "Normal Completion" falls back to Bonferroni.
 	for (bad_q in list(-1, NA_real_, NaN, Inf)) {
 		n_qmv_bad <- 0L
 		ws_bad <- list()
@@ -1439,7 +1439,7 @@ test_that("fetwfe_mvtnorm_tolerance surfaces under warn = 0 and errors under war
 		.package = "mvtnorm"
 	)
 
-	# Under warn = 2, bare tryCatch() routes must escalate rather than degrade.
+	# Under warn = 2, .fit_band_for_family()'s tryCatch() must escalate, not degrade.
 	options(warn = 2)
 	testthat::with_mocked_bindings(
 		{
