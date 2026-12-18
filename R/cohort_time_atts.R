@@ -1,19 +1,3 @@
-# Per-(cohort, time) ATT accessor: the fully disaggregated sibling of
-# `cohortStudy()` (per-cohort) and `eventStudy()` (per-event-time). Returns one
-# row per treatment-effect *cell* (cohort g first treated, calendar time t),
-# i.e. the `num_treats` underlying parameters with no averaging over either
-# axis. See issue #280.
-#
-# Supports fetwfe / etwfe / betwfe (the estimators with a per-cohort-time
-# treatment-effect block), mirroring eventStudy(). twfeCovs is excluded: the
-# two-way-fixed-effects-with-covariates estimator carries a single treatment
-# effect per cohort (num_treats == G, no time disaggregation), so its finest
-# granularity is already cohortStudy().
-#
-# Each cell is a single (g, e) with aggregation weight 1, so this is the
-# eventStudy per-event-time machinery specialized to a singleton validity set
-# `V_e = {g}`.
-
 #' Per-(cohort, time) average treatment effects
 #'
 #' @description
@@ -110,9 +94,6 @@
 #' }
 #' @export
 cohortTimeATTs <- function(result, alpha = NULL) {
-	# Restrict to the estimators with a per-cohort-time treatment-effect block
-	# (mirrors eventStudy()'s dispatcher). twfeCovs has one effect per cohort
-	# (num_treats == G), so there is nothing to disaggregate over time.
 	if (!inherits(result, c("fetwfe", "fetwfe_etwfe", "betwfe"))) {
 		if (inherits(result, "twfeCovs")) {
 			stop(
@@ -130,8 +111,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 		)
 	}
 
-	# Validate the object and derive the SE-validity gate. Reuses the same
-	# precondition eventStudy() / simultaneousCIs() use.
 	contract <- .check_for_event_study(result)
 	x <- result
 
@@ -141,7 +120,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	.validate_alpha_arg(alpha, "cohortTimeATTs")
 	z <- stats::qnorm(1 - alpha / 2)
 
-	# ---- Shared quantities ------------------------------------------------
 	beta_hat <- x$beta_hat
 	treat_inds <- x$treat_inds
 	num_treats <- length(treat_inds)
@@ -153,8 +131,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	is_indep <- isTRUE(x$indep_counts_used)
 	tes <- beta_hat[treat_inds]
 
-	# Canonical cohort labels (adoption time), in g-order, straight from the
-	# fit's per-cohort table so the `cohort` column matches cohortStudy().
 	if (is.null(x$catt_df) || is.null(x$catt_df$cohort)) {
 		stop(
 			"cohortTimeATTs(): the fitted object has no `catt_df$cohort` slot. ",
@@ -165,31 +141,25 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	c_names <- as.character(x$catt_df$cohort)
 	stopifnot(length(c_names) == G)
 
-	# Cohort offsets + first-treatment indices (the resolver eventStudy() uses).
 	offs <- .resolve_cohort_offsets_and_first_inds(x, G = G, T = T)
 	cohort_offsets_int <- offs$cohort_offsets_int
 	first_inds <- offs$first_inds
 	first_year <- x$internal$first_year
-	# The sorted time values label the cells only when the offsets were mapped
-	# from the fit's cohort labels (the resolver's `cohort_labels`; see its
-	# `@return`).
+	# Use panel time_values only when offsets came from fit cohort labels
+	# (see .resolve_cohort_offsets_and_first_inds() @return).
 	time_values <- if (is.null(offs$cohort_labels)) {
 		NULL
 	} else {
 		.fit_time_values(x)
 	}
 
-	# ---- Class-specific support + design ----------------------------------
 	is_fetwfe <- inherits(x, "fetwfe")
 	is_betwfe <- inherits(x, "betwfe")
-	# Only the bridge estimators perform selection, so only they get a
-	# `selected` column (mirrors getCohortATTsFinal()'s include_selected).
 	do_selected <- is_fetwfe || is_betwfe
 
 	X_final <- x$internal$X_final
 	y_final <- x$internal$y_final
-	# Selected support + treatment-block map, single-sourced across accessors
-	# (#400). cohortTimeATTs indexes per cell, so it ignores theta_sel.
+	# cohortTimeATTs indexes per cell, so theta_sel is unused.
 	sup <- .resolve_selected_support(
 		x,
 		treat_inds = treat_inds,
@@ -203,8 +173,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	sel_treat_inds_shifted <- sup$sel_treat_inds_shifted
 	d_inv_treat_sel <- sup$d_inv_treat_sel
 
-	# ---- Recompute the Gram inverse (+ cluster sandwich) on the selected support;
-	#      single-sourced across the accessors (#400) -----------------------
 	calc_ses <- contract$has_valid_ses
 	gram_inv <- NULL
 	sandwich_full <- NULL
@@ -229,9 +197,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 		calc_ses <- FALSE
 	}
 
-	# ---- Per-cell enumeration ---------------------------------------------
-	# Pre-size to num_treats: every treatment-effect parameter is exactly one
-	# (cohort, time) cell.
 	cohorts <- character(num_treats)
 	times <- numeric(num_treats)
 	estimates <- numeric(num_treats)
@@ -246,10 +211,8 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 			row <- row + 1L
 
 			cohorts[row] <- c_names[g]
-			# The cell's time value: the panel's time value at the cell's period,
-			# `e` periods after the cohort's adoption period. The other two
-			# branches serve hand-built objects: `first_year` plus the
-			# period minus 1, or, with no `first_year` slot, the period itself.
+			# Panel time e periods after adoption; fallback branches handle hand-built
+			# objects (first_year offset or 1-based period index).
 			times[row] <- if (!is.null(time_values)) {
 				time_values[cohort_offsets_int[g] + e]
 			} else if (is.null(first_year)) {
@@ -264,7 +227,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 				next
 			}
 
-			# psi for this single cell (aggregation weight 1).
 			if (is_fetwfe) {
 				psi_cell <- d_inv_treat_sel[idx, ]
 			} else {
@@ -273,13 +235,10 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 				psi_cell <- psi_full_treat[sel_treat_inds_shifted]
 			}
 
-			# var_1 only: var_2 (cohort-probability sampling) is identically
-			# zero for a singleton cell, so the SE is psi' (.) psi.
+			# Singleton cell has var_2 = 0 (no cohort-probability sampling term).
 			if (identical(se_type, "cluster")) {
 				psi_full <- numeric(ncol(sandwich_full))
 				psi_full[treat_block_mask] <- psi_cell
-				# Floor the cluster-sandwich quadratic form at zero before
-				# sqrt(); see the matching guard in .event_study_core().
 				var_1 <- .floor_cluster_quad(
 					as.numeric(t(psi_full) %*% sandwich_full %*% psi_full),
 					"cohort_time_atts/var_1"
@@ -300,7 +259,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	}
 	stopifnot(row == num_treats)
 
-	# ---- Assemble -------------------------------------------------------
 	out <- data.frame(
 		cohort = cohorts,
 		time = times,

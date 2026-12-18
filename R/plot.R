@@ -1,19 +1,4 @@
-# Plot methods for fetwfe / etwfe / betwfe results (#29).
-#
-# Three S3 `plot.<class>` methods, each a thin wrapper around the shared
-# `.plot_estimator()` helper. Returns a ggplot object so users can pipe in
-# additional layers / themes. ggplot2 is in Suggests (not Imports) -- the
-# helper checks for it at call time and stops with an actionable message
-# if missing. Mirrors the visualization style of `did::ggdid()` from the
-# Callaway-Sant'Anna `did` package, which is one of the most-cited UX
-# wins of that package.
-#
-# twfeCovs is NOT covered here -- it lacks the full class-method family
-# (see #58 for the broader treatment).
-
-# Silence R CMD check's "no visible binding for global variable" notes
-# for the bare column names used inside `ggplot2::aes()`. The names are
-# stable per the post-#136 snake_case convention.
+# Silence R CMD check notes for bare column names inside ggplot2::aes().
 utils::globalVariables(c(
 	"cohort",
 	"estimate",
@@ -198,14 +183,6 @@ plot.twfeCovs <- function(x, ...) {
 	)
 }
 
-# ----------------------------------------------------------------------
-# Shared helpers
-# ----------------------------------------------------------------------
-
-# Dispatch to per-view builder; check ggplot2 availability and run the
-# shared estimator-object precondition guard (`.check_for_plot()` in
-# R/class_helpers.R asserts a fitted-class object, mirroring the
-# precondition the predecessor event-study-only plot helpers had).
 .plot_estimator <- function(x, type, conf_int, alpha) {
 	.check_for_plot(x)
 	if (!requireNamespace("ggplot2", quietly = TRUE)) {
@@ -219,37 +196,27 @@ plot.twfeCovs <- function(x, ...) {
 	if (type == "catt") {
 		return(.plot_catt(x, conf_int = conf_int, alpha = alpha))
 	}
-	# type == "event_study" (validated by match.arg upstream)
 	.plot_event_study(x, conf_int = conf_int, alpha = alpha)
 }
 
-# Per-cohort ATT plot. One point per cohort, with optional CI error bars.
-# Selected/unselected cohorts (for fetwfe / betwfe) are shape- and
-# color-coded.
 .plot_catt <- function(x, conf_int, alpha) {
 	catt <- x$catt_df
-	# The catt_df S3 class adds helpful-error interceptors on $/`[`/`[[`
-	# for the pre-1.11.0 Title-Case names. Aesthetics access modern
-	# snake_case columns, so no interception fires.
-	#
-	# If the user passed an explicit alpha, recompute CIs from
-	# estimate +/- qnorm(1 - alpha/2) * se. Otherwise use the CI columns
-	# already in catt_df (computed at fit time using the fit's alpha).
+	# Explicit alpha recomputes pointwise bounds; NULL keeps fit-time catt_df
+	# bounds (simultaneous by default).
 	if (!is.null(alpha)) {
 		.validate_alpha_arg(alpha, "plot")
 		z <- stats::qnorm(1 - alpha / 2)
 		catt$ci_low <- catt$estimate - z * catt$se
 		catt$ci_high <- catt$estimate + z * catt$se
 	}
-	# A no-SE fit saved before #505 has logical NA bounds; plot them as double.
+	# Legacy no-SE fits may carry logical NA bounds; coerce to numeric.
 	for (b in c("ci_low", "ci_high")) {
 		if (is.logical(catt[[b]])) {
 			catt[[b]] <- as.numeric(catt[[b]])
 		}
 	}
-	# Order the discrete x-axis numerically: cohorts are as.character(integer
-	# adoption time), so a bare character axis sorts "10" before "2" (#396).
-	# Reuse the numeric-first composite key from .truncate_catt().
+	# Order discrete cohorts numerically ("10" after "2"); matches
+	# .truncate_catt().
 	catt$cohort <- factor(
 		catt$cohort,
 		levels = {
@@ -269,9 +236,6 @@ plot.twfeCovs <- function(x, ...) {
 				color = "gray40"
 			)
 	}
-	# Selection encoding: only for fetwfe / betwfe (catt_df has
-	# `selected` column then). For etwfe / twfeCovs (no selection),
-	# uniform styling.
 	if ("selected" %in% names(catt)) {
 		p <- p +
 			ggplot2::geom_point(
@@ -304,18 +268,11 @@ plot.twfeCovs <- function(x, ...) {
 		ggplot2::theme_minimal()
 }
 
-# Event-study plot. Points connected by a line, with optional CI bars.
-# Forwards `alpha` to eventStudy() so the CIs reflect the requested
-# confidence level.
 .plot_event_study <- function(x, conf_int, alpha) {
-	# `.event_study_quiet()` (R/event_study.R) muffles ONLY the #433
-	# `p >= NT` post-selection-fallback warning. Unlike `print()` / `summary()`,
-	# this path renders no caveat of its own -- a caption on a ggplot object is
-	# its own decision about plot furniture and was scoped out of #433 -- so a
-	# high-dimensional event-study plot draws the fallback band with nothing
-	# attached. Deliberate, not an oversight. (`plot(type = "catt")` reads
-	# `x$catt_df` directly and never reaches the worker, so there was never
-	# anything to muffle there.)
+	# .event_study_quiet() muffles only the p >= NT post-selection-fallback
+	# warning. Unlike print()/summary(), the event-study view intentionally
+	# adds no caveat caption to the ggplot; plot(type = "catt") reads catt_df
+	# directly, so it has nothing to muffle.
 	es <- .event_study_quiet(x, alpha = alpha)
 	p <- ggplot2::ggplot(
 		es,
