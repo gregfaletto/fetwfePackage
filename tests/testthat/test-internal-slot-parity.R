@@ -1,17 +1,13 @@
 library(testthat)
 library(fetwfe)
 
-# Internal-slot parity (#144): all four estimators expose `$internal` with
-# the canonical inner slots. For the three OLS-family estimators
-# (etwfe / betwfe / twfeCovs), the same five inner slots are also
-# duplicated at top level for backward compat ("pure additive" strategy);
-# `$internal` is the canonical access path going forward and the only
-# location for these slots on `fetwfe` results.
+# $internal slot parity across all four estimators, top-level duplication
+# rules, and AST checks against top-level reads of duplicated slots.
 
 .parity_setup <- function() {
 	set.seed(2026)
 	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# Continue the ambient RNG set above.
 	dat <- simulateData(
 		coefs,
 		N = 60,
@@ -21,12 +17,6 @@ library(fetwfe)
 	)
 	dat
 }
-
-# ----------------------------------------------------------------------
-# 1) All four estimators expose `$internal` with the canonical inner
-#    slots. fetwfe additionally carries `theta_hat` (bridge-selection
-#    parameter); the OLS-family does not.
-# ----------------------------------------------------------------------
 
 test_that("all four estimators expose `$internal` with the canonical inner slots", {
 	sim <- .parity_setup()
@@ -47,12 +37,6 @@ test_that("all four estimators expose `$internal` with the canonical inner slots
 	}
 })
 
-# ----------------------------------------------------------------------
-# 2) Pure additive: for the OLS-family, `$internal` slots equal the
-#    top-level slots (same value, different access path). Regression
-#    guard against silent drift between the two paths.
-# ----------------------------------------------------------------------
-
 test_that("OLS-family: $internal slots equal top-level slots (parity)", {
 	sim <- .parity_setup()
 	for (res in list(
@@ -68,43 +52,18 @@ test_that("OLS-family: $internal slots equal top-level slots (parity)", {
 	}
 })
 
-# ----------------------------------------------------------------------
-# 3) fetwfe: inner slots are EXCLUSIVELY under `$internal` EXCEPT
-#    `calc_ses` (added at top level in #180 / PR-D IB1 for parity with
-#    the OLS-family). Documents the post-#180 asymmetry: fetwfe gates
-#    `X_ints` / `y` / `X_final` / `y_final` / `theta_hat` / `variance_components` /
-#    `first_year` through `$internal` as the only access path, but
-#    `calc_ses` is duplicated at top level to match `etwfe()` /
-#    `betwfe()` / `twfeCovs()`. The pre-#180 test ("$internal slots
-#    are NOT duplicated at top level") explicitly locked the
-#    calc_ses-included asymmetry; this rewrite reflects the IB1
-#    parity-closing.
-# ----------------------------------------------------------------------
-
 test_that("fetwfe: $internal slots are NOT duplicated at top level (except calc_ses, #180)", {
 	sim <- .parity_setup()
 	res <- fetwfeWithSimulatedData(sim)
 	expect_true(!is.null(res$internal$X_ints))
-	# Use `[[` (exact match) -- `$` does partial matching, so `res$y`
-	# would match `res$y_mean` (a real top-level slot) and produce a
-	# false positive here.
+	# Use [[ (exact): $ partial-matches res$y against res$y_mean.
 	expect_null(res[["X_ints"]])
 	expect_null(res[["y"]])
 	expect_null(res[["X_final"]])
 	expect_null(res[["y_final"]])
 	expect_null(res[["theta_hat"]])
-	# IB1 (#180): calc_ses IS duplicated at top level for parity with
-	# the OLS-family; lock the parity invariant (mirrors the OLS-family
-	# `expect_identical(res$internal$calc_ses, res$calc_ses)` at the
-	# OLS-family-parity test above).
 	expect_identical(res$internal$calc_ses, res$calc_ses)
 })
-
-# ----------------------------------------------------------------------
-# 4) Validators enforce the new contract: if `$internal` is dropped from
-#    the constructed object, the validator stops with a structured
-#    error.
-# ----------------------------------------------------------------------
 
 test_that("validators enforce `$internal` presence for OLS-family", {
 	sim <- .parity_setup()
@@ -150,11 +109,6 @@ test_that("validators enforce inner-slot presence for OLS-family", {
 	}
 })
 
-# ----------------------------------------------------------------------
-# 5) Unvalidated internal consumers read `$internal`, not top-level slots,
-#    and legacy class-dispatch shims are absent (#614 item C2).
-# ----------------------------------------------------------------------
-
 test_that("unvalidated consumers read $internal rather than top-level duplicates (#614)", {
 	sim <- .parity_setup()
 	fits <- list(
@@ -163,9 +117,7 @@ test_that("unvalidated consumers read $internal rather than top-level duplicates
 		twfeCovs = twfeCovsWithSimulatedData(sim)
 	)
 
-	# twfeCovs print() passes include_event_study = FALSE and bypasses
-	# .validate_twfeCovs(), so show_internal = TRUE exercises .print_estimator_output()
-	# directly when top-level duplicates are NULLed.
+	# twfeCovs print() skips validation, hitting .print_estimator_output() directly.
 	twfe_fit <- fits$twfeCovs
 	twfe_mut <- twfe_fit
 	twfe_mut$X_ints <- NULL
@@ -176,8 +128,7 @@ test_that("unvalidated consumers read $internal rather than top-level duplicates
 		capture.output(print(twfe_fit, show_internal = TRUE))
 	)
 
-	# Exact `[[` indexing in `.print_estimator_output()`: removing `internal$y`
-	# must report length 0 rather than partially matching `internal$y_final`.
+	# Exact [[ indexing: NULL internal$y must give length 0, not match y_final.
 	twfe_no_y <- twfe_fit
 	twfe_no_y$internal$y <- NULL
 	out_no_y <- capture.output(print(twfe_no_y, show_internal = TRUE))
@@ -237,9 +188,6 @@ test_that("removed internal shims and path-extractor formals are absent (#614)",
 	)
 })
 
-# Scans all namespace functions for parse(), and scans the listed functions for
-# literal $ / [[ extractions of the five duplicated slots off x or the first
-# formal.
 test_that("namespace AST has no parse() calls and no top-level duplicated-slot reads in unified consumers (#614)", {
 	fns <- .ns_functions("fetwfe")
 

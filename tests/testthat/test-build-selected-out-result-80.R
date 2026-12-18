@@ -1,23 +1,6 @@
-# Tests for `.build_selected_out_result()` in R/result_assembly.R (issue #80).
-#
-# The helper consolidates the four pre-1.9.14 inline "no features selected"
-# early-exit blocks that lived in `R/betwfe_core.R` (betwfe_core(), two
-# blocks) and `R/fetwfe_core.R` (fetwfe_core(), two blocks). The 4 blocks
-# share the same 33-/34-field return list and only differ in (a) the `beta_hat`
-# value, (b) whether `theta_hat` is included, and (c) the verbose-message
-# text. These tests lock the helper's contract directly with hand-crafted
-# inputs rather than constructing fixtures that trigger each early-exit
-# path from an end-to-end fit (much simpler; the existing test suite
-# already exercises the integration).
-#
-# Snapshot guardrail covers Blocks 1 + 3 (BETWFE and FETWFE intercept-only)
-# via `tests/testthat/_snaps/print-method-snapshot.md`; these tests cover
-# Blocks 2 + 4 (no-treatment) and lock the helper's contract directly.
+# Direct contract tests for .build_selected_out_result() (BETWFE and FETWFE
+# return shapes, q and gls SE gating, and verbose messaging).
 
-# Builder for the minimal helper-input keyword-arg list. Returns a list
-# with the union of all arguments at deterministic values. Callers spread
-# this via `do.call(fetwfe:::.build_selected_out_result, ...)` and override
-# specific fields per test.
 .make_helper_args <- function() {
 	G <- 2L
 	N <- 10L
@@ -56,10 +39,6 @@
 	)
 }
 
-# Field ordering the helper must produce for BETWFE-shape returns (Blocks
-# 1 + 2). 38 fields after v1.13.0 (#164) added `cv_seed_used` for
-# CV-path provenance (37 in v1.12.0 after #141/#146 added 4
-# variance-component slots). No `theta_hat`.
 .expected_betwfe_field_order <- c(
 	"in_sample_att_hat",
 	"in_sample_att_se",
@@ -101,9 +80,6 @@
 	"cv_seed_used"
 )
 
-# Field ordering the helper must produce for FETWFE-shape returns (Blocks
-# 3 + 4). 39 fields after v1.13.0 added `cv_seed_used` (38 in v1.12.0).
-# `theta_hat` slots between `catt_df` and `beta_hat`.
 .expected_fetwfe_field_order <- c(
 	"in_sample_att_hat",
 	"in_sample_att_se",
@@ -148,8 +124,6 @@
 
 test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected ordering, no theta_hat", {
 	args <- .make_helper_args()
-	# Block 1 input shape: all-zero beta_hat (slopes), no theta_hat,
-	# q < 1 -> ret_se = 0.
 	args$beta_hat <- rep(0, args$p)
 	args$message_text <- "No features selected (or only intercept); all treatment effects estimated to be 0."
 
@@ -160,7 +134,6 @@ test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected orde
 	expect_identical(names(res), .expected_betwfe_field_order)
 	expect_false("theta_hat" %in% names(res))
 
-	# Spot-check key field values.
 	expect_identical(res$in_sample_att_hat, 0)
 	expect_identical(res$indep_att_hat, 0)
 	expect_identical(res$in_sample_att_se, 0) # q < 1 -> ret_se = 0
@@ -201,9 +174,6 @@ test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected orde
 test_that("BETWFE no-treatment block (Block 2) shape: caller-applied add_ridge scaling propagates", {
 	args <- .make_helper_args()
 	args$message_text <- "No treatment features selected; all treatment effects estimated to be 0."
-	# Block 2 input shape: non-zero beta_hat (some non-treatment
-	# coefs selected), no theta_hat. Simulate caller-applied
-	# `add_ridge` scaling: beta_hat * (1 + lambda_ridge).
 	base_beta <- c(0.5, -0.3, 0, 0, 0, 0.2, 0)
 	lambda_ridge <- 0.1
 	args$beta_hat <- base_beta * (1 + lambda_ridge)
@@ -231,8 +201,6 @@ test_that("FETWFE intercept-only block (Block 3) shape: 39 fields, theta_hat bet
 	expect_length(res, 39L)
 	expect_identical(names(res), .expected_fetwfe_field_order)
 
-	# theta_hat present, immediately between catt_df (pos 12) and beta_hat (pos 14)
-	# (positions shifted by 4 after the 4 new variance-component slots).
 	expect_true("theta_hat" %in% names(res))
 	expect_identical(which(names(res) == "theta_hat"), 13L)
 	expect_identical(which(names(res) == "beta_hat"), 14L)
@@ -245,9 +213,6 @@ test_that("FETWFE intercept-only block (Block 3) shape: 39 fields, theta_hat bet
 test_that("FETWFE no-treatment block (Block 4) shape: caller passes untransformed beta_hat plus theta_hat", {
 	args <- .make_helper_args()
 	args$message_text <- "No treatment features selected; all treatment effects estimated to be 0."
-	# Block 4 caller computes beta_hat via `untransformCoefImproved()`
-	# then optionally scales by (1 + lambda_ridge). Simulate the
-	# final value the helper receives.
 	args$beta_hat <- c(0.4, -0.2, 0, 0, 0, 0.1, 0) * 1.05 # post-untransform + add_ridge
 	args$theta_hat <- c(2.0, 0.3, -0.1, 0, 0, 0, 0.15, 0) # full theta with intercept
 	args$include_theta <- TRUE
@@ -281,7 +246,7 @@ test_that("q gating: q >= 1 -> ret_se = NA, calc_ses = FALSE; q < 1 -> ret_se = 
 	expect_identical(res_high$indep_att_se, NA)
 	expect_true(all(is.na(res_high$catt_ses)))
 	expect_true(all(is.na(res_high$catt_df$se)))
-	# Double NA, not logical (#505).
+	# Double NA, not logical.
 	for (col in c("se", "ci_low", "ci_high")) {
 		expect_identical(
 			res_high$catt_df[[col]],
@@ -293,10 +258,7 @@ test_that("q gating: q >= 1 -> ret_se = NA, calc_ses = FALSE; q < 1 -> ret_se = 
 })
 
 test_that("gls gating (#304): q < 1 but gls = FALSE -> ret_se = NA, calc_ses = FALSE", {
-	# A gls = FALSE degenerate fit has no oracle SE, so its degenerate SE is NA and
-	# calc_ses is FALSE -- mirroring the normal path's `(q < 1) && gls`. calc_ses,
-	# the SEs, and the variance components must all agree (else the C1 SE-consistency
-	# validator trips at fit construction).
+	# gls = FALSE has no oracle SE, matching the normal path's (q < 1) && gls.
 	args <- .make_helper_args()
 	args$q <- 0.5
 	args$gls <- FALSE
@@ -309,7 +271,6 @@ test_that("gls gating (#304): q < 1 but gls = FALSE -> ret_se = NA, calc_ses = F
 	for (col in c("se", "ci_low", "ci_high")) {
 		expect_identical(res$catt_df[[col]], rep(NA_real_, args$G), info = col)
 	}
-	# the default (gls absent) keeps the old q < 1 -> calc_ses = TRUE behavior.
 	args_default <- .make_helper_args()
 	args_default$q <- 0.5
 	expect_true(

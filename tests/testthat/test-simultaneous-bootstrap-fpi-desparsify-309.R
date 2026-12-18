@@ -1,26 +1,8 @@
-# Tests for #309: desparsify the high-dim (p >= NT) event_study propensity channel
-# F_pi. The band CENTER is debiased (Theorem 6.6), but F_pi (the Sigma_2 cohort-
-# weight variance) was built from the POST-SELECTION theta_sel, so a bridge-zeroed
-# cohort contributed 0 to Sigma_2 while the debiased center counted its non-zero
-# value -- a center/variance inconsistency that undercovers in the heterogeneous-
-# cohort regime. The fix feeds the DEBIASED per-cohort-time effects (tau_db) into
-# F_pi via the SAME q=1 nuisance + nodewise machinery the center uses.
-#
-# A[g,k] is a delta-method Jacobian contraction whose coefficients depend only on
-# cohort_probs; only the per-cell tau values are post-selection. So the fix
-# desparsifies the num_treats cells (tau_db) and re-pools them through the SAME
-# Jacobian coefficients (j_cells, built on the identity per-cell map):
-#   A_db[g, k] = (j_cells[[k]] %*% tau_db)[g].
-#
-# MUTATION ANCHOR (run manually to confirm the integration bites): in
-# R/simultaneous_bootstrap.R's F_pi_mat dispatch, revert `A = A_db` to `A = NULL`
-# (post-selection); the high-dim event_study band ses change and the end-to-end
-# test below ("... matches the desparsified reconstruction") FAILS. Revert.
+# High-dim (p >= NT) event_study propensity channel F_pi using desparsified
+# per-cell effects tau_db via j_cells, plus per-cell feasibility diagnostics.
 
-# High-dimensional (p >= NT) event-study propensity-channel stress suite (#495).
 skip_on_cran()
 
-# ---- shared high-dim event_study fixture (G=3, T=5, d=22 => p=390 > NT=200) ----
 .make_hd309_fit <- function() {
 	coefs <- genCoefs(
 		G = 3,
@@ -54,7 +36,6 @@ skip_on_cran()
 
 hd309 <- .make_hd309_fit()
 
-# Reconstruct the dispatch quantities the desparsified F_pi is built from.
 .hd309_parts <- function(hd) {
 	X <- hd$internal$X_final
 	y <- as.numeric(hd$internal$y_final)
@@ -128,8 +109,7 @@ test_that(".build_debiased_treat_cells_highdim matches an independent q=1 + node
 		pr$theta_q1[-1],
 		pr$cell_targets
 	)
-	# Independent reconstruction: per-cell q=1 plug-in + manual nodewise correction
-	# (riesz_lasso + hand-rolled score), NOT the helper's internal loop.
+	# Independent per-cell q = 1 + nodewise reconstruction (bypasses helper loop).
 	Sig <- crossprod(pr$X) / pr$n
 	recon <- vapply(
 		seq_len(pr$nt),
@@ -155,7 +135,6 @@ test_that(".build_debiased_treat_cells_highdim matches an independent q=1 + node
 })
 
 test_that(".build_propensity_if uses a supplied A; different A -> different Sigma_2", {
-	# Pure assembler on synthetic G x K matrices (no fit needed).
 	G <- 3L
 	K <- 4L
 	N <- 30L
@@ -185,10 +164,6 @@ test_that(".build_propensity_if uses a supplied A; different A -> different Sigm
 })
 
 test_that("zeroing a cohort's cells (the bug) changes Sigma_2 -- desparsification is the fix (#309)", {
-	# The post-selection bug zeroes a cohort's cells -> 0 in F_pi. The fix uses the
-	# non-zero DEBIASED tau_db. Show that the cohort's debiased effect is non-zero
-	# AND that zeroing it (the bug's effect) materially changes Sigma_2 -- so using
-	# the debiased values, not the zeroed post-selection ones, matters.
 	pr <- .hd309_parts(hd309)
 	cells <- fetwfe:::.build_debiased_treat_cells_highdim(
 		pr$X,
@@ -210,8 +185,6 @@ test_that("zeroing a cohort's cells (the bug) changes Sigma_2 -- desparsificatio
 		nrow = G,
 		ncol = K
 	)
-	# Cohort 1's treatment cells; the debiased effect there is non-zero (so the
-	# post-selection bug, which can zero it, would drop a real contribution).
 	g1_cells <- pr$fi[1]:(pr$fi[2] - 1L)
 	expect_gt(max(abs(tau_db[g1_cells])), 1e-6)
 	tau_bug <- tau_db
@@ -244,15 +217,9 @@ test_that("zeroing a cohort's cells (the bug) changes Sigma_2 -- desparsificatio
 })
 
 test_that("high-dim event_study band matches the desparsified reconstruction (end-to-end, #309)", {
-	# The load-bearing end-to-end check: independently reconstruct the per-effect
-	# ses from BOTH channels using the DEBIASED A_db, and confirm the shipped band
-	# matches. (Reverting A = A_db -> A = NULL in the dispatch -- the mutation
-	# anchor -- changes css_pi and breaks this match.)
 	pr <- .hd309_parts(hd309)
 	N <- pr$n / pr$T
 	K <- pr$T - 1L
-	# Regression channel css_reg: the event-time family targets are the pooled cell
-	# targets, targets[,k] = sum_g w_{g,k} cell_targets[,g-cell].
 	offs <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
 		hd309,
 		G = pr$G,
@@ -280,7 +247,6 @@ test_that("high-dim event_study band matches the desparsified reconstruction (en
 		targets
 	)
 	css_reg <- colSums(F_reg^2)
-	# Propensity channel css_pi from the DEBIASED A_db.
 	cells <- fetwfe:::.build_debiased_treat_cells_highdim(
 		pr$X,
 		pr$resid,
@@ -343,11 +309,7 @@ test_that("high-dim event_study band is finite and deterministic with the despar
 })
 
 test_that("the experimental warning COUNTS the per-cell propensity directions, and they are exposed (#309)", {
-	# Count-aware (not vacuous): at a tiny lambda_c the warning's total-direction
-	# count must include the num_treats per-cell propensity directions, not just the
-	# K event-time effects. Reverting the cell fold-in (the mutation anchor) drops
-	# the total to K and fails this. Also pins that the per-cell diagnostics are
-	# now exposed on the returned object (so the warning's "inspect ..." is real).
+	# Tiny lambda_c forces an infeasible direction so the warning fires.
 	w <- NULL
 	sc <- withCallingHandlers(
 		simultaneousCIs(
@@ -368,7 +330,6 @@ test_that("the experimental warning COUNTS the per-cell propensity directions, a
 	n_eff <- length(sc$converged) # K event-time effects
 	n_cells <- length(hd309$treat_inds) # num_treats per-cell directions
 	expect_equal(total, n_eff + n_cells) # cells are folded into the count
-	# The per-cell diagnostics are exposed and align with num_treats.
 	expect_length(sc$propensity_feasibility, n_cells)
 	expect_length(sc$propensity_converged, n_cells)
 	expect_length(sc$propensity_lambda_node, n_cells)
@@ -390,11 +351,6 @@ test_that("the default-lambda_c high-dim event_study fit exposes feasible per-ce
 })
 
 test_that("the identity-map j_cells pooling matches the closed-form delta-method formula (#309 anchor)", {
-	# Independent (non-circular) anchor for A_db[g,k] = (j_cells[[k]] %*% tau_db)[g]:
-	# rebuild it from the closed-form per_effect_masked coefficients
-	#   A[g,k] = cons_g * tau_{g,e} - sum_{g'!=g, g' in V_e} cons_off(g') * tau_{g',e},
-	#   cons_g = (S_V - pi_g)/S_V^2,  cons_off(g') = pi_g'/S_V^2,  S_V = sum_{V_e} pi,
-	# WITHOUT calling .build_j_list_for_family. A wrong Jacobian pooling fails this.
 	pr <- .hd309_parts(hd309)
 	cells <- fetwfe:::.build_debiased_treat_cells_highdim(
 		pr$X,

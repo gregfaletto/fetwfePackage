@@ -1,20 +1,15 @@
 library(testthat)
 library(fetwfe)
 
-# Helper function to compute the expected number of treatment effects.
 compute_num_treats <- function(T, R) {
 	T * R - (R * (R + 1)) / 2
 }
 
-# ------------------------------------------------------------------------------
-# Test 1: Check that getTes returns a list with the expected output components.
-# ------------------------------------------------------------------------------
 test_that("getTes returns a list with att_true and actual_cohort_tes", {
 	R_val <- 5
 	T_val <- 30
 	d_val <- 12
 
-	# Call getTes() with the coefs object
 	res <- genCoefs(
 		G = R_val,
 		T = T_val,
@@ -30,9 +25,6 @@ test_that("getTes returns a list with att_true and actual_cohort_tes", {
 	expect_true("actual_cohort_tes" %in% names(res))
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: Check that att_true equals the mean of actual_cohort_tes.
-# ------------------------------------------------------------------------------
 test_that("att_true equals mean(actual_cohort_tes)", {
 	R_val <- 5
 	T_val <- 30
@@ -55,9 +47,6 @@ test_that("att_true equals mean(actual_cohort_tes)", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: Check that actual_cohort_tes equals the expected cohort effects computed via getActualCohortTes.
-# ------------------------------------------------------------------------------
 test_that("actual_cohort_tes matches expected output", {
 	R_val <- 5
 	T_val <- 30
@@ -75,7 +64,6 @@ test_that("actual_cohort_tes matches expected output", {
 
 	res <- getTes(res_coefs)
 
-	# Compute number of treatment effects and determine the indices for treatment dummy coefficients.
 	num_treats <- compute_num_treats(T_val, R_val)
 	base_cols <- if (d_val > 0) {
 		R_val + (T_val - 1) + d_val + d_val * R_val + d_val * (T_val - 1)
@@ -84,7 +72,6 @@ test_that("actual_cohort_tes matches expected output", {
 	}
 	treat_inds <- seq(from = base_cols + 1, length.out = num_treats)
 
-	# Use getFirstInds() to get the starting indices.
 	first_inds <- getFirstInds(G = R_val, T = T_val)
 
 	actual_cohort_tes_expected <- getActualCohortTes(
@@ -103,9 +90,6 @@ test_that("actual_cohort_tes matches expected output", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 4: Check that getTes errors when beta has an incorrect length.
-# ------------------------------------------------------------------------------
 test_that("getTes errors with invalid beta length", {
 	R_val <- 5
 	T_val <- 30
@@ -120,7 +104,6 @@ test_that("getTes errors with invalid beta length", {
 		seed = 234
 	)
 
-	# Create a faulty coefs object with incorrect beta length.
 	faulty_coefs <- res_coefs
 	faulty_coefs$beta <- faulty_coefs$beta[-1]
 
@@ -131,9 +114,6 @@ test_that("getTes errors with invalid beta length", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 5: getTes returns an object of class FETWFE_tes with carried params.
-# ------------------------------------------------------------------------------
 test_that("getTes returns an object of class FETWFE_tes with carried params", {
 	coefs <- genCoefs(
 		G = 5,
@@ -151,12 +131,6 @@ test_that("getTes returns an object of class FETWFE_tes with carried params", {
 	expect_equal(res$seed, 234)
 })
 
-# ------------------------------------------------------------------------------
-# Test 6: print method writes the expected lines.
-# NOTE: the regexes below intentionally lock the print-output labels
-# ("Cohorts (G)", "Time periods (T)", "Covariates (d)"). Any cosmetic
-# relabeling of print.FETWFE_tes requires updating this test.
-# ------------------------------------------------------------------------------
 test_that("print.FETWFE_tes writes the expected sections", {
 	coefs <- genCoefs(
 		G = 3,
@@ -169,8 +143,7 @@ test_that("print.FETWFE_tes writes the expected sections", {
 	out <- capture.output(print(getTes(coefs)))
 	joined <- paste(out, collapse = "\n")
 	expect_match(joined, "Overall true ATT")
-	# Cohorts are labeled by calendar adoption time (g + 1), so for G = 3 the
-	# labels are Cohort 2/3/4, not the 1-based index (#261).
+	# Cohorts are labeled by calendar adoption time (g + 1), not 1-based index.
 	expect_match(joined, "Cohort 2")
 	expect_match(joined, "Cohort 3")
 	expect_match(joined, "Cohort 4")
@@ -180,11 +153,6 @@ test_that("print.FETWFE_tes writes the expected sections", {
 	expect_match(joined, "Seed")
 })
 
-# ------------------------------------------------------------------------------
-# #261: print / summary / tidy.FETWFE_tes must label cohorts identically, by
-# calendar adoption time (cohort g adopts at time g + 1), matching the fitted
-# estimators' catt_df$cohort -- never the 1-based loop index.
-# ------------------------------------------------------------------------------
 test_that("FETWFE_tes cohort labels agree across print/summary/tidy (adoption time, #261)", {
 	skip_if_not_installed("broom")
 	coefs <- genCoefs(
@@ -202,22 +170,17 @@ test_that("FETWFE_tes cohort labels agree across print/summary/tidy (adoption ti
 	s <- paste(capture.output(print(summary(tes))), collapse = "\n")
 	td <- broom::tidy(tes)
 
-	# All three label cohorts by adoption time (2, 3, 4).
 	for (lab in c("Cohort 2:", "Cohort 3:", "Cohort 4:")) {
 		expect_match(p, lab, fixed = TRUE)
 		expect_match(s, lab, fixed = TRUE)
 	}
 	expect_setequal(td$term, c("ATT_true", "Cohort 2", "Cohort 3", "Cohort 4"))
 
-	# The old 1-based index labeling is gone (cohort 1 is now "Cohort 2").
 	expect_no_match(p, "Cohort 1:", fixed = TRUE)
 	expect_no_match(s, "Cohort 1:", fixed = TRUE)
 	expect_false("Cohort 1" %in% td$term)
 })
 
-# ------------------------------------------------------------------------------
-# Test 7: summary method returns the documented fields and dispersion stats.
-# ------------------------------------------------------------------------------
 test_that("summary.FETWFE_tes returns expected fields and dispersion stats", {
 	coefs <- genCoefs(
 		G = 3,
@@ -252,14 +215,7 @@ test_that("summary.FETWFE_tes returns expected fields and dispersion stats", {
 	expect_match(joined, "Cohort effect dispersion")
 })
 
-# ------------------------------------------------------------------------------
-# Test 8 (#189): the "Cohort assignment DGP" section renders only for
-# non-marginal objects, and getTes() carries assignment_type /
-# assignment_strength so print()/summary() can describe the DGP.
-# ------------------------------------------------------------------------------
 test_that("print/summary.FETWFE_tes show the assignment-DGP section only when non-marginal", {
-	# Marginal: slots present, but the new section is NOT rendered, so the
-	# common-case output is unchanged.
 	tm <- getTes(genCoefs(
 		G = 3,
 		T = 5,
@@ -274,8 +230,6 @@ test_that("print/summary.FETWFE_tes show the assignment-DGP section only when no
 	expect_no_match(pm, "Cohort assignment DGP", fixed = TRUE)
 	expect_no_match(sm, "Cohort assignment DGP", fixed = TRUE)
 
-	# Non-marginal: getTes() carries the slots, and both print() and summary()
-	# render the type, strength, and cohort weights.
 	cn <- genCoefs(
 		G = 3,
 		T = 5,
