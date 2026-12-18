@@ -1,30 +1,19 @@
-# Cross-validation folds drawn over a label-free unit order (#524).
-#
-# `.cv_unit_order()` orders the units by their data; `.cv_row_folds()` and
-# `.cv_unit_folds()` assign a seeded draw over that order. The first part tests
-# those helpers directly. The second checks that fits built on them do not
-# change when the units are relabeled, and that their estimates follow the
-# response when it is rescaled, shifted or negated. `.cv_unit_order()`'s
-# roxygen describes the key.
+# Label-free CV fold ordering and invariance under unit relabeling and response
+# transformations.
 
-# CV fold-order invariance stress suite (#495).
 skip_on_cran()
 
-# ---- Helpers ------------------------------------------------------------------
-
-# A constant one-column design: every unit's first design row ties, so the
-# response keys alone decide the order.
+# Constant design so response keys alone decide the order.
 .ord524_const_X <- function(N, T) {
 	matrix(1, N * T, 1L)
 }
 
-# The rows of a unit-major panel, in the sequence of the units listed in `units`.
+# Unit-major row indices for `units`.
 .ord524_rows <- function(units, T) {
 	rep((units - 1L) * T, each = T) + rep.int(seq_len(T), length(units))
 }
 
-# The data at each rank of `ord`: each unit's response block and first design
-# row, in rank order.
+# Response block and first design row at each rank of `ord`.
 .ord524_at_rank <- function(ord, X, y, T) {
 	list(
 		y = if (is.null(y)) NULL else y[.ord524_rows(ord, T)],
@@ -32,13 +21,10 @@ skip_on_cran()
 	)
 }
 
-# ---- .cv_unit_order() ---------------------------------------------------------
-
 test_that(".cv_unit_order() permutes with the units: the data at each rank is unchanged (#524)", {
 	set.seed(5240)
 	T <- 3L
 
-	# A continuous response and design.
 	N <- 30L
 	X <- matrix(stats::rnorm(N * T * 2L), N * T, 2L)
 	y <- stats::rnorm(N * T)
@@ -52,17 +38,14 @@ test_that(".cv_unit_order() permutes with the units: the data at each rank is un
 			.ord524_at_rank(.cv_unit_order(Xp, N, T, yp), Xp, yp, T),
 			.ord524_at_rank(o, X, y, T)
 		)
-		# The design key alone, as `.cv_lambda_node()` uses it.
+		# Design key alone (as used by .cv_lambda_node()).
 		expect_identical(
 			.ord524_at_rank(.cv_unit_order(Xp, N, T), Xp, NULL, T),
 			.ord524_at_rank(o_x, X, NULL, T)
 		)
 	}
 
-	# A count response on a two-valued, time-invariant design, with one unit
-	# repeating another exactly: response ties that the design breaks, and a
-	# complete tie. The two identical units can trade places under a
-	# permutation, so the assertion is on the data at each rank.
+	# Identical units (1 and N) can swap under permutation; compare data by rank.
 	N <- 40L
 	X <- matrix(rep(sample(0:1, N, replace = TRUE), each = T), N * T, 1L)
 	y <- stats::rpois(N * T, 3)
@@ -90,8 +73,7 @@ test_that(".cv_unit_order() is unchanged by a positive rescaling or a shift of t
 	expect_identical(.cv_unit_order(X, N, T, 3 * y + 100), o)
 	expect_identical(.cv_unit_order(X, N, T, 7.1 * y - 2), o)
 
-	# Counts on a constant design, where the order rests on the response keys
-	# and their tie-breaks alone.
+	# Constant design isolates response keys and tie-breaks.
 	Xc <- .ord524_const_X(N, T)
 	yc <- stats::rpois(N * T, 2)
 	oc <- .cv_unit_order(Xc, N, T, yc)
@@ -100,10 +82,7 @@ test_that(".cv_unit_order() is unchanged by a positive rescaling or a shift of t
 })
 
 test_that(".cv_unit_order() is unchanged by negating a response with no exact mirror twins (#524)", {
-	# T = 3, a constant design. Units 1 and 2 agree in absolute deviation in
-	# every period and differ in sign in the last one, without being exact
-	# negatives of each other; unit 3 makes the mean exactly 0 without adding an
-	# exact mirror pair.
+	# Units 1 and 2 match in |dev| and differ in sign at t = 3; unit 3 centers mean.
 	y <- c(0, 1, 2, 0, 1, -2, 0, -2, 0)
 	X <- .ord524_const_X(3L, 3L)
 	expect_identical(
@@ -115,10 +94,7 @@ test_that(".cv_unit_order() is unchanged by negating a response with no exact mi
 test_that(".cv_unit_order() rounds each key to 10 digits of its scale (#524)", {
 	X <- .ord524_const_X(4L, 2L)
 
-	# Below the quantum: the units' period-1 values differ by 2^-50, which the
-	# rounding absorbs, so period 2 decides: the `u1` pair sorts ahead of the
-	# `u2` pair. Within each exact mirror pair the signed key puts the negative
-	# twin first. The four units sum to exactly 0.
+	# Below quantum (2^-50 absorbed): period 2 decides; negative mirror twin first.
 	u1 <- c(0.75 + 2^-50, -0.25)
 	u2 <- c(0.75, -0.5)
 	expect_identical(
@@ -126,8 +102,7 @@ test_that(".cv_unit_order() rounds each key to 10 digits of its scale (#524)", {
 		c(3L, 1L, 4L, 2L)
 	)
 
-	# Above the quantum: a period-1 gap of 2^-31 (about 4.7e-10) survives the
-	# rounding, so period 1 decides and the `u2` pair sorts first.
+	# Above quantum (2^-31 survives): period 1 decides.
 	u1 <- c(1, -0.25)
 	u2 <- c(1 - 2^-31, -0.5)
 	expect_identical(
@@ -135,10 +110,7 @@ test_that(".cv_unit_order() rounds each key to 10 digits of its scale (#524)", {
 		c(4L, 2L, 3L, 1L)
 	)
 
-	# The design key, above its quantum: the two units tie on the absolute key,
-	# and their first design rows differ by 2^-31, which survives the rounding,
-	# so the design key decides and unit 2 comes first (their signed keys order
-	# them the other way).
+	# Design key above quantum (2^-31) beats signed key.
 	expect_identical(
 		.cv_unit_order(
 			matrix(c(1, 1, 1 - 2^-31, 1 - 2^-31), 4L, 1L),
@@ -149,9 +121,7 @@ test_that(".cv_unit_order() rounds each key to 10 digits of its scale (#524)", {
 		c(2L, 1L)
 	)
 
-	# The design key, below its quantum: the first design rows differ by 2^-50,
-	# which the rounding absorbs, so the design key ties and the signed key
-	# decides: unit 1 comes first.
+	# Design key below quantum (2^-50) ties, so signed key decides.
 	expect_identical(
 		.cv_unit_order(
 			matrix(c(1, 1, 1 - 2^-50, 1 - 2^-50), 4L, 1L),
@@ -164,9 +134,7 @@ test_that(".cv_unit_order() rounds each key to 10 digits of its scale (#524)", {
 })
 
 test_that(".cv_unit_order() breaks ties by the design, then the sign-normalized and signed deviations (#524)", {
-	# The design key: the two units tie on the absolute key, and the unit with
-	# the smaller first design row comes first, whichever way round they are
-	# given (their signed keys would order them the other way).
+	# Design key beats signed key regardless of input order.
 	Xd <- matrix(c(2, 2, 1, 1), 4L, 1L)
 	expect_identical(.cv_unit_order(Xd, 2L, 2L, c(-1, 1, 1, -1)), c(2L, 1L))
 	expect_identical(
@@ -179,10 +147,7 @@ test_that(".cv_unit_order() breaks ties by the design, then the sign-normalized 
 		c(1L, 2L)
 	)
 
-	# The design key comes before the sign-normalized one: the four units tie
-	# on the absolute key, and unit 2, whose first design row is the smallest,
-	# comes first although its sign-normalized deviation sorts after those of
-	# units 1 and 3.
+	# Design key takes precedence over sign-normalized key.
 	expect_identical(
 		.cv_unit_order(
 			matrix(rep(c(2, 1, 2, 2), each = 2L), 8L, 1L),
@@ -193,8 +158,7 @@ test_that(".cv_unit_order() breaks ties by the design, then the sign-normalized 
 		c(2L, 3L, 1L, 4L)
 	)
 
-	# The sign-normalized key: units 1 and 2 tie on the absolute and design
-	# keys and differ in sign in the last period only; unit 3 balances the mean.
+	# Sign-normalized key breaks absolute + design ties (unit 3 centers mean).
 	X3 <- .ord524_const_X(3L, 3L)
 	y <- c(0, -1, 2, 0, -1, -2, 0, 2, 0)
 	expect_identical(.cv_unit_order(X3, 3L, 3L, y), c(1L, 2L, 3L))
@@ -203,27 +167,23 @@ test_that(".cv_unit_order() breaks ties by the design, then the sign-normalized 
 		c(2L, 1L, 3L)
 	)
 
-	# The signed key: exact mirror twins with the same design; the one whose
-	# first deviation is negative comes first, whichever way round they are given.
+	# Exact mirror twins: negative first deviation sorts first.
 	X2 <- .ord524_const_X(2L, 2L)
 	expect_identical(.cv_unit_order(X2, 2L, 2L, c(1, -2, -1, 2)), c(2L, 1L))
 	expect_identical(.cv_unit_order(X2, 2L, 2L, c(-1, 2, 1, -2)), c(1L, 2L))
 
-	# A complete tie keeps the input order: units 1 and 2 are identical, and
-	# unit 3 sorts ahead of both.
+	# Complete tie preserves input order.
 	expect_identical(
 		.cv_unit_order(.ord524_const_X(3L, 2L), 3L, 2L, c(1, -1, 1, -1, 0, 0)),
 		c(3L, 1L, 2L)
 	)
 })
 
-# ---- .cv_row_folds() and .cv_unit_folds() --------------------------------------
-
 test_that(".cv_row_folds() and .cv_unit_folds() assign the seeded draw over the order (#524)", {
 	N <- 6L
 	T <- 3L
 	K <- 4L
-	n <- N * T + 2L # two rows past N * T, as ridge pseudo-rows would be
+	n <- N * T + 2L # +2 mimics ridge pseudo-rows
 	draw_rows <- function(seed) {
 		set.seed(seed)
 		f <- sample(1:n %% K)
@@ -235,7 +195,6 @@ test_that(".cv_row_folds() and .cv_unit_folds() assign the seeded draw over the 
 		sample(rep(seq_len(K), length.out = N))
 	}
 
-	# The identity order returns the draw itself.
 	set.seed(5242)
 	expect_identical(
 		.cv_row_folds(n = n, N = N, T = T, K = K, ord = seq_len(N)),
@@ -244,16 +203,14 @@ test_that(".cv_row_folds() and .cv_unit_folds() assign the seeded draw over the 
 	set.seed(5242)
 	expect_identical(.cv_unit_folds(N, K, seq_len(N)), draw_units(5242))
 
-	# A cycle, which is not its own inverse: the r-th block of T draws goes to
-	# the rows of unit ord[r], and the draws past N * T to the rows past N * T.
+	# Non-involution cycle: rank-r draws map to unit ord[r]; tail rows stay fixed.
 	ord <- c(2:N, 1L)
 	f <- draw_rows(5243)
 	expected <- f
 	for (r in seq_len(N)) {
 		expected[(ord[r] - 1L) * T + seq_len(T)] <- f[(r - 1L) * T + seq_len(T)]
 	}
-	# The inverse mapping gives a different vector on this draw, so the
-	# comparison below can tell the two apart.
+	# Confirm inverse mapping differs so the comparison discriminates.
 	expect_false(identical(
 		expected,
 		f[c(.ord524_rows(ord, T), (N * T + 1L):n)]
@@ -276,14 +233,8 @@ test_that(".cv_row_folds() and .cv_unit_folds() assign the seeded draw over the 
 	expect_setequal(folds, seq_len(K))
 })
 
-# ---- Fits: relabeled units and transformed responses --------------------------
-#
-# Every fit below supplies the noise variances, or skips GLS: with the
-# variances estimated, REML's own dependence on the unit order (#535) moves the
-# estimates at its optimizer's tolerance.
-
-# The divorce call with `add_ridge = TRUE` (the female subset of
-# `bacondecomp::divorce`).
+# Supply noise variances or skip GLS to avoid REML order sensitivity (#535).
+# Female subset of bacondecomp::divorce.
 .div524_data <- NULL
 if (requireNamespace("bacondecomp", quietly = TRUE)) {
 	.div524_data <- local({
@@ -292,9 +243,6 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 	})
 }
 
-# Three labelings of the same states, each a map from postal code to label:
-# the postal codes as shipped, the full state names, and labels that sort in
-# the reverse of the postal codes' order.
 .div524_ids <- function() {
 	postal <- sort(unique(.div524_data$st))
 	full <- c(datasets::state.name, "District of Columbia")
@@ -311,10 +259,7 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 	)
 }
 
-# That call under the labeling `ids`, with the response replaced by
-# `a * y + b` and the supplied variances scaled by `a^2`. Under `gls = FALSE`
-# it supplies neither the variances nor the ridge (`fetwfe()` rejects the ridge
-# there).
+# Under gls = FALSE, omit variances and ridge (fetwfe() rejects add_ridge there).
 .div524_fit <- function(est, ids, gls = TRUE, a = 1, b = 0) {
 	d <- .div524_data
 	d$st <- unname(ids[d$st])
@@ -335,12 +280,10 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 	} else {
 		args$gls <- FALSE
 	}
-	# The call warns as it drops the first-period-treated states and the
-	# `murderrate` covariate.
+	# Warns on first-period-treated states and murderrate drop.
 	suppressWarnings(do.call(est, args))
 }
 
-# The postal-code fits the relabeled and transformed fits are compared with.
 .div524_ref <- NULL
 if (!is.null(.div524_data)) {
 	.div524_ref <- list(
@@ -377,7 +320,6 @@ test_that("fetwfe(gls = FALSE) on divorce does not change when the states are re
 	skip_if_not_installed("bacondecomp")
 	ids <- .div524_ids()
 	ref <- .div524_fit(fetwfe, ids$postal, gls = FALSE)
-	# No standard errors without GLS, so only the estimates are compared.
 	expect_true(is.na(ref$att_se))
 	for (lab in c("names", "reversed")) {
 		fit <- .div524_fit(fetwfe, ids[[lab]], gls = FALSE)
@@ -388,7 +330,7 @@ test_that("fetwfe(gls = FALSE) on divorce does not change when the states are re
 
 test_that("fetwfe() and betwfe() on divorce follow y -> a * y + b, with the variances scaled by a^2 (#524)", {
 	skip_if_not_installed("bacondecomp")
-	# Not under gls = FALSE, which does not follow a rescaling (#490).
+	# gls = FALSE is not scale-equivariant (#490).
 	ids <- .div524_ids()
 	ests <- list(fetwfe = fetwfe, betwfe = betwfe)
 	for (est in names(ests)) {
@@ -403,15 +345,11 @@ test_that("fetwfe() and betwfe() on divorce follow y -> a * y + b, with the vari
 	}
 })
 
-# A continuous panel with no covariates, fit with its true variances supplied.
 .sim524 <- local({
 	cf <- genCoefs(G = 3, T = 8, d = 0, density = 0.5, eff_size = 2, seed = 7)
 	simulateData(cf, N = 80, sig_eps_sq = 1, sig_eps_c_sq = 1, seed = 8)
 })
 
-# `fetwfe()` on `.sim524` with the response replaced by `k * y` (`y` in the
-# panel's row order), the units relabeled through `ids`, a map from old ID to
-# new, and the variances scaled by `k^2`.
 .sim524_fit <- function(
 	y = .sim524$pdata[[.sim524$response]],
 	ids = NULL,
@@ -434,13 +372,11 @@ test_that("fetwfe() and betwfe() on divorce follow y -> a * y + b, with the vari
 	)
 }
 
-# A random relabeling of `.sim524`'s units.
 .sim524_relabel <- function() {
 	units <- unique(.sim524$pdata[[.sim524$unit_var]])
 	stats::setNames(sprintf("id%03d", sample(length(units))), units)
 }
 
-# The same panel's response rounded to a count.
 .sim524_count <- function() {
 	pmax(round(.sim524$pdata[[.sim524$response]] + 3), 0)
 }

@@ -1,20 +1,8 @@
-# Tests for CV-selecting the high-dimensional debiasing constant lambda_c (#295).
-#
-# The high-dim (p >= NT) nodewise penalty is
-#   lambda_node = lambda_c * max(|a|) * sqrt(log(p) / N).
-# Historically lambda_c was a fixed constant (default the theory scale 1.0). #295
-# adds `lambda_c = "cv"`, which selects the constant per fit by cross-validating
-# the unit-level Riesz loss 0.5 v'Sig v - a'v over the KKT-feasible region (the
-# desparsified-lasso / auto-DML standard), with a fall back to 1.0 when no grid
-# penalty is feasible. The same CV (on the overall-ATT direction) serves both the
-# debiasedATT() point estimate and every simultaneousCIs() band effect, so one
-# constant is shared and the selection is deterministic.
+# CV selection of the high-dimensional debiasing constant lambda_c.
 
-# High-dim CV lambda_node and helper tests; skipped on CRAN for runtime (#495).
 skip_on_cran()
 
-# ---- A fast synthetic high-dim case for direct .cv_lambda_node() tests --------
-# p > n so Sig = X'X/n is singular (the regime the nodewise solve exists for).
+# Singular p > n synthetic fixture.
 .cv295_synth <- function() {
 	set.seed(42)
 	N_units <- 12L
@@ -31,26 +19,19 @@ skip_on_cran()
 	)
 }
 
-# ============================ helper-level tests =============================
-
 test_that(".cv_lambda_node selects a feasible grid constant", {
 	s <- .cv295_synth()
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
 	expect_false(r$fallback)
-	# The selection is one of the grid multipliers ...
 	expect_true(r$lambda_c %in% r$mult_grid)
-	# ... and it is one that actually passed the KKT-feasibility gate.
 	expect_true(r$feasible[match(r$lambda_c, r$mult_grid)])
 })
 
 test_that(".cv_lambda_node only scores feasible grid points", {
 	s <- .cv295_synth()
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
-	# A CV loss exists for exactly the feasible grid points (NA elsewhere): the
-	# minimizer is taken only over feasible candidates.
 	expect_true(all(is.na(r$cv_loss[!r$feasible])))
 	expect_true(all(!is.na(r$cv_loss[r$feasible])))
-	# The picked multiplier minimizes the loss over the feasible set.
 	feas <- which(r$feasible)
 	expect_identical(
 		r$lambda_c,
@@ -63,19 +44,14 @@ test_that(".cv_lambda_node is deterministic and preserves the ambient RNG", {
 	set.seed(7L)
 	state0 <- .Random.seed
 	r1 <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
-	# The data-seeded fold draw is restored: ambient .Random.seed is untouched.
 	expect_identical(.Random.seed, state0)
-	# Re-running (even from a different ambient seed) gives the same selection.
 	set.seed(123L)
 	r2 <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
 	expect_identical(r1$lambda_c, r2$lambda_c)
 	expect_equal(r1$cv_loss, r2$cv_loss)
 })
 
-# The unit folds are drawn over an order computed from the design (#524), so
-# permuting the units' row blocks leaves every grid point's CV loss unchanged.
-# A fallback returns an all-NA `cv_loss`, so the fits are asserted not to fall
-# back.
+# Folds use a design-derived unit order (#524); assert no fallback (all-NA loss).
 test_that(".cv_lambda_node's CV loss does not change when the units are permuted (#524)", {
 	s <- .cv295_synth()
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
@@ -99,8 +75,7 @@ test_that(".cv_lambda_node's CV loss does not change when the units are permuted
 
 test_that(".cv_lambda_node falls back to the theory scale when nothing is feasible", {
 	s <- .cv295_synth()
-	# A grid of vanishingly small penalties: the solver cannot reach KKT
-	# feasibility (||Sig v - a||_inf <= lambda) for any of them in the gate budget.
+	# Vanishing penalties fail KKT feasibility in the gate budget.
 	r <- .cv_lambda_node(
 		s$Sig,
 		s$a,
@@ -117,22 +92,14 @@ test_that(".cv_lambda_node falls back to the theory scale when nothing is feasib
 
 test_that(".cv_lambda_node bails feasible points whose fold solves don't converge (#384)", {
 	s <- .cv295_synth()
-	# A tiny fold-solve cap: feasible grid points whose fold directions need real
-	# iterations can no longer converge, so they BAIL (are excluded) rather than being
-	# scored from a non-converged direction -- and it returns instantly instead of
-	# spinning at the full `riesz_max_iter` (the #384 hang).
+	# Tiny cap forces non-converging folds to bail instead of scoring or spinning.
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T, cv_fold_max_iter = 1L)
-	# The mechanism is exercised (at least one feasible point bailed).
 	expect_true(any(r$bailed))
-	# Among feasible grid points, a missing CV loss is EXACTLY the bailed set -- the
-	# bail is the reason a feasible point has no score.
 	feas <- r$feasible
 	expect_identical(is.na(r$cv_loss[feas]), r$bailed[feas])
-	# The selected constant is never a bailed point (unless we fell back to 1.0).
 	if (!r$fallback) {
 		expect_false(r$bailed[match(r$lambda_c, r$mult_grid)])
 	}
-	# Deterministic.
 	r2 <- .cv_lambda_node(
 		s$Sig,
 		s$a,
@@ -147,8 +114,7 @@ test_that(".cv_lambda_node bails feasible points whose fold solves don't converg
 
 test_that(".cv_lambda_node selection is invariant to the fold cap on a normal fit (#384 no-op)", {
 	s <- .cv295_synth()
-	# This fit's fold solves converge in far fewer than 100 sweeps. The guard is a
-	# no-op for normal fits; only pathological non-converging folds change.
+	# Normal folds converge well below 500 sweeps, so larger caps are a no-op.
 	base <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
 	for (cap in c(500L, 5000L, 20000L)) {
 		r <- .cv_lambda_node(
@@ -167,9 +133,7 @@ test_that(".cv_lambda_node selection is invariant to the fold cap on a normal fi
 
 test_that(".cv_lambda_node wall-clock backstop stops early and falls back (#384)", {
 	s <- .cv295_synth()
-	# The mocked clock starts at 1e9 s, past any real session's uptime, and each
-	# read advances it one second, so the 10 s budget runs out before the fold
-	# sweep can finish.
+	# Mocked clock advances 1 s per read so the 10 s budget expires mid-sweep.
 	now <- 1e9
 	local_mocked_bindings(
 		.cv_elapsed = function() {
@@ -224,10 +188,8 @@ test_that(".cv_elapsed() reads proc.time()'s elapsed seconds (#570)", {
 	expect_lte(e, after)
 })
 
-# ===================== end-to-end tests on a real p >= NT fit =================
-# A genuine high-dim fetwfe fit (N=20, T=8, d=12 => p=376 >> NT=160). The
-# simulator enforces N >= (G+1)(d+1), so build the raw panel directly and supply
-# the noise variances to bypass REML (mirrors test-debiased-att-highdim.R).
+# Raw high-dim panel (p > NT); supplied variances skip REML (mirrors
+# test-debiased-att-highdim.R).
 .cv295_panel <- function() {
 	set.seed(3)
 	N <- 20L
@@ -289,7 +251,6 @@ test_that("debiasedATT(lambda_c = 'cv') selects and reports the CV constant", {
 	expect_true(is.numeric(db$lambda_c) && db$lambda_c > 0)
 	expect_true(is.finite(db$att))
 	expect_true(is.finite(db$se) && db$se > 0)
-	# The CV diagnostics ride along only on the "cv" path.
 	expect_false(is.null(db$lambda_cv))
 	expect_false(db$lambda_cv$fallback)
 	expect_true(db$lambda_c %in% db$lambda_cv$mult_grid)
@@ -299,7 +260,6 @@ test_that("debiasedATT defaults to the fixed theory scale (cv is opt-in)", {
 	db <- debiasedATT(hd295)
 	expect_identical(db$lambda_c_selection, "fixed")
 	expect_identical(db$lambda_c, 1.0)
-	# No CV diagnostics when the constant is fixed.
 	expect_null(db$lambda_cv)
 })
 
@@ -319,11 +279,7 @@ test_that("debiasedATT is deterministic at lambda_c = 'cv'", {
 })
 
 test_that("point estimate and bootstrap band share one CV constant (#295)", {
-	# The fixture's cohorts adopt in consecutive periods, so the band's overall-ATT
-	# direction equals debiasedATT()'s exactly; CVing it with the same data seed
-	# resolves to the identical constant -- one constant for the point estimate and
-	# every band effect (the auto-DML convention). (For scattered adoption times
-	# high-dim debiasedATT() is unsupported; the band alone still CVs deterministically.)
+	# Consecutive cohorts give identical overall-ATT directions, so both share lambda_c.
 	db <- debiasedATT(hd295, lambda_c = "cv")
 	sc <- simultaneousCIs(
 		hd295,
@@ -338,16 +294,12 @@ test_that("point estimate and bootstrap band share one CV constant (#295)", {
 })
 
 test_that("the fixed lambda_c escape hatch is unchanged by the cv feature", {
-	# Selecting the (formerly only) fixed constant explicitly still reports
-	# "fixed" and reproduces the default path.
 	d_default <- debiasedATT(hd295)
 	d_fixed1 <- debiasedATT(hd295, lambda_c = 1.0)
 	expect_identical(d_fixed1$lambda_c_selection, "fixed")
 	expect_equal(d_default$att, d_fixed1$att)
 	expect_equal(d_default$se, d_fixed1$se)
 })
-
-# ============================== validation ===================================
 
 test_that("lambda_c rejects anything but a positive number or 'cv'", {
 	expect_error(debiasedATT(hd295, lambda_c = "nope"))
@@ -370,28 +322,16 @@ test_that("lambda_c rejects anything but a positive number or 'cv'", {
 			B = 50L
 		)
 	)
-	# Validated regardless of method (symmetric with debiasedATT), even though
-	# lambda_c is only USED on the high-dim bootstrap path: a garbage value under
-	# method = "analytic" should error rather than be silently ignored.
+	# Validate lambda_c even under method = "analytic" instead of silently ignoring it.
 	expect_error(
 		simultaneousCIs(hd295, method = "analytic", lambda_c = "garbage")
 	)
 })
 
-# ---- Absolute pin on the theory anchor `lam0` (#366) --------------------------
-# `.cv_lambda_node()` is the FOURTH live copy of the penalty-scale convention
-# `scale = max(abs(a))` (the other three were folded into .solve_nodewise() by
-# #366). Its selected `lambda_c` is only transferable to the deployed solve
-# because both anchor on the same scale -- the #295 Decision D2 claim that one
-# `lambda_c` serves the point estimate AND the band.
-#
-# This assertion pins `lam0`'s observable consequence rather than `lam0`
-# itself, since the function does not return it: the feasible set is exactly the
-# grid points whose KKT certificate clears `mult_grid[k] * lam0`, reconstructed
-# here from `max(abs(a))` independently.
+# Pin lam0 = lambda_node_default(..., scale = max(abs(a))) via its feasible set.
 test_that(".cv_lambda_node's grid anchors on scale = max(abs(a)) (#366)", {
 	s <- .cv295_synth()
-	expect_gt(abs(max(abs(s$a)) - 1), 0.5) # guard: the fixture is not the max|a| == 1 trap
+	expect_gt(abs(max(abs(s$a)) - 1), 0.5) # avoid max|a| == 1
 
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
 
@@ -401,11 +341,7 @@ test_that(".cv_lambda_node's grid anchors on scale = max(abs(a)) (#366)", {
 		const = 1.0,
 		scale = max(abs(s$a))
 	)
-	# Read the gate's budget from the function under test rather than re-deriving
-	# it from literals. Hardcoding 500L / 1e-9 was measured to fail SILENTLY when
-	# either default moves: changing gate_max_iter to 1000L, or riesz_tol to 1e-8,
-	# left this file green while the reconstruction quietly stopped mirroring the
-	# gate it claims to reconstruct.
+	# Read gate defaults from formals() so the reconstruction tracks default changes.
 	.fm <- formals(fetwfe:::.cv_lambda_node)
 	gate_iter <- eval(.fm$gate_max_iter)
 	gate_tol <- eval(.fm$riesz_tol)

@@ -1,17 +1,6 @@
-# Deprecation-contract tests for the user-facing cohort-count rename
-# R -> G (#41). Locks: (a) the deprecated `R` argument warns AND maps to
-# `G`; (b) the canonical `G` path is warning-free;
-# (c) both-supplied-conflict errors, both-equal warns-not-errors;
-# (d) the dual-populated `$G` field equals `$R` on every classed object;
-# (e) the package's own pipeline never self-triggers the deprecation
-# warning. See PLAN.md Edit 10.
+# Deprecation contract for the user-facing cohort-count rename R -> G.
 
-# Deprecated R-to-G argument rename regression suite (#495).
 skip_on_cran()
-
-# ------------------------------------------------------------------------------
-# Argument deprecation: genCoefs / genCoefsCore / simulateDataCore
-# ------------------------------------------------------------------------------
 
 test_that("genCoefs(R = ) warns about deprecation", {
 	expect_warning(
@@ -127,10 +116,6 @@ test_that("simulateDataCore(R = ) warns and equals simulateDataCore(G = )", {
 	expect_identical(r$G, g$G)
 })
 
-# ------------------------------------------------------------------------------
-# Dual-populated $G field on every classed return ($G == $R, $R still works)
-# ------------------------------------------------------------------------------
-
 test_that("$G equals $R on genCoefs / simulateData / getTes objects", {
 	cf <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 1, seed = 1)
 	expect_equal(cf$G, cf$R)
@@ -188,16 +173,9 @@ test_that("ci_type = 'simultaneous' fit exposes $G == $R (cross-feature with #19
 	expect_equal(fit$ci_type, "simultaneous")
 })
 
-# ------------------------------------------------------------------------------
-# The package never self-triggers its own deprecation warning
-# ------------------------------------------------------------------------------
-
 test_that("a representative pipeline emits no deprecation warning", {
 	skip_if_not_installed("broom")
-	# Collect every warning the pipeline signals and assert that NONE of them
-	# is the package's own deprecation warning (i.e. no in-package caller
-	# self-triggers the `R` deprecation). Unrelated benign warnings, if any,
-	# do not fail this test -- only a "deprecated" warning would.
+	# Fail only on a "deprecated" warning; unrelated warnings do not fail here.
 	deprecation_warnings <- character(0)
 	withCallingHandlers(
 		{
