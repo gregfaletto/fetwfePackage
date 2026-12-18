@@ -4,7 +4,7 @@ library(fetwfe)
 # Unit tests for the namespace-inspection primitives in `helper-namespace-inspect.R`.
 # Uses `str2lang()` where expressions define functions or hold empty symbols so
 # `keep.source` cannot affect AST shape. Package-level primitives are tested on
-# drift-free namespace properties rather than exact function lists or counts.
+# drift-free namespace properties (plus two stable name probes) rather than counts.
 
 .nsi_visited <- function(expr) {
 	seen <- list()
@@ -55,7 +55,8 @@ test_that(".ns_walk_ast passes ancestors outermost-first", {
 })
 
 test_that(".ns_walk_ast does not choke on R's empty symbol", {
-	# Verify the walk continues past empty symbols (not just that it does not error).
+	# Where an empty symbol has a following sibling, verify the walk reaches it
+	# (all-empty formals only check the pairlist itself is visited).
 	idx <- .nsi_visited(str2lang("x[, 1]"))
 	expect_identical(length(idx), 4L)
 	expect_true(.nsi_saw(idx, quote(x)))
@@ -108,7 +109,7 @@ test_that(".ns_code_exprs handles a NULL body and a primitive", {
 	expect_identical(length(.ns_code_exprs(sum)), 0L)
 	expect_identical(length(.ns_code_exprs(length)), 0L)
 
-	# Literal `NULL` defaults are dropped (`out[[n + 1]] <- NULL` is a no-op).
+	# Literal `NULL` defaults are dropped (see `.ns_code_exprs()`).
 	dropped <- .ns_code_exprs(function(a, b = NULL, c = 1 + 2) NULL)
 	expect_identical(length(dropped), 1L)
 	expect_identical(dropped[[1]], quote(1 + 2))
@@ -201,7 +202,7 @@ test_that(".ns_deparsed_code covers bodies and defaults for the namespace", {
 		logical(1)
 	)))
 
-	# Every function with a non-empty, non-NULL default deparses to more lines.
+	# Every non-empty, non-NULL default adds deparsed lines beyond `body()` alone.
 	has_code_default <- vapply(
 		fns,
 		function(f) {
@@ -246,7 +247,7 @@ test_that(".ns_deparsed_code does not depend on the keep.source option", {
 	dropped <- .ns_deparsed_code("fetwfe")
 	expect_identical(kept, dropped)
 
-	# Pin `control` and body-then-defaults order without calling `.ns_code_exprs()`.
+	# Pin body-then-defaults order without calling `.ns_code_exprs()`.
 	ctrl <- c("keepInteger", "keepNA")
 	fml <- formals(fetwfe:::.floor_cluster_quad)
 	expect_identical(
@@ -271,7 +272,7 @@ test_that(".ns_functions returns only functions, name-sorted", {
 	expect_identical(fns, .ns_functions("fetwfe"))
 
 	ns <- asNamespace("fetwfe")
-	# `.packageName` is a non-function constant present in every namespace.
+	# `.packageName` is a non-function constant in package namespaces.
 	expect_true(".packageName" %in% ls(ns, all.names = TRUE))
 	expect_false(".packageName" %in% names(fns))
 })

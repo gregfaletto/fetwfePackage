@@ -1,7 +1,7 @@
 # Package-agnostic AST/namespace primitives for source-shape guardrails.
-# Inspects the installed package namespace (not `R/*.R` text) so guardrails run
-# under both `load_all()` and `R CMD check`. Sourced automatically by testthat
-# before `test-*.R`; `.ns_` prefix avoids colliding with fixture helpers.
+# Inspects the package namespace (not `R/*.R` text) so guardrails run under both
+# `load_all()` and `R CMD check`. Sourced automatically by testthat before
+# `test-*.R`; `.ns_` prefix avoids colliding with fixture helpers.
 
 # Name-sorted named list of all function objects in `pkg`'s namespace (drops
 # non-functions like environments and constants).
@@ -80,7 +80,8 @@
 }
 
 # Function name invoked by `expr`, unwrapping `::` / `:::` (e.g.
-# `Matrix::crossprod(...)` whose head is a call, not a symbol), or `NA_character_`.
+# `Matrix::crossprod(...)` whose head is a call, not a symbol), or
+# `NA_character_` for non-calls or non-symbol heads (`f()()`, `x$m()`, closures).
 .ns_callee_name <- function(expr) {
 	if (!is.call(expr)) {
 		return(NA_character_)

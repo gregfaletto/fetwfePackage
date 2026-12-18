@@ -248,7 +248,7 @@ test_that("the default se_type renders an unqualified Std. Error on both paths",
 
 test_that("a non-default alpha changes the rendered ATT BOUNDS, not just the label", {
 	# Assert rendered bounds (not just the `90% CI` label) on `.fit_distinct_439`
-	# (`att_se > 0`), rebuilt from `stats::qnorm` so digits stay BLAS-portable.
+	# (`att_se > 0`), rebuilt from fit slots with `stats::qnorm`, not `.att_wald_ci()`.
 	expected_ci <- function(fit) {
 		z <- stats::qnorm(1 - fit$alpha / 2)
 		sprintf(
@@ -292,7 +292,6 @@ test_that("a non-default alpha changes the rendered ATT BOUNDS, not just the lab
 # --- Group 3: Model Details with five distinct dimensions --------------------
 
 test_that("the distinct-dimension fixture really has five distinct dimensions", {
-	# Use `expect_equal`: `G` and `p` are doubles while `N`, `T`, `d` are integers.
 	dims <- c(
 		.fit_distinct_439$N,
 		.fit_distinct_439$T,
@@ -342,8 +341,8 @@ test_that("the print path emits both of its truncation footers", {
 
 test_that("the summary path emits both of its truncation footers", {
 	# `summary()` hardcodes truncation at 20, so set attributes directly to reach
-	# `.cat_preview_block()`'s summary `more_fmt` literals without a 20-cohort fit.
-	# Note: table rows are unsubsetted here, so assert footer literals only.
+	# `.cat_preview_block()`'s summary `more_fmt` literals. Table rows stay
+	# unsubsetted here, so assert footer literals only.
 	s_catt <- summary(.fit_distinct_439)
 	attr(s_catt$catt, "truncated") <- TRUE
 	attr(s_catt$catt, "n_discarded") <- 7L

@@ -5,9 +5,9 @@ library(fetwfe)
 # which record whether each family's simultaneous band was actually applied
 # (`fit$ci_type` keeps the user's request).
 # Rules: assert signals literally (`expect_true`/`expect_false`, never `isTRUE()`,
-# which collapses `NULL` and `FALSE`); use `fixed = TRUE` on rendered brackets
-# (`[pointwise 95% CI]` is a regex character class); assert headers per line so
-# swapped family headers fail.
+# which collapses `NULL` and `FALSE`); use `fixed = TRUE` on every rendered-literal
+# assertion (`[pointwise 95% CI]` is a regex character class); assert headers per
+# line so swapped family headers fail.
 
 skip_on_cran()
 
@@ -37,8 +37,8 @@ skip_on_cran()
 .POINTWISE <- "[pointwise 95% CI]"
 .SIMULTANEOUS <- "[simultaneous 95% CI]"
 
-# High-dim `gls = FALSE` fixture (p = 274 > N*T = 192, `calc_ses = FALSE`):
-# neither band applies.
+# High-dim `gls = FALSE` fixture (p = 274 > N*T = 192, `calc_ses = FALSE`;
+# mirrors `test-print-highdim-diagnostics-326.R`): neither band applies.
 .bas460_hd_fit <- local({
 	set.seed(5)
 	d <- 10L
@@ -88,7 +88,8 @@ skip_on_cran()
 	)
 })
 
-# Fixed-p fixture (p = 50 < N*T = 600): both bands apply.
+# Fixed-p fixture (p = 50 < N*T = 600; mirrors
+# `test-print-highdim-diagnostics-326.R`): both bands apply.
 .bas460_fp_sim <- local({
 	cf <- genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 1)
 	simulateData(cf, N = 120, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 1)
@@ -196,12 +197,13 @@ test_that("a calc_ses fit whose cohort band failed labels only that header point
 	.expect_header(out_s, .ES_PREVIEW, .SIMULTANEOUS)
 })
 
-# On `p >= N*T` fits with SEs, the caveat uses "post-selection intervals" when
-# no band applied vs "this band" when applied.
+# On `p >= N*T` `ci_type = "simultaneous"` fits with SEs, the caveat uses
+# "post-selection intervals" when no band applied vs "this band" when applied.
 test_that("the #433 caveat renames its subject when no band was applied (#460)", {
 	skip_on_cran()
 
-	# High-dim non-degenerate fixture (p = 356 > N*T = 300, calc_ses = TRUE).
+	# High-dim non-degenerate (p = 356 > N*T = 300, calc_ses = TRUE;
+	# mirrors `test-highdim-postselection-band-warning-433.R`).
 	sim <- simulateData(
 		genCoefs(G = 3, T = 5, d = 20, density = 0.08, eff_size = 6, seed = 11),
 		N = 60,
@@ -272,7 +274,7 @@ test_that("the event-study band_applied attribute survives truncation (#460)", {
 	})
 
 	es <- eventStudy(fit)
-	# Ensure `nrow(es)` exceeds default `max_event_times = 10` so truncation runs.
+	# Ensure `nrow(es)` exceeds `print()`'s default `max_event_times = 10`.
 	expect_gt(nrow(es), 10L)
 	expect_true(attr(es, "band_applied"))
 

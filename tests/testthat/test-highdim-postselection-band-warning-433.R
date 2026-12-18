@@ -1,6 +1,6 @@
-# Tests for the high-dimensional (`p >= N*T`) post-selection band warning and
-# rendered notice: fires on every `p >= N*T` route except `fetwfe()` with
-# `method = "bootstrap"` (`debiased.highdim.joint.thm`).
+# Tests for the high-dimensional (`p >= N*T`) post-selection band warning (which
+# exempts `fetwfe()` with `method = "bootstrap"`, `debiased.highdim.joint.thm`)
+# and rendered notice.
 # All text checks use `fixed = TRUE` (parentheses and `[...]` brackets are regex
 # syntax) and unique anchors (avoiding shared `"unreliable"`). Warning counts
 # use `capture_warnings()` + `expect_length()`.
@@ -48,7 +48,8 @@
 			seed = 7
 		),
 		lo_betwfe = betwfeWithSimulatedData(.hpb433("lo_sim")),
-		# High-dim degenerate (`p = 311 > N*T = 180`, all `catt_hats == 0`).
+		# High-dim degenerate (`p = 311 > N*T = 180`, all `catt_hats == 0`;
+		# matches `test-degenerate-band-policy-429.R`).
 		degen_sim = simulateData(
 			genCoefs(
 				G = 4,
@@ -64,7 +65,8 @@
 			seed = 55
 		),
 		degen_betwfe = betwfeWithSimulatedData(.hpb433("degen_sim"), q = 0.5),
-		# High-dim `gls = FALSE` (`p = 274 > N*T = 192`, `calc_ses = FALSE`).
+		# High-dim `gls = FALSE` (`p = 274 > N*T = 192`, `calc_ses = FALSE`;
+		# matches `test-print-highdim-diagnostics-326.R`).
 		gls_false_fetwfe = .hpb433_gls_false_fit(),
 		stop("unknown fixture: ", name)
 	)
@@ -125,7 +127,7 @@
 	)
 }
 
-# Shared anchor (`no desparsified band`) distinguishes this from degenerate warning.
+# Carried by both warning branches; distinguishes this from degenerate warning.
 .HPB433_ANCHOR <- "no desparsified band"
 .HPB433_REMEDY_OTHER <- "use a fetwfe() fit"
 .HPB433_REMEDY_FETWFE <- "method = \"bootstrap\""
@@ -144,7 +146,7 @@ test_that("the #433 fixtures really are high-dimensional and non-degenerate", {
 		expect_true(fit$p >= fit$N * fit$T, info = nm)
 		expect_true(fit$calc_ses, info = nm)
 		expect_identical(fit$ci_type, "simultaneous", info = nm)
-		# Non-degenerate so the empty-support early return does not pre-empt.
+		# Non-degenerate so the empty-support early return does not pre-empt this site.
 		expect_false(all(fit$catt_hats == 0), info = nm)
 	}
 
@@ -383,7 +385,7 @@ test_that("the p >= NT band's numbers are pinned", {
 		tolerance = 1e-8
 	)
 	expect_equal(sc$critical_value, 2.34806542941738, tolerance = 1e-8)
-	# Confirm simultaneous critical value strictly exceeds pointwise.
+	# Non-vacuity: pin is a simultaneous quantity, not a disguised Wald interval.
 	expect_gt(sc$critical_value, sc$pointwise_critical_value)
 })
 
@@ -517,7 +519,7 @@ test_that("options(warn = 2) does not silently downgrade the band (#433)", {
 	ref <- fetwfe:::.event_study_quiet(fit)
 	pw <- eventStudy(fit, ci_type = "pointwise")
 
-	# Confirm simultaneous and pointwise bounds differ on this fixture.
+	# Non-vacuity: bounds must differ so the check below detects a downgrade.
 	expect_false(isTRUE(all.equal(ref$ci_low, pw$ci_low)))
 
 	old <- options(warn = 2)

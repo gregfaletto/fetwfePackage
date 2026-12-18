@@ -1,8 +1,7 @@
 # Cross-accessor guardrail for `.recompute_gram_and_sandwich()`: pins
-# cross-accessor estimate/SE agreement (Part 1), absolute SE snapshots across
-# all six fixtures (Part 2), and `calc_ses = FALSE` degradation (Part 3).
-# `simultaneousCIs()` has no `se` column, so pointwise SE is recovered from the
-# pointwise CI half-width.
+# cross-accessor estimate/SE agreement (Part 1), absolute SE snapshots (Part 2),
+# and `calc_ses = FALSE` degradation (Part 3). `simultaneousCIs()` has no `se`
+# column, so pointwise SE is recovered from the pointwise CI half-width.
 
 .g400_dat <- local({
 	cf <- genCoefs(G = 4, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 101)
@@ -61,7 +60,7 @@
 .g400_expect_anchors <- function(fit, label) {
 	a <- fit$alpha
 
-	# Anchor A: cohortTimeATTs <-> all_post_treatment.
+	# Anchor A: cohortTimeATTs <-> all_post_treatment (identical `tes[idx]`).
 	cta <- cohortTimeATTs(fit)
 	ap <- simultaneousCIs(fit, family = "all_post_treatment", alpha = a)
 	expect_equal(
@@ -85,7 +84,7 @@
 	)
 	expect_lt(max(abs(es$se[fin] - .g400_se_of_sci(esr)[fin])), 1e-12)
 
-	# Anchor C: cohortStudy <-> cohort (1e-9 allows etwfe mean-of-block rounding).
+	# Anchor C: cohortStudy <-> cohort.
 	cs <- cohortStudy(fit)
 	co <- simultaneousCIs(fit, family = "cohort", alpha = a)
 	expect_equal(
@@ -103,7 +102,7 @@ test_that("cross-accessor routing anchors: accessors agree, but are blind to cha
 	}
 })
 
-# --- Part 2: absolute SE snapshots -------------------------------------------
+# --- Part 2: absolute SE snapshots ------------------------------------------
 
 test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default fixture (#400 guardrail)", {
 	fit <- .g400_fits[["fetwfe/default"]]
@@ -180,6 +179,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/cluster f
 		),
 		tolerance = 1e-6
 	)
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -224,6 +224,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the etwfe/default fi
 		),
 		tolerance = 1e-6
 	)
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -265,6 +266,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/default f
 		),
 		tolerance = 1e-6
 	)
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -306,6 +308,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the etwfe/cluster fi
 		),
 		tolerance = 1e-6
 	)
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
@@ -347,6 +350,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/cluster f
 		),
 		tolerance = 1e-6
 	)
+	# Absolute pin for simultaneousCIs() (do not replace with cohortStudy(fit)$se).
 	expect_equal(
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
