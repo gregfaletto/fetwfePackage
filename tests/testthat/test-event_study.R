@@ -1,9 +1,6 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# Helpers for eventStudy tests.
-# ------------------------------------------------------------------------------
 make_es_panel <- function(
 	seed = 7,
 	R = 2,
@@ -24,9 +21,6 @@ make_es_panel <- function(
 	simulateData(coefs, N = N, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = seed)
 }
 
-# ------------------------------------------------------------------------------
-# Test 1: structure of the returned data frame.
-# ------------------------------------------------------------------------------
 test_that("eventStudy returns expected structure", {
 	sim <- make_es_panel(R = 3, T = 6, d = 0, N = 200)
 	res <- etwfeWithSimulatedData(sim)
@@ -48,59 +42,40 @@ test_that("eventStudy returns expected structure", {
 	)
 	expect_equal(nrow(es), 5L)
 	expect_equal(es$event_time, 0:4)
-	# Estimate and SE columns are numeric, finite, non-negative SE
 	expect_true(all(is.finite(es$estimate)))
 	expect_true(all(is.finite(es$se)))
 	expect_true(all(es$se >= 0))
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: ETWFE point estimate math against a hand-computed reference.
-# R = 2, T = 4, d = 0; cohorts adopt at calendar times 2 and 3.
-# Event time 0 cells: cohort 1 at t=2, cohort 2 at t=3.
-# Pooled estimate = (n_1 / (n_1 + n_2)) * tes[idx(1, 0)] +
-#                   (n_2 / (n_1 + n_2)) * tes[idx(2, 0)]
-# where idx(g_idx, e) = first_inds[g_idx] + e.
-# ------------------------------------------------------------------------------
 test_that("eventStudy ETWFE point estimates match hand-computed weights x tes", {
 	sim <- make_es_panel(R = 2, T = 4, d = 0, N = 500)
 	res <- etwfeWithSimulatedData(sim)
 	es <- eventStudy(res)
 
 	tes <- unname(res$beta_hat[res$treat_inds])
-	first_inds <- c(1L, 4L) # T*R - R(R+1)/2 = 8 - 3 = 5 cells; cohort 1: 1:3, cohort 2: 4:5
+	first_inds <- c(1L, 4L) # cohort 1: 1:3, cohort 2: 4:5
 	cohort_probs_overall <- unname(res$cohort_probs_overall)
 
-	# Event time 0: V_0 = {1, 2}; cells (1,0) and (2,0)
 	S0 <- sum(cohort_probs_overall[c(1, 2)])
 	w1 <- cohort_probs_overall[1] / S0
 	w2 <- cohort_probs_overall[2] / S0
 	expected_e0 <- w1 * tes[first_inds[1] + 0] + w2 * tes[first_inds[2] + 0]
 	expect_equal(es$estimate[1], expected_e0, tolerance = 1e-10)
 
-	# Event time 1: V_1 = {1, 2}; cells (1,1) and (2,1)
 	expected_e1 <- w1 * tes[first_inds[1] + 1] + w2 * tes[first_inds[2] + 1]
 	expect_equal(es$estimate[2], expected_e1, tolerance = 1e-10)
 
-	# Event time 2: V_2 = {1} only (cohort 2 needs g+1+e = 3+2 = 5 > T = 4)
+	# Event time 2: only cohort 1 contributes (cohort 2 needs t = 5 > T).
 	expected_e2 <- tes[first_inds[1] + 2]
 	expect_equal(es$estimate[3], expected_e2, tolerance = 1e-10)
 	expect_equal(es$n_cohorts, c(2L, 2L, 1L))
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: var_2 = 0 when |V_e| = 1 (single-cohort degeneracy).
-# At e = T - 2, only cohort 1 is valid. The cohort-probability variance term
-# must vanish; the combined SE equals sqrt(var_1) alone.
-# ------------------------------------------------------------------------------
 test_that("eventStudy var_2 vanishes at the last event time (single-cohort)", {
 	sim <- make_es_panel(R = 2, T = 4, d = 0, N = 500)
 	res <- etwfeWithSimulatedData(sim)
 	es <- eventStudy(res)
-	# At e = 2 (last event time), only cohort 1 contributes.
-	# var_1(2) = sig_eps_sq * gram_inv[idx(1,2), idx(1,2)] / (N*T)
-	# We don't recompute it independently here; instead, check that the SE
-	# is exactly sqrt(var_1) by re-deriving var_1 and seeing it matches se^2.
+	# At e = 2 only cohort 1 contributes, so var_2 = 0 and se^2 == var_1.
 	N <- res$N
 	T <- res$T
 	R <- res$R
@@ -118,19 +93,11 @@ test_that("eventStudy var_2 vanishes at the last event time (single-cohort)", {
 	)
 	gram_inv <- res_gram$gram_inv
 	first_inds <- c(1L, 4L)
-	idx_1_2 <- first_inds[1] + 2 # = 3
+	idx_1_2 <- first_inds[1] + 2
 	var_1_e2 <- sig_eps_sq * gram_inv[idx_1_2, idx_1_2] / (N * T)
 	expect_equal(es$se[3]^2, var_1_e2, tolerance = 1e-10)
 })
 
-# ------------------------------------------------------------------------------
-# Test 4: BETWFE selected-out cells contribute 0 to the estimate.
-# When the bridge zeros tes[idx] in beta-space, the weighted sum at each event
-# time is zero when all valid cells at that event time are selected out.
-# SE handling is implementation-dependent (0 when the support is non-empty,
-# NA when the bridge dropped everything), so we focus on the estimate, which
-# is the well-defined invariant.
-# ------------------------------------------------------------------------------
 test_that("eventStudy BETWFE: estimate is 0 when all cells at e are selected out", {
 	sim <- make_es_panel(
 		R = 3,
@@ -150,21 +117,13 @@ test_that("eventStudy BETWFE: estimate is 0 when all cells at e are selected out
 		cells <- first_inds[V_e] + e
 		if (all(tes[cells] == 0)) {
 			expect_equal(es$estimate[k], 0, tolerance = 1e-12)
-			# SE is 0 (when some support exists) or NA (when bridge dropped
-			# everything). Either is consistent with "no information from this
-			# event time"; only assert it's not a spurious non-zero number.
+			# SE is 0 when other support exists, or NA when all effects drop.
 			expect_true(es$se[k] == 0 || is.na(es$se[k]))
 		}
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 5: FETWFE all-zero-theta-treatment-block early-exit.
-# When the bridge zeros out the entire theta-treatment block, att_hat = 0 and
-# all event-time estimates should be 0.
-# ------------------------------------------------------------------------------
 test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates", {
-	# Use very small eff_size to push the bridge toward all-zero
 	sim <- make_es_panel(
 		R = 2,
 		T = 4,
@@ -173,15 +132,8 @@ test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates",
 		eff_size = 0.01
 	)
 	res <- fetwfeWithSimulatedData(sim, q = 0.5)
-	# Construct the all-zero case deterministically by post-patching BOTH
-	# theta_hat (the bridge-space coefficient) AND beta_hat (the
-	# back-transformed coefficient that .event_study_core() actually
-	# reads inside R/event_study.R). The fit-time all-zero early-exit
-	# inside `fetwfe_core()` (R/fetwfe_core.R) zeroes both representations
-	# together; the test mirrors that. Previously this block conditionally
-	# skipped if the bridge happened not to zero the treatment block on
-	# the test seed — fragile under a seed bump or genCoefs change. See
-	# issue #57.
+	# Zero both bridge-space theta_hat and back-transformed beta_hat to test the
+	# all-zero path deterministically.
 	res$internal$theta_hat[2:(res$p + 1)][res$treat_inds] <- 0
 	res$beta_hat[res$treat_inds] <- 0
 	stopifnot(
@@ -193,36 +145,21 @@ test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates",
 	expect_true(all(es$se == 0 | is.na(es$se)))
 })
 
-# ------------------------------------------------------------------------------
-# Test 6: se_type = "cluster" returns finite SEs and substitutes the sandwich.
-# Quick correctness check: under cluster, the SE differs from the default SE
-# (typically larger under AR(1)-style noise, but on F1-conforming sim the two
-# can be close). We just check finiteness and that the cluster path runs.
-# ------------------------------------------------------------------------------
 test_that("eventStudy se_type = 'cluster' returns finite SEs", {
 	sim <- make_es_panel(R = 3, T = 6, d = 0, N = 200)
 	res_def <- fetwfeWithSimulatedData(sim, q = 0.5, se_type = "default")
 	res_cls <- fetwfeWithSimulatedData(sim, q = 0.5, se_type = "cluster")
 	es_def <- eventStudy(res_def)
 	es_cls <- eventStudy(res_cls)
-	# Both produce finite SEs at event times where at least one cell is selected
 	finite_def <- is.finite(es_def$se) & es_def$se > 0
 	finite_cls <- is.finite(es_cls$se) & es_cls$se > 0
 	expect_true(any(finite_def))
 	expect_true(any(finite_cls))
-	# Point estimates are the same (only variance differs by se_type)
 	expect_equal(es_def$estimate, es_cls$estimate, tolerance = 1e-10)
 })
 
 test_that(".compute_cluster_robust_sandwich matches hand-rolled Liang-Zeger on a small fixture", {
-	# Bug-discrimination test for the cluster-robust SE machinery.
-	# The integration test above only verifies finiteness; this one
-	# verifies the actual numerical formula. A 50% miscalibration in
-	# .compute_cluster_robust_sandwich would pass the integration check
-	# but fail here. Mutation test: change `cadjust <- N / (N - 1)` in
-	# R/variance_machinery.R inside `.compute_cluster_robust_sandwich()`
-	# to `cadjust <- 1` and re-run; this test fails (diff ~6e-4 vs 1e-10
-	# tolerance). See issue #57.
+	# Direct numerical check against hand-rolled Liang-Zeger (1986) sandwich.
 	set.seed(31)
 	N <- 25L
 	T <- 4L
@@ -237,10 +174,6 @@ test_that(".compute_cluster_robust_sandwich matches hand-rolled Liang-Zeger on a
 		T = T
 	)
 
-	# Hand-rolled Liang-Zeger sandwich (Liang & Zeger 1986):
-	#   bread:    (X'X)^{-1} on column-demeaned X
-	#   meat:     sum_i (Xi' eps_i)(Xi' eps_i)'
-	#   sandwich: cadjust * bread * meat * bread, cadjust = N / (N - 1)
 	Xc <- scale(X_S, center = TRUE, scale = FALSE)
 	bread <- solve(crossprod(Xc))
 	meat <- matrix(0, p_S, p_S)
@@ -256,9 +189,6 @@ test_that(".compute_cluster_robust_sandwich matches hand-rolled Liang-Zeger on a
 	expect_equal(V_pkg, V_hand, tolerance = 1e-10)
 })
 
-# ------------------------------------------------------------------------------
-# Test 7: plot methods return ggplot objects with expected layer structure.
-# ------------------------------------------------------------------------------
 test_that("plot.fetwfe / plot.fetwfe_etwfe / plot.betwfe return ggplot objects", {
 	skip_if_not_installed("ggplot2")
 	sim <- make_es_panel(R = 3, T = 6, d = 0, N = 200)
@@ -271,41 +201,22 @@ test_that("plot.fetwfe / plot.fetwfe_etwfe / plot.betwfe return ggplot objects",
 	expect_s3_class(p_f, "ggplot")
 	expect_s3_class(p_e, "ggplot")
 	expect_s3_class(p_b, "ggplot")
-	# Each plot's default view is `event_study` (since #29's plot dispatch
-	# reintroduces the default), with four layers: line, point, errorbar,
-	# hline. The pre-#29 event-study plot had three (no connecting line);
-	# the line is a real visualization improvement for event-study
-	# trajectories.
+	# Default event_study plot has 4 layers: line, point, errorbar, hline.
 	expect_equal(length(p_f$layers), 4L)
 	expect_equal(length(p_e$layers), 4L)
 	expect_equal(length(p_b$layers), 4L)
 })
 
-# ------------------------------------------------------------------------------
-# Test 8: dispatch errors on unsupported classes.
-# ------------------------------------------------------------------------------
 test_that("eventStudy errors on objects of unsupported class", {
 	expect_error(eventStudy(list(foo = 1)), "fetwfe.*etwfe.*betwfe")
 	expect_error(eventStudy("not a fit"), "fetwfe.*etwfe.*betwfe")
 })
 
-# ------------------------------------------------------------------------------
-# Item 1: eventStudy() works on an auto-truncated panel (closes a gap in
-# coverage where the public eventStudy() dispatcher had never been exercised
-# on a fit that had been auto-truncated via the no-never-treated default
-# behavior). Builds a panel with no never-treated units (via the existing
-# `generate_bad_panel_data` helper) so the estimator emits the documented
-# "auto-truncated" warning, then runs eventStudy() against the resulting fit
-# and verifies the output schema + event-time range against the truncated panel
-# dimensions.
-# ------------------------------------------------------------------------------
 test_that("eventStudy works on a fit from an auto-truncated panel", {
 	skip_if_not_installed("lme4")
 	df_bad <- generate_bad_panel_data(N = 200, T = 10, seed = 123)
 
-	# Auto-truncation surface: the documented "auto-truncated" warning fires
-	# upstream during the prep pass. Suppress it here; the warning itself is
-	# already covered by the test in test-fetwfe.R.
+	# Auto-truncation warning is covered in test-fetwfe.R.
 	res <- suppressWarnings(fetwfe(
 		pdata = df_bad,
 		time_var = "time",
@@ -316,8 +227,6 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 		verbose = FALSE
 	))
 
-	# Auto-truncation actually fired (sanity check; would also fail with a
-	# stop() in the estimator if no truncation was possible).
 	expect_s3_class(res, "fetwfe")
 	expect_true(res$T < 10L)
 
@@ -337,22 +246,13 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 		)
 	)
 
-	# Event times span 0..(T_post - 2). With T_post >= 3, event_times has
-	# >= 2 entries.
 	T_post <- res$T
 	expect_equal(es$event_time, seq.int(0L, T_post - 2L))
-	# At least 2 retained cohorts (the truncation produces >= 2 cohorts here
-	# under this seed/fixture; if the seed ever changes and that no longer
-	# holds, the assertion fires and the seed must be updated).
 	expect_true(res$R >= 2L)
 	expect_true(all(es$n_cohorts >= 1L))
 })
 
-# ------------------------------------------------------------------------------
-# Independent OLS-family event-study SE reference using getGramInv() /
-# .assemble_cluster_robust_sandwich(), getSecondVarTermOLS(), and
-# .combine_att_variance().
-# ------------------------------------------------------------------------------
+# Independent OLS-family event-study SE reference.
 .ref_ols_event_study_se <- function(fit) {
 	beta_hat <- fit$beta_hat
 	treat_inds <- fit$treat_inds
@@ -468,7 +368,7 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 }
 
 test_that("eventStudy SEs and pointwise CIs match OLS-family reference for etwfe and betwfe", {
-	# Multi-fit cross-validated SE parity regression block (#495).
+	# Skip on CRAN: multi-fit cross-validated SE parity suite.
 	skip_on_cran()
 
 	sim <- make_es_panel(seed = 101, R = 4, T = 6, d = 0, N = 160)

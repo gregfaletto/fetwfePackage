@@ -1,21 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# Helpers for simultaneousCIs() tests.
-#
-# This helper returns `list(coefs = ..., sim = ...)` rather than the bare `sim`
-# returned by `make_es_panel()` in test-event_study.R. The divergence is
-# intentional and load-bearing: Test 3 needs the `coefs` object for two
-# purposes:
-#   (1) per-rep panel variation: each replication passes a distinct
-#       `seed = seeds[i]` to `simulateData()` (as of #250 the panel RNG is
-#       controlled by the `seed` argument, not by `coefs$seed`);
-#   (2) truth-extraction via `coefs$beta[getTreatInds(...)]` for the event-time
-#       truth vector (`getTes()` returns no `tes_actual` slot; per-cell TEs come
-#       from `coefs$beta` directly).
-# Tests 1, 2, 5, 6 only access `fixture$sim`.
-# ------------------------------------------------------------------------------
+# Returns both coefs and sim so the Monte Carlo test can draw per-rep panels
+# and compute true event-time effects from coefs$beta.
 make_simul_cis_panel <- function(
 	seed = 7,
 	G = 3,
@@ -44,25 +31,17 @@ make_simul_cis_panel <- function(
 	)
 }
 
-# ------------------------------------------------------------------------------
-# Test 1: K resolution per family.
-# Fails before the change (function does not exist); passes after.
-# ------------------------------------------------------------------------------
 test_that("simultaneousCIs resolves K correctly for each family", {
 	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
 	fit <- fetwfeWithSimulatedData(fixture$sim)
 
-	# cohort: K = R
 	expect_identical(simultaneousCIs(fit, family = "cohort")$K, 5L)
-	# event_study: K = T - 1
 	expect_identical(simultaneousCIs(fit, family = "event_study")$K, 5L)
-	# all_post_treatment: K = num_treats
 	expect_identical(
 		simultaneousCIs(fit, family = "all_post_treatment")$K,
 		as.integer(length(fit$treat_inds))
 	)
 
-	# The result is a `simultaneous_cis` S3 object with the documented slots.
 	sci <- simultaneousCIs(fit, family = "event_study")
 	expect_s3_class(sci, "simultaneous_cis")
 	expect_true(is.data.frame(sci$ci))
@@ -79,7 +58,6 @@ test_that("simultaneousCIs resolves K correctly for each family", {
 		)
 	)
 
-	# calc_ses = FALSE precondition: a q = 1 fit errors with a clear message.
 	fit_q1 <- fetwfeWithSimulatedData(fixture$sim, q = 1)
 	expect_error(
 		simultaneousCIs(fit_q1, family = "event_study"),
@@ -87,32 +65,22 @@ test_that("simultaneousCIs resolves K correctly for each family", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: critical-value strict ordering + alpha monotonicity.
-# Event-study coefficients share the regression-coefficient piece, so they are
-# positively correlated and the simultaneous critical value sits strictly
-# between the pointwise and Bonferroni values.
-# ------------------------------------------------------------------------------
 test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni", {
 	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
 	fit <- fetwfeWithSimulatedData(fixture$sim)
 
 	sci <- simultaneousCIs(fit, family = "event_study", alpha = 0.05)
-	expect_gte(sci$K, 3L) # strict-ordering relations need K >= 3 to be safe
+	expect_gte(sci$K, 3L)
 	expect_lt(sci$pointwise_critical_value, sci$critical_value)
 	expect_lt(sci$critical_value, sci$bonferroni_critical_value)
 
-	# alpha monotonicity: smaller alpha -> larger critical value.
 	sci_10 <- simultaneousCIs(fit, family = "event_study", alpha = 0.10)
 	sci_05 <- simultaneousCIs(fit, family = "event_study", alpha = 0.05)
 	sci_01 <- simultaneousCIs(fit, family = "event_study", alpha = 0.01)
 	expect_lt(sci_10$critical_value, sci_05$critical_value)
 	expect_lt(sci_05$critical_value, sci_01$critical_value)
 
-	# The strict ordering at the other two alphas as well. With every effect
-	# non-degenerate (m = K), the reported Bonferroni value is the upper end of
-	# the analytic critical value's clamp (#551), so these assert that neither
-	# end of the clamp binds.
+	# With all effects non-degenerate (m = K), neither end of the clamp binds.
 	expect_identical(sum(is.finite(sci_10$adjusted_p_values)), sci_10$K)
 	expect_lt(sci_10$pointwise_critical_value, sci_10$critical_value)
 	expect_lt(sci_10$critical_value, sci_10$bonferroni_critical_value)
@@ -120,32 +88,15 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 	expect_lt(sci_01$pointwise_critical_value, sci_01$critical_value)
 	expect_lt(sci_01$critical_value, sci_01$bonferroni_critical_value)
 
-	# Load-bearing math check: sqrt(diag(Sigma)) (the per-point SE implied by
-	# the pointwise CI width) must equal the existing eventStudy() SEs.
+	# Per-point SE implied by the pointwise CI must match eventStudy().
 	es <- eventStudy(fit)
 	implied_se <- (sci$ci$pointwise_ci_high - sci$ci$estimate) /
 		sci$pointwise_critical_value
 	expect_equal(unname(implied_se), unname(es$se), tolerance = 1e-10)
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: simultaneous coverage ~ nominal at 500 MC reps (skip_on_cran and
-# gated behind FETWFE_SLOW_TESTS=true).
-# Recalibrated to 500 reps (from 200) for 3.1-sigma headroom around 0.95.
-# Pinned seed sequence; per-rep variation via the `seed` argument to
-# simulateData() (as of #250 the panel RNG is controlled by that argument).
-# Truth extracted from coefs$beta directly.
-# load-bearing: matches PLANS.md #5 ("test fails before, passes after");
-# calibrated to 3-sigma per round-1 B3.
-#
-# N = 500 (not 200): at N = 200 the FETWFE point estimate carries a finite-
-# sample shrinkage bias (the same bias present in eventStudy()'s per-point CIs;
-# joint coverage ~0.89 there) that drags simultaneous coverage below 0.92. The
-# bias vanishes at N = 500, where the estimator is approximately unbiased and
-# this test isolates what it is meant to check: that the simultaneous band
-# correctly controls family-wise error. Empirical coverage at N = 500, seeds
-# 101:600, is captured in the plan's Surprises & Discoveries.
-# ------------------------------------------------------------------------------
+# 500-rep Monte Carlo simultaneous coverage check (opt-in via env var).
+# N = 500 keeps finite-sample shrinkage bias small so the band isolates FWER.
 test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	skip_on_cran()
 	skip_if_not(
@@ -176,7 +127,7 @@ test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	first_inds_truth <- fetwfe:::getFirstInds(G = R_, T = T_)
 	event_times <- 0:(T_ - 2L)
 
-	seeds <- seq(101L, 600L) # 500 reps
+	seeds <- seq(101L, 600L)
 	covered <- logical(length(seeds))
 
 	for (i in seq_along(seeds)) {
@@ -215,23 +166,12 @@ test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	}
 
 	coverage <- mean(covered)
-	# Band [0.90, 0.99]. Empirically, at N = 500 the residual finite-sample
-	# bias leaves simultaneous coverage near 0.92-0.93 (measured 0.932 /
-	# 0.920 / 0.918 across three independent 500-rep seed ranges; see the
-	# plan's Surprises & Discoveries), so a [0.92, 0.98] band would sit on the
-	# lower edge -- not FAIL-0-not-flaky. The wider [0.90, 0.99] band (the
-	# sentinel's recommended alternative) gives ~2.8 sigma headroom below at
-	# the test seeds (0.932) and ample headroom above, while still catching
-	# genuine over/under-coverage. The test isolates family-wise-error control;
-	# the gap from 0.95 to ~0.93 is the estimator's finite-sample bias
-	# (identical in eventStudy()), not the simultaneous machinery.
+	# [0.90, 0.99] leaves headroom for finite-sample shrinkage bias at N = 500
+	# while catching genuine under- or over-coverage.
 	expect_gt(coverage, 0.90)
 	expect_lt(coverage, 0.99)
 })
 
-# ------------------------------------------------------------------------------
-# Test 4: deterministic reproducibility + caller-RNG transparency.
-# ------------------------------------------------------------------------------
 test_that("simultaneousCIs is deterministic and does not perturb caller RNG", {
 	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
 	fit <- fetwfeWithSimulatedData(fixture$sim)
@@ -240,8 +180,6 @@ test_that("simultaneousCIs is deterministic and does not perturb caller RNG", {
 	sci2 <- simultaneousCIs(fit, family = "event_study", alpha = 0.05)
 	expect_equal(sci1, sci2)
 
-	# The caller's RNG stream is unperturbed. The intervening
-	# simultaneousCIs() call must not shift the caller's draws.
 	set.seed(42L)
 	invisible(simultaneousCIs(fit, family = "event_study"))
 	a <- rnorm(1)
@@ -250,30 +188,22 @@ test_that("simultaneousCIs is deterministic and does not perturb caller RNG", {
 	expect_identical(a, b)
 })
 
-# ------------------------------------------------------------------------------
-# Test 5: family = "custom" with explicit contrasts + validation.
-# ------------------------------------------------------------------------------
 test_that("simultaneousCIs handles custom contrasts and validates them", {
 	fixture <- make_simul_cis_panel(G = 3, T = 6, d = 2, N = 200)
 	fit <- fetwfeWithSimulatedData(fixture$sim)
 	num_treats <- length(fit$treat_inds)
 
-	# A K = 2 contrast matrix picking out two specific (g, t) cells.
 	C <- matrix(0, nrow = 2, ncol = num_treats)
 	C[1, 1] <- 1
 	C[2, num_treats] <- 1
 	sci <- simultaneousCIs(fit, family = "custom", contrasts = C)
 	expect_identical(nrow(sci$ci), 2L)
 	expect_identical(sci$K, 2L)
-	# Estimates match the hand-computed dot product (asserts the API contract).
 	expect_equal(
 		sci$ci$estimate,
 		as.numeric(C %*% fit$beta_hat[fit$treat_inds])
 	)
 
-	# Secondary identity-contrast assertion, independent of how the function
-	# organizes its internal psi_tes_mat: the identity contrast = the per-cell
-	# treatment effects.
 	C_identity <- diag(num_treats)
 	sci_id <- simultaneousCIs(fit, family = "custom", contrasts = C_identity)
 	expect_equal(
@@ -281,7 +211,6 @@ test_that("simultaneousCIs handles custom contrasts and validates them", {
 		unname(fit$beta_hat[fit$treat_inds])
 	)
 
-	# Validation: NULL / wrong column count / non-finite / empty all error.
 	expect_error(
 		simultaneousCIs(fit, family = "custom", contrasts = NULL),
 		"requires a `contrasts`"
@@ -308,16 +237,10 @@ test_that("simultaneousCIs handles custom contrasts and validates them", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 5b: cross-estimator dispatch (etwfe / betwfe / twfeCovs).
-# twfeCovs estimates one pooled effect per cohort (treat_inds has length R, not
-# num_treats), so only the cohort/custom families are defined for it; the
-# per-cell families must error. The cohort family must reproduce catt_df.
-# ------------------------------------------------------------------------------
+# twfeCovs pools by cohort, so only cohort/custom families are defined.
 test_that("simultaneousCIs dispatches across all four estimator classes", {
 	fixture <- make_simul_cis_panel(G = 3, T = 6, d = 2, N = 200)
 
-	# etwfe + betwfe: event_study sqrt(diag(Sigma)) == eventStudy() SE.
 	for (fit in list(
 		etwfeWithSimulatedData(fixture$sim),
 		betwfeWithSimulatedData(fixture$sim)
@@ -329,8 +252,6 @@ test_that("simultaneousCIs dispatches across all four estimator classes", {
 		expect_equal(unname(implied_se), unname(es$se), tolerance = 1e-9)
 	}
 
-	# twfeCovs: cohort family works and reproduces catt_df; per-cell families
-	# error with a clear message.
 	ft <- twfeCovsWithSimulatedData(fixture$sim)
 	sci_c <- simultaneousCIs(ft, family = "cohort")
 	expect_identical(sci_c$K, as.integer(ft$G))
@@ -352,12 +273,6 @@ test_that("simultaneousCIs dispatches across all four estimator classes", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 6: requireNamespace("mvtnorm") guard.
-# Uses with_mocked_bindings() (testthat >= 3.2.0) to test the real production
-# code path with mvtnorm "removed", without uninstalling it from the dev
-# machine. K must be > 1 for the mvtnorm call to be reached.
-# ------------------------------------------------------------------------------
 test_that("simultaneousCIs errors with a clear message when mvtnorm is absent", {
 	skip_if(
 		packageVersion("testthat") < "3.2.0",
@@ -366,7 +281,7 @@ test_that("simultaneousCIs errors with a clear message when mvtnorm is absent", 
 
 	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
 	fit <- fetwfeWithSimulatedData(fixture$sim)
-	expect_gt(length(fit$treat_inds), 1L) # ensure K > 1 reachable
+	expect_gt(length(fit$treat_inds), 1L)
 
 	testthat::with_mocked_bindings(
 		expect_error(
