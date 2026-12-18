@@ -1,36 +1,14 @@
-# Call-site policy test for the shared singular-Gram branch (#429 item 4).
-#
-# .recompute_gram_and_sandwich() carries the package's one genuine inference
-# policy split in its `on_singular` argument: when the recomputed Gram on the
-# selected support is singular, eventStudy() and cohortTimeATTs() DEGRADE
-# (all-NA standard errors) while simultaneousCIs() STOPs. Until now that split
-# was asserted only by test-recompute-gram-sandwich-400.R, which calls the
-# helper directly with a hand-built rank-deficient matrix -- nothing pinned it
-# where a user actually observes it, at the three public accessors.
-#
-# The way in is the scenario the method-entry validators exist for.
-# R/class_helpers.R says they re-run as "defense-in-depth; the object may have
-# been hand-modified between construction and method call". So: take a real
-# fit and overwrite one SELECTED column of X_final with another selected
-# column. The selected support becomes rank-deficient while updating both
-# X_final copies on non-fetwfe fits keeps C11 satisfied, so the object stays
-# valid and the branch becomes reachable. See the roxygen on .recompute_gram_and_sandwich() in
-# R/variance_machinery.R for the canonical statement of what is reachable from
-# where.
-#
-# cohortStudy() is deliberately NOT driven here: its `se` is a FIT-TIME value
-# read straight out of the stored catt_df slot (R/cohort_study.R recomputes
-# nothing), so modifying X_final after construction cannot change it.
+# Singular-Gram policy across public accessors: eventStudy() and cohortTimeATTs()
+# degrade to all-NA SEs, while simultaneousCIs() stops. Induced by making two
+# selected columns of X_final identical after fitting (cohortStudy() reads stored
+# fit-time SEs and does not recompute the Gram).
 
 .cs429_dat <- local({
 	cf <- genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 429)
 	simulateData(cf, N = 80, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 429)
 })
 
-# q = 0.5 is load-bearing on the two fetwfe cases: at q = 1 the
-# UNMODIFIED fit already has calc_ses = FALSE, and then every degrade assertion
-# below would pass while measuring nothing. That is what the PRECOND blocks
-# exist to catch.
+# q = 0.5 is needed so unmodified fetwfe fits can compute SEs (q >= 1 sets NA).
 .cs429_cases <- list(
 	list(
 		label = "fetwfe/default",
@@ -54,16 +32,14 @@
 			)
 		}
 	),
-	# etwfe performs no selection, so it drives the scalar-NA "all features"
-	# sentinel branch of the scaffold rather than an index vector.
+	# etwfe performs no selection (all-features sentinel branch).
 	list(
 		label = "etwfe",
 		fit = function() etwfeWithSimulatedData(.cs429_dat, verbose = FALSE)
 	)
 )
 
-# Consumers read `$internal`; non-fetwfe validators also enforce C11 parity
-# against top-level mirrors, so `.cs429_set_X()` updates both when present.
+# Update both $internal$X_final and top-level $X_final on non-fetwfe fits.
 .cs429_calc_ses <- function(x) {
 	x$internal$calc_ses
 }
@@ -77,17 +53,8 @@
 	}
 	x
 }
-# The selected support, derived the way .resolve_selected_support() derives it
-# for the two cases this file uses: the nonzero theta entries after the
-# intercept for `fetwfe`, and every column for `etwfe` (whose support is the NA
-# sentinel). A wrong answer here fails safe -- it would leave the Gram
-# invertible and turn the degrade assertions red rather than green.
-#
-# The branch is `fetwfe` vs everything-else, NOT bridge vs OLS. `betwfe` is a
-# bridge estimator but its class is "betwfe" alone -- it does not inherit
-# "fetwfe" -- so it would take the every-column branch and get the wrong
-# support. Adding a `betwfe` case means changing this predicate first; the
-# natural form is `if (!is.null(x$internal$theta_hat))`.
+# Selected support for fetwfe vs. all columns for etwfe (betwfe does not inherit
+# "fetwfe", so adding betwfe here requires checking !is.null(x$internal$theta_hat)).
 .cs429_sel <- function(x) {
 	if (inherits(x, "fetwfe")) {
 		which(x$internal$theta_hat[2:(x$p + 1)] != 0)
@@ -97,9 +64,6 @@
 }
 
 for (.cs429_case in .cs429_cases) {
-	# Precondition, on the UNMODIFIED fit. Kept in its own test_that() so a
-	# failure is attributable: without it the POLICY block below would pass
-	# vacuously on any fit that reported no standard errors to begin with.
 	test_that(
 		paste0(
 			"PRECOND ",
@@ -126,16 +90,9 @@ for (.cs429_case in .cs429_cases) {
 			X_mod[, sel[2]] <- X_mod[, sel[1]]
 			fit_mod <- .cs429_set_X(fit, X_mod)
 
-			# 1. The modified object is still a VALID fit -- no validator
-			# inspects the rank of X_final -- so what follows is the accessors'
-			# policy on a legitimate object, not on a broken one.
+			# Modified fit stays valid (validators do not check X_final rank).
 			expect_no_error(fetwfe:::.assert_estimator_object(fit_mod))
 
-			# 2-3. Degrade. The warning assertion (not suppressWarnings())
-			# attributes the all-NA SEs to the singular-Gram branch rather than
-			# the calc_ses = FALSE path in test-cross-accessor-scaffold-guardrail-400.R.
-			# Assign inside expect_warning() so each accessor runs once;
-			# `length(x) > 0 &&` guards against empty numeric(0).
 			expect_warning(es_se <- eventStudy(fit_mod)$se, "not invertible")
 			expect_true(length(es_se) > 0 && all(is.na(es_se)))
 			expect_warning(
@@ -144,18 +101,8 @@ for (.cs429_case in .cs429_cases) {
 			)
 			expect_true(length(cta_se) > 0 && all(is.na(cta_se)))
 
-			# 4. Stop, with EXACTLY the shared constant. The nesting is
-			# prescribed and the obvious simplifications fail on correct code:
-			# expect_warning() OUTSIDE and tryCatch() INSIDE is the only order
-			# that works (suppressWarnings() inside makes the warning
-			# expectation fail; with no tryCatch the error escapes and aborts
-			# the block).
-			#
-			# tryCatch rather than expect_error() because the caught condition
-			# is reused by the two content anchors below -- one call, three
-			# assertions. Note expect_error() would need fixed = TRUE if it were
-			# used: its pattern defaults to a regex and this message contains
-			# "(p >= NT)", so the default form does not match its own subject.
+			# Nest tryCatch() inside expect_warning() so the warning is observed and
+			# the caught error is reused by the message assertions below.
 			expect_warning(
 				e <- tryCatch(
 					simultaneousCIs(fit_mod, family = "cohort"),
@@ -164,9 +111,6 @@ for (.cs429_case in .cs429_cases) {
 				"not invertible"
 			)
 			expect_s3_class(e, "error")
-			# conditionMessage() errors on a non-condition, which would abort
-			# the block before the two content anchors ran -- same shape and
-			# same reason as the length guard above.
 			emsg <- if (inherits(e, "condition")) {
 				conditionMessage(e)
 			} else {

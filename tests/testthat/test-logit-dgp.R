@@ -1,46 +1,10 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# Tests for covariate-dependent cohort-assignment DGPs introduced in 1.14.0
-# (issue #162) and the assignment_interactions augmentation in 1.14.1
-# (issue #191).
-#
-# Eleven tests:
-#   1. Marginal DGP (lock-in for backward compatibility).
-#   2. Multinomial DGP: empirical cohort proportions match the MC expectation.
-#   3. Ordered DGP: empirical cohort proportions are approximately uniform
-#      (the root-find cutpoint scheme guarantees this at strength = 0 and
-#      keeps it approximately uniform at higher strength).
-#   4. FETWFE smoke test: fits run cleanly on multinomial and ordered DGPs
-#      (well-formedness, not load-bearing for numerical correctness).
-#   5. Propensity-weighted att_true under multinomial DGP (LOAD-BEARING for
-#      the propensity-weighting code path; uses an INDEPENDENT MC reference
-#      computed inside the test with a different seed).
-#   6. High-strength sanity: covariates strongly predict cohort at
-#      strength = 10 (max-row P(W|X) is well above the uniform baseline).
-#   7. (#191) Interactions-augmented multinomial DGP yields propensity a
-#      linear-in-X logit cannot fit (LOAD-BEARING; seed-pinned).
-#   8. (#191) getTes() accounts for interactions in MC integration
-#      (LOAD-BEARING; independent MC reference at fresh seed).
-#   9. (#191) Marginal-uniform invariant holds under ordered DGP with
-#      interactions + paired no-interactions baseline contrast
-#      (LOAD-BEARING at strength = 2, tolerance = 0.015; both assertions
-#      load-bearing at seed=42).
-#  10. (#191) Canonicalization + deduplication of pair list (lightweight).
-#  11. (#191) v1.14.0 backward-compat: hand-constructed FETWFE_coefs missing
-#      the new $assignment_interaction_strength + $assignment_coefs$interactions
-#      + $assignment_coefs$delta slots round-trips through simulateData()
-#      and getTes() without error.
-# ------------------------------------------------------------------------------
+# Covariate-dependent cohort-assignment DGPs (marginal, multinomial, ordered)
+# and assignment_interactions support.
 
-# ------------------------------------------------------------------------------
-# Test 1: marginal DGP
-# ------------------------------------------------------------------------------
 test_that("marginal DGP: matches v1.13.x at default assignment_type", {
-	# Reference values captured from the marginal-path output at branch
-	# `feat-cohort-dgp-162` against the same call on `origin/main` SHA
-	# ae515b6. Locks in the pre-1.14.0 behavior.
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -69,13 +33,8 @@ test_that("marginal DGP: matches v1.13.x at default assignment_type", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: multinomial DGP — empirical cohort proportions match MC expectation
-# ------------------------------------------------------------------------------
 test_that("multinomial DGP: empirical cohort proportions converge to MC expectation", {
 	skip_on_cran()
-	# N = 10000 gives sqrt(p(1-p)/N) SE < 0.005 per cohort; tolerance 0.03
-	# is comfortable.
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -108,15 +67,9 @@ test_that("multinomial DGP: empirical cohort proportions converge to MC expectat
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: ordered DGP — empirical cohort proportions ~ uniform 1/(R+1)
-# ------------------------------------------------------------------------------
 test_that("ordered DGP: empirical cohort proportions match cutpoint structure", {
 	skip_on_cran()
-	# The root-find cutpoint scheme produces approximately uniform 1/(R+1)
-	# marginal probabilities at any strength (exactly uniform at
-	# strength = 0; ~0.002 deviation at strength = 1 per round-2 plan
-	# verification).
+	# Root-find cutpoints keep marginal cohort probabilities near uniform 1/(G+1).
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -142,14 +95,9 @@ test_that("ordered DGP: empirical cohort proportions match cutpoint structure", 
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 4: FETWFE smoke test on multinomial + ordered DGPs
-# ------------------------------------------------------------------------------
 test_that("FETWFE smoke test: fits run cleanly on multinomial and ordered DGPs", {
 	skip_on_cran()
 	skip_if_not_installed("lme4")
-	# Well-formedness only (per round-1 sentinel NOTE: not load-bearing
-	# for numerical correctness; that's covered by test #5 below).
 	for (type in c("multinomial", "ordered")) {
 		coefs <- genCoefs(
 			G = 3,
@@ -188,17 +136,7 @@ test_that("FETWFE smoke test: fits run cleanly on multinomial and ordered DGPs",
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 5: propensity-weighted att_true under multinomial DGP (LOAD-BEARING)
-# ------------------------------------------------------------------------------
 test_that("getTes returns propensity-weighted att_true under multinomial DGP", {
-	# Compares getTes()'s production output against an INDEPENDENT MC
-	# integration computed inside the test with a different seed
-	# (99L vs the production-side coefs$seed + 2L = 44L). This is the
-	# load-bearing check for the propensity-weighting code path; it
-	# verifies the production code does compute
-	#   att_true = sum(cohort_weights * actual_cohort_tes)
-	# with cohort_weights = E[pi_g(X)] / sum E[pi_g(X)] (treated only).
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -210,8 +148,7 @@ test_that("getTes returns propensity-weighted att_true under multinomial DGP", {
 		seed = 42
 	)
 	tes <- getTes(coefs)
-	# Independent reference computed with a fresh MC sample under a
-	# different seed.
+	# Independent MC reference at a fresh seed (99L).
 	set.seed(99L)
 	X_ref <- matrix(rnorm(50000 * 2), nrow = 50000, ncol = 2)
 	probs_ref <- fetwfe:::.compute_cohort_prob_matrix(
@@ -230,20 +167,13 @@ test_that("getTes returns propensity-weighted att_true under multinomial DGP", {
 		cohort_weights_ref,
 		tolerance = 0.02
 	)
-	# Under non-marginal DGP, cohort_weights should NOT be uniform
-	# (otherwise we'd not be exercising the propensity-weighting path).
+	# Confirm cohort_weights are non-uniform so propensity weighting is exercised.
 	expect_false(
 		isTRUE(all.equal(tes$cohort_weights, rep(1 / 3, 3), tolerance = 0.01))
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 6: high-strength sanity — covariates strongly predict cohort
-# ------------------------------------------------------------------------------
 test_that("high-strength assignment: covariates strongly predict cohort", {
-	# At assignment_strength = 10, cohort assignment becomes nearly
-	# deterministic given X. Verify: max-row-probability of P(W|X) is
-	# well above the uniform-baseline 1/(R+1) = 0.25 at most units.
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -263,19 +193,6 @@ test_that("high-strength assignment: covariates strongly predict cohort", {
 	expect_gt(mean(max_row_probs), 0.85)
 })
 
-# ------------------------------------------------------------------------------
-# Test 7 (#191, LOAD-BEARING, seed-pinned): interactions-augmented multinomial
-# DGP yields propensity a linear-in-X logit cannot fit.
-#
-# Fit per-cohort one-vs-rest binomial logits on the simulated data — once with
-# `~ cov1 + cov2` (linear-in-X), once with `~ cov1 + cov2 + I(cov1 * cov2)`
-# (augmented). At the pinned seed = 42 with assignment_strength =
-# assignment_interaction_strength = 2.0 the linear-truth gap is empirically
-# 67 and the augmented gap is empirically 2005; the threshold of 500 provides
-# seed-specific separation (not cross-seed safety — the test is seed-pinned).
-# The cross-seed linear-truth gap varies in [18, 593] (30-seed round-2 sweep)
-# but the seed-pinned test pass/fail is unaffected.
-# ------------------------------------------------------------------------------
 test_that("interactions-augmented multinomial DGP injects propensity nonlinearity (#191)", {
 	skip_on_cran()
 	coefs <- genCoefs(
@@ -297,15 +214,9 @@ test_that("interactions-augmented multinomial DGP injects propensity nonlinearit
 		sig_eps_c_sq = 0.5,
 		seed = 42
 	))
-	# Per-unit cohort labels (first observation per unit; treatment is an
-	# absorbing state, so the unit's cohort is encoded in the panel's
-	# `treatment` column — we extract via first-period rows).
 	pdata <- sim$pdata
 	first_period <- min(pdata$time)
 	first_rows <- pdata[pdata$time == first_period, ]
-	# `cohort` is encoded as the unit's adoption-period label (or NA for
-	# never-treated). simulateData() exposes per-unit assignment via the
-	# panel structure; reconstruct W from the treatment column.
 	cohort_by_unit <- tapply(
 		pdata$treatment,
 		pdata$unit,
@@ -318,12 +229,11 @@ test_that("interactions-augmented multinomial DGP injects propensity nonlinearit
 			}
 		}
 	)
-	# Align X with cohort label.
 	X1 <- first_rows$cov1
 	X2 <- first_rows$cov2
 	cohort_aligned <- cohort_by_unit[as.character(first_rows$unit)]
 
-	# One-vs-rest binomial logits, summed deviance across cohorts.
+	# Summed one-vs-rest binomial deviance across cohorts.
 	linear_dev <- 0
 	augmented_dev <- 0
 	cohort_levels <- unique(cohort_aligned)
@@ -344,21 +254,10 @@ test_that("interactions-augmented multinomial DGP injects propensity nonlinearit
 		linear_dev <- linear_dev + fit_lin$deviance
 		augmented_dev <- augmented_dev + fit_aug$deviance
 	}
-	# A meaningful deviance reduction means the augmented model explains
-	# nonlinearity that the linear-in-X logit cannot. Threshold 500 chosen
-	# for seed-specific separation at seed = 42.
+	# Threshold 500 separates interaction-augmented from linear at seed = 42.
 	expect_gt(linear_dev - augmented_dev, 500)
 })
 
-# ------------------------------------------------------------------------------
-# Test 8 (#191, LOAD-BEARING): getTes() accounts for interactions in MC
-# integration.
-#
-# Compare getTes()'s production output against an INDEPENDENT MC reference
-# computed inside the test with a fresh seed (99L), matching the precedent
-# set by Test 5. Pinned at strength = int_strength = 2.0, seed = 42 for
-# consistency with Tests 7 + 9.
-# ------------------------------------------------------------------------------
 test_that("getTes() accounts for interactions in MC integration (#191)", {
 	skip_on_cran()
 	coefs <- genCoefs(
@@ -374,7 +273,6 @@ test_that("getTes() accounts for interactions in MC integration (#191)", {
 		seed = 42
 	)
 	tes <- getTes(coefs)
-	# Independent reference computed with a fresh MC sample.
 	set.seed(99L)
 	X_ref <- matrix(rnorm(50000 * 2), nrow = 50000, ncol = 2)
 	probs_ref <- fetwfe:::.compute_cohort_prob_matrix(
@@ -395,22 +293,7 @@ test_that("getTes() accounts for interactions in MC integration (#191)", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 9 (#191, LOAD-BEARING at strength = 2 + tol = 0.015): marginal-uniform
-# invariant holds under ordered DGP with interactions; paired with a
-# no-interactions baseline contrast.
-#
-# Two assertions, both load-bearing at seed = 42:
-# (a) Marginal-uniform: at strength = int_strength = 2.0, the buggy un-
-#     augmented cutpoint solver gives max_dev = 0.0188 (fails tolerance =
-#     0.015) while the correct path gives max_dev = 0.0097 (passes with ~55%
-#     headroom). Catches Failure-mode A (root-finder forgets augmentation).
-# (b) Baseline contrast: a no-interactions baseline panel at the same seed
-#     differs from the with-interactions panel by mean|diff| ~ 10 at seed =
-#     42 (correct case). Catches Failure-mode C (both root-finder and
-#     runtime silently drop the augmentation -> WITH and WITHOUT are
-#     byte-identical -> mean|diff| == 0).
-# ------------------------------------------------------------------------------
+# Marginal uniformity (0.015 catches un-augmented cutpoints) + baseline diff.
 test_that("ordered DGP with interactions preserves marginal uniformity + baseline contrast (#191)", {
 	skip_on_cran()
 	coefs <- genCoefs(
@@ -434,11 +317,9 @@ test_that("ordered DGP with interactions preserves marginal uniformity + baselin
 	))
 	empirical_probs <- sim_ord$assignments / sum(sim_ord$assignments)
 	max_dev <- max(abs(as.numeric(empirical_probs) - 1 / 4))
-	# (a) Marginal-uniform invariant.
 	expect_lt(max_dev, 0.015)
 
-	# (b) No-interactions baseline contrast — identical inputs except
-	# assignment_interactions = NULL. Same seed for reproducibility.
+	# Baseline without interactions: catches silent drop of interactions (diff == 0).
 	coefs_baseline <- genCoefs(
 		G = 3,
 		T = 5,
@@ -460,14 +341,9 @@ test_that("ordered DGP with interactions preserves marginal uniformity + baselin
 		as.numeric(sim_ord$assignments) -
 			as.numeric(sim_ord_baseline$assignments)
 	))
-	# Threshold of 5 has ~2x headroom against the empirical correct-case
-	# value of ~10 at seed = 42; fires at exactly 0 under Failure-mode C.
 	expect_gt(diff_means, 5)
 })
 
-# ------------------------------------------------------------------------------
-# Test 10 (#191, lightweight): canonicalization + deduplication of pair list.
-# ------------------------------------------------------------------------------
 test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -484,7 +360,6 @@ test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 		list(c(1L, 2L))
 	)
 
-	# Self-interactions (quadratic) are allowed.
 	coefs_quad <- genCoefs(
 		G = 3,
 		T = 5,
@@ -500,7 +375,6 @@ test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 		list(c(1L, 1L))
 	)
 
-	# Index outside [1, d] errors with the informative message.
 	expect_error(
 		genCoefs(
 			G = 3,
@@ -526,10 +400,6 @@ test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 		regexp = "outside \\[1, d"
 	)
 
-	# verbose = TRUE emits a dedup message when canonicalization removes
-	# pairs (per post-execution review item #6 maintainer-elevation:
-	# verbose-gated message preserves silent default while giving users
-	# an opt-in signal that dedup happened).
 	expect_message(
 		genCoefs(
 			G = 3,
@@ -545,7 +415,6 @@ test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 		regexp = "Deduplicated 1 assignment_interactions pair"
 	)
 
-	# verbose = FALSE (default) stays silent even when dedup happens.
 	expect_silent(
 		genCoefs(
 			G = 3,
@@ -561,25 +430,11 @@ test_that("assignment_interactions canonicalizes + dedupes pairs (#191)", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 11 (#191, lightweight): v1.14.0 backward-compat round-trip.
-#
-# Mirrors the `is.null(coefs_obj$assignment_type)` fallback in simulateData()
-# and getTes(). A hand-constructed
-# FETWFE_coefs object missing the new 1.14.1 slots ($interaction_strength,
-# $assignment_coefs$interactions, $assignment_coefs$delta) must round-trip
-# through simulateData() and getTes() without error so the package's
-# defensive is.null() handling does not regress.
-# ------------------------------------------------------------------------------
 test_that("v1.14.0 FETWFE_coefs round-trips through simulateData + getTes (#191)", {
-	# Construct a minimal v1.14.0-shape multinomial coefs object. We use a
-	# small R = 3, T = 5, d = 2 panel matching the test surface.
 	R <- 3L
 	T <- 5L
 	d <- 2L
 
-	# Pull beta + theta off a freshly-constructed v1.14.1 object, then
-	# strip the new top-level + sub-slots to simulate a v1.14.0 object.
 	template <- genCoefs(
 		G = R,
 		T = T,
@@ -599,8 +454,7 @@ test_that("v1.14.0 FETWFE_coefs round-trips through simulateData + getTes (#191)
 		seed = 42L,
 		assignment_type = "multinomial",
 		assignment_strength = 1.0,
-		# v1.14.0 NO $assignment_interaction_strength,
-		# v1.14.0 NO $assignment_coefs$interactions / $delta / $interaction_strength
+		# Legacy v1.14.0 shape without interaction slots.
 		assignment_coefs = list(
 			type = "multinomial",
 			strength = 1.0,
@@ -609,8 +463,6 @@ test_that("v1.14.0 FETWFE_coefs round-trips through simulateData + getTes (#191)
 	)
 	class(mock) <- "FETWFE_coefs"
 
-	# Both calls must succeed (the defensive is.null() handling in the
-	# downstream code catches missing slots).
 	sim <- expect_no_error(
 		suppressWarnings(simulateData(
 			mock,
@@ -621,7 +473,6 @@ test_that("v1.14.0 FETWFE_coefs round-trips through simulateData + getTes (#191)
 		))
 	)
 	tes <- expect_no_error(getTes(mock))
-	# Sanity: returned objects have the expected shapes.
 	expect_true(is.finite(tes$att_true))
 	expect_equal(length(tes$actual_cohort_tes), R)
 })
