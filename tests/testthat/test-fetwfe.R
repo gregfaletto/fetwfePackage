@@ -1,16 +1,11 @@
 library(testthat)
 library(fetwfe)
 
-# Panel-data fixture helpers (generate_panel_data, generate_bad_panel_data,
-# generate_minimal_panel_data) are defined in tests/testthat/helper-panel-fixture.R
-# and sourced by testthat before this file runs (issue #91).
+# Panel fixture helpers live in helper-panel-fixture.R.
 
-# ------------------------------------------------------------------------------
-# Test 1: Check that valid input produces a list with the expected output elements.
-# ------------------------------------------------------------------------------
 test_that("fetwfe returns expected output structure with valid input", {
 	skip_if_not_installed("lme4")
-	df <- generate_panel_data() # uses N = 30, T = 10 by default
+	df <- generate_panel_data()
 
 	result <- fetwfe(
 		pdata = df,
@@ -25,7 +20,6 @@ test_that("fetwfe returns expected output structure with valid input", {
 
 	expect_type(result, "list")
 
-	# Check that the returned list contains the main expected names.
 	expected_names <- c(
 		"att_hat",
 		"att_se",
@@ -54,7 +48,6 @@ test_that("fetwfe returns expected output structure with valid input", {
 		expect_true(nm %in% names(result))
 	}
 
-	# Also check that catt_df is a data frame with the expected column names.
 	expect_s3_class(result$catt_df, "data.frame")
 	expect_true(all(
 		c("cohort", "estimate", "se", "ci_low", "ci_high") %in%
@@ -62,9 +55,6 @@ test_that("fetwfe returns expected output structure with valid input", {
 	))
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: Error when pdata is not a data.frame
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when pdata is not a data.frame", {
 	expect_error(
 		fetwfe(
@@ -79,12 +69,9 @@ test_that("fetwfe errors when pdata is not a data.frame", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: Error when time_var column is not integer.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when time_var is not integer", {
 	df <- generate_panel_data()
-	df$time <- as.character(df$time) # convert time to character
+	df$time <- as.character(df$time)
 
 	expect_error(
 		fetwfe(
@@ -99,12 +86,9 @@ test_that("fetwfe errors when time_var is not integer", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 4: Error when unit_var column is not character.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when unit_var is not character", {
 	df <- generate_panel_data()
-	df$unit <- as.factor(df$unit) # make unit a factor
+	df$unit <- as.factor(df$unit)
 
 	expect_error(
 		fetwfe(
@@ -119,12 +103,9 @@ test_that("fetwfe errors when unit_var is not character", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 5: Error when treatment column is not integer.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when treatment is not integer", {
 	df <- generate_panel_data()
-	df$treatment <- as.character(df$treatment) # wrong type
+	df$treatment <- as.character(df$treatment)
 
 	expect_error(
 		fetwfe(
@@ -139,12 +120,8 @@ test_that("fetwfe errors when treatment is not integer", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 6: Error when treatment column contains values other than 0 and 1.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when treatment has values other than 0/1", {
 	df <- generate_panel_data()
-	# Force an invalid value into treatment (e.g. 2)
 	df$treatment[1] <- 2L
 
 	expect_error(
@@ -160,12 +137,8 @@ test_that("fetwfe errors when treatment has values other than 0/1", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 7: Error when a specified covariate column is missing.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when a covariate column is missing", {
 	df <- generate_panel_data()
-	# Remove one of the covariate columns
 	df <- df[, !(names(df) %in% "cov2")]
 
 	expect_error(
@@ -181,9 +154,6 @@ test_that("fetwfe errors when a covariate column is missing", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 8: Error when response column is not numeric.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when response is not numeric", {
 	df <- generate_panel_data()
 	df$y <- as.character(df$y)
@@ -201,9 +171,6 @@ test_that("fetwfe errors when response is not numeric", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 9: Warning when alpha > 0.5.
-# ------------------------------------------------------------------------------
 test_that("fetwfe warns when alpha > 0.5", {
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data()
@@ -223,13 +190,7 @@ test_that("fetwfe warns when alpha > 0.5", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 10: Error when all units are treated in the first period.
-# Create a panel in which every unit is treated in the first period.
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when all units are treated in the first period", {
-	# Create a panel data frame with 5 units and 5 periods,
-	# where treatment is 1 for all observations.
 	df <- data.frame(
 		time = rep(1:5, times = 5),
 		unit = rep(sprintf("unit%02d", 1:5), each = 5),
@@ -253,10 +214,6 @@ test_that("fetwfe errors when all units are treated in the first period", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 11: Error when there are no never-treated units.
-# ------------------------------------------------------------------------------
-
 test_that("fetwfe errors with a panel having no never-treated units when allow_no_never_treated = FALSE", {
 	df_bad <- generate_bad_panel_data(N = 30, T = 10, seed = 123)
 
@@ -275,9 +232,6 @@ test_that("fetwfe errors with a panel having no never-treated units when allow_n
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 12: Error when the data has too few rows (less than 4).
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors when data has fewer than 4 rows", {
 	df <- data.frame(
 		time = as.integer(1:3),
@@ -301,9 +255,6 @@ test_that("fetwfe errors when data has fewer than 4 rows", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 13: Test that optional lambda parameters are handled.
-# ------------------------------------------------------------------------------
 test_that("fetwfe returns expected output when lambda parameters are supplied", {
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 456)
@@ -315,8 +266,7 @@ test_that("fetwfe returns expected output when lambda parameters are supplied", 
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		# Custom lambda grid only applies on the BIC path (CV builds its own;
-		# #185 IC1). Set bic so the supplied grid is actually exercised.
+		# Custom lambda grid applies on the BIC path; CV builds its own.
 		lambda_selection = "bic",
 		lambda.max = 5,
 		lambda.min = 0.5,
@@ -326,14 +276,9 @@ test_that("fetwfe returns expected output when lambda parameters are supplied", 
 
 	expect_true(is.numeric(result$lambda.max))
 	expect_true(is.numeric(result$lambda.min))
-	# Also check that some model size was recorded.
 	expect_true(result$lambda.max_model_size >= 0)
 })
 
-# ------------------------------------------------------------------------------
-# Test 14: Test that the function returns a standard error when q < 1 and not
-# when q >= 1.
-# ------------------------------------------------------------------------------
 test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 789)
@@ -358,15 +303,11 @@ test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		q = 1, # lasso penalty, where SE is not computed
+		q = 1,
 		verbose = FALSE
 	)
 	expect_false(result2$internal$calc_ses)
 	expect_true(is.na(result2$att_se))
-	# q = 1 contract surface: `att_se` is NA AND
-	# every dependent SE / p-value / CI is NA. Tightening the contract here
-	# locks the surface against a future regression that surfaces a stale
-	# bridge-regime SE through any of these slots.
 	expect_true(is.na(result2$att_p_value))
 	expect_true(all(is.na(result2$catt_ses)))
 	expect_true(all(is.na(result2$catt_df$se)))
@@ -375,13 +316,9 @@ test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 	expect_true(all(is.na(result2$catt_df$p_value)))
 })
 
-# ------------------------------------------------------------------------------
-# Test 15: Test that a warning is thrown when all covariates are constant.
-# ------------------------------------------------------------------------------
 test_that("fetwfe warns when all covariates are removed due to constant values", {
 	skip_if_not_installed("lme4")
 	df_const <- generate_panel_data(N = 30, T = 10, R = 9, seed = 101)
-	# Set both covariates to a constant value
 	df_const$cov1 <- 1
 	df_const$cov2 <- 1
 
@@ -396,13 +333,10 @@ test_that("fetwfe warns when all covariates are removed due to constant values",
 			verbose = FALSE
 		),
 		regexp = "All remaining covariates were removed because they were constant across units",
-		fixed = TRUE # literal match
+		fixed = TRUE
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 16: Test that the overall ATT (att_hat) is numeric and non-missing.
-# ------------------------------------------------------------------------------
 test_that("fetwfe returns a valid numeric overall ATT", {
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 202)
@@ -421,12 +355,7 @@ test_that("fetwfe returns a valid numeric overall ATT", {
 	expect_false(is.na(result$att_hat))
 })
 
-
-# ------------------------------------------------------------------------------
-# Test 17: Test that function works on a minimal data set
-# ------------------------------------------------------------------------------
 test_that("fetwfe works on a minimal valid dataset", {
-	# Create a balanced panel with N = 3 units and T = 3 time periods.
 	df_min <- generate_minimal_panel_data()
 
 	result <- fetwfe(
@@ -445,11 +374,7 @@ test_that("fetwfe works on a minimal valid dataset", {
 	expect_false(is.na(result$att_hat))
 })
 
-# ------------------------------------------------------------------------------
-# Test 18: Test that minimal data set requires provided noise variance
-# ------------------------------------------------------------------------------
 test_that("minimal data set requires provided noise variance", {
-	# Create a balanced panel with N = 3 units and T = 3 time periods.
 	df_min <- generate_minimal_panel_data()
 
 	expect_error(
@@ -466,12 +391,8 @@ test_that("minimal data set requires provided noise variance", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 19: Test that function works on only two cohorts
-# ------------------------------------------------------------------------------
 test_that("fetwfe works on only two cohorts", {
 	skip_if_not_installed("lme4")
-	# Create a balanced panel with N = 6 units and T = 5 time periods.
 	df <- generate_panel_data(N = 30, T = 10, R = 2, seed = 202)
 
 	result <- fetwfe(
@@ -488,14 +409,8 @@ test_that("fetwfe works on only two cohorts", {
 	expect_false(is.na(result$att_hat))
 })
 
-# ------------------------------------------------------------------------------
-# Test 20: A single treated cohort (G = 1) is now supported (#112).
-# ------------------------------------------------------------------------------
 test_that("single treated cohort (G = 1) is supported", {
 	skip_if_not_installed("lme4")
-	# A balanced panel with N = 30 units and T = 10 periods. With R = 1 the
-	# helper produces a single treated cohort (adopting at t = 2) plus
-	# never-treated units.
 	df <- generate_panel_data(N = 30, T = 10, R = 1, seed = 202)
 
 	res <- fetwfe(
@@ -512,15 +427,9 @@ test_that("single treated cohort (G = 1) is supported", {
 	expect_true(is.finite(res$att_hat))
 })
 
-
-# ------------------------------------------------------------------------------
-# Test 21: Overall ATT standard error is computed (non‐zero) when q < 1,
-# and is NA when q >= 1.
-# ------------------------------------------------------------------------------
 test_that("Overall ATT standard error is non-negative for q < 1", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 303)
 
-	# q < 1: expect an overall standard error to be computed
 	result <- fetwfe(
 		pdata = df,
 		time_var = "time",
@@ -530,7 +439,7 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 		response = "y",
 		q = 0.5,
 		verbose = FALSE,
-		sig_eps_sq = 1, # provided noise variances
+		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
 	)
 
@@ -541,7 +450,6 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 test_that("Overall ATT standard error is NA for q >= 1", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 404)
 
-	# q = 1 (lasso): standard error is not computed
 	result <- fetwfe(
 		pdata = df,
 		time_var = "time",
@@ -556,8 +464,6 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 	)
 
 	expect_true(is.na(result$att_se))
-	# q = 1 contract surface: same tightening as
-	# the bridge-regime test in test 14 above.
 	expect_true(is.na(result$att_p_value))
 	expect_true(all(is.na(result$catt_ses)))
 	expect_true(all(is.na(result$catt_df$se)))
@@ -566,10 +472,6 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 	expect_true(all(is.na(result$catt_df$p_value)))
 })
 
-# ------------------------------------------------------------------------------
-# Test 22: Cohort-specific treatment effect standard errors are computed,
-# nonnegative, and match the number of treated cohorts.
-# ------------------------------------------------------------------------------
 test_that("Cohort-specific standard errors are computed correctly", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 505)
 
@@ -591,14 +493,9 @@ test_that("Cohort-specific standard errors are computed correctly", {
 	expect_true(all(result$catt_ses >= 0))
 })
 
-# ------------------------------------------------------------------------------
-# Test 23: The estimator works when no covariates are provided.
-# (processCovs() should issue a warning but continue.)
-# ------------------------------------------------------------------------------
 test_that("Estimator works with no covariates", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 606)
 
-	# Call fetwfe with no covariate argument.
 	result <- fetwfe(
 		pdata = df,
 		time_var = "time",
@@ -615,13 +512,9 @@ test_that("Estimator works with no covariates", {
 	expect_false(is.na(result$att_hat))
 	expect_true(is.numeric(result$att_se))
 	expect_true(result$att_se >= 0)
-	# Also, the returned 'd' (number of covariates) should be 0.
 	expect_equal(result$d, 0)
 })
 
-# ------------------------------------------------------------------------------
-# Test 24: processCovs() properly handles an empty covariate vector.
-# ------------------------------------------------------------------------------
 test_that("processCovs handles empty covariate vector correctly", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 707)
 
@@ -641,9 +534,6 @@ test_that("processCovs handles empty covariate vector correctly", {
 	expect_equal(length(res$covs), 0)
 })
 
-# ------------------------------------------------------------------------------
-# Test 25: Overall ATT and cohort-specific estimates are finite and numeric.
-# ------------------------------------------------------------------------------
 test_that("Overall and cohort-specific treatment effects are valid", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 808)
 
@@ -667,16 +557,11 @@ test_that("Overall and cohort-specific treatment effects are valid", {
 	expect_true(all(!is.na(result$catt_hats)))
 })
 
-# ------------------------------------------------------------------------------
-# Test 26: Second test when no covariates are provided.
-# (processCovs() should issue a warning but continue.)
-# ------------------------------------------------------------------------------
 test_that("Estimator works with no covariates again", {
 	skip_if_not_installed("dplyr")
 	skip_if_not_installed("lme4")
 	set.seed(123456L)
 
-	# 5 time periods, 30 individuals, and 4 waves of treatment
 	tmax = 5
 	imax = 30
 	nlvls = 5
@@ -684,7 +569,6 @@ test_that("Estimator works with no covariates again", {
 	dat =
 		expand.grid(time = 1:tmax, id = 1:imax) |>
 		within({
-			# Initialize columns
 			cohort = rep(1:nlvls, each = imax / nlvls)[id]
 			effect = NA
 			first_treat = NA
@@ -705,23 +589,16 @@ test_that("Estimator works with no covariates again", {
 			rm(lvls, cohort, effect)
 		})
 
-	# Convert `dat` to `pdata` based on the specified requirements
+	time_var <- "time"
+	unit_var <- "unit"
+	treatment <- "treated"
+	covs <- c()
+	response <- "response"
 
-	# Specify column names for the pdata format
-	time_var <- "time" # Column for the time period
-	unit_var <- "unit" # Column for the unit identifier
-	treatment <- "treated" # Column for the treatment dummy indicator
-	covs <- c() # Columns for covariates
-	response <- "response" # Column for the response variable
-
-	# Convert the dataset
 	pdata <- dat |>
 		dplyr::mutate(
-			# Rename id to unit and convert to character
 			{{ unit_var }} := as.character(id),
-			# Ensure treatment dummy is 0/1
 			{{ treatment }} := as.integer(treat),
-			# Rename y to response
 			{{ response }} := y
 		) |>
 		dplyr::select(
@@ -732,12 +609,12 @@ test_that("Estimator works with no covariates again", {
 		)
 
 	result <- fetwfe(
-		pdata = pdata, # The panel dataset
-		time_var = "time", # The time variable
-		unit_var = "unit", # The unit identifier
-		treatment = "treated", # The treatment dummy indicator
-		response = "response", # The response variable
-		q = 0.5 # The L_q penalty for fusion regularization
+		pdata = pdata,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treated",
+		response = "response",
+		q = 0.5
 	)
 
 	expect_true(is.numeric(result$att_hat))
@@ -745,15 +622,10 @@ test_that("Estimator works with no covariates again", {
 	expect_true(result$att_hat != 0)
 	expect_true(is.numeric(result$att_se))
 	expect_true(result$att_se > 0)
-	# Also, the returned 'd' (number of covariates) should be 0.
 	expect_equal(result$d, 0)
 })
 
-# ------------------------------------------------------------------------------
-# Test 27: Test that adding ridge regularization works
-# ------------------------------------------------------------------------------
 test_that("adding ridge regularization to fetwfe works", {
-	# Slow multi-cohort ridge-regularization fit check (#495).
 	skip_on_cran()
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 202)
@@ -789,7 +661,6 @@ test_that("adding ridge regularization to fetwfe works", {
 })
 
 test_that("data application works with ridge penalty", {
-	# Slow real-data divorce ridge-penalty check (#495).
 	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	set.seed(23451)
@@ -798,8 +669,7 @@ test_that("data application works with ridge penalty", {
 
 	data(divorce)
 
-	# sig_eps_sq and sig_eps_c_sq, calculated in a separate run of `fetwfe(),
-	# are provided to speed up the computation of the example
+	# Supply precomputed variance components to skip REML.
 	res <- suppressWarnings(fetwfe(
 		pdata = divorce[divorce$sex == 2, ],
 		time_var = "year",
@@ -817,9 +687,6 @@ test_that("data application works with ridge penalty", {
 	expect_false(is.na(res$att_hat))
 })
 
-# ------------------------------------------------------------------------------
-# Test 28: Test that processFactors() converts factor covariates to dummies
-# ------------------------------------------------------------------------------
 test_that("processFactors processes factor covariates correctly", {
 	set.seed(987)
 	df <- data.frame(
@@ -828,25 +695,18 @@ test_that("processFactors processes factor covariates correctly", {
 	)
 	res <- processFactors(df, c("cov1", "cov2"))
 
-	# The original factor "cov2" should be removed from pdata.
 	expect_true(!("cov2" %in% colnames(res$pdata)))
 
-	# The new covariate names (in res$covs) should not include "cov2" but should include dummy names.
 	expect_true(!("cov2" %in% res$covs))
 	expect_true(any(grepl("cov2_", res$covs)))
 
-	# Also, check that the number of covariates is: 1 (for cov1) plus (nlevels(cov2)-1).
 	expected_dummies <- nlevels(df$cov2) - 1
 	expect_equal(length(res$covs), 1 + expected_dummies)
 })
 
-# ------------------------------------------------------------------------------
-# Test 29: Test that fetwfe() handles factor covariates appropriately
-# ------------------------------------------------------------------------------
 test_that("fetwfe handles factor covariates appropriately", {
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 123)
 
-	# Convert cov2 into a factor with 3 levels.
 	set.seed(123)
 	df$cov2 <- factor(sample(c("A", "B", "C"), nrow(df), replace = TRUE))
 
@@ -863,24 +723,17 @@ test_that("fetwfe handles factor covariates appropriately", {
 		sig_eps_c_sq = 1
 	)
 
-	# Since cov1 is numeric (1 column) and cov2 is a factor with 3 levels,
-	# processFactors() should convert cov2 into 2 dummy columns.
-	# Thus, the total number of covariates 'd' should be 1 + 2 = 3.
 	expect_equal(result$d, 3)
 
-	# (Optional) Run processFactors() separately and verify that the new dummy names are returned.
 	pf_res <- processFactors(df, c("cov1", "cov2"))
 	expect_true(!("cov2" %in% pf_res$covs))
 	expect_true(any(grepl("cov2_", pf_res$covs)))
 })
 
-# ------------------------------------------------------------------------------
-# Test 30: Check that tibbles work
-# ------------------------------------------------------------------------------
 test_that("tibbles work as input to fetwfe", {
 	skip_if_not_installed("lme4")
 	skip_if_not_installed("tibble")
-	df <- generate_panel_data() # uses N = 30, T = 10 by default
+	df <- generate_panel_data()
 
 	result <- fetwfe(
 		pdata = tibble::as_tibble(df),
@@ -895,7 +748,6 @@ test_that("tibbles work as input to fetwfe", {
 
 	expect_type(result, "list")
 
-	# Check that the returned list contains the main expected names.
 	expected_names <- c(
 		"att_hat",
 		"att_se",
@@ -924,7 +776,6 @@ test_that("tibbles work as input to fetwfe", {
 		expect_true(nm %in% names(result))
 	}
 
-	# Also check that catt_df is a data frame with the expected column names.
 	expect_s3_class(result$catt_df, "data.frame")
 	expect_true(all(
 		c("cohort", "estimate", "se", "ci_low", "ci_high") %in%
@@ -932,13 +783,10 @@ test_that("tibbles work as input to fetwfe", {
 	))
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe surfaces p_value and selected in catt_df
-# ------------------------------------------------------------------------------
 test_that("fetwfe surfaces p_value and selected in catt_df", {
 	set.seed(2026)
 	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# Continue the ambient RNG set above.
 	dat <- simulateData(
 		sim,
 		N = 120,
@@ -959,8 +807,6 @@ test_that("fetwfe surfaces p_value and selected in catt_df", {
 	expect_length(res$att_p_value, 1)
 	expect_length(res$att_selected, 1)
 
-	# p_value semantics: in [0, 1] when not NA; NA exactly when the cohort
-	# is selected out (estimate == 0).
 	non_na <- !is.na(res$catt_df$p_value)
 	expect_true(all(res$catt_df$p_value[non_na] >= 0))
 	expect_true(all(res$catt_df$p_value[non_na] <= 1))
@@ -971,16 +817,11 @@ test_that("fetwfe surfaces p_value and selected in catt_df", {
 	expect_true(all(is.na(res$catt_df$p_value[!res$catt_df$selected])))
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe produces at least one selected-out cohort in a sparse simulation
-# (sanity assertion: if the underlying grpreg solver ever stops returning
-# exact zeros, this test trips and we need to switch to a tolerance-based
-# `selected` definition.)
-# ------------------------------------------------------------------------------
+# Trips if grpreg stops returning exact zeros and selected needs a tolerance.
 test_that("fetwfe produces at least one selected-out cohort in a sparse simulation", {
 	set.seed(2026)
 	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# Continue the ambient RNG set above.
 	dat <- simulateData(
 		sim,
 		N = 120,
@@ -993,16 +834,11 @@ test_that("fetwfe produces at least one selected-out cohort in a sparse simulati
 	expect_gt(sum(res$catt_df[["estimate"]] == 0), 0)
 })
 
-# ------------------------------------------------------------------------------
-# Test: order_by = "pvalue" sorts by ascending p_value with NAs last
-# ------------------------------------------------------------------------------
 test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
-	# Use a simulation that yields a mix of selected (non-NA p_value) and
-	# selected-out (NA p_value) cohorts so we can verify both the
-	# ascending sort AND the NA-last placement, not just one or the other.
+	# Need both selected and selected-out cohorts to verify sort and NA-last.
 	set.seed(2026)
 	sim <- genCoefs(G = 4, T = 6, d = 2, density = 0.3, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# Continue the ambient RNG set above.
 	dat <- simulateData(
 		sim,
 		N = 120,
@@ -1012,16 +848,12 @@ test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 	)
 	res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 
-	# Guard: the test is only meaningful when both non-NA and NA p_values
-	# are present.
 	expect_gte(sum(!is.na(res$catt_df$p_value)), 2)
 	expect_gte(sum(is.na(res$catt_df$p_value)), 1)
 
 	output_lines <- capture.output(print(res, order_by = "pvalue"))
 
-	# Match the CATT block header regardless of the band-type label suffix
-	# added in #197 ("... (CATT) [simultaneous 95% CI]:"). This test locks
-	# the cohort SORT order, not the header text.
+	# Match the CATT header regardless of the CI-type label suffix.
 	header_idx <- grep(
 		"Cohort Average Treatment Effects \\(CATT\\)",
 		output_lines
@@ -1048,10 +880,6 @@ test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 	)
 	expect_equal(first_tokens, expected_cohorts)
 
-	# Explicit assertion that the ascending-sort property holds across the
-	# printed non-NA rows, not just that the overall order matches one
-	# specific permutation. This catches a future regression where the
-	# sort logic accidentally became descending or unstable.
 	non_na_idx <- which(!is.na(res$catt_df$p_value))
 	first_non_na_cohort <- as.character(
 		res$catt_df$cohort[non_na_idx][which.min(
@@ -1059,7 +887,6 @@ test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 		)]
 	)
 	expect_equal(first_tokens[1], first_non_na_cohort)
-	# Printed non-NA p_values appear in non-decreasing order.
 	printed_non_na_cohorts <- first_tokens[
 		first_tokens %in% as.character(res$catt_df$cohort[non_na_idx])
 	]
@@ -1070,11 +897,7 @@ test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 	expect_equal(printed_p_values, sort(printed_p_values))
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe auto-truncates a no-never-treated panel (default)
-# ------------------------------------------------------------------------------
 test_that("fetwfe auto-truncates a panel with no never-treated units (default)", {
-	# Slow auto-truncation fit check (#495).
 	skip_on_cran()
 	skip_if_not_installed("lme4")
 	df_bad <- generate_bad_panel_data(N = 200, T = 10, seed = 123)
@@ -1098,14 +921,8 @@ test_that("fetwfe auto-truncates a panel with no never-treated units (default)",
 	expect_true(res$R < 9)
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe errors cleanly when truncation would yield 0 retained cohorts.
-# (Under the #112 relaxation to G >= 1, a single retained cohort now succeeds;
-# this fixture leaves zero retained cohorts, which still fails.)
-# ------------------------------------------------------------------------------
 test_that("fetwfe errors cleanly when no-never-treated truncation would yield 0 cohorts", {
-	# All units share a single cohort start time, no never-treated.
-	# Five units, six time periods, every unit starts treatment at t = 4.
+	# Every unit adopts at t = 4, so auto-truncation leaves 0 cohorts.
 	N <- 5
 	T_periods <- 6
 	r_single <- 4
@@ -1135,9 +952,6 @@ test_that("fetwfe errors cleanly when no-never-treated truncation would yield 0 
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe with se_type omitted matches se_type = "default"
-# ------------------------------------------------------------------------------
 test_that("fetwfeWithSimulatedData() se_type omitted matches se_type = 'default'", {
 	expect_se_type_omitted_matches_default(fetwfeWithSimulatedData)
 })
@@ -1146,9 +960,6 @@ test_that("fetwfe() se_type omitted matches se_type = 'default'", {
 	expect_se_type_omitted_matches_default(estimator_fit_with_sim(fetwfe))
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe with se_type = "cluster" returns finite SEs on a clean panel
-# ------------------------------------------------------------------------------
 test_that("fetwfe se_type = 'cluster' returns finite SEs on a clean panel", {
 	sim <- make_se_type_panel()
 	res <- fetwfeWithSimulatedData(sim, se_type = "cluster")
@@ -1159,9 +970,6 @@ test_that("fetwfe se_type = 'cluster' returns finite SEs on a clean panel", {
 	expect_true(all(is.finite(selected_ses)))
 })
 
-# ------------------------------------------------------------------------------
-# Test: under deliberately serially-correlated DGP, cluster SE > default SE
-# ------------------------------------------------------------------------------
 test_that("fetwfe cluster-robust SE exceeds default SE under AR(1) shocks", {
 	mk <- make_ar1_panel()
 	res_def <- fetwfeWithSimulatedData(mk, se_type = "default")
@@ -1172,15 +980,6 @@ test_that("fetwfe cluster-robust SE exceeds default SE under AR(1) shocks", {
 	expect_gt(res_cls$att_se, res_def$att_se)
 })
 
-# ------------------------------------------------------------------------------
-# Item 7 (issue #84): end-to-end REML × cluster-SE interaction. Most existing
-# tests use `*WithSimulatedData()` which passes the simulator's true sigmas
-# through, bypassing REML in `estOmegaSqrtInv()`. This test crosses the two
-# orthogonal estimation paths — REML variance estimation (triggered by
-# `sig_eps_sq = NA, sig_eps_c_sq = NA`) AND cluster-robust SE — to lock in
-# the lack of conflict between them. If a future regression in either route
-# changes the surface, this assertion fires.
-# ------------------------------------------------------------------------------
 test_that("fetwfe runs end-to-end with REML estimation + cluster SE", {
 	testthat::skip_if_not_installed("lme4")
 
@@ -1201,7 +1000,7 @@ test_that("fetwfe runs end-to-end with REML estimation + cluster SE", {
 		seed = 20260519
 	)
 
-	# Crucially: leave sig_eps_sq / sig_eps_c_sq at NA so REML runs.
+	# Leave sig_eps_sq and sig_eps_c_sq at NA so REML runs.
 	res <- fetwfe(
 		pdata = sim$pdata,
 		time_var = sim$time_var,
@@ -1219,16 +1018,11 @@ test_that("fetwfe runs end-to-end with REML estimation + cluster SE", {
 	expect_true(is.finite(res$att_hat))
 	expect_true(is.finite(res$att_se))
 	expect_gt(res$att_se, 0)
-	# REML estimated something non-trivial for both variance components.
 	expect_gt(res$sig_eps_sq, 0)
 	expect_gt(res$sig_eps_c_sq, 0)
-	# The cluster route was actually selected (the surface label persists).
 	expect_identical(res$se_type, "cluster")
 })
 
-# ------------------------------------------------------------------------------
-# Test: q >= 1 returns NA SE under both se_type values (oracle property required)
-# ------------------------------------------------------------------------------
 test_that("fetwfe q >= 1 returns NA SE under both se_type values", {
 	sim <- make_se_type_panel()
 	res_def <- fetwfeWithSimulatedData(sim, q = 1, se_type = "default")
@@ -1237,9 +1031,6 @@ test_that("fetwfe q >= 1 returns NA SE under both se_type values", {
 	expect_true(is.na(res_cls$att_se))
 })
 
-# ------------------------------------------------------------------------------
-# Test: $se_type slot on output reflects the argument value
-# ------------------------------------------------------------------------------
 test_that("fetwfe $se_type slot reflects the argument value", {
 	sim <- make_se_type_panel()
 	res_def <- fetwfeWithSimulatedData(sim)
@@ -1248,14 +1039,6 @@ test_that("fetwfe $se_type slot reflects the argument value", {
 	expect_identical(res_cls$se_type, "cluster")
 })
 
-# ------------------------------------------------------------------------------
-# Test: fetwfe runs end-to-end with zero covariates (covs = c() path).
-# The package's d = 0 path is exercised by test-genCoefs.R and
-# test-simulateData.R at the simulator level; this test surfaces the same
-# capability via the public fetwfeWithSimulatedData wrapper, matching the
-# referee request (Report.pdf points 12-13) for a no-covariate
-# demonstration alongside the with-covariates tests in this file.
-# ------------------------------------------------------------------------------
 test_that("fetwfe runs and gives sensible output with zero covariates", {
 	set.seed(2026)
 	sim_coefs <- genCoefs(
@@ -1295,6 +1078,5 @@ test_that("fetwfe runs and gives sensible output with zero covariates", {
 		) %in%
 			colnames(res$catt_df)
 	))
-	# The covariate-related slots should reflect d = 0:
 	expect_identical(res$d, 0L)
 })
