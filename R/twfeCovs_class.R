@@ -97,13 +97,10 @@ print.summary.twfeCovs <- function(x, ...) {
 	"treatment",
 	"covs",
 	"ci_type",
-	# Mirrors out-list position in R/utility.R (right after ci_type).
 	"catt_band_applied",
 	"internal"
 )
 
-# First five slots are duplicated at top level for backward compatibility
-# and kept in sync; variance_components and first_year live only here.
 .EXPECTED_INTERNAL_SLOTS_TWFECOVS <- c(
 	"X_ints",
 	"y",

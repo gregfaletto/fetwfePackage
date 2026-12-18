@@ -93,7 +93,6 @@ print.FETWFE_tes <- function(x, ...) {
 #' @export
 summary.FETWFE_tes <- function(object, ...) {
 	tes <- object$actual_cohort_tes
-	# Guard sd() for single-cohort (G = 1) objects.
 	out <- list(
 		att_true = object$att_true,
 		actual_cohort_tes = tes,

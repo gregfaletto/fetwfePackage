@@ -52,8 +52,8 @@ print.summary.fetwfe <- function(x, ...) {
 	)
 }
 
-# Source of truth for `fetwfe` slots; cross-checked against @return docs by
-# the doc-slot-parity test.
+# Source of truth for `fetwfe` slots (checked against live fits in
+# test-class-validators.R).
 .EXPECTED_SLOTS_FETWFE <- c(
 	"att_hat",
 	"att_se",
@@ -95,7 +95,6 @@ print.summary.fetwfe <- function(x, ...) {
 	"treatment",
 	"covs",
 	"ci_type",
-	# Mirrors out-list position in R/utility.R (right after ci_type).
 	"catt_band_applied",
 	"fusion_structure",
 	# Kept in out-list literal so slot name survives when NULL.
@@ -112,7 +111,7 @@ print.summary.fetwfe <- function(x, ...) {
 	"calc_ses",
 	"variance_components",
 	"first_year",
-	# solve(fusion_matrix) (or NULL); read by eventStudy()/simultaneousCIs().
+	# Inverted custom fusion block solve(fusion_matrix) (NULL when not supplied).
 	"d_inv_treat"
 )
 

@@ -1,6 +1,6 @@
 # S3 interceptors for `catt_df` that turn pre-1.11.0 Title-Case column access
 # or assignment into a migration error; other access falls through via
-# NextMethod(). NSE verbs (dplyr, ggplot, subset) bypass these methods.
+# NextMethod(). NSE access (dplyr, ggplot, subset) bypasses these methods.
 
 # Single source of truth for the pre-1.11.0 -> snake_case rename; asserted on
 # in tests/testthat/test-catt_df-helpful-errors.R.
@@ -181,7 +181,6 @@
 #' @method [<- catt_df
 #' @export
 `[<-.catt_df` <- function(x, i, j, ..., value) {
-	# Same nargs() split as `[.catt_df`, shifted by +1 for the `value` arg.
 	col_arg <- NULL
 	if (nargs() <= 3L) {
 		if (!missing(i)) {

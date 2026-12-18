@@ -79,7 +79,6 @@ NULL
 		att_ci <- .att_wald_ci(att_estimate, att_se, 1 - conf.level)
 		att_lo <- att_ci[1]
 		att_hi <- att_ci[2]
-		# Cohort rows pass through fit-time catt_df bounds in post-sort order.
 		cohort_lo <- catt$ci_low
 		cohort_hi <- catt$ci_high
 		out$conf.low <- c(att_lo, cohort_lo)
@@ -170,7 +169,7 @@ NULL
 
 	X <- x$internal$X_ints
 
-	# `covs` is omitted: unused here, and the validator allows NULL (e.g.
+	# `covs` is omitted: unused here, and the validator allows NULL (only on
 	# hand-built or legacy objects; shipped d = 0 fits store character(0)).
 	needed_slots <- c("time_var", "unit_var", "treatment")
 	missing_slots <- needed_slots[

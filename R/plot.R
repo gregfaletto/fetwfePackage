@@ -270,9 +270,9 @@ plot.twfeCovs <- function(x, ...) {
 
 .plot_event_study <- function(x, conf_int, alpha) {
 	# .event_study_quiet() muffles only the p >= NT post-selection-fallback
-	# warning. Unlike print()/summary(), plot() intentionally adds no caveat
-	# caption to the ggplot; plot(type = "catt") reads catt_df directly and
-	# never invokes the worker.
+	# warning. Unlike print()/summary(), the event-study view intentionally
+	# adds no caveat caption to the ggplot; plot(type = "catt") reads catt_df
+	# directly, so it has nothing to muffle.
 	es <- .event_study_quiet(x, alpha = alpha)
 	p <- ggplot2::ggplot(
 		es,
