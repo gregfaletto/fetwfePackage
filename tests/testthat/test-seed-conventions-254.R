@@ -1,8 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# RNG conventions: getTes() preserves caller .Random.seed (on non-marginal
-# DGPs); genCoefs()/genCoefsCore()/simulateDataCore() accept seed = NA.
+# RNG conventions: getTes() preserves caller .Random.seed; genCoefs(),
+# genCoefsCore(), and simulateDataCore() accept seed = NA.
 
 # Non-marginal DGP forces .expected_cohort_probs() (marginal would be vacuous).
 coefs_nm <- genCoefs(

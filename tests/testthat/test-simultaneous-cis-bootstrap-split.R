@@ -1000,7 +1000,8 @@ test_that("D4: .simultaneous_bootstrap_adjusted_p() gives max-T p-values floored
 		2 * stats::pnorm(-t_stat)
 	)
 
-	# Effect 1 exceeds pointwise p (0.2); effect 2 hits the pointwise floor.
+	# Monte Carlo branch: effect 1's share of draws >= 2.4 is 0.2, above its
+	# pointwise p; no draw reaches 3.5, so effect 2 takes the pointwise floor.
 	bc_mc <- list(
 		crit = 2.5,
 		ses = ses,

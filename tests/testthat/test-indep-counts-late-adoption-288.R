@@ -3,7 +3,7 @@
 
 skip_on_cran()
 
-# Cohorts adopt at t = 6..9 in 1..11 (earliest > 2 so default fallback fails).
+# Cohorts adopt at t = 6..9 in 1..11 (earliest > 2 so getFirstInds() fails).
 .make_late_adoption_panel <- function() {
 	set.seed(11)
 	cohort_of_unit <- c(
@@ -68,6 +68,8 @@ for (est in c("fetwfe", "etwfe", "betwfe")) {
 			fit_no <- .fit_estimator(est, panel$pdata)
 			fit_ic <- .fit_estimator(est, panel$pdata, panel$indep_counts)
 
+			# These succeed if either name propagation or the catt_df fallback
+			# holds; the name/first_inds checks below isolate name propagation.
 			expect_no_error(eventStudy(fit_ic))
 			expect_no_error(cohortTimeATTs(fit_ic))
 			expect_no_error(simultaneousCIs(fit_ic))
@@ -90,7 +92,7 @@ for (est in c("fetwfe", "etwfe", "betwfe")) {
 			expect_identical(as.integer(fi_ic), as.integer(fi_no))
 			expect_identical(as.integer(fi_ic), c(1L, 7L, 12L, 16L))
 
-			# Same cohort proportions -> estimates match (SEs differ by design).
+			# Same cohort proportions -> estimates match.
 			expect_equal(fit_ic$att_hat, fit_no$att_hat)
 			expect_equal(
 				eventStudy(fit_ic)$estimate,

@@ -1,8 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# $internal slot parity across all four estimators, top-level duplication
-# rules, and AST checks against top-level reads of duplicated slots.
+# $internal slot parity across all four estimators, top-level duplication rules,
+# and scoped AST checks for parse() and top-level duplicated-slot reads.
 
 .parity_setup <- function() {
 	set.seed(2026)
@@ -188,6 +188,9 @@ test_that("removed internal shims and path-extractor formals are absent (#614)",
 	)
 })
 
+# Scans all namespace functions for parse(), and scans the listed functions for
+# literal $ / [[ extractions of the five duplicated slots off x or the first
+# formal.
 test_that("namespace AST has no parse() calls and no top-level duplicated-slot reads in unified consumers (#614)", {
 	fns <- .ns_functions("fetwfe")
 
