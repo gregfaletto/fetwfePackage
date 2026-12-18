@@ -4,7 +4,7 @@ library(fetwfe)
 # Snapshot guardrails for print.<class>() and print.summary.<class>() across
 # all four estimators (tests/testthat/_snaps/print-method-snapshot.md).
 # Keep two fixtures: pdata has G == d == 2 (which all four estimators can fit),
-# while pdata_distinct has distinct N, T, G, d so transposing rows changes output.
+# while pdata_distinct has distinct N, T, G, d, p so swaps change output.
 
 pdata <- generate_panel_data(N = 30, T = 5, R = 2, seed = 123)
 
@@ -64,7 +64,7 @@ fit_distinct <- fetwfe(
 	response = "y",
 	covs = "cov1",
 	verbose = FALSE,
-	# Keep byte-identical to fit_distinct in test-print-summary-single-source-439.R.
+	# Keep identical to .fit_distinct_at() in test-print-summary-single-source-439.R.
 	lambda_selection = "bic"
 )
 

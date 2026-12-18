@@ -1,7 +1,7 @@
 library(testthat)
 library(fetwfe)
 
-# Defense-in-depth hardening tests driving internal helpers on edge inputs.
+# Defense-in-depth hardening tests on edge inputs.
 
 test_that("getBetaBIC() warns and floors when a lambda interpolates (mse ~ 0) (#403)", {
 	N <- 10L
@@ -28,7 +28,8 @@ test_that("getBetaBIC() warns and floors when a lambda interpolates (mse ~ 0) (#
 	)
 })
 
-# Relative var(y) floor keeps BIC selection invariant under rescaling y.
+# Relative var(y) floor keeps BIC invariant under rescaling (1e-10 drops every
+# mse_hat below an absolute .Machine$double.eps floor).
 test_that("getBetaBIC() lambda selection is invariant to rescaling y (#403)", {
 	N <- 10L
 	T <- 2L
@@ -235,7 +236,6 @@ test_that(".build_propensity_if() rejects non-integral N * cohort_probs (#403)",
 		),
 		NA
 	)
-	# Legitimate n_g / N with float rounding must pass.
 	n_g_real <- c(19L, 27L, 24L)
 	N_real <- 90L
 	expect_error(
@@ -261,7 +261,7 @@ test_that(".build_propensity_if() rejects non-integral N * cohort_probs (#403)",
 	)
 })
 
-# Above N = 2^25, sqrt(eps) * N >= 0.5; the 0.25 ceiling keeps the guard active.
+# An uncapped sqrt(eps) * N would reach 0.5 above N = 2^25; 0.25 caps it.
 test_that(".build_propensity_if() count guard survives a large N (#403)", {
 	G <- 3L
 	N <- 34000000L

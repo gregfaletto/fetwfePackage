@@ -34,7 +34,8 @@ test_that("an infeasible N = G + 1 panel errors instead of hanging (#436)", {
 	setTimeLimit(elapsed = 60, transient = TRUE)
 	on.exit(setTimeLimit(), add = TRUE)
 
-	# N = G + 1 = 31 is at the floor where success probability is negligible.
+	# N = G + 1 = 31 is at the floor; match "in 1000000 attempts" (fixed = TRUE)
+	# so a 10x cap cannot match.
 	set.seed(1)
 	expect_error(
 		simulateData(
@@ -84,7 +85,7 @@ test_that("a feasible boundary panel still succeeds with the cap in place (#436)
 	setTimeLimit(elapsed = 60, transient = TRUE)
 	on.exit(setTimeLimit(), add = TRUE)
 
-	# G = 10, N = 11 is feasible near the boundary (expected ~7,148 draws).
+	# G = 10, N = 11 is feasible near the boundary.
 	set.seed(3)
 	sim <- simulateData(
 		.gar436_coefs_boundary,
@@ -113,7 +114,7 @@ test_that("a comfortable panel returns promptly in both bar modes (#436)", {
 	expect_s3_class(sim_plain, "FETWFE_simulated")
 	expect_equal(nrow(sim_plain$pdata), 200 * 31)
 
-	# Re-arm setTimeLimit() before the second call (elapsed limits disarm on fire).
+	# Give the second call a fresh 60 s budget.
 	setTimeLimit(elapsed = 60, transient = TRUE)
 	set.seed(5)
 	sim_grc <- simulateData(

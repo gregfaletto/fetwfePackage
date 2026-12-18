@@ -1,10 +1,9 @@
 library(testthat)
 library(fetwfe)
 
-# Snapshot guardrails for input-validation error messages across all four
-# estimator entry points (tests/testthat/_snaps/estimator-entry-snapshot.md).
+# Snapshot guardrails for estimator entry-point input-validation errors
+# (tests/testthat/_snaps/estimator-entry-snapshot.md).
 
-# 4 units x 3 periods: U1 never treated, U2/U3 cohort 2, U4 cohort 3.
 .build_valid_panel <- function() {
 	data.frame(
 		unit = rep(c("U1", "U2", "U3", "U4"), each = 3),

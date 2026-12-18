@@ -3,7 +3,7 @@ library(fetwfe)
 
 # Out-of-range seed/B guards (+/- .Machine$integer.max) and *WithSimulatedData()
 # partial-matching contracts. Match "integer.max" (fixed = TRUE) to distinguish
-# the package error from base R's set.seed(), and wrap no-warning checks in try().
+# from base R's set.seed(); wrap erroring no-warning checks in try().
 
 coefs <- genCoefs(G = 3, T = 4, d = 2, density = 0.5, eff_size = 1, seed = 1)
 sim <- simulateData(
@@ -112,7 +112,7 @@ test_that("Group D: .validate_boot_args() range-checks `seed`", {
 		"integer.max",
 		fixed = TRUE
 	)
-	# Inf != round(Inf) is FALSE, so !is.finite() must catch Inf.
+	# Inf != round(Inf) is FALSE; !is.finite() catches Inf.
 	expect_error(
 		fetwfe:::.validate_boot_args(100, Inf, "simultaneousCIs"),
 		"integer.max",
@@ -158,7 +158,6 @@ test_that("Group D: unchanged-behavior anchors", {
 		fetwfe:::.validate_boot_args(100, .Machine$integer.max, "x")
 	)
 	expect_identical(fetwfe:::.validate_boot_args(100, NULL, "x"), 100L)
-	# .validate_boot_args() rejects non-integral 1.5; .apply_seed() truncates it.
 	expect_error(
 		fetwfe:::.validate_boot_args(100, 1.5, "x"),
 		"must be NULL or a single integer",

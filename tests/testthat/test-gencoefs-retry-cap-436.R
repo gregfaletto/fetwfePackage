@@ -1,6 +1,6 @@
 # Retry cap (10,000 attempts) for genCoefsCore()'s density rejection loop.
 # Match "in 10000 attempts" literally (fixed = TRUE) so larger caps or early
-# validator rejections do not pass; guard every call with setTimeLimit().
+# validator rejections fail; guard calls with setTimeLimit() + on.exit() reset.
 
 test_that("a degenerate density errors instead of hanging (#436)", {
 	setTimeLimit(elapsed = 60, transient = TRUE)
@@ -30,7 +30,6 @@ test_that("the retry-cap error is identical from both doors and sets no call (#4
 
 	expect_true(grepl("in 10000 attempts", msg_of(e_core), fixed = TRUE))
 
-	# Both entry points emit identical text (no function name prefix).
 	expect_identical(msg_of(e_gc), msg_of(e_core))
 
 	expect_null(call_of(e_core))
