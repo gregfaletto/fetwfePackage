@@ -352,8 +352,8 @@ test_that("etwfe, betwfe, twfeCovs all expose the variance_components block", {
 	}
 })
 
-# 95% CI coverage sanity check using etwfe() (no bridge shrinkage) on the
-# same-data path (no indep_counts passed).
+# 95% CI coverage check via etwfe() (no bridge shrinkage); omit indep_counts
+# so "conservative" differs from default.
 test_that("tight Gaussian default delivers near-nominal 95% CI coverage on simulated data", {
 	skip_on_cran()
 
@@ -484,7 +484,7 @@ test_that("tight-Gaussian default works when variance components are REML-estima
 		treatment = sim$treatment,
 		covs = sim$covs,
 		response = sim$response,
-		sig_eps_sq = NA,
+		sig_eps_sq = NA, # force REML estimation via estOmegaSqrtInv()
 		sig_eps_c_sq = NA,
 		q = 0.5,
 		se_type = "default"

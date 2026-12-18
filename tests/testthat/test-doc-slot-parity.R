@@ -156,7 +156,8 @@ test_that("public estimator @return blocks match live names()", {
 	}
 })
 
-# Top-level only: .extract_value_items() deduplicates via unique().
+# Top-level only: .extract_value_items() uses unique() and $internal is
+# documented twice intentionally.
 test_that("public estimator @return blocks contain no duplicate \\item names (#206)", {
 	db <- .get_rd_db()
 	rd_keys <- c(

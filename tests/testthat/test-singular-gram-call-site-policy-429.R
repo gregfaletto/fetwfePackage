@@ -39,7 +39,6 @@
 	)
 )
 
-# Update both $internal$X_final and top-level $X_final on non-fetwfe fits.
 .cs429_calc_ses <- function(x) {
 	x$internal$calc_ses
 }
@@ -53,8 +52,7 @@
 	}
 	x
 }
-# Selected support for fetwfe vs. all columns for etwfe (betwfe does not inherit
-# "fetwfe", so adding betwfe here requires checking !is.null(x$internal$theta_hat)).
+# Selected support for fetwfe vs. all columns for etwfe.
 .cs429_sel <- function(x) {
 	if (inherits(x, "fetwfe")) {
 		which(x$internal$theta_hat[2:(x$p + 1)] != 0)

@@ -1,8 +1,8 @@
 # Response-scale equivariance: scaling y by k > 0 (and supplied variances by k^2)
 # scales estimates/SEs/bounds/coefs by k, lambdas by k^(2 - q), and variances by
-# k^2, leaving model sizes, critical values, and p-values unchanged.
-# Direct estimator calls (not *WithSimulatedData()) keep REML variance estimation
-# in the pipeline; gls = FALSE keeps the unstandardized lambda grid (#490).
+# k^2, leaving model sizes, critical values, and p-values unchanged. Direct
+# estimator calls (not *WithSimulatedData()) keep REML in the pipeline; gls = FALSE
+# is the exception (unstandardized lambda grid, #490).
 
 skip_on_cran()
 
@@ -32,7 +32,6 @@ skip_on_cran()
 	)
 }
 
-# Build make(k) at k = 1 and scales; return lookup at(k).
 .rse428_fits <- function(make, scales) {
 	ks <- c(1, scales)
 	fits <- stats::setNames(lapply(ks, make), as.character(ks))
@@ -65,7 +64,6 @@ skip_on_cran()
 	list(power = power, get = get)
 }
 
-# Assert each quantity of at(k) / k^power equals at(1) across scales.
 .rse428_expect_equivariant <- function(
 	at,
 	quantities,
@@ -87,7 +85,7 @@ skip_on_cran()
 	}
 }
 
-# bounds is for ci_type = "pointwise" fits; variances = FALSE when supplied.
+# bounds is for ci_type = "pointwise" fits; variances = FALSE when both supplied.
 .rse428_fit_quantities <- function(
 	q = 0.5,
 	penalized = TRUE,
@@ -148,7 +146,6 @@ skip_on_cran()
 	expect_true(any(ref$catt_hats != 0))
 }
 
-# Ensure k = 1 band has > 1 finite adjusted p-value.
 .rse428_expect_band_live <- function(p) {
 	expect_gt(
 		sum(is.finite(p)),
@@ -157,7 +154,6 @@ skip_on_cran()
 	)
 }
 
-# Ensure high-dim q = 1 nuisance refit is non-null.
 .rse428_expect_nuisance_live <- function(ref) {
 	X <- ref$internal$X_final
 	y <- as.numeric(ref$internal$y_final)[seq_len(ref$N * ref$T)]
@@ -287,7 +283,6 @@ test_that("fetwfe() with supplied variances rescaled with the response is equiva
 })
 
 test_that("fetwfe(gls = FALSE) keeps the unstandardized grid: non-regression pin (#490)", {
-	# gls = FALSE keeps the unstandardized lambda grid (#490).
 	fit <- .rse428_scaled_fit(fetwfe, 1, gls = FALSE)
 	expect_equal(fit$att_hat, -1.4074153663542037, tolerance = .RSE428_TOL)
 	expect_equal(fit$lambda_star, 0.00856392361211062, tolerance = .RSE428_TOL)
@@ -475,8 +470,8 @@ test_that("debiasedATT()'s estimate on a fixed-p gls = FALSE fit is equivariant 
 	)
 	.rse428_expect_live(at(1))
 	expect_lt(ncol(at(1)$internal$X_final), nrow(at(1)$internal$X_final))
-	# Estimate only: SE reads the fused fit's unstandardized grid (#490);
-	# tolerance 1e-4 absorbs the fixed ridge's deviation from OLS.
+	# Estimate only: SE reads the fused fit (unstandardized grid, #490);
+	# looser tolerance covers the fixed ridge's deviation from OLS.
 	.rse428_expect_equivariant(
 		function(k) debiasedATT(at(k)),
 		list(att = .rse428_q(1, function(x) x$att)),
@@ -682,7 +677,7 @@ test_that("high dimensions, gls = FALSE: debiasedATT() and the bootstrap band ar
 	ref <- at(1)
 	expect_gte(ref$p, ref$N * ref$T)
 	.rse428_expect_nuisance_live(ref)
-	# Skip debiasedATT()$se: its V2 reads the fused fit's unstandardized grid (#490).
+	# Skip debiasedATT()$se: V2 reads the fused fit (unstandardized grid, #490).
 	.rse428_expect_equivariant(
 		function(k) debiasedATT(at(k)),
 		list(
@@ -793,7 +788,8 @@ for (.rse428_row in names(.rse428_option_rows)) {
 	})
 }
 
-# Simultaneous-band routes across cluster, conservative (p-values), etwfe, twfeCovs.
+# Band routes reaching the degeneracy rule: cluster, conservative (p-values only),
+# etwfe, and twfeCovs.
 .rse428_band_rows <- list(
 	`fetwfe(se_type = "cluster")` = list(
 		make = function(k) .rse428_scaled_fit(fetwfe, k, se_type = "cluster"),

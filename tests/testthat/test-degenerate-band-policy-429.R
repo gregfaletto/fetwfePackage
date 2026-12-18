@@ -55,8 +55,8 @@ test_that("the #304 policy keeps the fit silent while simultaneousCIs() warns (#
 		fit <- .dbp429_fits[[nm]]
 
 		for (fam in c("cohort", "event_study")) {
-			# "bridge selection is NOT " is specific to the high-dim warning arm
-			# (not the shared prefix with the fixed-p message arm).
+			# "bridge selection is NOT " distinguishes the high-dim warning arm
+			# from the shared prefix of the message() arm.
 			expect_warning(
 				simultaneousCIs(fit, family = fam),
 				"bridge selection is NOT ",
@@ -66,7 +66,8 @@ test_that("the #304 policy keeps the fit silent while simultaneousCIs() warns (#
 		}
 
 		# Call .fit_band_for_family() directly: eventStudy() sets calc_ses = FALSE
-		# on an all-zeroed bridge and never reaches it, and fits only call cohort.
+		# on an all-zeroed bridge, and fits only call it for cohort. Caution (#475):
+		# it hardcodes has_valid_ses = TRUE, so calc_ses = FALSE inputs are invalid.
 		expected_rows <- c(
 			cohort = nrow(fit$catt_df),
 			event_study = fit$T - 1L

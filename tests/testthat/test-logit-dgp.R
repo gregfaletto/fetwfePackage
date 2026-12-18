@@ -1,8 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# Covariate-dependent cohort-assignment DGPs (marginal, multinomial, ordered)
-# and assignment_interactions support.
+# Cohort-assignment DGPs (marginal, multinomial, ordered) and
+# assignment_interactions support.
 
 test_that("marginal DGP: matches v1.13.x at default assignment_type", {
 	coefs <- genCoefs(
@@ -293,7 +293,7 @@ test_that("getTes() accounts for interactions in MC integration (#191)", {
 	)
 })
 
-# Marginal uniformity (0.015 catches un-augmented cutpoints) + baseline diff.
+# Marginal uniformity (0.015 catches un-augmented cutpoints at strength = 2).
 test_that("ordered DGP with interactions preserves marginal uniformity + baseline contrast (#191)", {
 	skip_on_cran()
 	coefs <- genCoefs(
@@ -454,7 +454,6 @@ test_that("v1.14.0 FETWFE_coefs round-trips through simulateData + getTes (#191)
 		seed = 42L,
 		assignment_type = "multinomial",
 		assignment_strength = 1.0,
-		# Legacy v1.14.0 shape without interaction slots.
 		assignment_coefs = list(
 			type = "multinomial",
 			strength = 1.0,
