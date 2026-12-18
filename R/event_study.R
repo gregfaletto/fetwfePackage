@@ -1,9 +1,6 @@
-# Event-study aggregation and plotting for fetwfe / etwfe / betwfe.
-# See vignettes/etwfe_betwfe_vignette.Rmd for usage.
+# Event-study aggregation for fetwfe / etwfe / betwfe.
 
-# Bare column names referenced inside ggplot2::aes() in .plot_event_study()
-# are intentional (NSE); declare them here so R CMD check doesn't emit a
-# "no visible binding for global variable" NOTE.
+# NSE column names for ggplot2::aes() in .plot_event_study() (R CMD check).
 utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 
 #' Compute pooled event-time treatment-effect estimates
@@ -165,46 +162,14 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Call `eventStudy()` without the high-dimensional post-selection band warning
 #'
-#' @description The three internal `eventStudy()` callers -- `print()`,
-#'   `summary()`, and `plot(type = "event_study")`, via
-#'   `.print_estimator_output()` / `.summary_estimator_output()` (`R/class_helpers.R`)
-#'   and `.plot_event_study()` (`R/plot.R`) -- must not re-emit the #433
-#'   `p >= NT` post-selection-fallback warning a direct `eventStudy()` call
-#'   signals. A condition repeated on every render is exactly the noise the
-#'   severity flag exists to prevent, and the interactive user is served instead
-#'   by the caveat `print()` / `summary()` render under the CATT preview.
-#'
-#' @details **Why a condition class rather than an argument.** The flag cannot
-#'   thread down from `eventStudy()`: it is an exported generic, and adding a
-#'   parameter for internal bookkeeping would put it in the public API, which
-#'   for a CRAN package is a one-way door. The alternative -- extracting an
-#'   `.event_study_impl()` and threading a severity argument through it -- was
-#'   built and works, and was rejected on two grounds: it defaults every
-#'   internal caller to *silence*, so a future caller inherits silence unless
-#'   someone opts in (the wrong direction for a warning whose whole point is
-#'   that it was previously missing), and it touches six functions where this
-#'   touches three call sites and one helper.
-#'
-#'   `withCallingHandlers()` rather than `tryCatch()`: the handler must muffle
-#'   the warning and let the call *continue*, returning the same data frame a
-#'   direct call returns. The condition object is **the same one** the worker
-#'   signaled -- `.fit_band_for_family()` captures it (`pending <<- w`) and
-#'   re-raises that identical object (`warning(pending)`); measured,
-#'   `identical()` on the two is `TRUE`. What differs is the signaling *event*:
-#'   the worker's signal is muffled inside that helper's `suppressMessages()` /
-#'   `tryCatch(error = )` region, and the re-raise happens after the region ends
-#'   -- see that helper's `@details` for why. So the signal this handler sees has
-#'   passed through neither construct, even though the object it carries did. The muffle wins under `options(warn = 2)`, where it beats
-#'   the conversion to an error, so `print()` on a high-dimensional fit does not
-#'   become an error under warnings-as-errors.
-#'
-#'   **It muffles that one class and nothing else.** Every other condition --
-#'   the #304 degenerate-band warning, anything a future change signals --
-#'   propagates normally.
-#'
-#' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.
-#' @param ... Passed through to [eventStudy()] (`.plot_event_study()` passes
-#'   `alpha`).
+#' @description Used by `print()`, `summary()`, and `plot(type = "event_study")`
+#'   so rendering does not repeat `fetwfe_highdim_postselection_band` (already
+#'   deferred outside `tryCatch()` by `.fit_band_for_family()`).
+#'   `withCallingHandlers()` muffles only that class -- beating
+#'   `options(warn = 2)` -- while letting the call return normally and letting
+#'   all other conditions propagate.
+#' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"` object.
+#' @param ... Forwarded to [eventStudy()].
 #' @return Whatever [eventStudy()] returns.
 #' @keywords internal
 #' @noRd
@@ -217,12 +182,11 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	)
 }
 
-#' Resolve the effective `ci_type` for an `eventStudy()` call
+#' Resolve effective `ci_type` for `eventStudy()`
 #'
-#' @description `NULL` inherits the fit's stored `ci_type` slot (or
-#'   `"pointwise"` for older serialized objects with no `ci_type` slot); a non-`NULL` value is
-#'   `match.arg`-validated and overrides for that call. Used by
-#'   `.event_study_core()` (#197).
+#' @description `NULL` inherits `x$ci_type` (defaulting to `"pointwise"` if
+#'   absent on older serialized objects); non-`NULL` is validated via
+#'   `match.arg()`.
 #' @keywords internal
 #' @noRd
 .resolve_event_study_ci_type <- function(x, ci_type) {
@@ -239,23 +203,15 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Resolve cohort offsets and first-treatment-effect indices
 #'
-#' The package-wide cohort-offset resolver: **not** event-study-specific (despite
-#' living in this file), it is used by `eventStudy()`, `cohortTimeATTs()`,
-#' `simultaneousCIs()`, and `debiasedATT()` (#318). Wraps
-#' `.derive_cohort_offsets_from_fit(x)` and the conditional dispatch between
-#' `getFirstInds(G, T)` (the consecutive-cohort assumption, used as a fall-back
-#' when `.derive_cohort_offsets_from_fit(x)` returns `NULL`) and
-#' `getFirstIndsFromOffsets(...)` (the scattered-cohort path used on real
-#' panels like `bacondecomp::divorce`).
+#' Package-wide cohort-offset resolver (`eventStudy()`, `cohortTimeATTs()`,
+#' `simultaneousCIs()`, `debiasedATT()`). Falls back to `getFirstInds(G, T)`
+#' when `.derive_cohort_offsets_from_fit(x)` returns `NULL`.
 #'
-#' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, `"betwfe"` or `"twfeCovs"` object.
-#' @param G Integer; the number of treated cohorts.
-#' @param T Integer; the number of time periods.
-#' @return A list with three elements: `cohort_offsets_int` (integer vector of
-#'   length `G`), `first_inds` (integer vector of length `G`), and
-#'   `cohort_labels`, the fit's cohort labels (`.fit_cohort_labels(x)`) when
-#'   the offsets were mapped from them, or `NULL` when the resolver fell back
-#'   to the consecutive-cohort offsets.
+#' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, `"betwfe"`, or `"twfeCovs"`
+#'   object.
+#' @param G,T Integers; treated cohorts and time periods.
+#' @return List with `cohort_offsets_int`, `first_inds`, and `cohort_labels`
+#'   (`NULL` on consecutive-cohort fallback).
 #' @keywords internal
 #' @noRd
 .resolve_cohort_offsets_and_first_inds <- function(x, G, T) {
@@ -278,32 +234,21 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 }
 
-#' True (or estimated) per-event-time treatment effects from cohort-time cells
+#' Per-event-time treatment effects from cohort-time cells
 #'
-#' @description The single source of truth for the event-time point-estimate
-#'   aggregation `tau_E(e) = sum_{g in V_e} w_g * cell(g, e)`, where `V_e` is the
-#'   set of cohorts still observed at event time `e`, `w_g` is cohort `g`'s
-#'   probability normalized within `V_e`, and
-#'   `cell(g, e) = cell_effects[first_inds[g] + e]`. Called by
-#'   `.event_study_core()` (with `empty_value = 0`) and by [getTes()] (truth
-#'   side, default `empty_value = NA`); #389. Feeding a DGP's true cells
-#'   (`coefs$beta[treat_inds]`) gives the true event-time effects.
+#' @description Aggregates `tau_E(e) = sum_{g in V_e} w_g * cell(g, e)` with
+#'   `V_e = {g : cohort_offsets_int[g] <= T - e}` and normalized weights `w_g`.
+#'   Shared by `.event_study_core()` (`empty_value = 0`) and [getTes()]
+#'   (`empty_value = NA_real_`).
 #' @param cell_effects Numeric length `num_treats`; per-`(g, t)` effects in
 #'   `treat_inds` order.
-#' @param first_inds Integer length `G`; index within `cell_effects` of each
-#'   cohort's event-time-0 cell.
-#' @param cohort_offsets_int Integer length `G`; each cohort's adoption offset,
-#'   used to decide which cohorts reach event time `e`.
-#' @param cohort_probs Numeric length `G`; cohort probabilities (any positive
-#'   scaling; normalized within `V_e`).
-#' @param T Integer; number of time periods. Event times run `0:(T - 2)`.
-#' @param empty_value Numeric scalar written at an event time no cohort reaches
-#'   (`length(V_e) == 0`) or where the within-`V_e` probability mass is
-#'   non-positive/non-finite. Defaults to `NA_real_` (the truth convention: the
-#'   effect is undefined there); the estimator loops pass `0`.
-#' @return Named numeric length `T - 1`; the event-time effects with names
-#'   `as.character(0:(T - 2))`, `empty_value` where no cohort reaches that event
-#'   time.
+#' @param first_inds Integer length `G`; event-time-0 index per cohort.
+#' @param cohort_offsets_int Integer length `G`; cohort adoption offsets.
+#' @param cohort_probs Numeric length `G`; positive cohort weights.
+#' @param T Integer; number of time periods.
+#' @param empty_value Numeric scalar for unreached event times or
+#'   non-positive/non-finite probability mass.
+#' @return Named numeric vector for `0:(T - 2)`.
 #' @keywords internal
 #' @noRd
 .true_event_time_effects <- function(
@@ -341,9 +286,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Event times some cohort reaches
 #'
-#' @description Internal helper (#515): the event times `e` in `0:(T - 2)` whose
-#'   valid cohort set `V_e`, the cohorts with `cohort_offsets_int <= T - e`, is
-#'   not empty.
 #' @inheritParams .true_event_time_effects
 #' @return Integer vector of those event times, in increasing order.
 #' @keywords internal
@@ -359,17 +301,11 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Core event-study aggregation across `fetwfe`, `etwfe`, and `betwfe`
 #'
-#' @description Computes pooled event-time treatment effects, standard errors
-#'   (`var_1(e)` and `var_2(e)` via `.resolve_selected_support()` and
-#'   `.event_study_var2()`), and pointwise or simultaneous confidence bounds
-#'   for fitted `"fetwfe"`, `"fetwfe_etwfe"`, and `"betwfe"` objects.
 #' @inheritParams eventStudy
-#' @return An `"eventStudy"` data frame assembled by `.finish_event_study()`.
+#' @return An `"eventStudy"` data frame from `.finish_event_study()`.
 #' @keywords internal
 #' @noRd
 .event_study_core <- function(x, alpha = NULL, ci_type = NULL) {
-	# Method-entry precondition (#86, #73): validates the fitted object and
-	# derives `has_valid_ses`.
 	contract <- .check_for_event_study(x)
 
 	if (is.null(alpha)) {
@@ -412,7 +348,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	first_inds <- offs$first_inds
 	tes <- beta_hat[treat_inds]
 
-	# Selected support + treatment-block map, single-sourced (#400).
 	sup <- .resolve_selected_support(
 		x,
 		treat_inds = treat_inds,
@@ -427,8 +362,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	theta_hat_treat_sel <- sup$theta_sel
 	d_inv_treat_sel <- sup$d_inv_treat_sel
 
-	# Recompute the Gram inverse (+ cluster sandwich if se_type = "cluster") on
-	# the selected support; single-sourced across accessors (#400).
 	calc_ses <- contract$has_valid_ses
 	gram_inv <- NULL
 	sandwich_full <- NULL
@@ -487,8 +420,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 			next
 		}
 
-		# psi_e_theta on the selected treatment support:
-		# psi_e_theta[col] = sum_{g in V_e} weights_Ve[g] * d_inv_treat_sel[idx(g, e), col]
 		psi_e_theta <- numeric(length(sel_treat_inds_shifted))
 		for (j in seq_along(V_e)) {
 			g <- V_e[j]
@@ -496,12 +427,9 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 				weights_Ve[j] * d_inv_treat_sel[first_inds[g] + e, ]
 		}
 
-		# var_1(e): regression-coefficient variance on the selected support.
 		if (identical(se_type, "cluster")) {
 			psi_full <- numeric(ncol(sandwich_full))
 			psi_full[treat_block_mask] <- psi_e_theta
-			# Floor and diagnose the PSD cluster-sandwich quadratic form
-			# (#84 item 9, #139).
 			var_1_e <- .floor_cluster_quad(
 				as.numeric(t(psi_full) %*% sandwich_full %*% psi_full),
 				"event_study/var_1_e"
@@ -514,7 +442,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 				(N * T)
 		}
 
-		# var_2(e): cohort-probability delta-method variance.
 		var_2_e <- .event_study_var2(
 			e = e,
 			V_e = V_e,
@@ -527,7 +454,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 			G = G
 		)
 
-		# Combine var_1(e) and var_2(e) (Theorem 6.4(c') / (c)).
+		# Theorem 6.4(c') / (c).
 		ses[k] <- sqrt(.combine_att_variance(
 			var_1_e,
 			var_2_e,
@@ -549,30 +476,19 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	)
 }
 
-#' Per-event-time second-variance term for event-study aggregation
+#' Per-event-time cohort-probability variance `var_2(e)`
 #'
-#' @description Computes the cohort-probability delta-method variance
-#'   `var_2(e)` at event time `e` across `"fetwfe"`, `"fetwfe_etwfe"`, and
-#'   `"betwfe"` fits using the unified `.resolve_selected_support()`
-#'   representation. Parallel to `getSecondVarTermDataApp()` with the
-#'   cohort-block time-averaging Jacobian replaced by a single-row selection at
-#'   `first_inds[g] + e` and `cohort_probs_overall` masked to zero outside
-#'   `V_e` via `.build_jacobian(..., mode = "per_effect_masked")`. When
-#'   `|V_e| <= 1` or the masked probability mass is non-positive, returns the
-#'   structural zero `0` directly; otherwise floors and diagnoses the quadratic
-#'   form through `.floor_cohort_prob_var()` (#474).
+#' @description Delta-method variance at event time `e` via
+#'   `.build_jacobian(..., mode = "per_effect_masked")` and
+#'   `.floor_cohort_prob_var()`. Returns `0` when `|V_e| <= 1` or masked mass
+#'   is non-positive.
 #' @inheritParams .build_jacobian
-#' @param theta_hat_treat_sel Numeric vector of selected treatment coefficients
-#'   from `.resolve_selected_support()` (fused theta-space for `"fetwfe"`,
-#'   beta-space `tes[sel_treat_inds_shifted]` for `"fetwfe_etwfe"` and
-#'   `"betwfe"`).
-#' @param d_inv_treat_sel Numeric matrix (`num_treats` x `p_sel`) from
-#'   `.resolve_selected_support()` mapping selected treatment coordinates to
-#'   beta-space cells (inverse fusion treatment block for `"fetwfe"`,
-#'   selected-column identity matrix for `"fetwfe_etwfe"` and `"betwfe"`).
-#' @param N Integer; total number of units.
-#' @param T Integer; number of time periods.
-#' @return Numeric scalar; the floored `var_2(e)` variance component.
+#' @param theta_hat_treat_sel Selected treatment coefficients from
+#'   `.resolve_selected_support()`.
+#' @param d_inv_treat_sel Selected treatment transform block (`num_treats` x
+#'   `p_sel`) from `.resolve_selected_support()`.
+#' @param N,T Integers; total units and time periods.
+#' @return Numeric scalar `var_2(e)`.
 #' @keywords internal
 #' @noRd
 .event_study_var2 <- function(
@@ -586,19 +502,16 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	T,
 	G
 ) {
-	# Masked cohort_probs_overall: zero outside V_e
 	masked <- numeric(G)
 	masked[V_e] <- cohort_probs_overall[V_e]
 	S_V <- sum(masked)
 	if (S_V <= 0 || length(V_e) <= 1L) {
-		# |V_e| = 1: single-cohort weight is 1; Jacobian rows vanish.
+		# |V_e| = 1: single-cohort weight is 1; Jacobian vanishes.
 		return(0)
 	}
 
-	# Multinomial Sigma_pi_hat on the masked cohort probabilities.
 	Sigma_pi_hat <- .multinomial_cov(masked)
 
-	# Per-event-time Jacobian. Consolidated into `.build_jacobian()` (#192).
 	jacobian_e <- .build_jacobian(
 		cohort_probs_overall = cohort_probs_overall,
 		G = G,
@@ -609,7 +522,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		e = e
 	)
 
-	# Floor and diagnose the cohort-probability quadratic form (#474).
 	# `remedy = NULL`: not on the simultaneous-band path.
 	.floor_cohort_prob_var(
 		T *
@@ -628,33 +540,15 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Assemble the event-study output data frame
 #'
-#' @description Builds the `eventStudy`-classed data frame. By default the
-#'   confidence-interval bounds are the pointwise Wald bounds
-#'   `estimate +/- z * se`. When `ci_low` / `ci_high` are supplied (the
-#'   `ci_type = "simultaneous"` path, #197), those override the pointwise
-#'   computation --- the single-function-with-optional-args form keeps the two
-#'   bound-construction paths in ONE place (WORKFLOW_LESSONS section 14, avoiding a
-#'   sibling `_with_bounds()` copy). `se` is always the same pointwise quantity;
-#'   `p_value` defaults to the pointwise Wald p but is overridden when the
-#'   `p_value` argument is supplied --- the `ci_type = "simultaneous"`
-#'   multiplicity-adjusted dual (#200).
-#' @param event_times,n_cohorts,estimates,ses,z See the per-event-time loops.
-#' @param ci_low,ci_high Optional numeric vectors (length `length(estimates)`)
-#'   to use as the CI bounds instead of `estimate +/- z * se`. `NULL` (default)
-#'   computes the pointwise bounds.
-#' @param p_value Optional numeric vector (length `length(estimates)`) of
-#'   adjusted p-values to use instead of the pointwise Wald p (the
-#'   `ci_type = "simultaneous"` path). `NULL` (default) computes the pointwise
-#'   Wald p-value.
-#' @param band_applied Logical scalar recording whether the returned frame's
-#'   `ci_low` / `ci_high` ARE the event-study-family simultaneous band (#460).
-#'   Stored on the result as `attr(out, "band_applied")` and read by consumers
-#'   as `attr(es, "band_applied")`; it is what labels the event-study preview
-#'   header in `print()` / `summary()`. **Required, not defaulted**, and
-#'   appended last so the existing positional call is unaffected: this helper
-#'   has exactly one production caller and that caller knows the answer exactly,
-#'   whereas a default's quiet direction is "label every frame pointwise" --
-#'   which is the direction that would make #460 look fixed while it was not.
+#' @description Builds the `"eventStudy"` data frame, defaulting to pointwise
+#'   Wald bounds and p-values unless `ci_low`/`ci_high`/`p_value` are supplied.
+#' @param event_times,n_cohorts,estimates,ses,z Per-event-time inputs.
+#' @param ci_low,ci_high,p_value Optional simultaneous bounds and adjusted
+#'   p-values; `NULL` computes pointwise values.
+#' @param band_applied Required logical scalar stored as
+#'   `attr(out, "band_applied")` (read by `print()` / `summary()`). Left
+#'   un-defaulted so callers must pass the fact explicitly, and appended last to
+#'   preserve positional calls.
 #' @keywords internal
 #' @noRd
 .assemble_event_study_df <- function(
@@ -691,22 +585,15 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	out
 }
 
-#' Finish an event-study aggregation: attach the simultaneous band + assemble
+#' Attach optional simultaneous band and assemble the event-study data frame
 #'
-#' @description Tail of `.event_study_core()` (#401 item 1). When
-#'   `ci_type == "simultaneous"` and SEs are available (`calc_ses` -- the LOCAL
-#'   value, FALSE if the selected-support Gram was singular), overrides the
-#'   pointwise bounds with the event-study-family simultaneous band (degrading
-#'   to pointwise on any error); then builds the event-study data frame via
-#'   `.assemble_event_study_df()`.
-#' @param x A fully-classed `fetwfe`/`fetwfe_etwfe`/`betwfe` object.
+#' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"` object.
 #' @param alpha Numeric significance level.
 #' @param ci_type `"simultaneous"` or `"pointwise"`.
 #' @param calc_ses Logical; the LOCAL SE-availability gate.
-#' @param event_times,n_cohorts,estimates,ses,z Assembled by the worker loop and
-#'   forwarded to `.assemble_event_study_df()`.
-#' @return The event-study data frame from `.assemble_event_study_df()`,
-#'   carrying `attr(., "band_applied")` (#460).
+#' @param event_times,n_cohorts,estimates,ses,z Forwarded to
+#'   `.assemble_event_study_df()`.
+#' @return An `"eventStudy"` data frame with `attr(., "band_applied")`.
 #' @keywords internal
 #' @noRd
 .finish_event_study <- function(
@@ -734,60 +621,35 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		ci_low = sb$ci_low,
 		ci_high = sb$ci_high,
 		p_value = sb$adjusted_p_values,
-		# #460: this is the one site that knows, and it knows exactly. `sb` is
-		# NULL both when the gate above refused to ask (`ci_type` is pointwise,
-		# or the LOCAL `calc_ses` is FALSE) and when the band helper degraded;
-		# `!is.null(sb)` is downstream of both routes. Do NOT re-derive this
-		# inside the assembler from `is.null(ci_low)` -- that is an inference
-		# where a fact is available.
+		# Pass `!is.null(sb)` directly (do not re-derive from `is.null(ci_low)`
+		# inside the assembler): covers both the gate above and degradation.
 		band_applied = !is.null(sb)
 	)
 }
 
-#' Compute event-study-family simultaneous CI bounds at fit time
+#' Compute event-study-family simultaneous bounds
 #'
-#' @description Internal helper for the `ci_type = "simultaneous"` default
-#'   (#197). Calls the #192 event-study-family worker
-#'   `.simultaneous_cis_impl(family = "event_study")` and returns its
-#'   `simultaneous_ci_low` / `simultaneous_ci_high`, aligned by position to the
-#'   event times `eventStudy()` reports.
-#'   Returns `NULL` to fall back to pointwise on any error or shape mismatch.
-#'   `suppressMessages()` silences the `se_type = "conservative"`
-#'   Bonferroni-substitution `message()` (same verbose-gating rationale as the
-#'   cohort helper).
-#'
-#'   Wherever `ses` is not finite, the simultaneous bounds and adjusted p-values
-#'   are forced back to `NA`.
-#' @param x A fully-classed `fetwfe`/`fetwfe_etwfe`/`betwfe` object.
+#' @description Calls `.fit_band_for_family(family = "event_study")`, returning
+#'   bounds and adjusted p-values aligned by position to the event times
+#'   `eventStudy()` reports (both enumerate via `.reached_event_times()`) and
+#'   forced to `NA` wherever `ses` is not finite. Returns `NULL` to fall back
+#'   to pointwise on error or row-count mismatch.
+#' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"` object.
 #' @param alpha Numeric significance level.
-#' @param estimates,ses The per-event-time point estimates and SEs the
-#'   `eventStudy()` loop already computed (used for the `NA`-preservation mask).
-#' @return A list with `ci_low` / `ci_high` / `adjusted_p_values` (length
-#'   `length(estimates)`), or `NULL` to fall back to pointwise. Under
-#'   `ci_type = "simultaneous"` the adjusted p-values are the
-#'   multiplicity-adjusted duals of the band (#200).
+#' @param estimates,ses Per-event-time estimates and SEs (for `NA` masking).
+#' @return List with `ci_low`, `ci_high`, `adjusted_p_values`, or `NULL`.
 #' @keywords internal
 #' @noRd
 .event_study_simultaneous_bounds <- function(x, alpha, estimates, ses) {
-	# `.fit_band_for_family()` degrades to NULL on error and asserts the row
-	# count (`length(estimates)`) defensively. It keeps the #304 degenerate
-	# notice a message() here, but this call site deliberately opts IN to the
-	# #433 post-selection-fallback warning: a direct `eventStudy()` call hands
-	# the user an under-covering `p >= NT` band programmatically, which is the
-	# reader that warning exists for. The three renderers that reach
-	# `eventStudy()` internally muffle the resulting classed condition at their
-	# own call sites (`.event_study_quiet()`, above), so the fit-time precompute
-	# and every render stay quiet while this route is loud.
+	# Opt in to `fetwfe_highdim_postselection_band` so direct `eventStudy()`
+	# calls warn (internal renderers muffle via `.event_study_quiet()`).
 	band <- .fit_band_for_family(
 		x,
 		"event_study",
 		alpha,
 		length(estimates),
 		warn_highdim_postselection = TRUE,
-		# The message names the door the user actually called. The shared text
-		# defaults to `simultaneousCIs()`, which on the non-fetwfe branch --
-		# whose remedy is "use a fetwfe() fit" -- would name a function the
-		# caller neither used nor is being sent to.
+		# Prefix the warning with the public door called.
 		warn_caller = "eventStudy()"
 	)
 	if (is.null(band)) {
@@ -798,7 +660,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	na_rows <- !is.finite(ses)
 	ci_low[na_rows] <- NA_real_
 	ci_high[na_rows] <- NA_real_
-	# Multiplicity-adjusted p-values (#200) -- the dual of the band.
 	adjusted_p_values <- band$adjusted_p_values
 	adjusted_p_values[na_rows] <- NA_real_
 	list(
@@ -807,8 +668,3 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		adjusted_p_values = adjusted_p_values
 	)
 }
-
-# `plot.<class>` methods and the rendering helpers were consolidated
-# into `R/plot.R` (#29 PR). The event-study-only versions that used to
-# live here have been superseded by a richer dispatch that supports
-# both `type = "catt"` and `type = "event_study"`.

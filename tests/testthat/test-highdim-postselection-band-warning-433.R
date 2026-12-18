@@ -5,7 +5,7 @@
 # `method = "bootstrap"`, the desparsified `debiased.highdim.joint.thm` band.
 # Every other combination falls back to the post-selection selected-support
 # band, which a #308 coverage study measures at ~0.09 against 0.95 nominal. The
-# predicate at the shared step-7b site in `.simultaneous_cis_impl()` is exactly
+# predicate at the shared site in `.simultaneous_cis_impl()` is exactly
 # the complement of that one valid route:
 #
 #     p >= N * T_ && !(is_fetwfe && identical(method, "bootstrap"))
