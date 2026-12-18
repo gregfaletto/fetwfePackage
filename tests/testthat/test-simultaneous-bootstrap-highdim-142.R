@@ -155,9 +155,9 @@ test_that("too-small lambda_c warns for high-dim event_study (experimental)", {
 	)
 })
 
-# Cross-check against debiasedATT(): the high-dim band center is the debiased
-# estimate (Theorem 6.6), so a 1 x num_treats custom overall-ATT contrast must
-# match debiasedATT(fit)$att.
+# Cross-check against debiasedATT() (both share `.solve_nodewise()`, so this
+# checks contrast mapping, q = 1 plug-in assembly, and arguments): the
+# high-dim overall-ATT debiased estimate (Theorem 6.6) must match.
 test_that("high-dim debiased band center equals debiasedATT()$att for the overall-ATT contrast", {
 	G <- hd_fit$G
 	T_ <- hd_fit$T
@@ -186,7 +186,7 @@ test_that("high-dim debiased band center equals debiasedATT()$att for the overal
 	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-9)
 })
 
-# Independent K = 2 reconstruction of the q = 1 nuisance plug-in + nodewise
+# Direct K = 2 reconstruction of the q = 1 nuisance plug-in + nodewise
 # correction via riesz_lasso(), bypassing `.build_regression_if_highdim()`.
 test_that("high-dim custom per-effect centers match an independent q=1 reconstruction (#303)", {
 	X <- hd_fit$internal$X_final
@@ -236,8 +236,8 @@ test_that("high-dim custom per-effect centers match an independent q=1 reconstru
 })
 
 # Band / adjusted-p duality requires adjusted-p `t_stat` to use the debiased
-# center (not the bridge estimate). Seed 2 with cv_seed = 1 zeroes some-but-
-# not-all cells so a bridge-zero effect has a non-zero debiased center.
+# center, not the bridge estimate. Seed 2 (cv_seed = 1) has bridge-zero
+# event-study effects whose debiased centers are non-zero.
 test_that("high-dim event_study band/adjusted-p duality holds with the debiased center (#299)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -281,7 +281,6 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 		seed = 1
 	)
 	expect_identical(bo$regime, "high-dimensional")
-	# Analytic on high-dim returns the post-selection fallback and warns.
 	expect_warning(
 		an <- simultaneousCIs(
 			fit2,
@@ -303,8 +302,8 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 })
 
 # When the bridge zeroes every treatment cell at p >= NT, high-dim bootstrap
-# falls through to the informative desparsified band (Theorem 6.6) instead of
-# taking the all-zero degenerate early-exit.
+# falls through to the informative desparsified band instead of taking the
+# all-zero degenerate early-exit.
 test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not the degenerate one (#304)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -454,7 +453,7 @@ test_that("gls=FALSE high-dim all-zero-bridge: calc_ses=FALSE, analytic errors, 
 })
 
 # The desparsified path is fetwfe-only; non-fetwfe p >= NT fits fall back to
-# the fixed-p selected-support band with an under-coverage warning.
+# the fixed-p selected-support band.
 test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an error (#305)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -528,6 +527,6 @@ test_that("high-dim custom-family lambda_node scales with the contrast (#366)", 
 
 	expect_identical(b1$regime, "high-dimensional")
 	expect_equal(b2$lambda_node, kk * b1$lambda_node, tolerance = 1e-12)
-	# Non-vacuity guard against a constant lambda_node.
+	# Guard against lambda_node == 0, which trivially passes above.
 	expect_gt(min(b2$lambda_node), min(b1$lambda_node))
 })

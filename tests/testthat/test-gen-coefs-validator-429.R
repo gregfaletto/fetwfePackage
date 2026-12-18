@@ -74,7 +74,7 @@
 	)
 )
 
-# Run first so an always-error regression cannot leave the negative cells green.
+# Without this block, an always-error regression would leave the negative cells green.
 test_that("the unmodified base arguments succeed through both doors (#429 item 9)", {
 	gc <- do.call(genCoefs, .gcv429_base)
 	expect_s3_class(gc, "FETWFE_coefs")
@@ -88,8 +88,7 @@ test_that(".validate_gen_coefs_scalars() pins all twenty-one conditions on both 
 	expect_length(.gcv429_cells, 21L)
 
 	# Capture via tryCatch() + msg_of()/call_of() (helper-condition-accessors.R)
-	# so a non-error return (e.g. if `length(eff_size) != 1` is dropped) fails
-	# the cell instead of aborting the loop and hiding later cells.
+	# so a non-error return fails the cell instead of aborting the loop.
 	for (cell in .gcv429_cells) {
 		args <- utils::modifyList(.gcv429_base, cell$over)
 

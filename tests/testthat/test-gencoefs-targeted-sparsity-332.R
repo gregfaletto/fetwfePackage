@@ -193,7 +193,6 @@ test_that("default (both new args NULL) is byte-identical to the uniform path (#
 	expect_identical(g2$beta, GOLD2_BETA)
 	expect_identical(g2$theta, GOLD2_THETA)
 
-	# Re-seed before each compared call since genCoefs() advances the RNG stream.
 	set.seed(7)
 	a <- genCoefs(G = 3, T = 5, d = 4, density = 0.3, eff_size = 2, seed = 11L)
 	set.seed(7)
@@ -215,7 +214,7 @@ test_that("count mode yields exact sparsity + att != 0 + V2 > 0 at p >> num_trea
 	num_treats <- getNumTreats(G = 3, T = 5)
 	p <- getP(G = 3, T = 5, d = 40, num_treats = num_treats)
 	expect_gt(p, 3 * 5 * 40 / 3)
-	expect_gt(p, 40 * 5)
+	expect_gt(p, 40 * 5) # p > N*T at N = 40
 
 	for (fs in c("cohort", "event_study")) {
 		for (k in 1:2) {

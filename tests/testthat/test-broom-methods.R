@@ -121,7 +121,7 @@ test_that("broom::tidy() respects custom conf.level", {
 	# Row 1 (ATT) must widen strictly with conf.level; cohort rows pass through
 	# fit-time catt_df bounds and stay >= (equal).
 	expect_equal(td_default$term[1], "ATT")
-	expect_gt(res$att_se, 0) # non-vacuity guard for strict width check
+	expect_gt(res$att_se, 0)
 	expect_gt(
 		td_wide$conf.high[1] - td_wide$conf.low[1],
 		td_default$conf.high[1] - td_default$conf.low[1]
@@ -220,8 +220,8 @@ test_that("augment.fetwfe returns data + .fitted + .resid with reconstruction", 
 	expect_true(all(c(".fitted", ".resid") %in% names(aug)))
 	expect_true(is.numeric(aug$.fitted))
 	expect_true(is.numeric(aug$.resid))
-	# Tautological for row alignment (see permutation-invariance test below);
-	# kept only as a NaN/coercion sanity check.
+	# Tautological for row alignment (see "augment aligns rows to X_ints
+	# regardless of input row order" below); kept as a NaN/coercion sanity check.
 	expect_equal(aug$.fitted + aug$.resid, aug$y, tolerance = 1e-8)
 })
 
@@ -291,7 +291,6 @@ test_that("augment works with factor covariates in the user's data", {
 		q = 0.5,
 		verbose = FALSE
 	)
-	# `covs` retains pre-expansion column names, not dummy names.
 	expect_identical(res$covs, c("cov1", "cov2", "group"))
 	aug <- broom::augment(res, data = pdata)
 	expect_equal(nrow(aug), nrow(pdata))
@@ -808,8 +807,6 @@ test_that("tidy.FETWFE_tes has NA_real_ for SE columns and Cohort <time> terms",
 
 test_that("broom S3 methods dispatch correctly for fetwfe / fetwfe_etwfe / betwfe", {
 	skip_if_not_installed("broom")
-	# Call broom::tidy/glance/augment directly (not only getS3method(), which
-	# finds namespace functions even when S3method() is missing from NAMESPACE).
 	setup <- .simulated_setup()
 	fits <- list(
 		fetwfe = .fetwfe_fixture(),

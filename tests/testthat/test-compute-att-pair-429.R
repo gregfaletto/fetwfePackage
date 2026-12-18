@@ -59,7 +59,7 @@ test_that(".compute_att_pair() maps the in-sample fields correctly (#429 item 5)
 
 	# Hand-derived: sig_eps_sq * sum(cohort_probs^2) / (N * T) = 1 * 0.5 / 150.
 	# Use expect_equal() (not expect_identical()) across BLAS implementations.
-	# Identity psi_mat/gram_inv pins scaling here, not quadratic-form ordering.
+	# Identity psi_mat/gram_inv pins scaling here, not the quadratic form.
 	expect_equal(out$in_sample_att_var_1, 1 / 300)
 
 	expect_true(is.na(out$indep_att_hat))
@@ -132,7 +132,8 @@ test_that(".compute_att_pair() runs indep_precheck once, before the independent 
 	expect_true(is.na(out_off$indep_att_var_1))
 	expect_true(is.na(out_off$indep_att_var_2))
 
-	# Poison with a length mismatch (NA does not error in getTeResultsOLS()).
+	# Poison with a length mismatch (NA in cohort_probs does not error in
+	# getTeResultsOLS()).
 	poisoned <- list(
 		cohort_probs = c(0.3, 0.3, 0.4),
 		cohort_probs_overall = c(0.2, 0.2)

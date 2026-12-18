@@ -4,6 +4,7 @@ library(fetwfe)
 # Tests `getSecondVarTermDataApp()` (R/variance_machinery.R) for the
 # column-index off-diagonal Jacobian term in FETWFE's `att_var_2`.
 
+# Regime chosen for a large buggy-vs-fixed gap in att_var_2.
 .make_var2_fit <- function() {
 	set.seed(31)
 	coefs <- genCoefs(

@@ -1,8 +1,6 @@
 # Keep `fixed = TRUE` on `expect_error()` / `grepl()` anchors in this file:
 # `stopifnot()` deparses contain parentheses and dots that act as regex syntax.
 
-# Cross-door message identity + six distinct messages prevent `expect_null()`
-# from passing on an earlier call-less error before `.validate_gen_coefs_scalars()`.
 test_that("genCoefs()/genCoefsCore() scalar errors carry no call (#431 item 1)", {
 	grab <- function(expr) tryCatch(expr, error = function(e) e)
 
@@ -145,8 +143,7 @@ test_that(".compute_att_pair() names the te function and stays small (#431 item 
 	expect_identical(as.character(cl_indep[[1]]), "getTeResults2")
 })
 
-# Keep `nt > 0` so `getP()`'s `num_treats` terms are exercised; avoid binding
-# `T` (kept unbound for `base::T` in the next block).
+# Keep `nt > 0` so `getP()`'s `num_treats` terms are exercised.
 test_that(".base_cols() folds are algebraically identical to the inline forms (#431 item 3)", {
 	grid <- expand.grid(
 		d_v = 0:8,
@@ -275,8 +272,7 @@ test_that(".cv_grpreg_at_min() rejects a lambda.min absent from the grid (#431 i
 	)
 })
 
-# Keep `N`, `T`, and `p` local to this block so the `base::T` test above stays
-# unbound.
+# Each sibling extends its slot name so `$` would partial-match while `[[` does not.
 test_that(".check_c6_dims() reads slots with [[ not $ (#431 item 6, #614)", {
 	N <- 4L
 	T <- 3L
@@ -295,6 +291,7 @@ test_that(".check_c6_dims() reads slots with [[ not $ (#431 item 6, #614)", {
 
 	expect_silent(fetwfe:::.check_c6_dims(base, "etwfe"))
 
+	# Top-level one-sibling partial-match fixtures.
 	top_cases <- list(
 		beta_hat = list(
 			sib = "beta_hat_raw",
@@ -430,8 +427,6 @@ test_that(".check_internal_slot_parity() uses exact [[ matching and scalar error
 	)
 })
 
-# A well-conditioned Gram is load-bearing: on a singular Gram, `stop(NULL)`
-# still errors even if the entry guard is removed.
 test_that(".recompute_gram_and_sandwich() guards stop_message at entry (#431 item 7)", {
 	N <- 4L
 	T <- 2L
