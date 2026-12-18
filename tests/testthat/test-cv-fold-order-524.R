@@ -1,5 +1,4 @@
-# Label-free CV fold ordering and invariance under unit relabeling and response
-# transformations.
+# Label-free CV fold ordering: relabeling invariance and response equivariance.
 
 skip_on_cran()
 

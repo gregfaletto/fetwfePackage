@@ -122,7 +122,7 @@ test_that("invalid lambda_selection errors cleanly", {
 })
 
 test_that("bad lambda_selection + cv_folds + cv_seed surface as a single Invalid inputs block", {
-	# Bad arguments are collected together (no early match.arg() failure).
+	# Bad arguments are collected together (no early match.arg(lambda_selection)).
 	df <- generate_panel_data()
 	err <- tryCatch(
 		fetwfe(
@@ -259,7 +259,6 @@ test_that("CV path has |bias| < 0.10 on a representative DGP (smoke test)", {
 			sig_eps_c_sq = 0.5,
 			seed = 13000L + i
 		)
-		# True ATT weights actual cohort effects by in-sample treated shares.
 		pi_cond <- sim$indep_counts[-1] / sum(sim$indep_counts[-1])
 		true_att <- sum(te_truth$actual_cohort_tes * pi_cond)
 		res <- fetwfeWithSimulatedData(sim)

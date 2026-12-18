@@ -92,7 +92,7 @@ test_that(".cv_lambda_node falls back to the theory scale when nothing is feasib
 
 test_that(".cv_lambda_node bails feasible points whose fold solves don't converge (#384)", {
 	s <- .cv295_synth()
-	# Tiny cap forces non-converging folds to bail instead of scoring or spinning.
+	# Tiny cap bails feasible grid points whose fold solves do not converge.
 	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T, cv_fold_max_iter = 1L)
 	expect_true(any(r$bailed))
 	feas <- r$feasible
@@ -114,7 +114,7 @@ test_that(".cv_lambda_node bails feasible points whose fold solves don't converg
 
 test_that(".cv_lambda_node selection is invariant to the fold cap on a normal fit (#384 no-op)", {
 	s <- .cv295_synth()
-	# Normal folds converge well below 500 sweeps, so larger caps are a no-op.
+	# This fixture's folds converge below 500 sweeps, so larger caps are a no-op.
 	base <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
 	for (cap in c(500L, 5000L, 20000L)) {
 		r <- .cv_lambda_node(
@@ -279,7 +279,6 @@ test_that("debiasedATT is deterministic at lambda_c = 'cv'", {
 })
 
 test_that("point estimate and bootstrap band share one CV constant (#295)", {
-	# Consecutive cohorts give identical overall-ATT directions, so both share lambda_c.
 	db <- debiasedATT(hd295, lambda_c = "cv")
 	sc <- simultaneousCIs(
 		hd295,

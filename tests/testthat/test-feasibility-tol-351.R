@@ -1,8 +1,7 @@
 library(testthat)
 library(fetwfe)
 
-# .riesz_feasible() defaults rtol to 1e-6 (above CD round-off ~1e-9..1e-8),
-# separate from the convergence tolerance riesz_tol.
+# Default rtol comes from .RIESZ_FEASIBILITY_RTOL (separate from riesz_tol).
 test_that(".riesz_feasible() accepts round-off but rejects genuine infeasibility (#351)", {
 	ln <- 0.19
 

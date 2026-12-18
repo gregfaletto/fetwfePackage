@@ -237,7 +237,7 @@ test_that("fetwfe() runs across a T = 2..6 sweep, warning only at T = 2", {
 
 test_that("genCoefs and simulateData round-trip at T = 2", {
 	skip_if_not_installed("lme4")
-	# seed = 251 yields a non-zero effect (density must stay strictly in (0, 1)).
+	# seed = 251 yields a non-zero effect.
 	coefs <- genCoefs(
 		G = 1,
 		T = 2,
