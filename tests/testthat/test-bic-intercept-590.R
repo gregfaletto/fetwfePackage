@@ -1,11 +1,5 @@
-# Tests for issue #590: un-whitened intercept scoring in getBetaBIC().
-#
-# Checks that getBetaBIC() evaluates each candidate lambda with the un-whitened
-# intercept on (y, X_mod) while preserving the .untransform_scaled_theta()
-# return contract, selects the true un-whitened BIC argmin under compound-
-# symmetric GLS whitening, matches an independent un-whitened BIC calculation
-# end to end in fetwfe() and betwfe(), and coincides with the whitened-intercept
-# formula when gls = FALSE or sig_eps_c_sq = 0 (non-ridge).
+# getBetaBIC() scores each candidate lambda with the un-whitened intercept on
+# (y, X_mod) while preserving the whitened back-transformed theta_hat contract.
 
 .indep_unwhitened_bic_590 <- function(fit, X_mod, y, scale_scale, N, T) {
 	beta_hat <- fit$beta[-1L, , drop = FALSE] / scale_scale
@@ -135,7 +129,6 @@ test_that("getBetaBIC() selects true BIC argmin under strong GLS whitening (#590
 
 	scale_center <- c_whitening * colMeans(X_mod)
 	scale_scale <- rep(1, p)
-	# Column 1 is the true non-null slope; column 2 is the null model.
 	# With y centered, eta_s = c * mean(y) = 0 for both lambdas.
 	fit <- list(
 		beta = cbind(

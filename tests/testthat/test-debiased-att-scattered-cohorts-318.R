@@ -1,14 +1,8 @@
-# Tests for #318: debiasedATT() supports non-consecutive (scattered-cohort)
-# adoption. Its overall-ATT weight vector `a_theta` previously used
-# `getFirstInds(G, T)` + `sizes <- (T-1):(T-G)`, both of which assume consecutive
-# adoption (offsets 2..G+1); on scattered adoption (gaps, e.g. years 2,4,7 --
-# bacondecomp::divorce) the treatment cells were mis-assigned and the ATT-identity
-# guard correctly fired. The fix resolves the ACTUAL offsets via the #174
-# dispatcher (`.resolve_cohort_offsets_and_first_inds`), so the identity
-# `a_theta' theta_hat == att_hat` holds for scattered cohorts too, in both regimes.
+# debiasedATT() under scattered (non-consecutive) cohort adoption resolves
+# actual offsets so its ATT-direction guard (a_theta' theta_hat == att_hat)
+# passes in both regimes.
 
-# Raw panel with `adopt` adoption years (integer-coercible cohort labels, so the
-# #174 dispatcher derives the real offsets rather than the consecutive fallback).
+# Integer-coercible cohort labels so the resolver derives actual offsets.
 .mk_panel_318 <- function(adopt, d = 3L, N = 24L, T = 8L, seed = 5) {
 	set.seed(seed)
 	covs <- matrix(stats::rnorm(N * d), N, d)
@@ -97,7 +91,6 @@ test_that("debiasedATT() runs on a scattered-cohort FIXED-p fit (#318)", {
 		sig_eps_c_sq = 0.1
 	)
 	expect_lt(ncol(f$internal$X_final), nrow(f$internal$X_final)) # fixed-p
-	# the resolved offsets are the SCATTERED ones, not consecutive.
 	offs <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
 		f,
 		G = f$G,
@@ -110,7 +103,6 @@ test_that("debiasedATT() runs on a scattered-cohort FIXED-p fit (#318)", {
 	))
 	db <- debiasedATT(f)
 	expect_true(is.finite(db$att) && is.finite(db$se) && db$se > 0)
-	# the ATT-direction identity now holds (acceptance criterion, 1e-6 tol).
 	expect_lt(.att_identity_gap(f), 1e-6)
 })
 
@@ -129,8 +121,6 @@ test_that("consecutive-cohort fits are byte-identical (the resolver matches getF
 		sig_eps_sq = 0.16,
 		sig_eps_c_sq = 0.1
 	)
-	# consecutive adoption: the resolver returns exactly getFirstInds() and the
-	# block sizes reduce to (T-1):(T-G), so the construction is unchanged.
 	fi_res <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
 		f,
 		G = f$G,

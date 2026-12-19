@@ -1,11 +1,7 @@
 # Tests for etwfeToFetwfeDf()
-# Run with: testthat::test_file("tests/testthat/test-etwfeToFetwfeDf.R")
 
 library(testthat)
 
-## ---------------------------------------------------------------------------
-## helper to create a minimal 3-unit × 3-year balanced panel
-## ---------------------------------------------------------------------------
 make_simple_df <- function() {
 	grid <- expand.grid(
 		county = 1:3,
@@ -20,7 +16,6 @@ make_simple_df <- function() {
 	)
 }
 
-## ---------------------------------------------------------------------------
 test_that("basic happy path works", {
 	df <- make_simple_df()
 
@@ -42,12 +37,10 @@ test_that("basic happy path works", {
 	expect_true(all(tidy$time_var == as.integer(tidy$time_var)))
 	expect_true(all(tidy$treatment %in% 0:1))
 
-	## Unit 3 should switch on in 2001 and stay on
 	unit3 <- subset(tidy, unit_var == "3")
 	expect_equal(unit3$treatment, c(0L, 1L, 1L))
 })
 
-## ---------------------------------------------------------------------------
 test_that("duplicate (id,time) rows error", {
 	df <- make_simple_df()
 	dup <- rbind(df, df[1, ]) # add a duplicate row
@@ -58,10 +51,8 @@ test_that("duplicate (id,time) rows error", {
 	)
 })
 
-## ---------------------------------------------------------------------------
 test_that("non-constant gvar within unit triggers error", {
 	df <- make_simple_df()
-	## make unit 2's gvar vary over time
 	df$first.treat[df$county == 2 & df$year == 2002] <- 2002
 
 	expect_error(
@@ -70,7 +61,6 @@ test_that("non-constant gvar within unit triggers error", {
 	)
 })
 
-## ---------------------------------------------------------------------------
 test_that("dropping first-period treated units works", {
 	df <- make_simple_df()
 	df$first.treat[df$county == 1] <- 2000 # unit 1 treated from first period
@@ -79,7 +69,6 @@ test_that("dropping first-period treated units works", {
 	expect_false(any(tidy$unit_var == "1"))
 })
 
-## ---------------------------------------------------------------------------
 test_that("missing columns are caught", {
 	df <- make_simple_df()[, -which(names(make_simple_df()) == "lemp")]
 
@@ -89,7 +78,6 @@ test_that("missing columns are caught", {
 	)
 })
 
-## ---------------------------------------------------------------------------
 test_that("custom out_names are respected", {
 	df <- make_simple_df()
 

@@ -1,14 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# #270: the FETWFE_simulated class guard moved from each *WithSimulatedData wrapper
-# body into the shared .unpack_simulated_obj() helper. The raised error must still
-# (a) carry the same message and (b) be reported at the CALLING wrapper, not the
-# internal helper -- the helper uses stop(simpleError(..., call = sys.call(-1))) so
-# the interactive `Error in <call>:` prefix matches the pre-#270 behavior and does
-# not leak the helper name.
-# ------------------------------------------------------------------------------
+# .unpack_simulated_obj() must report non-FETWFE_simulated errors at the
+# calling *WithSimulatedData() wrapper via sys.call(-1), not the helper.
 test_that("*WithSimulatedData reject non-FETWFE_simulated at the caller, not the helper (#270)", {
 	bad <- list(a = 1)
 	chk <- function(e, wrapper_name) {

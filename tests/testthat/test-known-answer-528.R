@@ -1,6 +1,5 @@
-# Known-answer cross-package checks and algebraic fusion-limit tests (#528).
+# Known-answer cross-package checks and algebraic fusion-limit tests.
 
-# Cross-package known-answer and fusion-limit stress suite (#495).
 skip_on_cran()
 
 .ka528_prepare_panel <- function(df) {
@@ -350,10 +349,8 @@ test_that("twfeCovs() matches stats::lm() without and with covariates", {
 test_that("twfeCovs() matches fixest::feols() with supplied variances", {
 	skip_if_not_installed("fixest")
 
-	# twfeCovs() uses cohort FE + time FE + main-effect covariates (see
-	# .collapse_design_for_twfe_covs()); a unit-FE formula (| unit + time)
-	# drops time-invariant covariates by collinearity and covariate
-	# interactions specify a different model.
+	# twfeCovs() uses cohort + time FE + main-effect covariates (no interactions;
+	# unit FE drops time-invariant covariates by collinearity).
 	G <- 3L
 	T_ <- 6L
 	N <- 120L

@@ -1,6 +1,5 @@
-# Checks #495's withholding of debiasedATT() and debiasedATTWithSimulatedData()
-# until #527 re-exports them: the exports, the S3 registrations of their
-# result's methods, and the text of the REML and calc_ses stops.
+# Checks withholding of debiasedATT() / debiasedATTWithSimulatedData() until
+# #527 re-exports them: exports, S3 registrations, and REML / calc_ses stops.
 
 # The method registered for a generic, read from the S3 registry in the
 # generic's namespace rather than looked up by name.
@@ -9,7 +8,6 @@
 	get0(method, envir = tbl, inherits = FALSE)
 }
 
-# One simulated design; `N` sets the regime.
 .sim_panel_495 <- function(N) {
 	coefs <- genCoefs(
 		G = 3,
