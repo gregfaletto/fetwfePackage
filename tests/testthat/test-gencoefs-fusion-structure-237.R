@@ -1,23 +1,11 @@
 library(testthat)
 library(fetwfe)
 
-# Issue #237: the fusion_structure argument on genCoefs() / genCoefsCore(), the
-# simulation-side companion to #234 (which added the same argument to the
-# estimator fetwfe()). These tests pin:
-#   (1) the "cohort" default is byte-identical to the pre-#237 output;
-#   (2) "event_study" truth is genuinely sparse in the event-study basis;
-#   (3) the slot is stored/printed and bad values are rejected;
-#   (4) on a representative event-study-sparse draw, event_study fitting
-#       recovers the truth better than cohort fitting.
-#
-# The independent forward differencing .es_difference() / .es_setup() live in
-# tests/testthat/helper-es-fusion.R.
+# genCoefs() / genCoefsCore() fusion_structure argument: cohort golden parity,
+# event_study sparsity, slot/validation, and vignette-shape recovery.
 
 test_that("cohort default is byte-identical to the no-arg result (#237)", {
-	# Golden vectors captured from the pre-#237 code (main @ 6797a41). Byte-
-	# identity of the "cohort" path is also structural: the random draws in
-	# genCoefsCore() precede the deterministic inverse transforms, and
-	# match.arg() does not consume the RNG, so the default output is unchanged.
+	# Pre-fusion_structure golden vectors.
 	golden_d0 <- c(2, 2, 2, 2, 2, 2, 0, 0, 2, 2, 2, 0, 2, 4, -2, 0)
 	golden_d2 <- c(
 		2,
@@ -97,7 +85,6 @@ test_that("cohort default is byte-identical to the no-arg result (#237)", {
 		tolerance = 1e-10
 	)
 
-	# Default == explicit "cohort", same seed (same code path), across shapes.
 	for (cfg in list(c(3, 5, 0), c(4, 6, 1), c(3, 5, 2))) {
 		def <- genCoefs(
 			G = cfg[1],
@@ -119,7 +106,6 @@ test_that("cohort default is byte-identical to the no-arg result (#237)", {
 		expect_identical(def, coh)
 	}
 
-	# Same at the core level.
 	expect_identical(
 		genCoefsCore(
 			G = 4,
@@ -142,9 +128,6 @@ test_that("cohort default is byte-identical to the no-arg result (#237)", {
 })
 
 test_that("event_study truth is sparse in the event-study basis (#237)", {
-	# The treatment-effect block of an "event_study"-generated beta, pushed
-	# through the *independent* forward event-study differencing, must return
-	# the stored sparse theta. This fails if the cohort transform were used.
 	for (cfg in list(c(3, 6, 0), c(4, 6, 1), c(5, 7, 2))) {
 		G <- cfg[1]
 		T <- cfg[2]
@@ -174,8 +157,6 @@ test_that("event_study truth is sparse in the event-study basis (#237)", {
 			info = sprintf("G=%d T=%d d=%d", G, T, d)
 		)
 
-		# The recovered representation is genuinely sparse (strictly fewer
-		# nonzeros than its length under the density-0.5 draw).
 		expect_lt(sum(abs(theta_es) > 1e-8), length(theta_es))
 	}
 })
@@ -204,7 +185,6 @@ test_that("event_study differs from cohort at d=0 and d>0; slot stored/printed; 
 		expect_identical(b$fusion_structure, "event_study")
 	}
 
-	# Printed provenance.
 	expect_output(
 		print(genCoefs(
 			G = 3,
@@ -218,7 +198,6 @@ test_that("event_study differs from cohort at d=0 and d>0; slot stored/printed; 
 		"event_study"
 	)
 
-	# match.arg rejects an unknown structure at both layers.
 	expect_error(genCoefs(
 		G = 3,
 		T = 5,
@@ -236,7 +215,6 @@ test_that("event_study differs from cohort at d=0 and d>0; slot stored/printed; 
 		fusion_structure = "bogus"
 	))
 
-	# Composes with a covariate-dependent assignment DGP (orthogonal options).
 	cm <- genCoefs(
 		G = 4,
 		T = 6,
@@ -253,9 +231,7 @@ test_that("event_study differs from cohort at d=0 and d>0; slot stored/printed; 
 
 test_that("event_study recovers native event-study truth better than cohort (#237)", {
 	skip_on_cran()
-	# Pinned to the shape, seeds and fits of the fusion_structure vignette's
-	# side-by-side demo, with the truth generated natively by
-	# fusion_structure = "event_study".
+	# Mirrors the fusion_structure vignette's side-by-side demo.
 	G <- 6L
 	T <- 9L
 	d <- 1L

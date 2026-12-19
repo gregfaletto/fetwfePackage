@@ -1,7 +1,6 @@
-# Regression tests for #589: factor covariate preprocessing in `processFactors()`
-# and `prepXints()` across `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()`.
+# Factor covariate preprocessing in processFactors() and prepXints() across
+# fetwfe(), etwfe(), betwfe(), and twfeCovs().
 
-# Multi-estimator factor-covariate regression suite (#495).
 skip_on_cran()
 
 .make_factor_panel_589 <- function(seed = 589L, N = 90L) {
@@ -60,7 +59,6 @@ test_that("processFactors drops unused levels and selects the first present leve
 	expect_false("region_A" %in% names(res_unused$pdata))
 	expect_false("region_B" %in% names(res_unused$pdata))
 
-	# Unused middle and trailing levels, ordered factors, and special characters.
 	df_mixed <- data.frame(
 		y = 1:4,
 		ord = ordered(
@@ -74,7 +72,6 @@ test_that("processFactors drops unused levels and selects the first present leve
 })
 
 test_that("processFactors preserves rows with true NA values and encodes explicit NA levels", {
-	# True missing values stay NA_real_ in every indicator column without dropping rows.
 	df_na <- data.frame(
 		y = 1:5,
 		region = factor(
@@ -88,7 +85,6 @@ test_that("processFactors preserves rows with true NA values and encodes explici
 	expect_identical(res_na$pdata$region_C, c(0, 1, NA_real_, 0, 0))
 	expect_identical(res_na$pdata$region_D, c(0, 0, NA_real_, 1, 0))
 
-	# Explicit NA level (exclude = NULL / addNA), combined with an unused first level.
 	f_excl <- factor(
 		c("B", "C", NA, "B", NA),
 		levels = c("A", "B", "C", NA),
@@ -116,7 +112,6 @@ test_that("processFactors preserves rows with true NA values and encodes explici
 		mm_expected
 	)
 
-	# End-to-end fetwfe() with an explicit NA level (addNA) and unused first level.
 	pd <- .make_factor_panel_589()
 	units <- unique(pd$unit)
 	u_vals <- setNames(
@@ -236,7 +231,6 @@ test_that("unused first factor level matches droplevels() across all four estima
 		)
 	}
 
-	# Formula covariate interface matches character-vector call.
 	fit_char <- .fit_estimator_589(fetwfe, pd, covs = c("cov1", "region"))
 	fit_form <- .fit_estimator_589(fetwfe, pd, covs = ~ cov1 + region)
 	expect_identical(fit_form$d, fit_char$d)
@@ -248,7 +242,6 @@ test_that("attgtToFetwfeDf output with unused first factor level fits cleanly wi
 	pd <- .make_factor_panel_589()
 	first_time <- min(pd$time)
 
-	# Build a did::att_gt()-style dataset with first-period-treated units holding level "A".
 	units <- unique(pd$unit)
 	g_by_unit <- vapply(
 		units,
@@ -282,7 +275,6 @@ test_that("attgtToFetwfeDf output with unused first factor level fits cleanly wi
 		covars = c("cov1", "region"),
 		drop_first_period_treated = TRUE
 	)
-	# Converter leaves factor metadata unchanged so "A" remains an unused first level.
 	expect_identical(levels(conv$region), c("A", "B", "C", "D"))
 	expect_identical(sum(conv$region == "A"), 0L)
 
@@ -328,12 +320,10 @@ test_that("first level present only in first-period-treated units matches pre-fi
 	)]
 	early_units <- never_units[1:4]
 
-	# Mark early_units as treated in all periods and assign them level "A".
 	pd_early <- pd
 	pd_early$treatment[pd_early$unit %in% early_units] <- 1L
 	pd_early$region[pd_early$unit %in% early_units] <- "A"
 
-	# Confirm "A" is present in the raw input before idCohorts() removes early_units.
 	expect_identical(levels(droplevels(pd_early$region)), c("A", "B", "C", "D"))
 
 	pd_clean <- pd_early[!(pd_early$unit %in% early_units), , drop = FALSE]
@@ -386,7 +376,6 @@ test_that("time-varying factor whose first level appears only in later periods m
 	pd_tv <- pd
 	pd_tv$region[pd_tv$unit == target_unit & pd_tv$time > first_time] <- "A"
 
-	# Level "A" is present across all rows but absent in period 1.
 	expect_identical(levels(droplevels(pd_tv$region)), c("A", "B", "C", "D"))
 
 	pd_clean <- pd
@@ -434,7 +423,6 @@ test_that("NA values in factor covariates follow the first-period covariate rule
 		twfeCovs = twfeCovs
 	)
 
-	# 1. Later-period NA on a retained unit is ignored without warning.
 	pd_late_na <- pd
 	pd_late_na$region[
 		pd_late_na$unit == target_unit & pd_late_na$time > first_time
@@ -459,7 +447,6 @@ test_that("NA values in factor covariates follow the first-period covariate rule
 		)
 	}
 
-	# 2. First-period NA on a retained unit drops the factor covariate with one warning naming "region".
 	pd_first_na <- pd
 	pd_first_na$region[
 		pd_first_na$unit == target_unit & pd_first_na$time == first_time
@@ -502,7 +489,6 @@ test_that("NA values in factor covariates follow the first-period covariate rule
 		)
 	}
 
-	# 3. First-period NA when the factor is the only covariate, and all-NA factor.
 	fit_nocov <- .fit_estimator_589(fetwfe, pd, covs = c())
 	expect_warning(
 		fit_only_na <- .fit_estimator_589(fetwfe, pd_first_na, covs = "region"),
@@ -525,7 +511,6 @@ test_that("NA values in factor covariates follow the first-period covariate rule
 	expect_identical(fit_all_na$d, 0L)
 	expect_equal(fit_all_na$att_hat, fit_nocov$att_hat, tolerance = 1e-8)
 
-	# 4. First-period NA exclusively on a first-period-treated unit is ignored after idCohorts().
 	units <- unique(pd$unit)
 	never_units <- units[vapply(
 		units,
@@ -575,7 +560,6 @@ test_that("factor collapsing to a single level in period 1 is dropped cleanly as
 	)]
 	early_units <- never_units[1:3]
 
-	# Case 1: Level "A" appears only on first-period-treated units; retained units all have "B".
 	pd_const <- pd
 	pd_const$treatment[pd_const$unit %in% early_units] <- 1L
 	pd_const$region <- factor(
@@ -611,7 +595,6 @@ test_that("factor collapsing to a single level in period 1 is dropped cleanly as
 	expect_equal(fit_const$att_hat, fit_ref$att_hat, tolerance = 1e-8)
 	expect_equal(fit_const$att_se, fit_ref$att_se, tolerance = 1e-8)
 
-	# Case 2: All retained units share a single level with no first-period-treated units.
 	pd_all_b <- pd
 	pd_all_b$region <- factor(rep("B", nrow(pd)), levels = c("A", "B"))
 	fit_ref_all_b <- .fit_estimator_589(fetwfe, pd_all_b, covs = "cov1")

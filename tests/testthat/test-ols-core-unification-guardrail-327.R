@@ -1,14 +1,5 @@
-# Behavior-preserving guardrail for the etwfe_core() / twfeCovs_core()
-# unification (#327). The existing `_snaps` lock only PRINTED output; this pins
-# the NUMERIC output of etwfe() / twfeCovs() (which exercise the two OLS
-# cores end-to-end) across a fixture matrix.
-#
-# The fingerprint flattens these numeric outputs of the cores (overall ATT --
-# including the asymptotically-exact two-sample ATT when indep_counts is supplied
-# (the c7_indep configs), which exercises the indep getTeResultsOLS() call -- the
-# full catt_df, and the coefficient vector) and reduces it to collision-resistant
-# aggregates; the position-weighted sum (`wsum`) catches reorderings/swaps that
-# plain sum/sumsq would miss.
+# Golden numeric fingerprints for etwfe() and twfeCovs() across a fixture
+# matrix (wsum catches element reorderings that plain sums miss).
 
 .fp_327 <- function(fit) {
 	v <- c(
@@ -75,10 +66,6 @@
 		args$sig_eps_sq <- 1
 		args$sig_eps_c_sq <- 0.5
 	}
-	# Exercise the asymptotically-exact two-sample ATT path: indep_counts routes
-	# the overall ATT through the indep getTeResultsOLS() call, a branch the other
-	# six configs never reach. The refactor reorganized this branch, so pin its
-	# output.
 	if (indep) {
 		args$indep_counts <- dat$indep_counts
 	}
@@ -92,13 +79,10 @@
 	c4_d0 = list(G = 3, T = 5, d = 0),
 	c5_bigGT = list(G = 4, T = 6, d = 3),
 	c6_reml = list(G = 3, T = 5, d = 2, reml = TRUE),
-	# Same DGP as c1_base but with indep_counts supplied, so the overall ATT comes
-	# from the indep (two-sample) getTeResultsOLS() call -- a branch otherwise
-	# unexercised by this guardrail.
+	# Exercises the two-sample indep_counts branch of getTeResultsOLS().
 	c7_indep = list(G = 3, T = 5, d = 2, indep = TRUE)
 )
 
-# Goldens: fingerprint of each (estimator, config).
 .GOLDEN_327 <- list(
 	etwfe_c1_base = c(
 		n = 74,
@@ -239,9 +223,7 @@ test_that("etwfe() / twfeCovs() numeric output matches its golden fingerprint to
 				c(list(estimator = get(est)), cfg)
 			)
 			key <- paste0(est, "_", nm)
-			# Guard that an indep config actually consumed indep_counts -- else
-			# the overall ATT would silently fall back to the in-sample branch and
-			# the indep coverage this config exists for would be illusory.
+			# Confirm indep_counts was used rather than falling back to in-sample.
 			if (isTRUE(cfg$indep)) {
 				expect_true(isTRUE(fit$indep_counts_used), info = key)
 			}

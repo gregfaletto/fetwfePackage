@@ -1,5 +1,5 @@
 # Direct unit tests and dispatch-wiring checks for the stage-11 helpers
-# extracted from `.simultaneous_cis_impl()` (#614).
+# extracted from .simultaneous_cis_impl().
 
 library(testthat)
 library(fetwfe)
@@ -21,7 +21,6 @@ test_that(".simultaneous_cis_analytic_gaussian() computes tight max-T band and p
 	var_ref <- 1.0
 	w2 <- rep(1.0, K)
 
-	# Caller .Random.seed is preserved and output does not depend on ambient RNG.
 	set.seed(111L)
 	seed_111 <- .GlobalEnv$.Random.seed
 	res_111 <- fetwfe:::.simultaneous_cis_analytic_gaussian(
@@ -62,7 +61,6 @@ test_that(".simultaneous_cis_analytic_gaussian() computes tight max-T band and p
 	expect_true(all(res_111$adjusted_p_values > pw_p))
 	expect_true(all(res_111$adjusted_p_values < pmin(1, K * pw_p)))
 
-	# Direct reference evaluation via .with_preserved_rng(1L, ...).
 	rho <- stats::cov2cor(Sigma)
 	maxpts <- fetwfe:::.mvtnorm_maxpts(K)
 	crit_abseps <- fetwfe:::.mvtnorm_crit_abseps(alpha, K)
@@ -94,8 +92,6 @@ test_that(".simultaneous_cis_analytic_gaussian() handles degenerate sub-families
 	alpha <- 0.05
 	pointwise_crit <- stats::qnorm(1 - alpha / 2)
 
-	# (b) sum(nondeg) == 1L: pointwise crit, pointwise Wald p-value on lone
-	# non-degenerate entry, NA_real_ on degenerate entry.
 	Sigma_1_one <- diag(c(0.8, 0.0))
 	Sigma_2_one <- diag(c(0.2, 0.0))
 	estimates_one <- c(1.5, 0.3)
@@ -118,7 +114,6 @@ test_that(".simultaneous_cis_analytic_gaussian() handles degenerate sub-families
 	)
 	expect_identical(res_one$adjusted_p_values[2L], NA_real_)
 
-	# (c) sum(nondeg) == 0L: all degenerate.
 	res_zero <- fetwfe:::.simultaneous_cis_analytic_gaussian(
 		Sigma_1 = matrix(0.0, 2L, 2L),
 		Sigma_2 = matrix(0.0, 2L, 2L),
@@ -133,7 +128,6 @@ test_that(".simultaneous_cis_analytic_gaussian() handles degenerate sub-families
 	expect_identical(res_zero$crit, pointwise_crit)
 	expect_identical(res_zero$adjusted_p_values, rep(NA_real_, 2L))
 
-	# (d) Invalid correlation matrix guard (|rho| > 1 + 1e-8).
 	expect_error(
 		fetwfe:::.simultaneous_cis_analytic_gaussian(
 			Sigma_1 = matrix(c(1.0, 5.0, 5.0, 1.0), 2L, 2L),
@@ -149,8 +143,6 @@ test_that(".simultaneous_cis_analytic_gaussian() handles degenerate sub-families
 		fixed = TRUE
 	)
 
-	# (e) Non-finite qmvnorm() fallback to bonferroni_crit_nd on K = 3 with
-	# sum(nondeg) == 2L, plus fetwfe_mvtnorm_tolerance warning.
 	Sigma_1_fb <- matrix(
 		c(1.0, 0.4, 0.0, 0.4, 1.0, 0.0, 0.0, 0.0, 0.0),
 		nrow = 3L,
@@ -195,7 +187,6 @@ test_that(".simultaneous_cis_analytic_gaussian() handles degenerate sub-families
 	expect_identical(res_fb$crit, bonf_nd)
 	expect_identical(res_fb$adjusted_p_values[3L], NA_real_)
 
-	# (f) Negative diagonal on Sigma_1 + Sigma_2 emits anchored #470 floor warning.
 	ws <- list()
 	res_fl <- withCallingHandlers(
 		fetwfe:::.simultaneous_cis_analytic_gaussian(
@@ -229,7 +220,6 @@ test_that(".simultaneous_cis_analytic_conservative() computes Cauchy-Schwarz Bon
 	alpha <- 0.05
 	pointwise_crit <- stats::qnorm(1 - alpha / 2)
 
-	# (a) K > 1 with positive Sigma_1 and Sigma_2 diagonals.
 	Sigma_1 <- matrix(
 		c(0.7, 0.2, 0.1, 0.2, 1.2, 0.2, 0.1, 0.2, 0.4),
 		nrow = 3L,
@@ -263,7 +253,6 @@ test_that(".simultaneous_cis_analytic_conservative() computes Cauchy-Schwarz Bon
 		pmin(1, K * 2 * stats::pnorm(-abs(estimates / expected_ses)))
 	)
 
-	# (b) K == 1L selects pointwise_crit even when bonferroni_crit differs.
 	expect_message(
 		res_1 <- fetwfe:::.simultaneous_cis_analytic_conservative(
 			Sigma_1 = matrix(0.5, 1L, 1L),
@@ -280,7 +269,6 @@ test_that(".simultaneous_cis_analytic_conservative() computes Cauchy-Schwarz Bon
 	)
 	expect_identical(res_1$crit, pointwise_crit)
 
-	# (c) Degenerate zero-variance effect alongside non-degenerate effect.
 	Sigma_1_deg <- diag(c(0.6, 0.0))
 	Sigma_2_deg <- diag(c(0.2, 0.0))
 	estimates_deg <- c(1.1, 0.4)
@@ -311,7 +299,6 @@ test_that(".simultaneous_cis_analytic_conservative() computes Cauchy-Schwarz Bon
 	)
 	expect_identical(res_deg$adjusted_p_values[2L], NA_real_)
 
-	# (d) Negative Sigma_1 diagonal emits anchored #470 floor warning.
 	ws <- list()
 	res_fl <- suppressMessages(withCallingHandlers(
 		fetwfe:::.simultaneous_cis_analytic_conservative(
@@ -359,7 +346,7 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 		seed = 614L
 	)
 
-	# Explicit sig_eps_sq / sig_eps_c_sq avoids lme4::lmer() on every arm.
+	# Supply variances to skip lme4::lmer() on every arm.
 	fit_def <- fetwfe(
 		pdata = sim$pdata,
 		time_var = sim$time_var,
@@ -416,7 +403,6 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 	expect_true(isTRUE(fit_con_indep$indep_counts_used))
 	expect_false(isTRUE(fit_con_same$indep_counts_used))
 
-	# Unmocked event_study value checks paired with the sentinel-offset mock.
 	sc_def <- simultaneousCIs(fit_def, family = "event_study")
 	sc_def_indep <- simultaneousCIs(fit_def_indep, family = "event_study")
 	sc_clu <- simultaneousCIs(fit_clu, family = "event_study")
@@ -450,7 +436,6 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 		sc_def_indep$critical_value < sc_def_indep$bonferroni_critical_value
 	)
 
-	# Behavioral sentinel offsets on both crit and ses verify dispatch wiring.
 	orig_gauss <- fetwfe:::.simultaneous_cis_analytic_gaussian
 	orig_cons <- fetwfe:::.simultaneous_cis_analytic_conservative
 	counts <- new.env(parent = emptyenv())
@@ -478,35 +463,30 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 		)
 	}
 
-	# Arm 1: FALSE || TRUE (se_type = "default", indep_counts = NA) -> Gaussian.
 	m_def <- run_mocked(fit_def)
 	expect_identical(counts$gauss, 1L)
 	expect_identical(counts$cons, 0L)
 	expect_equal(m_def$critical_value, sc_def$critical_value + 100)
 	expect_equal(implied_se(m_def), se_def + 10)
 
-	# Arm 2: TRUE || TRUE (se_type = "default", indep_counts supplied) -> Gaussian.
 	m_def_indep <- run_mocked(fit_def_indep)
 	expect_identical(counts$gauss, 1L)
 	expect_identical(counts$cons, 0L)
 	expect_equal(m_def_indep$critical_value, sc_def_indep$critical_value + 100)
 	expect_equal(implied_se(m_def_indep), se_def_indep + 10)
 
-	# Arm 3: FALSE || TRUE (se_type = "cluster", indep_counts = NA) -> Gaussian.
 	m_clu <- run_mocked(fit_clu)
 	expect_identical(counts$gauss, 1L)
 	expect_identical(counts$cons, 0L)
 	expect_equal(m_clu$critical_value, sc_clu$critical_value + 100)
 	expect_equal(implied_se(m_clu), se_clu + 10)
 
-	# Arm 4: TRUE || FALSE (se_type = "conservative", indep_counts supplied) -> Gaussian.
 	m_con_indep <- run_mocked(fit_con_indep)
 	expect_identical(counts$gauss, 1L)
 	expect_identical(counts$cons, 0L)
 	expect_equal(m_con_indep$critical_value, sc_con_indep$critical_value + 100)
 	expect_equal(implied_se(m_con_indep), se_con_indep + 10)
 
-	# Arm 5: FALSE || FALSE (se_type = "conservative", indep_counts = NA) -> Conservative.
 	m_con_same <- run_mocked(fit_con_same)
 	expect_identical(counts$gauss, 0L)
 	expect_identical(counts$cons, 1L)

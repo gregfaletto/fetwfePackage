@@ -1,26 +1,19 @@
-# The simultaneous band's degeneracy rule, `.band_nondegenerate()`, and the
-# routes that apply it (#489, #501).
+# The simultaneous band's degeneracy rule, .band_nondegenerate(), and the
+# routes that apply it.
 
-# Band degeneracy-floor regression suite (#495).
 skip_on_cran()
 
 test_that(".band_nondegenerate()'s tolerance is eps times the larger of the family's largest variance per unit of squared weight and the reference (#489)", {
 	nondeg <- fetwfe:::.band_nondegenerate
 	tol <- .Machine$double.eps
-	# Exact zeros are degenerate.
 	expect_identical(nondeg(c(0, 0, 0), 1, 1), c(FALSE, FALSE, FALSE))
 	expect_identical(nondeg(c(1, 0), 1, 1), c(TRUE, FALSE))
-	# Residue-sized variances are degenerate against a real reference variance.
 	expect_identical(nondeg(c(1e-35, 2e-35), 1e-3, 1), c(FALSE, FALSE))
-	# With the reference below the family's largest variance, the tolerance is
-	# relative to that variance.
 	big <- 1e-4
 	expect_identical(
 		nondeg(c(big, 0.5 * tol * big, 2 * tol * big), 1e-3 * big, 1),
 		c(TRUE, FALSE, TRUE)
 	)
-	# Multiplying both arguments by k^2 leaves the classification of a real
-	# variance, a residue and a zero unchanged.
 	for (k in c(1e-9, 1e-6, 1e-3, 1, 1e3, 1e6)) {
 		expect_identical(
 			nondeg(c(0.3, 1e-20, 0) * k^2, 0.01 * k^2, 1),
@@ -28,8 +21,6 @@ test_that(".band_nondegenerate()'s tolerance is eps times the larger of the fami
 			info = sprintf("k = %g", k)
 		)
 	}
-	# Scaling one effect's contrast row by s multiplies its variance and its
-	# `w2` by s^2, and leaves every effect's classification unchanged.
 	v <- c(0.3, 0.2, 1e-20, 0)
 	for (j in seq_along(v)) {
 		for (s in c(1e-9, 1e9)) {
@@ -41,14 +32,11 @@ test_that(".band_nondegenerate()'s tolerance is eps times the larger of the fami
 			)
 		}
 	}
-	# Two rows whose weights differ by 1e8 are both non-degenerate.
 	expect_identical(
 		nondeg(c(0.3, 0.2 * 1e-16), 0.01, c(1, 1e-16)),
 		c(TRUE, TRUE)
 	)
-	# A zero row is degenerate.
 	expect_identical(nondeg(c(0.3, 0), 0.01, c(1, 0)), c(TRUE, FALSE))
-	# A scalar `w2` applies to every effect.
 	expect_identical(nondeg(c(0.03, 0.035 * tol), 0.01, 4), c(TRUE, FALSE))
 })
 
@@ -60,7 +48,6 @@ test_that(".simultaneous_bootstrap_crit() applies var_ref in variance units (#48
 	set.seed(489)
 	u <- stats::rnorm(N)
 	u <- u / sqrt(sum(u^2))
-	# A one-column family whose variance colSums(F^2) / n^2 is v.
 	nondeg_at <- function(v) {
 		fetwfe:::.simultaneous_bootstrap_crit(
 			matrix(u * n * sqrt(v), N, 1),
@@ -76,7 +63,6 @@ test_that(".simultaneous_bootstrap_crit() applies var_ref in variance units (#48
 	expect_true(nondeg_at(2 * tol * var_ref))
 })
 
-# A fixture on which the bridge fuses cells to one value.
 .bdf489_sim <- simulateData(
 	genCoefs(G = 3, T = 5, d = 2, density = 0.15, eff_size = 2, seed = 3),
 	N = 150,
@@ -85,8 +71,6 @@ test_that(".simultaneous_bootstrap_crit() applies var_ref in variance units (#48
 	seed = 1003
 )
 
-# `fetwfe()` on `sim` with its response multiplied by `k`; `...` is passed to
-# `fetwfe()`.
 .bdf489_fit <- function(k, ..., sim = .bdf489_sim) {
 	pdata <- sim$pdata
 	pdata[[sim$response]] <- pdata[[sim$response]] * k
@@ -105,7 +89,6 @@ test_that("a custom contrast whose variance is rounding error gets an NA adjuste
 	skip_if_not_installed("lme4")
 	ref <- .bdf489_fit(1)
 	est <- cohortTimeATTs(ref)$estimate
-	# The first three cells that share one nonzero estimate.
 	cells <- integer(0)
 	for (i in which(est != 0)) {
 		tied <- which(abs(est - est[i]) <= 1e-12 * abs(est[i]))
@@ -161,13 +144,11 @@ test_that("a custom contrast whose variance is rounding error gets an NA adjuste
 		for (nm in names(bands)) {
 			info <- sprintf("%s at k = %g", nm, k)
 			fit <- fits[[bands[[nm]]$se_type]]
-			# The three cells still share one nonzero estimate.
 			cell_est <- cohortTimeATTs(fit)$estimate[cells]
 			expect_true(cell_est[1] != 0, info = info)
 			expect_equal(cell_est, rep(cell_est[1], 3L), info = info)
 			sc <- bands[[nm]]$band(fit)
-			# The contrast's standard error is positive, so the classification
-			# rests on the tolerance rather than on an exact zero.
+			# Positive SE proves classification rests on tolerance, not exact zero.
 			expect_gt(
 				sc$ci$pointwise_ci_high - sc$ci$pointwise_ci_low,
 				0,
@@ -178,7 +159,6 @@ test_that("a custom contrast whose variance is rounding error gets an NA adjuste
 	}
 })
 
-# The default fixture of `test-response-scale-equivariance-428.R`.
 .bdf489_sim428 <- simulateData(
 	genCoefs(G = 3, T = 4, d = 2, density = 0.5, eff_size = 2, seed = 123),
 	N = 120,
@@ -212,7 +192,6 @@ test_that("a custom family's band does not depend on the scale of its rows' weig
 			seed = r$seed
 		))
 	}
-	# `C0` with `m` rows: a 1 on cell i in row i.
 	num_treats <- length(fits$default$treat_inds)
 	c0 <- function(m) {
 		out <- matrix(0, m, num_treats)
@@ -241,7 +220,6 @@ test_that("a custom family's band does not depend on the scale of its rows' weig
 		refs <- list()
 		for (m in 2:3) {
 			refs[[m]] <- band(route, c0(m))
-			# `C0`'s band is live: more than one effect has an adjusted p-value.
 			expect_gt(
 				sum(is.finite(refs[[m]]$adjusted_p_values)),
 				1L,
@@ -272,7 +250,6 @@ test_that("a custom family's band does not depend on the scale of its rows' weig
 				tolerance = 1e-6,
 				info = info
 			)
-			# Each bound, divided by its row's weight, is `C0`'s bound.
 			for (b in bounds) {
 				expect_equal(
 					sc$ci[[b]] / w,
@@ -327,7 +304,6 @@ test_that("the rule receives the reference sig_eps_sq / (N * T), or var(y) / (N 
 		.band_nondegenerate = recorder,
 		.package = "fetwfe"
 	)
-	# The conservative branch built this band.
 	expect_equal(sc$critical_value, sc$bonferroni_critical_value)
 	expect_length(rec$calls, 1L)
 	expect_equal(
@@ -340,7 +316,6 @@ test_that("the rule receives the reference sig_eps_sq / (N * T), or var(y) / (N 
 			(2 * sc$pointwise_critical_value))^2
 	)
 
-	# A custom family whose rows' squared norms are 4 and 1.25, on each route.
 	C <- matrix(0, 2, length(fit$treat_inds))
 	C[1, 1] <- 2
 	C[2, 2:3] <- c(1, 0.5)
@@ -377,8 +352,7 @@ test_that("the rule receives the reference sig_eps_sq / (N * T), or var(y) / (N 
 		)
 	}
 
-	# The rest builds a `gls = FALSE` fit on #428's high-dimensional fixture, so it
-	# skips on CRAN, as that file's high-dimensional blocks do.
+	# High-dimensional gls = FALSE block (skips on CRAN even if top skip lifts).
 	skip_on_cran()
 	sim_hd <- simulateData(
 		genCoefs(G = 3, T = 5, d = 20, density = 0.08, eff_size = 6, seed = 11),
@@ -399,7 +373,6 @@ test_that("the rule receives the reference sig_eps_sq / (N * T), or var(y) / (N 
 	expect_length(rec$calls, 1L)
 	expect_equal(rec$calls[[1]]$v_ref, nt_hd^2 * stats::var(y) / nt_hd)
 
-	# The custom family above, on the desparsified route.
 	C_hd <- matrix(0, 2, length(fit_hd$treat_inds))
 	C_hd[1, 1] <- 2
 	C_hd[2, 2:3] <- c(1, 0.5)
