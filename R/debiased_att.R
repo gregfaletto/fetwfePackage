@@ -555,7 +555,7 @@ debiasedATT <- function(
 #' @inheritParams debiasedATT
 #' @param X Numeric `n x p` design matrix.
 #' @param y Numeric length-`n` response vector.
-#' @param Sig Numeric `p x p` uncentered Gram matrix `crossprod(X) / n`.
+#' @param Sig Numeric `p x p` Gram matrix `crossprod(X) / n`.
 #' @param a_th Numeric length-`p` theta-space ATT direction (no intercept).
 #' @param N_units,T,p Integers; unit count (`n / T`), periods, and columns.
 #' @return Named list with `v`, `theta_nuis`, `feasibility`, `converged`,

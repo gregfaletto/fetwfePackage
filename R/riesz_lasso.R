@@ -76,7 +76,7 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 }
 
 #' @title Solve one high-dimensional nodewise (desparsified-lasso) direction
-#' @description Shared desparsification primitive for `debiasedATT()`,
+#' @description Shared desparsification primitive for `.debiased_att_highdim_direction()`,
 #'   `.build_regression_if_highdim()`, and `.build_debiased_treat_cells_highdim()`
 #'   so the point estimate and both band channels solve the identical direction
 #'   for the relaxed-inverse constraint `||Sig v - a||_inf <= lambda_node` of
@@ -346,9 +346,7 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 #'   `.debiased_att_highdim_direction()` and
 #'   `.simultaneous_bootstrap_regression_highdim()`.
 #' @inheritParams .cv_lambda_node
-#' @param Sig Numeric `p x p`; full-data Gram `crossprod(X) / n`.
-#' @param a_att Numeric length `p`; overall-ATT theta-space direction.
-#' @param N Integer; number of units (`n / T`).
+#' @param Sig,a_att,N Passed as `Sig_full`, `a`, `N_units` to `.cv_lambda_node()`.
 #' @param lambda_c Positive numeric scalar or `"cv"`.
 #' @return A list with `lambda_c_used` (numeric scalar) and `lambda_cv`
 #'   (`.cv_lambda_node()`'s return when `lambda_c` is `"cv"`, else `NULL`).
