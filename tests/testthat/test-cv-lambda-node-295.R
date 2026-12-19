@@ -290,6 +290,49 @@ test_that("point estimate and bootstrap band share one CV constant (#295)", {
 	)
 	expect_identical(sc$lambda_c_selection, "cv")
 	expect_identical(sc$lambda_c, db$lambda_c)
+
+	# Direct `.cv_lambda_node()` reference bypassing `.build_att_theta_direction()`
+	# and `.resolve_highdim_lambda_c()`.
+	X <- hd295$internal$X_final
+	n <- nrow(X)
+	p <- ncol(X)
+	G <- hd295$G
+	T_ <- hd295$T
+	treat_inds <- hd295$treat_inds
+	num_treats <- length(treat_inds)
+	first_inds <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
+		hd295,
+		G = G,
+		T = T_
+	)$first_inds
+	sizes <- diff(c(first_inds, num_treats + 1L))
+	cohort_of_treat <- rep(seq_len(G), times = sizes)
+	a_beta_full <- numeric(p)
+	for (g in seq_len(G)) {
+		idx <- treat_inds[cohort_of_treat == g]
+		a_beta_full[idx] <- hd295$cohort_probs[g] / length(idx)
+	}
+	A_ref <- genFullInvFusionTransformMat(
+		first_inds = first_inds,
+		T = T_,
+		G = G,
+		d = hd295$d,
+		num_treats = num_treats,
+		fusion_structure = hd295$fusion_structure,
+		d_inv_treat = hd295$internal$d_inv_treat
+	)
+	a_att_ref <- as.numeric(crossprod(A_ref, a_beta_full))
+	cv_ref <- fetwfe:::.cv_lambda_node(
+		crossprod(X) / n,
+		a_att_ref,
+		X,
+		hd295$N,
+		T_
+	)
+	expect_false(cv_ref$fallback)
+	expect_false(identical(cv_ref$lambda_c, 1.0))
+	expect_identical(db$lambda_c, cv_ref$lambda_c)
+	expect_identical(sc$lambda_c, cv_ref$lambda_c)
 })
 
 test_that("the fixed lambda_c escape hatch is unchanged by the cv feature", {

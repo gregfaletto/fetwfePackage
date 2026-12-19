@@ -91,4 +91,48 @@ test_that("high-dim lambda_c='cv' band CVs the same constant as debiasedATT() on
 	db <- debiasedATT(fit, lambda_c = "cv")
 	# Shared CV'd lambda_c (#295): overall-ATT band center equals debiasedATT()$att.
 	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-7)
+
+	# Independent reconstruction bypassing `.build_att_theta_direction()` and
+	# `.resolve_highdim_lambda_c()`.
+	X <- fit$internal$X_final
+	y <- as.numeric(fit$internal$y_final)
+	n <- nrow(X)
+	p <- ncol(X)
+	N <- n / T_
+	Sig <- crossprod(X) / n
+	a_beta_full <- numeric(p)
+	a_beta_full[fit$treat_inds] <- contrast
+	A_ref <- genFullInvFusionTransformMat(
+		first_inds = first_inds,
+		T = T_,
+		G = G,
+		d = fit$d,
+		num_treats = num_treats,
+		fusion_structure = fit$fusion_structure,
+		d_inv_treat = fit$internal$d_inv_treat
+	)
+	a_att_ref <- as.numeric(crossprod(A_ref, a_beta_full))
+	cv_ref <- fetwfe:::.cv_lambda_node(Sig, a_att_ref, X, N, T_)
+	nw_ref <- fetwfe:::.solve_nodewise(
+		Sig,
+		a_att_ref,
+		p = p,
+		N = N,
+		lambda_c = cv_ref$lambda_c,
+		max_iter = 5000L,
+		tol = 1e-9
+	)
+	theta_q1_ref <- fetwfe:::.fit_q1_nuisance(X, y, N, T_)
+	resid_ref <- as.numeric(y - theta_q1_ref[1] - X %*% theta_q1_ref[-1])
+	att_ref <- sum(a_att_ref * theta_q1_ref[-1]) +
+		mean(as.numeric((X %*% nw_ref$v) * resid_ref))
+
+	expect_false(cv_ref$fallback)
+	expect_false(identical(cv_ref$lambda_c, 1.0))
+	expect_identical(sc$lambda_c_selection, "cv")
+	expect_identical(db$lambda_c_selection, "cv")
+	expect_identical(sc$lambda_c, cv_ref$lambda_c)
+	expect_identical(db$lambda_c, cv_ref$lambda_c)
+	expect_equal(sc$ci$estimate, att_ref, tolerance = 1e-6)
+	expect_equal(db$att, att_ref, tolerance = 1e-6)
 })

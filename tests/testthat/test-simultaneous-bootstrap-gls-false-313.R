@@ -117,7 +117,44 @@ test_that("gls = FALSE high-dim band center matches debiasedATT() on the overall
 		seed = 1
 	)
 	expect_identical(sc$regime, "high-dimensional")
-	expect_equal(sc$ci$estimate, debiasedATT(hd_nogls)$att, tolerance = 1e-9)
+	db <- debiasedATT(hd_nogls)
+	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-9)
+
+	# Direct theta-space `a_att` and `lambda_node_default()` pin bypassing
+	# `.build_att_theta_direction()` and `.resolve_highdim_lambda_c()`.
+	X <- hd_nogls$internal$X_final
+	p <- ncol(X)
+	first_inds <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
+		hd_nogls,
+		G = G,
+		T = Tt
+	)$first_inds
+	a_beta_full <- numeric(p)
+	a_beta_full[hd_nogls$treat_inds] <- a_beta
+	A_ref <- genFullInvFusionTransformMat(
+		first_inds = first_inds,
+		T = Tt,
+		G = G,
+		d = hd_nogls$d,
+		num_treats = nt,
+		fusion_structure = hd_nogls$fusion_structure,
+		d_inv_treat = hd_nogls$internal$d_inv_treat
+	)
+	a_att_ref <- as.numeric(crossprod(A_ref, a_beta_full))
+	ln_ref <- fetwfe:::lambda_node_default(
+		p = p,
+		N = nrow(X) / Tt,
+		const = 1.0,
+		scale = max(abs(a_att_ref))
+	)
+	expect_identical(sc$lambda_c, 1.0)
+	expect_identical(db$lambda_c, 1.0)
+	expect_identical(sc$lambda_c_selection, "fixed")
+	expect_identical(db$lambda_c_selection, "fixed")
+	expect_null(sc$lambda_cv)
+	expect_null(db$lambda_cv)
+	expect_equal(sc$lambda_node, ln_ref, tolerance = 1e-12)
+	expect_equal(db$lambda_node, ln_ref, tolerance = 1e-12)
 })
 
 test_that("method = 'analytic' on a gls = FALSE fit still errors cleanly (not a cryptic NA crash)", {

@@ -634,17 +634,14 @@
 			E_cells[cbind(treat_inds, seq_len(num_treats))] <- 1
 			cell_targets <- crossprod(A, E_cells)
 		}
-		# Overall-ATT direction shared with debiasedATT() for `lambda_c = "cv"`;
-		# see `.build_att_beta_direction()`.
-		a_beta_att <- .build_att_beta_direction(
+		# Overall-ATT direction for `lambda_c = "cv"`; see
+		# `.build_att_theta_direction()`.
+		a_att <- .build_att_theta_direction(
+			x,
 			first_inds = first_inds,
-			num_treats = num_treats,
-			G = G,
 			p = p,
-			treat_inds = treat_inds,
-			cohort_probs = x$cohort_probs
+			A = A
 		)
-		a_att <- as.numeric(crossprod(A, a_beta_att))
 	}
 	# Skip `J_list` on empty selected support (`d_inv_treat_sel = NULL` would
 	# crash `.build_j_list_for_family()` on `ncol(NULL)`); the high-dim
@@ -860,8 +857,8 @@
 #'
 #' @description
 #' The `p >= NT` `fetwfe` regime of `.simultaneous_cis_bootstrap()`. Fits the
-#' q=1 nuisance, resolves the node-penalty constant (by `.cv_lambda_node()` when
-#' `boot_opts$lambda_c` is `"cv"`), builds the regression IF with
+#' q=1 nuisance, resolves the node-penalty constant via
+#' `.resolve_highdim_lambda_c()`, builds the regression IF with
 #' `.build_regression_if_highdim()`, debiases the band center, and, for
 #' `event_study`, builds the debiased per-cohort effect matrix `A_db` that the
 #' propensity channel uses.
@@ -871,9 +868,8 @@
 #'   `NULL` unless `family_spec$family` is `"event_study"` and
 #'   `highdim_spec$cell_targets` is non-`NULL`), `cell_diag` (the per-cell
 #'   nodewise diagnostics `feasibility` / `converged` / `lambda_node`; `NULL`
-#'   whenever `A_db` is), `lambda_c_used` (the resolved node-penalty constant)
-#'   and `lambda_cv` (`.cv_lambda_node()`'s return when `boot_opts$lambda_c` is
-#'   `"cv"`, else `NULL`).
+#'   whenever `A_db` is), `lambda_c_used` and `lambda_cv` (from
+#'   `.resolve_highdim_lambda_c()`).
 #' @keywords internal
 #' @noRd
 .simultaneous_bootstrap_regression_highdim <- function(
@@ -899,7 +895,6 @@
 	n <- N * T
 	A_db <- NULL
 	cell_diag <- NULL
-	lambda_cv <- NULL
 	theta_q1 <- .fit_q1_nuisance(X_final, y_final[seq_len(n)], N, T)
 	resid_q1 <- as.numeric(
 		y_final[seq_len(n)] - theta_q1[1] - X_final %*% theta_q1[-1]
@@ -907,24 +902,23 @@
 	# Hoist full uncentered Gram once across CV, regression IF, and per-cell
 	# propensity desparsification.
 	Sig_hd <- crossprod(X_final) / n
-	# Resolve `lambda_c` once on `a_att` (shared with `debiasedATT()`; see
-	# `.build_att_beta_direction()`). Note: the CV feasibility gate checks
-	# `a_att` only, so per-cell propensity directions are not guaranteed
-	# KKT-feasible at `lambda_c_used` and are surfaced by per-cell diagnostics.
-	lambda_c_used <- lambda_c
-	if (identical(lambda_c, "cv")) {
-		lambda_cv <- .cv_lambda_node(
-			Sig_hd,
-			a_att,
-			X_final,
-			N,
-			T,
-			riesz_max_iter = riesz_max_iter,
-			riesz_tol = riesz_tol,
-			cv_time_budget = cv_time_budget
-		)
-		lambda_c_used <- lambda_cv$lambda_c
-	}
+	# Resolve `lambda_c` once on `a_att` (see `.build_att_theta_direction()`).
+	# The CV feasibility gate checks `a_att` only, so per-cell propensity
+	# directions are not guaranteed KKT-feasible at `lambda_c_used` and are
+	# surfaced by per-cell diagnostics.
+	lc <- .resolve_highdim_lambda_c(
+		Sig = Sig_hd,
+		a_att = a_att,
+		X = X_final,
+		N = N,
+		T = T,
+		lambda_c = lambda_c,
+		riesz_max_iter = riesz_max_iter,
+		riesz_tol = riesz_tol,
+		cv_time_budget = cv_time_budget
+	)
+	lambda_c_used <- lc$lambda_c_used
+	lambda_cv <- lc$lambda_cv
 	F_mat <- .build_regression_if_highdim(
 		X_final,
 		resid_q1,
@@ -1110,17 +1104,16 @@
 #' Attach the high-dimensional diagnostics to a bootstrap band
 #'
 #' @description
-#' On a high-dimensional `F_mat`, appends the per-effect nodewise diagnostics,
-#' the node-penalty constant used and how it was chosen, the CV diagnostics when
-#' `lambda_c = "cv"`, and the per-cell propensity diagnostics when `cell_diag`
-#' is non-`NULL`. Returns `out` unchanged on a fixed-p `F_mat`.
+#' When `isTRUE(attr(F_mat, "highdim"))`, unpacks `attr(F_mat, "diagnostics")`
+#' and delegates field attachment to `.attach_highdim_diagnostics()`; returns
+#' `out` unchanged otherwise.
 #' @inheritParams .warn_simultaneous_bootstrap_feasibility
 #' @param out The `"simultaneous_cis"` list from
 #'   `.assemble_simultaneous_cis_result()`.
 #' @param lambda_c The requested node-penalty constant, `boot_opts$lambda_c`.
 #' @param lambda_c_used,lambda_cv The regression-channel helper's return fields
 #'   of those names; see `.simultaneous_bootstrap_regression_highdim()`.
-#' @return `out`, with the high-dimensional fields appended.
+#' @return `out`, with high-dimensional fields appended when applicable.
 #' @keywords internal
 #' @noRd
 .attach_simultaneous_bootstrap_diagnostics <- function(
@@ -1133,32 +1126,16 @@
 ) {
 	if (isTRUE(attr(F_mat, "highdim"))) {
 		d <- attr(F_mat, "diagnostics")
-		out$feasibility <- d$feasibility
-		out$converged <- d$converged
-		out$lambda_node <- d$lambda_node
-		out$lambda_c <- lambda_c_used
-		out$lambda_c_selection <- if (identical(lambda_c, "cv")) {
-			"cv"
-		} else {
-			"fixed"
-		}
-		if (!is.null(lambda_cv)) {
-			out$lambda_cv <- lambda_cv[c(
-				"cv_loss",
-				"feasible",
-				"mult_grid",
-				"fallback",
-				"fallback_reason",
-				"bailed"
-			)]
-		}
-		# Surface per-cell propensity diagnostics so a cell-direction
-		# feasibility warning has corresponding returned fields.
-		if (!is.null(cell_diag)) {
-			out$propensity_feasibility <- cell_diag$feasibility
-			out$propensity_converged <- cell_diag$converged
-			out$propensity_lambda_node <- cell_diag$lambda_node
-		}
+		out <- .attach_highdim_diagnostics(
+			out = out,
+			feasibility = d$feasibility,
+			converged = d$converged,
+			lambda_node = d$lambda_node,
+			lambda_c = lambda_c,
+			lambda_c_used = lambda_c_used,
+			lambda_cv = lambda_cv,
+			cell_diag = cell_diag
+		)
 	}
 	out
 }

@@ -806,8 +806,7 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 #' Length-`p` overall-ATT weight vector `a_beta` in beta space
 #' (`a_beta' beta = sum_g pi_g * catt_g`), using offset-resolved cohort sizes
 #' `diff(c(first_inds, num_treats + 1L))` so scattered cohorts are handled
-#' accurately. Shared by `debiasedATT()` and high-dim `simultaneousCIs()` so
-#' `lambda_c = "cv"` selects one shared penalty (#295).
+#' accurately. Used by `.build_att_theta_direction()`.
 #' @keywords internal
 #' @noRd
 .build_att_beta_direction <- function(
@@ -828,6 +827,51 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 		a_beta[idx] <- cohort_probs[g] / length(idx)
 	}
 	a_beta
+}
+
+#' Length-`p` overall-ATT weight vector `a_att = A' a_beta` in fused theta
+#' space. Shared by `debiasedATT()` and high-dim `simultaneousCIs()` so
+#' `lambda_c = "cv"` selects one shared penalty (#295). Reuses a caller-supplied
+#' inverse fusion matrix `A` when non-`NULL`.
+#' @param fit A fitted `"fetwfe"` object.
+#' @param first_inds Integer vector of cohort-block start indices from
+#'   `.resolve_cohort_offsets_and_first_inds()`.
+#' @param p Integer; number of transformed design columns (defaults to `fit$p`).
+#' @param A Optional precomputed inverse fusion matrix from
+#'   `genFullInvFusionTransformMat()`; built when `NULL`.
+#' @return Numeric vector of length `p`.
+#' @keywords internal
+#' @noRd
+.build_att_theta_direction <- function(
+	fit,
+	first_inds,
+	p = fit$p,
+	A = NULL
+) {
+	G <- fit$G
+	T <- fit$T
+	treat_inds <- fit$treat_inds
+	num_treats <- length(treat_inds)
+	a_beta <- .build_att_beta_direction(
+		first_inds = first_inds,
+		num_treats = num_treats,
+		G = G,
+		p = p,
+		treat_inds = treat_inds,
+		cohort_probs = fit$cohort_probs
+	)
+	if (is.null(A)) {
+		A <- genFullInvFusionTransformMat(
+			first_inds = first_inds,
+			T = T,
+			G = G,
+			d = fit$d,
+			num_treats = num_treats,
+			fusion_structure = fit$fusion_structure,
+			d_inv_treat = fit$internal$d_inv_treat
+		)
+	}
+	as.numeric(crossprod(A, a_beta))
 }
 
 #' Single-trial multinomial covariance matrix for cohort-membership
