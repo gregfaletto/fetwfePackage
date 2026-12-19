@@ -1,15 +1,7 @@
-# Doc-vs-live parity test for the public estimator @return blocks plus an
-# @examples-presence check for every exported function. Together these guard
-# the package against the documentation-drift class of bug that accumulated
-# silently from v1.5.5 through v1.9.0 and required three separate fix-PRs
-# (v1.9.5 soft bugs, v1.9.7 vestigial params, v1.9.8 docs sweep) to
-# unwind. See issue #70 for the rationale.
+# Doc-vs-live @return slot parity, @examples checks, and cross-class slot
+# inventory checks.
 
-# ------------------------------------------------------------------------------
-# Dual-mode Rd lookup: prefer source-tree `man/` (always fresh in dev),
-# fall back to the installed package's compiled Rd (correct under R CMD
-# check, which installs from current source before running tests).
-# ------------------------------------------------------------------------------
+# Prefer source-tree man/ in dev; fall back to installed Rd under R CMD check.
 
 .get_rd_db <- function() {
 	here <- normalizePath(getwd(), mustWork = FALSE)
@@ -29,12 +21,7 @@
 	tools::Rd_db(package = "fetwfe")
 }
 
-# ------------------------------------------------------------------------------
-# Helper: walk a parsed Rd node tree and extract every \item{KEY} first-arg
-# encountered, expanding comma-separated forms like
-# \item{time_var, unit_var, treatment}{...} into three entries.
-# ------------------------------------------------------------------------------
-
+# Extract all \item{KEY} names under \value{}, splitting comma-separated keys.
 .extract_value_items <- function(rd) {
 	value_idx <- which(sapply(
 		rd,
@@ -65,11 +52,7 @@
 	unique(trimws(unlist(strsplit(result, ","))))
 }
 
-# Direct \item children of the \value{} node -- top-level @return slots only,
-# NOT the nested $internal sub-slots. A slot documented twice at the top level
-# is a bug (the #206 ci_type duplicate); the intentional top-level/$internal
-# dual-documentation of X_ints / y / X_final / y_final / calc_ses (#154, #180)
-# is not, so this deliberately does not recurse the way .extract_value_items().
+# Direct top-level \item{} children only (does not recurse into $internal).
 .extract_top_level_value_items <- function(rd) {
 	value_idx <- which(sapply(
 		rd,
@@ -93,18 +76,6 @@
 	}
 	trimws(unlist(strsplit(keys, ",")))
 }
-
-# ------------------------------------------------------------------------------
-# Test 1: @return slot parity for the 4 public estimators and their 3 wrappers.
-#
-# For each, fit on a small simulated panel, dump names(res) (flatten with
-# names(res$internal) for fetwfe's nested sublist), and assert setequal()
-# against the documented slot keys from the parsed man/<fn>.Rd.
-#
-# Mutation test (executor checklist, not in CI): delete an \item{} entry
-# from one of these docstrings, re-document, re-run this test; it must
-# fail with the missing slot name in the info= message.
-# ------------------------------------------------------------------------------
 
 test_that("public estimator @return blocks match live names()", {
 	coefs <- genCoefs(
@@ -185,16 +156,8 @@ test_that("public estimator @return blocks match live names()", {
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 1b (#206): no @return \item is documented twice at the top level.
-#
-# .extract_value_items()'s unique() (and the setequal() comparisons above) is
-# duplicate-insensitive, so a doubled top-level \item{} collapsed to one entry
-# and shipped to the rendered manual undetected (the ci_type duplicate in
-# ?fetwfe / ?fetwfeWithSimulatedData that #206 fixed). Check only the top-level
-# slots, excluding the intentional $internal dual-doc (#154, #180).
-# ------------------------------------------------------------------------------
-
+# Top-level only: .extract_value_items() uses unique() and $internal is
+# documented twice intentionally.
 test_that("public estimator @return blocks contain no duplicate \\item names (#206)", {
 	db <- .get_rd_db()
 	rd_keys <- c(
@@ -221,21 +184,9 @@ test_that("public estimator @return blocks contain no duplicate \\item names (#2
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 2: every exported function has an @examples block.
-#
-# Uses getNamespaceExports() for export enumeration (works in both
-# devtools::test and R CMD check modes) and the parsed Rd db's
-# \examples{} block for the presence check. The class Rd files
-# (fetwfe-class.Rd etc.) are not aliased to any export, so they are
-# correctly excluded.
-# ------------------------------------------------------------------------------
-
 test_that("every exported function has an @examples block", {
 	exports <- sort(getNamespaceExports("fetwfe"))
 	db <- .get_rd_db()
-	# Map each exported function name to its Rd file (the convention is
-	# `man/<fn>.Rd`).
 	for (fn in exports) {
 		rd_key <- paste0(fn, ".Rd")
 		expect_true(
@@ -262,29 +213,8 @@ test_that("every exported function has an @examples block", {
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 3: cross-class slot parity (issue #93 Gap 1).
-#
-# For each slot name in the union of the four .EXPECTED_SLOTS_<CLASS> vectors
-# (treating fetwfe's $internal sublist as flattened — its child slots are
-# top-level in the other classes), assert the slot appears in EITHER all four
-# classes (the default) OR in exactly the classes listed in a `DIVERGENT_SLOTS`
-# table entry. The table records intentional divergences with a rationale.
-#
-# What this catches: a PR that adds a new slot to one estimator's output
-# without adding it to the others (or that intentionally diverges without
-# documenting the rationale). Test 1 above already catches per-class
-# code-vs-doc drift; this Test 3 catches CROSS-class drift.
-# ------------------------------------------------------------------------------
-
 test_that("cross-class slot inventory matches the documented divergence table", {
-	# Divergent slots: ones that DON'T appear in all 4 classes by design.
-	# Each entry's `classes` is the exact set the slot should appear in;
-	# `rationale` documents why.
 	DIVERGENT_SLOTS <- list(
-		# `alpha` was divergent until #204; twfeCovs now carries it too (it
-		# threads the user's alpha into the default simultaneous catt_df band),
-		# so `alpha` is a universal slot (no DIVERGENT_SLOTS entry).
 		"att_selected" = list(
 			classes = c("fetwfe", "betwfe"),
 			rationale = "Only the selection-based (bridge-penalty) estimators perform selection."
@@ -317,8 +247,6 @@ test_that("cross-class slot inventory matches the documented divergence table", 
 			classes = c("fetwfe"),
 			rationale = "Only fetwfe applies the bridge fusion transform; theta_hat is the transformed coefficient vector."
 		),
-		# v1.13.0 (#164): the CV-tuned lambda-selection knob lives only on
-		# the bridge-penalty estimators.
 		"lambda_selection" = list(
 			classes = c("fetwfe", "betwfe"),
 			rationale = "Only bridge-penalty estimators have a lambda penalty to tune."
@@ -331,15 +259,10 @@ test_that("cross-class slot inventory matches the documented divergence table", 
 			classes = c("fetwfe", "betwfe"),
 			rationale = "Only bridge-penalty estimators have a lambda penalty to tune."
 		),
-		# #40: the event-study fusion option lives only on fetwfe -- the sole
-		# estimator that applies the bridge fusion transform.
 		"fusion_structure" = list(
 			classes = c("fetwfe"),
 			rationale = "Only fetwfe applies the bridge fusion transform; fusion_structure selects which inverse-fusion differences matrix (cohort two-way vs. event-study) is used for the treatment-effect block."
 		),
-		# #236: the user-supplied custom fusion matrix D_N (and its inverted
-		# block d_inv_treat) live only on fetwfe -- the sole estimator that
-		# applies the bridge fusion transform.
 		"fusion_matrix" = list(
 			classes = c("fetwfe"),
 			rationale = "Only fetwfe applies the bridge fusion transform; fusion_matrix is the optional user-supplied forward differences matrix D_N that overrides fusion_structure for the treatment-effect block."
@@ -350,14 +273,7 @@ test_that("cross-class slot inventory matches the documented divergence table", 
 		)
 	)
 
-	# Effective slot set per class: the `$internal` sublist is flattened
-	# for ALL four classes so its child slots count as top-level for
-	# cross-class comparison. (User-access paths are different —
-	# `fit$X_ints` vs `fit$internal$X_ints` — but the value, semantic,
-	# and presence are equivalent across classes.) Post-#144 the
-	# OLS-family also carries `$internal` (in addition to duplicating
-	# the same slots at top level for backward compat); flattening
-	# all four classes here keeps the comparison symmetric.
+	# Flatten $internal across all four classes for symmetric comparison.
 	effective_slots <- list(
 		fetwfe = c(
 			setdiff(fetwfe:::.EXPECTED_SLOTS_FETWFE, "internal"),
@@ -415,16 +331,6 @@ test_that("cross-class slot inventory matches the documented divergence table", 
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 4 (#84 item 4): eventStudy() output schema lock-in.
-#
-# Parallel to Test 1 but for the event-study aggregation surface. The
-# eventStudy() @return uses \describe{\item{KEY}{...}} structure so we
-# reuse the existing .extract_value_items() parser. Covers all three
-# estimators that eventStudy() accepts (fetwfe, etwfe, betwfe; twfeCovs
-# is rejected with a stop()).
-# ------------------------------------------------------------------------------
-
 test_that("eventStudy() @return matches live names() across estimator classes (#84 item 4)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -479,15 +385,6 @@ test_that("eventStudy() @return matches live names() across estimator classes (#
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Test 5 (#84 item 4): tidy.eventStudy() output schema lock-in.
-#
-# The tidy method's @return is prose (not \describe{}-structured) and the
-# schema is conditional on conf.int. Hard-coded expected column sets;
-# future drift here forces a conscious update of either the test or the
-# tidy implementation.
-# ------------------------------------------------------------------------------
-
 test_that("tidy.eventStudy() schema is locked across conf.int branches (#84 item 4)", {
 	skip_if_not_installed("broom")
 	coefs <- genCoefs(
@@ -512,8 +409,7 @@ test_that("tidy.eventStudy() schema is locked across conf.int branches (#84 item
 		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = 0.5))
 	)
 
-	# Documented schema (broom convention) — hard-coded because @return prose
-	# isn't \describe{}-structured; see tidy.eventStudy() in R/broom_methods.R.
+	# Hard-coded because tidy.eventStudy() @return is prose, not \describe{}.
 	expected_with_ci <- c(
 		"term",
 		"event_time",
@@ -551,11 +447,6 @@ test_that("tidy.eventStudy() schema is locked across conf.int branches (#84 item
 		)
 	}
 })
-
-# ------------------------------------------------------------------------------
-# Test 6 (#495): no exported function's help page is internal, and no help page
-# outside the internal ones names the withheld debiasedATT().
-# ------------------------------------------------------------------------------
 
 .rd_is_internal <- function(rd) {
 	any(vapply(
@@ -618,13 +509,7 @@ test_that("no exported help page names the withheld debiasedATT() (#495)", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Test 7 (#567): every help page's @examples block (including \dontrun{} and
-# \donttest{} bodies) parses as valid R code. R CMD check leaves \dontrun{}
-# commented out and pkgdown only warns on parse failures, so without this test
-# an uncommented prose line inside @examples (like #567) passes both.
-# ------------------------------------------------------------------------------
-
+# Parse \dontrun{} and \donttest{} bodies too (R CMD check skips \dontrun{}).
 test_that("all help-page examples parse cleanly including dontrun/donttest (#567)", {
 	db <- .get_rd_db()
 	expect_true("simulateDataCore.Rd" %in% names(db))
