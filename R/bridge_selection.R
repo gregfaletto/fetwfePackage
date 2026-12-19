@@ -248,12 +248,7 @@ getBetaCV <- function(
 	X_scaled <- my_scale(X_final)
 	scale_center <- attr(X_scaled, "scaled:center")
 	scale_scale <- attr(X_scaled, "scaled:scale")
-	nt_double <- as.numeric(N) * as.numeric(T)
-	cv_seed <- if (nt_double > .Machine$integer.max) {
-		.Machine$integer.max
-	} else {
-		as.integer(nt_double)
-	}
+	cv_seed <- .clip_seed_to_int_max(as.numeric(N) * as.numeric(T))
 	resp_scale <- .bridge_response_scale(y = y_final)
 	cv_fit <- .cv_grpreg_label_free(
 		X = X_scaled,

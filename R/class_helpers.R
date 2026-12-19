@@ -907,27 +907,27 @@
 #' @title Two-sided Wald interval for a scalar estimate
 #'
 #' @description
-#' Returns `estimate +/- qnorm(1 - alpha / 2) * se` as an unnamed length-2
-#' numeric, lower bound first. Value-returning rather than `cat()`-emitting
-#' because one of its three callers, `.tidy_estimator_output()` in
-#' `R/broom_methods.R`, writes the bounds into a data frame and never prints.
+#' Delegates to `.wald_ci_bounds()` and returns an unnamed length-2 numeric,
+#' lower bound first. Value-returning rather than `cat()`-emitting because
+#' `.tidy_estimator_output()` in `R/broom_methods.R` and `debiasedATT()` in
+#' `R/debiased_att.R` consume the bounds programmatically.
 #'
 #' @details
 #' - Print/summary callers pass fit-time `x$alpha` and call no method-entry
 #'   precondition; `.tidy_estimator_output()` calls `.check_for_tidy()` and
-#'   passes `1 - conf.level`.
+#'   passes `1 - conf.level`; `debiasedATT()` passes its `alpha` argument.
 #' - `unname()` strips names from `x$att["estimate"]` / `x$att["se"]` at the
 #'   summary site so the return is always unnamed.
 #'
 #' @param estimate Numeric scalar; the point estimate.
 #' @param se Numeric scalar; its standard error. May be `NA`.
-#' @param alpha Numeric scalar in (0, 1); the two-sided level.
+#' @inheritParams .wald_ci_bounds
 #' @return An unnamed numeric of length 2: `c(lower, upper)`.
 #' @keywords internal
 #' @noRd
 .att_wald_ci <- function(estimate, se, alpha) {
-	z <- stats::qnorm(1 - alpha / 2)
-	unname(c(estimate - z * se, estimate + z * se))
+	b <- .wald_ci_bounds(estimate, se, alpha)
+	unname(c(b$ci_low, b$ci_high))
 }
 
 #' @title Render one preview block: header, table, truncation footer, blank line

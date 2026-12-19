@@ -205,9 +205,9 @@ plot.twfeCovs <- function(x, ...) {
 	# bounds (simultaneous by default).
 	if (!is.null(alpha)) {
 		.validate_alpha_arg(alpha, "plot")
-		z <- stats::qnorm(1 - alpha / 2)
-		catt$ci_low <- catt$estimate - z * catt$se
-		catt$ci_high <- catt$estimate + z * catt$se
+		bounds <- .wald_ci_bounds(catt$estimate, catt$se, alpha)
+		catt$ci_low <- bounds$ci_low
+		catt$ci_high <- bounds$ci_high
 	}
 	# Legacy no-SE fits may carry logical NA bounds; coerce to numeric.
 	for (b in c("ci_low", "ci_high")) {
