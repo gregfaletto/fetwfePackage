@@ -1030,8 +1030,8 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #' Apply `seed`: `NULL`, scalar `NA`, or `NaN` leaves the ambient RNG untouched;
 #' numeric scalars within `+/- .Machine$integer.max` call `set.seed()` (which
 #' truncates non-integers, unlike `.validate_boot_args()`). Larger magnitudes
-#' error (rather than clipping like `getBetaCV()`) so user seeds are never
-#' silently altered; non-numeric or non-scalar inputs also error.
+#' error (rather than clipping like `getBetaCV()`) so an out-of-range seed is
+#' never silently replaced; non-numeric or non-scalar inputs also error.
 #' @keywords internal
 #' @noRd
 .apply_seed <- function(seed) {
