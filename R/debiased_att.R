@@ -288,6 +288,157 @@ debiasedATT <- function(
 ) {
 	method <- match.arg(method)
 	multiplier <- match.arg(multiplier)
+	ctx <- .validate_debiased_att_inputs(
+		fit = fit,
+		alpha = alpha,
+		method = method,
+		B = B,
+		seed = seed,
+		lambda_c = lambda_c,
+		riesz_max_iter = riesz_max_iter,
+		riesz_tol = riesz_tol,
+		cv_time_budget = cv_time_budget
+	)
+	alpha <- ctx$alpha
+	B <- ctx$B
+	riesz_max_iter <- ctx$riesz_max_iter
+	X <- ctx$X
+	y <- ctx$y
+	theta_hat <- ctx$theta_hat
+	n <- ctx$n
+	p <- ctx$p
+	highdim <- ctx$highdim
+	G <- ctx$G
+	T <- ctx$T
+	var_weight <- ctx$var_weight
+
+	# Resolve actual cohort offsets (supports non-consecutive adoption).
+	first_inds <- .resolve_cohort_offsets_and_first_inds(
+		fit,
+		G = G,
+		T = T
+	)$first_inds
+	a_theta <- c(
+		0,
+		.build_att_theta_direction(fit, first_inds = first_inds, p = p)
+	)
+
+	if (abs(sum(a_theta * theta_hat) - fit$att_hat) >= 1e-6) {
+		stop(
+			"debiasedATT(): the ATT-direction identity failed --- the reconstructed ",
+			"ATT weight does not match the fit's att_hat. The fit's fusion structure ",
+			"may be unsupported. Please file an issue.",
+			call. = FALSE
+		)
+	}
+
+	# Fixed-p centers X (Section `sec.meth`, eqs `debiased.att.def` /
+	# `debiased.ols.identity`); high-dim keeps uncentered X pending #510.
+	X_dir <- if (highdim) X else scale(X, center = TRUE, scale = FALSE)
+	Sig <- crossprod(X_dir) / n
+	hd <- NULL
+	if (!highdim) {
+		v <- solve(Sig + (1e-6 * mean(diag(Sig))) * diag(p), a_theta[-1])
+		theta_nuis <- theta_hat
+	} else {
+		# Nodewise penalty uses N = n / T clusters (not NT).
+		hd <- .debiased_att_highdim_direction(
+			X = X,
+			y = y,
+			Sig = Sig,
+			a_th = a_theta[-1],
+			N_units = n / T,
+			T = T,
+			p = p,
+			lambda_c = lambda_c,
+			riesz_max_iter = riesz_max_iter,
+			riesz_tol = riesz_tol,
+			cv_time_budget = cv_time_budget
+		)
+		v <- hd$v
+		theta_nuis <- hd$theta_nuis
+	}
+	# `resid` is already centered because `theta_nuis[1]` is
+	# `mean(y) - colMeans(X)' theta_nuis[-1]`.
+	resid <- as.numeric(y - theta_nuis[1] - X %*% theta_nuis[-1])
+	score <- as.numeric((X_dir %*% v) * resid)
+	att_db <- sum(a_theta * theta_nuis) + mean(score)
+
+	unit <- rep(seq_len(n / T), each = T)
+	unit_scores <- tapply(score, unit, sum)
+	var_reg <- sum(unit_scores^2) / n^2
+
+	se_db <- sqrt(var_reg + var_weight)
+	z <- stats::qnorm(1 - alpha / 2)
+	out <- list(
+		att = att_db,
+		se = se_db,
+		ci_low = att_db - z * se_db,
+		ci_high = att_db + z * se_db,
+		var_reg = var_reg,
+		var_weight = var_weight
+	)
+	if (highdim) {
+		out <- .attach_highdim_diagnostics(
+			out = out,
+			feasibility = hd$feasibility,
+			converged = hd$converged,
+			lambda_node = hd$lambda_node,
+			lambda_c = lambda_c,
+			lambda_c_used = hd$lambda_c_used,
+			lambda_cv = hd$lambda_cv
+		)
+	}
+	# Analytic default adds none of these fields (preserves its `names()`
+	# contract).
+	if (method == "bootstrap") {
+		boot <- .debiased_att_wild_boot(
+			fit = fit,
+			psi1 = unit_scores,
+			var_reg = var_reg,
+			var_weight = var_weight,
+			att = att_db,
+			alpha = alpha,
+			n = n,
+			G = G,
+			T = T,
+			B = B,
+			seed = seed,
+			multiplier = multiplier
+		)
+		out$ci_low <- boot$ci_low
+		out$ci_high <- boot$ci_high
+		out$method <- "bootstrap"
+		out$crit_value <- boot$crit
+		out$B <- B
+		out$multiplier <- multiplier
+		out$alpha <- alpha
+	}
+	class(out) <- "debiased_att"
+	out
+}
+
+#' @title Validate inputs and extract panel context for `debiasedATT()`
+#' @description Checks the fit class, confidence level, optional wild-bootstrap
+#'   controls, high-dimensional nodewise controls, fixed-`p` GLS `calc_ses`
+#'   precondition, `add_ridge` incompatibility, cohort-weight variance `V2`,
+#'   and balanced-panel row count in their canonical order.
+#' @inheritParams debiasedATT
+#' @return Named list with `alpha`, `B`, `riesz_max_iter`, `X`, `y`,
+#'   `theta_hat`, `n`, `p`, `highdim`, `G`, `T`, and `var_weight`.
+#' @keywords internal
+#' @noRd
+.validate_debiased_att_inputs <- function(
+	fit,
+	alpha,
+	method,
+	B,
+	seed,
+	lambda_c,
+	riesz_max_iter,
+	riesz_tol,
+	cv_time_budget
+) {
 	if (!inherits(fit, "fetwfe")) {
 		stop(
 			"debiasedATT() requires a fitted object from fetwfe(). The debiased ",
@@ -354,10 +505,6 @@ debiasedATT <- function(
 
 	G <- fit$G
 	T <- fit$T
-	d <- fit$d
-	treat_inds <- fit$treat_inds
-	num_treats <- length(treat_inds)
-	cohort_probs <- fit$cohort_probs
 
 	# Prefer stored `att_var_2` (preserves two-sample `indep_counts` formula);
 	# recompute via `.plugin_v2()` when absent (`calc_ses = FALSE`).
@@ -384,184 +531,107 @@ debiasedATT <- function(
 		)
 	}
 
-	# Resolve actual cohort offsets (supports non-consecutive adoption).
-	first_inds <- .resolve_cohort_offsets_and_first_inds(
-		fit,
-		G = G,
-		T = T
-	)$first_inds
-	a_beta <- .build_att_beta_direction(
-		first_inds = first_inds,
-		num_treats = num_treats,
-		G = G,
+	list(
+		alpha = alpha,
+		B = B,
+		riesz_max_iter = riesz_max_iter,
+		X = X,
+		y = y,
+		theta_hat = theta_hat,
+		n = n,
 		p = p,
-		treat_inds = treat_inds,
-		cohort_probs = cohort_probs
-	)
-	# Reuse the fit's fusion transform (including custom matrices).
-	A <- genFullInvFusionTransformMat(
-		first_inds = first_inds,
-		T = T,
+		highdim = highdim,
 		G = G,
-		d = d,
-		num_treats = num_treats,
-		fusion_structure = fit$fusion_structure,
-		d_inv_treat = fit$internal$d_inv_treat
+		T = T,
+		var_weight = var_weight
 	)
-	a_theta <- c(0, as.numeric(crossprod(A, a_beta)))
+}
 
-	if (abs(sum(a_theta * theta_hat) - fit$att_hat) >= 1e-6) {
-		stop(
-			"debiasedATT(): the ATT-direction identity failed --- the reconstructed ",
-			"ATT weight does not match the fit's att_hat. The fit's fusion structure ",
-			"may be unsupported. Please file an issue.",
+#' @title High-dimensional nodewise direction and `q = 1` nuisance for `debiasedATT()`
+#' @description Resolves `lambda_c` via `.resolve_highdim_lambda_c()`, solves
+#'   the nodewise debiasing direction via `.solve_nodewise()`, emits
+#'   feasibility/convergence warnings, and fits the internal `q = 1` nuisance
+#'   via `.fit_q1_nuisance()`.
+#' @inheritParams debiasedATT
+#' @param X Numeric `n x p` design matrix.
+#' @param y Numeric length-`n` response vector.
+#' @param Sig Numeric `p x p` uncentered Gram matrix `crossprod(X) / n`.
+#' @param a_th Numeric length-`p` theta-space ATT direction (no intercept).
+#' @param N_units,T,p Integers; unit count (`n / T`), periods, and columns.
+#' @return Named list with `v`, `theta_nuis`, `feasibility`, `converged`,
+#'   `lambda_node`, `lambda_c_used`, and `lambda_cv`.
+#' @keywords internal
+#' @noRd
+.debiased_att_highdim_direction <- function(
+	X,
+	y,
+	Sig,
+	a_th,
+	N_units,
+	T,
+	p,
+	lambda_c,
+	riesz_max_iter,
+	riesz_tol,
+	cv_time_budget
+) {
+	lc <- .resolve_highdim_lambda_c(
+		Sig = Sig,
+		a_att = a_th,
+		X = X,
+		N = N_units,
+		T = T,
+		lambda_c = lambda_c,
+		riesz_max_iter = riesz_max_iter,
+		riesz_tol = riesz_tol,
+		cv_time_budget = cv_time_budget
+	)
+	lambda_c_used <- lc$lambda_c_used
+	lambda_cv <- lc$lambda_cv
+	nodewise <- .solve_nodewise(
+		Sig,
+		a_th,
+		p = p,
+		N = N_units,
+		lambda_c = lambda_c_used,
+		max_iter = riesz_max_iter,
+		tol = riesz_tol
+	)
+	v <- nodewise$v
+	lambda_node <- nodewise$lambda_node
+	feasibility <- nodewise$feasibility
+	converged <- nodewise$converged
+	if (!.riesz_feasible(feasibility, lambda_node)) {
+		warning(
+			"debiasedATT(): the high-dimensional nodewise direction did not meet ",
+			"its feasibility constraint (||Sig v - a||_inf = ",
+			signif(feasibility, 3),
+			" > lambda_node = ",
+			signif(lambda_node, 3),
+			"); the standard error may be unreliable. Raise `riesz_max_iter` ",
+			"and/or `lambda_c`.",
+			call. = FALSE
+		)
+	} else if (!converged) {
+		warning(
+			"debiasedATT(): the high-dimensional nodewise solver hit ",
+			"`riesz_max_iter` (the feasibility constraint is met, but more ",
+			"iterations would tighten the direction).",
 			call. = FALSE
 		)
 	}
-
-	# Fixed-p centers X (Section `sec.meth`, eqs `debiased.att.def` /
-	# `debiased.ols.identity`); high-dim keeps uncentered X pending #510.
-	X_dir <- if (highdim) X else scale(X, center = TRUE, scale = FALSE)
-	Sig <- crossprod(X_dir) / n
-	riesz_diag <- NULL
-	if (!highdim) {
-		v <- solve(Sig + (1e-6 * mean(diag(Sig))) * diag(p), a_theta[-1])
-		theta_nuis <- theta_hat
-	} else {
-		# Nodewise penalty uses N = n / T clusters (not NT).
-		a_th <- a_theta[-1]
-		N_units <- n / T
-		lambda_cv <- NULL
-		lambda_c_used <- lambda_c
-		if (identical(lambda_c, "cv")) {
-			lambda_cv <- .cv_lambda_node(
-				Sig,
-				a_th,
-				X,
-				N_units,
-				T,
-				riesz_max_iter = riesz_max_iter,
-				riesz_tol = riesz_tol,
-				cv_time_budget = cv_time_budget
-			)
-			lambda_c_used <- lambda_cv$lambda_c
-		}
-		nodewise <- .solve_nodewise(
-			Sig,
-			a_th,
-			p = p,
-			N = N_units,
-			lambda_c = lambda_c_used,
-			max_iter = riesz_max_iter,
-			tol = riesz_tol
-		)
-		v <- nodewise$v
-		lambda_node <- nodewise$lambda_node
-		feasibility <- nodewise$feasibility
-		converged <- nodewise$converged
-		if (!.riesz_feasible(feasibility, lambda_node)) {
-			warning(
-				"debiasedATT(): the high-dimensional nodewise direction did not meet ",
-				"its feasibility constraint (||Sig v - a||_inf = ",
-				signif(feasibility, 3),
-				" > lambda_node = ",
-				signif(lambda_node, 3),
-				"); the standard error may be unreliable. Raise `riesz_max_iter` ",
-				"and/or `lambda_c`.",
-				call. = FALSE
-			)
-		} else if (!converged) {
-			warning(
-				"debiasedATT(): the high-dimensional nodewise solver hit ",
-				"`riesz_max_iter` (the feasibility constraint is met, but more ",
-				"iterations would tighten the direction).",
-				call. = FALSE
-			)
-		}
-		riesz_diag <- list(
-			feasibility = feasibility,
-			converged = converged,
-			lambda_node = lambda_node,
-			lambda_c = lambda_c_used,
-			lambda_c_selection = if (identical(lambda_c, "cv")) {
-				"cv"
-			} else {
-				"fixed"
-			},
-			lambda_cv = if (!is.null(lambda_cv)) {
-				lambda_cv[c(
-					"cv_loss",
-					"feasible",
-					"mult_grid",
-					"fallback",
-					"fallback_reason",
-					"bailed"
-				)]
-			} else {
-				NULL
-			}
-		)
-		# Internal q = 1 fused lasso: its l1 rate controls the high-dim
-		# orthogonalization remainder (q < 1 bridge is non-uniform).
-		theta_nuis <- .fit_q1_nuisance(X, y, N_units, T)
-	}
-	# `resid` is already centered because `theta_nuis[1]` is
-	# `mean(y) - colMeans(X)' theta_nuis[-1]`.
-	resid <- as.numeric(y - theta_nuis[1] - X %*% theta_nuis[-1])
-	score <- as.numeric((X_dir %*% v) * resid)
-	att_db <- sum(a_theta * theta_nuis) + mean(score)
-
-	unit <- rep(seq_len(n / T), each = T)
-	unit_scores <- tapply(score, unit, sum)
-	var_reg <- sum(unit_scores^2) / n^2
-
-	se_db <- sqrt(var_reg + var_weight)
-	z <- stats::qnorm(1 - alpha / 2)
-	out <- list(
-		att = att_db,
-		se = se_db,
-		ci_low = att_db - z * se_db,
-		ci_high = att_db + z * se_db,
-		var_reg = var_reg,
-		var_weight = var_weight
+	# Internal q = 1 fused lasso: its l1 rate controls the high-dim
+	# orthogonalization remainder (q < 1 bridge is non-uniform).
+	theta_nuis <- .fit_q1_nuisance(X, y, N_units, T)
+	list(
+		v = v,
+		theta_nuis = theta_nuis,
+		feasibility = feasibility,
+		converged = converged,
+		lambda_node = lambda_node,
+		lambda_c_used = lambda_c_used,
+		lambda_cv = lambda_cv
 	)
-	if (highdim) {
-		out$feasibility <- riesz_diag$feasibility
-		out$converged <- riesz_diag$converged
-		out$lambda_node <- riesz_diag$lambda_node
-		out$lambda_c <- riesz_diag$lambda_c
-		out$lambda_c_selection <- riesz_diag$lambda_c_selection
-		if (!is.null(riesz_diag$lambda_cv)) {
-			out$lambda_cv <- riesz_diag$lambda_cv
-		}
-	}
-	# Analytic default adds none of these fields (preserves its `names()`
-	# contract).
-	if (method == "bootstrap") {
-		boot <- .debiased_att_wild_boot(
-			fit = fit,
-			psi1 = unit_scores,
-			var_reg = var_reg,
-			var_weight = var_weight,
-			att = att_db,
-			alpha = alpha,
-			n = n,
-			G = G,
-			T = T,
-			B = B,
-			seed = seed,
-			multiplier = multiplier
-		)
-		out$ci_low <- boot$ci_low
-		out$ci_high <- boot$ci_high
-		out$method <- "bootstrap"
-		out$crit_value <- boot$crit
-		out$B <- B
-		out$multiplier <- multiplier
-		out$alpha <- alpha
-	}
-	class(out) <- "debiased_att"
-	out
 }
 
 #' @title Studentized wild cluster bootstrap for the debiased overall ATT

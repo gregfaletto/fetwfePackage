@@ -1,4 +1,4 @@
-# High-dimensional (p >= NT) debiasing direction for debiasedATT().
+# High-dimensional (p >= NT) nodewise solver, penalty selection, and diagnostics.
 # Replaces the fixed-p ridged inverse `v = (Sigma_hat + tiny*I)^{-1} a` (invalid
 # once p >= NT) with the nodewise Riesz representer below.
 
@@ -340,6 +340,49 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	)
 }
 
+#' @title Resolve high-dimensional nodewise penalty constant `lambda_c`
+#' @description Runs `.cv_lambda_node()` when `lambda_c` is `"cv"` and
+#'   otherwise returns the fixed numeric `lambda_c` unchanged. Shared by
+#'   `.debiased_att_highdim_direction()` and
+#'   `.simultaneous_bootstrap_regression_highdim()`.
+#' @inheritParams .cv_lambda_node
+#' @param Sig Numeric `p x p`; full-data Gram `crossprod(X) / n`.
+#' @param a_att Numeric length `p`; overall-ATT theta-space direction.
+#' @param N Integer; number of units (`n / T`).
+#' @param lambda_c Positive numeric scalar or `"cv"`.
+#' @return A list with `lambda_c_used` (numeric scalar) and `lambda_cv`
+#'   (`.cv_lambda_node()`'s return when `lambda_c` is `"cv"`, else `NULL`).
+#' @keywords internal
+#' @noRd
+.resolve_highdim_lambda_c <- function(
+	Sig,
+	a_att,
+	X,
+	N,
+	T,
+	lambda_c,
+	riesz_max_iter,
+	riesz_tol,
+	cv_time_budget
+) {
+	lambda_cv <- NULL
+	lambda_c_used <- lambda_c
+	if (identical(lambda_c, "cv")) {
+		lambda_cv <- .cv_lambda_node(
+			Sig,
+			a_att,
+			X,
+			N,
+			T,
+			riesz_max_iter = riesz_max_iter,
+			riesz_tol = riesz_tol,
+			cv_time_budget = cv_time_budget
+		)
+		lambda_c_used <- lambda_cv$lambda_c
+	}
+	list(lambda_c_used = lambda_c_used, lambda_cv = lambda_cv)
+}
+
 #' @title Validate high-dimensional nodewise-solver arguments
 #' @description Shared validator for the high-dimensional nodewise-solver
 #'   controls of [simultaneousCIs()] and [debiasedATT()].
@@ -430,4 +473,59 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 		)
 	}
 	as.integer(riesz_max_iter)
+}
+
+#' @title Attach high-dimensional nodewise diagnostics to a result list
+#' @description Appends the high-dimensional nodewise diagnostics
+#'   (`feasibility`, `converged`, `lambda_node`, `lambda_c`,
+#'   `lambda_c_selection`), optional six-field `lambda_cv` subset, and optional
+#'   per-cell propensity diagnostics (`propensity_feasibility`,
+#'   `propensity_converged`, `propensity_lambda_node`) in that order. Shared by
+#'   `debiasedATT()` and `.attach_simultaneous_bootstrap_diagnostics()`.
+#' @param out Named list to append diagnostics to.
+#' @param feasibility,converged,lambda_node Nodewise diagnostics (scalars for
+#'   `debiasedATT()`, per-effect vectors for `simultaneousCIs()`).
+#' @param lambda_c Requested node-penalty constant (positive numeric or `"cv"`).
+#' @param lambda_c_used Resolved numeric node-penalty constant.
+#' @param lambda_cv `.cv_lambda_node()` return list, or `NULL`.
+#' @param cell_diag Per-cell propensity diagnostics list (`feasibility`,
+#'   `converged`, `lambda_node`), or `NULL`.
+#' @return `out` with the high-dimensional diagnostic fields appended.
+#' @keywords internal
+#' @noRd
+.attach_highdim_diagnostics <- function(
+	out,
+	feasibility,
+	converged,
+	lambda_node,
+	lambda_c,
+	lambda_c_used,
+	lambda_cv = NULL,
+	cell_diag = NULL
+) {
+	out$feasibility <- feasibility
+	out$converged <- converged
+	out$lambda_node <- lambda_node
+	out$lambda_c <- lambda_c_used
+	out$lambda_c_selection <- if (identical(lambda_c, "cv")) {
+		"cv"
+	} else {
+		"fixed"
+	}
+	if (!is.null(lambda_cv)) {
+		out$lambda_cv <- lambda_cv[c(
+			"cv_loss",
+			"feasible",
+			"mult_grid",
+			"fallback",
+			"fallback_reason",
+			"bailed"
+		)]
+	}
+	if (!is.null(cell_diag)) {
+		out$propensity_feasibility <- cell_diag$feasibility
+		out$propensity_converged <- cell_diag$converged
+		out$propensity_lambda_node <- cell_diag$lambda_node
+	}
+	out
 }

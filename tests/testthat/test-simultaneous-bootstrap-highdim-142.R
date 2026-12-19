@@ -184,6 +184,42 @@ test_that("high-dim debiased band center equals debiasedATT()$att for the overal
 	expect_identical(sc$regime, "high-dimensional")
 	db <- debiasedATT(hd_fit)
 	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-9)
+
+	# Direct theta-space `a_att` and `lambda_node_default()` pin bypassing
+	# `.build_att_theta_direction()` and `.resolve_highdim_lambda_c()`.
+	X <- hd_fit$internal$X_final
+	p <- ncol(X)
+	first_inds <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
+		hd_fit,
+		G = G,
+		T = T_
+	)$first_inds
+	a_beta_full <- numeric(p)
+	a_beta_full[treat_inds] <- contrast
+	A_ref <- genFullInvFusionTransformMat(
+		first_inds = first_inds,
+		T = T_,
+		G = G,
+		d = hd_fit$d,
+		num_treats = num_treats,
+		fusion_structure = hd_fit$fusion_structure,
+		d_inv_treat = hd_fit$internal$d_inv_treat
+	)
+	a_att_ref <- as.numeric(crossprod(A_ref, a_beta_full))
+	ln_ref <- fetwfe:::lambda_node_default(
+		p = p,
+		N = nrow(X) / T_,
+		const = 1.0,
+		scale = max(abs(a_att_ref))
+	)
+	expect_identical(sc$lambda_c, 1.0)
+	expect_identical(db$lambda_c, 1.0)
+	expect_identical(sc$lambda_c_selection, "fixed")
+	expect_identical(db$lambda_c_selection, "fixed")
+	expect_null(sc$lambda_cv)
+	expect_null(db$lambda_cv)
+	expect_equal(sc$lambda_node, ln_ref, tolerance = 1e-12)
+	expect_equal(db$lambda_node, ln_ref, tolerance = 1e-12)
 })
 
 # Direct K = 2 reconstruction of the q = 1 nuisance plug-in + nodewise
@@ -395,7 +431,44 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 		B = 100,
 		seed = 1
 	)
-	expect_equal(sc$ci$estimate, debiasedATT(fit6)$att, tolerance = 1e-9)
+	db6 <- debiasedATT(fit6)
+	expect_equal(sc$ci$estimate, db6$att, tolerance = 1e-9)
+
+	# Direct theta-space `a_att` and `lambda_node_default()` pin bypassing
+	# `.build_att_theta_direction()` and `.resolve_highdim_lambda_c()`.
+	X6 <- fit6$internal$X_final
+	p6 <- ncol(X6)
+	first_inds6 <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
+		fit6,
+		G = G,
+		T = Tt
+	)$first_inds
+	a_beta_full6 <- numeric(p6)
+	a_beta_full6[ti] <- a_beta
+	A_ref6 <- genFullInvFusionTransformMat(
+		first_inds = first_inds6,
+		T = Tt,
+		G = G,
+		d = fit6$d,
+		num_treats = length(ti),
+		fusion_structure = fit6$fusion_structure,
+		d_inv_treat = fit6$internal$d_inv_treat
+	)
+	a_att_ref6 <- as.numeric(crossprod(A_ref6, a_beta_full6))
+	ln_ref6 <- fetwfe:::lambda_node_default(
+		p = p6,
+		N = nrow(X6) / Tt,
+		const = 1.0,
+		scale = max(abs(a_att_ref6))
+	)
+	expect_identical(sc$lambda_c, 1.0)
+	expect_identical(db6$lambda_c, 1.0)
+	expect_identical(sc$lambda_c_selection, "fixed")
+	expect_identical(db6$lambda_c_selection, "fixed")
+	expect_null(sc$lambda_cv)
+	expect_null(db6$lambda_cv)
+	expect_equal(sc$lambda_node, ln_ref6, tolerance = 1e-12)
+	expect_equal(db6$lambda_node, ln_ref6, tolerance = 1e-12)
 })
 
 test_that("gls=FALSE high-dim all-zero-bridge: calc_ses=FALSE, analytic errors, bootstrap informative (#304)", {
