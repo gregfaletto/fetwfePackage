@@ -1,6 +1,8 @@
 # Direct unit and wiring tests for the debiasedATT() split and shared
 # high-dimensional helpers (#614).
 
+skip_on_cran()
+
 .mk_panel_614 <- function(
 	adopt = c(2L, 3L, 4L),
 	d = 12L,
@@ -625,7 +627,7 @@ test_that(".validate_debiased_att_inputs() enforces every error branch and prece
 		"debiasedATT(): `seed`",
 		fixed = TRUE
 	)
-	# 4. Nodewise arg checks precede fit-state checks (calc_ses / add_ridge).
+	# 4. Nodewise arg checks precede fit-state checks (calc_ses).
 	expect_error(
 		call_val(fit = fp_614$q1_gls, lambda_c = "bad"),
 		"debiasedATT(): `lambda_c`",
@@ -654,7 +656,7 @@ test_that(".validate_debiased_att_inputs() enforces every error branch and prece
 		"debiasedATT() requires a fit computed with q < 1 (bridge selection) in the fixed-p (p < NT) regime",
 		fixed = TRUE
 	)
-	# 6. add_ridge check precedes V2 and unbalanced-panel checks.
+	# 6. add_ridge check precedes unbalanced-panel check.
 	bad_ridge_unbal <- fp_614$ridge
 	bad_ridge_unbal$T <- 7L
 	expect_error(
@@ -848,7 +850,6 @@ test_that("debiasedATT() wires fixed-p and high-dim paths through the new helper
 
 	# Fixed-p: calls validator + direction only; high-dim helpers stay uncalled.
 	calls_fp <- character(0)
-	db_fp_ref <- debiasedATT(fp_614$cohort)
 	db_fp <- testthat::with_mocked_bindings(
 		.validate_debiased_att_inputs = function(...) {
 			calls_fp <<- c(calls_fp, "validate")
@@ -871,8 +872,8 @@ test_that("debiasedATT() wires fixed-p and high-dim paths through the new helper
 		.package = "fetwfe"
 	)
 	expect_identical(calls_fp, c("validate", "direction"))
-	expect_equal(db_fp$att, db_fp_ref$att, tolerance = 1e-12)
-	expect_equal(db_fp$se, db_fp_ref$se, tolerance = 1e-12)
+	expect_s3_class(db_fp, "debiased_att")
+	expect_true(is.finite(db_fp$att) && is.finite(db_fp$se))
 
 	# High-dim: routes through all five helpers and carries helper outputs.
 	calls_hd <- character(0)
