@@ -853,7 +853,7 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 }
 
 #' Rebuild sorted distinct integer time values from `x$internal$first_year` and
-#' the `t_<value>` column names of `x$internal$X_ints` (from `addDummies()`).
+#' the time-dummy block's `t_<value>` names in `x$internal$X_ints` (`addDummies()`).
 #' Returns `NULL` if missing, non-integer, or not strictly increasing.
 #' @keywords internal
 #' @noRd
@@ -921,8 +921,9 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 
 #' Derive integer cohort offsets in `2:T` from a fitted object by matching
 #' `.fit_cohort_labels()` into `.fit_time_values()` (paper `att.cohort.time`,
-#' Section `event.study.sec`), falling back to `label - first_year + 1` when
-#' time values cannot be rebuilt. Returns `NULL` to signal consecutive fallback.
+#' Section `event.study.sec`), falling back to `label - first_year + 1` (the
+#' position only when time values step by 1) when time values cannot be rebuilt.
+#' Returns `NULL` to signal consecutive fallback.
 #' @keywords internal
 #' @noRd
 .derive_cohort_offsets_from_fit <- function(x) {
@@ -1028,7 +1029,9 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 
 #' Apply `seed`: `NULL`, scalar `NA`, or `NaN` leaves the ambient RNG untouched;
 #' numeric scalars within `+/- .Machine$integer.max` call `set.seed()` (which
-#' truncates non-integers); larger magnitudes and other inputs error.
+#' truncates non-integers, unlike `.validate_boot_args()`). Larger magnitudes
+#' error (rather than clipping like `getBetaCV()`) so user seeds are never
+#' silently altered; non-numeric or non-scalar inputs also error.
 #' @keywords internal
 #' @noRd
 .apply_seed <- function(seed) {
@@ -1315,8 +1318,8 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	a_beta
 }
 
-#' Single-trial multinomial covariance matrix (`diag(p) - outer(p, p)`) for
-#' cohort-membership probabilities `probs`.
+#' Single-trial multinomial covariance matrix for cohort-membership
+#' probabilities `probs`.
 #' @keywords internal
 #' @noRd
 .multinomial_cov <- function(probs) {
@@ -1503,12 +1506,12 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 }
 
 #' Map finite-sample variance pieces (`att_var_1`, `att_var_2`) to paper-notation
-#' slots (`V_1 = N * att_var_1`, `V_2 = N * att_var_2`, `tilde_v_N = hat_v_N / T`
-#' matching Eq. `conf.int.form`; `tilde_v_N_C` Eq. `v.n.r.t.att.const`,
-#' `tilde_v_N_C_pi_hat` Eq. `v.n.r.t.att.rand`, `tilde_v_N_C_pi_hat_cons`
-#' Eq. `v.n.r.t.att.rand.cons`, `tilde_v_N_cons`
-#' Eq. `var.est.kock.wooldridge.subgauss.cons`). Under `se_type = "cluster"`,
-#' `V_1` is the Liang-Zeger cluster-sandwich term.
+#' slots (`V_1 = N * att_var_1`, `V_2 = N * att_var_2`, `tilde_v_N = hat_v_N / T`,
+#' giving `att_se = sqrt(tilde_v_N / N)` in Eq. `conf.int.form`'s Wald interval;
+#' `tilde_v_N_C` Eq. `v.n.r.t.att.const`, `tilde_v_N_C_pi_hat`
+#' Eq. `v.n.r.t.att.rand`, `tilde_v_N_C_pi_hat_cons` Eq. `v.n.r.t.att.rand.cons`,
+#' `tilde_v_N_cons` Eq. `var.est.kock.wooldridge.subgauss.cons`). Under
+#' `se_type = "cluster"`, `V_1` is the Liang-Zeger cluster-sandwich term.
 #' @keywords internal
 #' @noRd
 .build_variance_components <- function(
@@ -1630,7 +1633,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	list(fit = fit)
 }
 
-#' Extract `lambda.max`, `lambda.min`, and endpoint model sizes from a `grpreg`
+#' Extract `lambda.max`, `lambda.min`, and endpoint model sizes from a `gBridge`
 #' fit (column 1 = smallest lambda / largest model; last column = largest
 #' lambda / smallest model).
 #' @keywords internal
@@ -1779,8 +1782,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	)
 }
 
-#' Compute `treat_inds` (via `getTreatInds()`) and `treat_int_inds`
-#' (`(max(treat_inds) + 1):p` when `d > 0`, empty otherwise).
+#' Return `treat_inds` and `treat_int_inds` column indices for the design matrix.
 #' @keywords internal
 #' @noRd
 .compute_treat_inds <- function(G, T, d, num_treats, p) {
@@ -1847,9 +1849,8 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 }
 
 #' Shared post-prep assembly for `etwfe()` and `twfeCovs()` (prep and
-#' arg-normalization stay in each entry point so condition emission is unchanged).
-#' `field_order` preserves each estimator's historical top-level field order for
-#' `identical()` consumers.
+#' arg-normalization stay in each entry point). `field_order` preserves each
+#' estimator's historical top-level field order for `identical()` consumers.
 #' @keywords internal
 #' @noRd
 .assemble_ols_estimator <- function(
@@ -1958,7 +1959,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		treatment = treatment,
 		covs = covs_orig,
 		ci_type = ci_type,
-		# FALSE (not NA): validator runs before .finalize_ci_type() updates this.
+		# FALSE until .finalize_ci_type() applies a band (stays FALSE if pointwise).
 		catt_band_applied = FALSE
 	)
 
@@ -2107,7 +2108,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		treatment = treatment,
 		covs = covs_orig,
 		ci_type = ci_type,
-		# FALSE (not NA): validator runs before .finalize_ci_type() updates this.
+		# FALSE until .finalize_ci_type() applies a band (stays FALSE if pointwise).
 		catt_band_applied = FALSE
 	)
 
@@ -2130,7 +2131,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		if (is_fetwfe) list(d_inv_treat = d_inv_treat) else list()
 	)
 
-	# Validate, class, then apply ci_type via .finalize_ci_type() (re-validates).
+	# .finalize_ci_type() needs class set; no-op unless ci_type == "simultaneous".
 	if (is_fetwfe) {
 		.validate_fetwfe(out)
 		class(out) <- "fetwfe"
