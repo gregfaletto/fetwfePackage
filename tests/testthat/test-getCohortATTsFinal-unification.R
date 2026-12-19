@@ -1,17 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# Unit tests for the PR #118 unification of getCohortATTsFinal() and the
-# (now deleted) getCohortATTsFinalOLS(). The four call paths through the
-# unified function correspond to the four `fused × include_selected`
-# quadrants:
-#
-#   fused = FALSE, include_selected = FALSE  →  ETWFE / twfeCovs
-#   fused = TRUE,  include_selected = TRUE   →  FETWFE
-#   fused = FALSE, include_selected = TRUE   →  BETWFE
-#   fused = TRUE,  include_selected = FALSE  →  no real caller; API lockdown
-
-# ---- Fixture --------------------------------------------------------------
+# Unified getCohortATTsFinal() across the four fused x include_selected
+# quadrants and psi_mat row-count conventions.
 
 .build_unif_fixture <- function(seed = 118L) {
 	set.seed(seed)
@@ -43,10 +34,7 @@ library(fetwfe)
 	)
 }
 
-# ---- Test 1: frozen-snapshot equivalence against legacy OLS ---------------
-
-# Inline copy of the pre-#118 getCohortATTsFinalOLS() body. Kept here so the
-# equivalence assertion is reproducible without git archaeology.
+# Pre-unification getCohortATTsFinalOLS() copy (still calls live helpers; #547).
 .legacy_getCohortATTsFinalOLS <- function(
 	X_final,
 	treat_inds,
@@ -197,7 +185,6 @@ library(fetwfe)
 test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) matches the pre-#118 OLS implementation", {
 	fx <- .build_unif_fixture()
 
-	# Reference: legacy OLS closure baked into this file.
 	expected <- .legacy_getCohortATTsFinalOLS(
 		X_final = fx$X_final,
 		treat_inds = fx$treat_inds,
@@ -212,7 +199,6 @@ test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) match
 		p = fx$p
 	)
 
-	# Unified function on the same inputs.
 	actual <- fetwfe:::getCohortATTsFinal(
 		X_final = fx$X_final,
 		sel_feat_inds = NULL,
@@ -231,8 +217,6 @@ test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) match
 		include_selected = FALSE
 	)
 
-	# d_inv_treat_sel is absent in both (legacy OLS never produces it; unified
-	# function omits it under fused = FALSE).
 	expect_equal(actual$cohort_te_df, expected$cohort_te_df, tolerance = 1e-10)
 	expect_equal(
 		log(actual$cohort_te_df$p_value),
@@ -313,13 +297,8 @@ test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) match
 	expect_equal(actual$treat_block_mask, expected$treat_block_mask)
 })
 
-# ---- Test 2: include_selected = TRUE appends a `selected` column ----------
-
 test_that("getCohortATTsFinal(fused=TRUE, include_selected=TRUE) attaches a `selected` column matching cohort_tes != 0 (FETWFE)", {
 	fx <- .build_unif_fixture()
-	# Mimic FETWFE's call shape: sel_feat_inds spans all features (no
-	# bridge zeroing on this fixture), sel_treat_inds_shifted spans
-	# all treatment effects.
 	out <- fetwfe:::getCohortATTsFinal(
 		X_final = fx$X_final,
 		sel_feat_inds = seq_len(fx$p),
@@ -339,13 +318,9 @@ test_that("getCohortATTsFinal(fused=TRUE, include_selected=TRUE) attaches a `sel
 	)
 
 	expect_true("selected" %in% colnames(out$cohort_te_df))
-	# cohort_tes is named (the function attaches c_names); the data.frame
-	# column carries the same logicals without names. Strip names before
-	# comparing.
 	expect_identical(out$cohort_te_df$selected, unname(out$cohort_tes != 0))
 	expect_true(!is.null(out$d_inv_treat_sel))
 	expect_true(is.matrix(out$d_inv_treat_sel))
-	# psi_mat dimensions track sel_treat_inds_shifted, not num_treats.
 	expect_equal(nrow(out$psi_mat), fx$num_treats)
 	expect_equal(ncol(out$psi_mat), fx$G)
 })
@@ -371,22 +346,12 @@ test_that("getCohortATTsFinal(fused=FALSE, include_selected=TRUE) attaches a `se
 	)
 
 	expect_true("selected" %in% colnames(out$cohort_te_df))
-	# cohort_tes is named (the function attaches c_names); the data.frame
-	# column carries the same logicals without names. Strip names before
-	# comparing.
 	expect_identical(out$cohort_te_df$selected, unname(out$cohort_tes != 0))
 	expect_null(out$d_inv_treat_sel)
 })
 
-# ---- Test 3: include_selected = FALSE quadrants ---------------------------
-
 test_that("getCohortATTsFinal(fused=TRUE, include_selected=FALSE) omits the `selected` column but still produces d_inv_treat_sel (API-lockdown)", {
-	# This quadrant has no real-life caller — FETWFE always wants the
-	# selection indicator. The test exists to lock in that the flags
-	# are orthogonal: a future maintainer adding a fused-but-no-
-	# selection-indicator caller shouldn't have to rewrite the unified
-	# function. Without this test, the FALSE branch could be deleted as
-	# "dead" during a future refactor.
+	# No live caller uses this quadrant; pins flag orthogonality.
 	fx <- .build_unif_fixture()
 	out <- fetwfe:::getCohortATTsFinal(
 		X_final = fx$X_final,
@@ -411,23 +376,9 @@ test_that("getCohortATTsFinal(fused=TRUE, include_selected=FALSE) omits the `sel
 	expect_true(!is.null(out$d_inv_treat_sel))
 })
 
-# ---- Test 4: psi_mat row-count contract across calling conventions --------
-
-# Issue #116 Gap 4: getCohortATTsFinal() builds psi_mat with one row per
-# entry of sel_treat_inds_shifted. Under the OLS (ETWFE / twfeCovs)
-# convention the caller passes seq_len(num_treats), so nrow(psi_mat) ==
-# num_treats; under the bridge (FETWFE / BETWFE) convention with PARTIAL
-# selection it passes a strict subset, so nrow(psi_mat) < num_treats. The
-# internal stopifnot()s only bound nrow(psi_mat) <= num_treats -- the
-# partial-selection row count is otherwise unguarded, so a silent swap of
-# the two conventions would go uncaught. This test pins both shapes.
 test_that("getCohortATTsFinal psi_mat row count tracks the calling convention (OLS vs bridge)", {
 	fx <- .build_unif_fixture()
 
-	# --- OLS convention: full sel_treat_inds_shifted, sel_feat_inds = NULL.
-	# nrow(psi_mat) must equal num_treats. (Cheap insurance: the fused = TRUE
-	# block above already covers the full-set case; the bridge-convention
-	# assertion below is the genuinely new coverage.)
 	out_ols <- fetwfe:::getCohortATTsFinal(
 		X_final = fx$X_final,
 		sel_feat_inds = NULL,
@@ -448,13 +399,7 @@ test_that("getCohortATTsFinal psi_mat row count tracks the calling convention (O
 	expect_equal(nrow(out_ols$psi_mat), fx$num_treats)
 	expect_equal(ncol(out_ols$psi_mat), fx$G)
 
-	# --- Bridge convention: strict-subset sel_treat_inds_shifted.
-	# getGramInv() enforces sum(sel_feat_inds %in% treat_inds) ==
-	# length(sel_treat_inds_shifted), so sel_feat_inds and
-	# sel_treat_inds_shifted must be co-derived from the SAME selection (as
-	# the real FETWFE caller in R/fetwfe_core.R is). Build sel_feat by
-	# keeping every non-treatment feature plus only the treatment columns
-	# named by the subset.
+	# Co-derive sel_feat and sel_subset: getGramInv() checks matching treatment counts.
 	sel_subset <- c(1L, 3L, 5L) # strict subset, length 3 < num_treats (5)
 	non_treat_inds <- setdiff(seq_len(fx$p), fx$treat_inds)
 	sel_feat <- sort(c(non_treat_inds, fx$treat_inds[sel_subset]))
@@ -476,8 +421,6 @@ test_that("getCohortATTsFinal psi_mat row count tracks the calling convention (O
 		calc_ses = TRUE,
 		include_selected = TRUE
 	)
-	# Under partial bridge selection nrow(psi_mat) tracks the subset length,
-	# strictly below num_treats -- the contract a convention swap would break.
 	expect_equal(nrow(out_bridge$psi_mat), length(sel_subset))
 	expect_lt(nrow(out_bridge$psi_mat), fx$num_treats)
 	expect_equal(ncol(out_bridge$psi_mat), fx$G)

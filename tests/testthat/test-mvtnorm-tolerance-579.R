@@ -1,9 +1,6 @@
-# Tests for issue #579: scaled mvtnorm::GenzBretz() integration budgets,
-# tightened small-alpha and adaptive adjusted-p tolerances, completion-status
-# checks with single retry, classed fetwfe_mvtnorm_tolerance warning, and
-# deferral past .fit_band_for_family()'s tryCatch().
+# Scaled mvtnorm::GenzBretz() budgets, adaptive tolerances, retry logic, and
+# fetwfe_mvtnorm_tolerance warning routing.
 
-# High-precision mvtnorm tolerance stress suite (#495).
 skip_on_cran()
 
 .mvtnorm579_cache <- new.env(parent = emptyenv())
@@ -57,23 +54,17 @@ make_sim_panel_579 <- function() {
 	get("sim_panel", envir = .mvtnorm579_cache, inherits = FALSE)
 }
 
-# ------------------------------------------------------------------------------
-# 1. Direct unit tests for all new internal helpers (#579)
-# ------------------------------------------------------------------------------
 test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", {
-	# .mvtnorm_maxpts()
 	expect_identical(fetwfe:::.mvtnorm_maxpts(2L), 50000L)
 	expect_identical(fetwfe:::.mvtnorm_maxpts(26L), 650000L)
 	expect_identical(fetwfe:::.mvtnorm_maxpts(80L), 2000000L)
 	expect_identical(fetwfe:::.mvtnorm_maxpts(100L), 2000000L)
 	expect_identical(fetwfe:::.mvtnorm_maxpts(1e6), 2000000L)
 
-	# .mvtnorm_retry_maxpts()
 	expect_identical(fetwfe:::.mvtnorm_retry_maxpts(50000L), 200000L)
 	expect_identical(fetwfe:::.mvtnorm_retry_maxpts(650000L), 2000000L)
 	expect_identical(fetwfe:::.mvtnorm_retry_maxpts(2000000L), 2000000L)
 
-	# .mvtnorm_crit_abseps()
 	expect_equal(fetwfe:::.mvtnorm_crit_abseps(0.10, 5L), 1e-3)
 	expect_equal(fetwfe:::.mvtnorm_crit_abseps(0.05, 5L), 1e-3)
 	expect_equal(fetwfe:::.mvtnorm_crit_abseps(0.01, 5L), 2.5e-4)
@@ -84,7 +75,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_equal(fetwfe:::.mvtnorm_crit_abseps(0.001, 8L), 1e-4)
 	expect_equal(fetwfe:::.mvtnorm_crit_abseps(1e-4, 26L), 1e-5)
 
-	# .mvtnorm_pval_abseps()
 	expect_equal(fetwfe:::.mvtnorm_pval_abseps(0.2, 5L), 1e-3)
 	expect_equal(fetwfe:::.mvtnorm_pval_abseps(0.001, 5L), 5e-4)
 	expect_equal(fetwfe:::.mvtnorm_pval_abseps(1e-8, 5L), 1e-4)
@@ -94,7 +84,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_equal(fetwfe:::.mvtnorm_pval_abseps(Inf, 5L), 1e-3)
 	expect_equal(fetwfe:::.mvtnorm_pval_abseps(-Inf, 5L), 1e-3)
 
-	# .mvtnorm_pmvnorm_ok() and .mvtnorm_pmvnorm_retryable()
 	p_norm <- structure(0.95, error = 1e-4, msg = "Normal Completion")
 	p_zero <- structure(0, error = 0, msg = "lower == upper")
 	p_uni <- structure(0.95, error = 0, msg = "univariate: using pnorm")
@@ -129,7 +118,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_false(fetwfe:::.mvtnorm_pmvnorm_retryable(p_empty))
 	expect_false(fetwfe:::.mvtnorm_pmvnorm_retryable(NULL))
 
-	# .mvtnorm_qmvnorm_ok()
 	expect_true(fetwfe:::.mvtnorm_qmvnorm_ok(
 		structure(list(quantile = 2.0), message = "Normal Completion")
 	))
@@ -144,7 +132,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		structure(list(quantile = 2.0), message = character(0))
 	))
 
-	# .mvtnorm_pmvnorm_with_retry(): retry succeeds at 4x maxpts
 	rho2 <- matrix(c(1, 0.3, 0.3, 1), 2, 2)
 	seen_maxpts <- integer(0)
 	res_retry_ok <- testthat::with_mocked_bindings(
@@ -174,7 +161,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_true(res_retry_ok$retried)
 	expect_equal(as.numeric(res_retry_ok$prob), 0.91)
 
-	# .mvtnorm_pmvnorm_with_retry(): no redundant retry at cap
 	n_cap_calls <- 0L
 	res_cap <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_pmvnorm_with_retry(
@@ -194,7 +180,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_false(res_cap$ok)
 	expect_false(res_cap$retried)
 
-	# .mvtnorm_pmvnorm_with_retry(): no retry on non-retryable status
 	n_psd_calls <- 0L
 	res_psd <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_pmvnorm_with_retry(
@@ -222,11 +207,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		"Covariance matrix not positive semidefinite"
 	)
 
-	# .mvtnorm_qmvnorm_with_retry(): keeps the larger valid quantile on retry
-	# (even if a smaller retry passes, without warning when the retry passed),
-	# warns when both attempts miss, prefers a normally-completed retry over a
-	# larger maxiter try 1, pins dev_tol below alpha = 0.01 for m < 8 and
-	# m >= 8, and skips retry when already at the maxpts cap
 	q_attempt <- 0L
 	res_q_worse <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -248,7 +228,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 					msg = "Completion with error > abseps"
 				)
 			} else {
-				# Smaller passing retry keeps larger try-1 with missed = FALSE
 				structure(
 					0.9495,
 					error = 4e-4,
@@ -265,7 +244,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_equal(res_q_worse$crit_diag$dev, 3e-3)
 	expect_equal(res_q_worse$crit_diag$dev_tol, 2e-3)
 
-	# When both attempts miss tolerance, larger valid try-1 is kept and missed = TRUE
 	q_both_miss <- 0L
 	res_q_both_miss <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -293,7 +271,7 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_true(res_q_both_miss$crit_diag$missed)
 	expect_true(res_q_both_miss$crit_diag$retried)
 
-	# Normally-completed retry beats a larger try-1 that hit maxiter (pins qmv_ok)
+	# Normally-completed retry beats a larger maxiter try-1.
 	q_maxiter_vs_ok <- 0L
 	res_q_maxiter_vs_ok <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -323,7 +301,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_false(res_q_maxiter_vs_ok$crit_diag$missed)
 	expect_true(res_q_maxiter_vs_ok$crit_diag$retried)
 
-	# Larger retry that passes every check is kept with missed = FALSE
 	q_larger_ok <- 0L
 	res_q_larger_ok <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -355,7 +332,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_false(res_q_larger_ok$crit_diag$missed)
 	expect_true(res_q_larger_ok$crit_diag$retried)
 
-	# Pin dev_tol = 2 * alpha / 10 below alpha = 0.01 (m < 8 and m >= 8)
 	n_q_small_a <- 0L
 	res_q_small_a <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -424,8 +400,7 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_true(res_q_cap$crit_diag$missed)
 	expect_false(res_q_cap$crit_diag$retried)
 
-	# .mvtnorm_qmvnorm_with_retry(): Normal Completion post-check with dev > dev_tol
-	# still triggers retry and reports missed = TRUE (guards dev_ok directly)
+	# Normal Completion with dev > dev_tol still retries and sets missed = TRUE.
 	n_q_devonly <- 0L
 	res_q_devonly <- testthat::with_mocked_bindings(
 		fetwfe:::.mvtnorm_qmvnorm_with_retry(
@@ -473,7 +448,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		fixed = TRUE
 	))
 
-	# .warn_mvtnorm_tolerance(): no-op when neither missed
 	expect_no_warning(
 		fetwfe:::.warn_mvtnorm_tolerance(
 			crit_diag = list(missed = FALSE),
@@ -482,7 +456,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		)
 	)
 
-	# .warn_mvtnorm_tolerance(): crit-only tolerance miss (retried)
 	ws_crit <- list()
 	withCallingHandlers(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -517,7 +490,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		fixed = TRUE
 	))
 
-	# .warn_mvtnorm_tolerance(): crit tail-probability deviation without retry
 	ws_dev <- list()
 	withCallingHandlers(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -546,7 +518,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	))
 	expect_false(grepl("after retry", msg_dev, fixed = TRUE))
 
-	# .warn_mvtnorm_tolerance(): pval-only tolerance miss
 	ws_pval <- list()
 	withCallingHandlers(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -575,7 +546,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		fixed = TRUE
 	))
 
-	# .warn_mvtnorm_tolerance(): both missed
 	ws_both <- list()
 	withCallingHandlers(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -605,7 +575,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_true(grepl("the critical value", msg_both, fixed = TRUE))
 	expect_true(grepl("1 of 5 adjusted p-values", msg_both, fixed = TRUE))
 
-	# .warn_mvtnorm_tolerance(): non-tolerance statuses never print error > abseps
 	for (status_case in c(
 		"Maximum number of iterations reached without sufficient accuracy",
 		"non-finite or negative quantile"
@@ -638,7 +607,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		expect_false(grepl("> abseps", msg_st, fixed = TRUE))
 	}
 
-	# .warn_mvtnorm_tolerance(): non-PSD pval failure with finite error = 1
 	ws_psd <- list()
 	withCallingHandlers(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -668,7 +636,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	expect_false(grepl("estimated error", msg_psd, fixed = TRUE))
 	expect_false(grepl("> abseps", msg_psd, fixed = TRUE))
 
-	# .warn_mvtnorm_tolerance(): mixed tolerance + non-PSD pval failure
 	ws_mix <- list()
 	withCallingHandlers(
 		fetwfe:::.warn_mvtnorm_tolerance(
@@ -696,7 +663,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 		fixed = TRUE
 	))
 
-	# .maxt_adjusted_p_nd_core(): return shape on normal, z = 0, tol-miss, non-PSD
 	rho3 <- matrix(0.4, 3, 3)
 	diag(rho3) <- 1
 	est3 <- c(2.0, 0.0, 1.5)
@@ -776,9 +742,6 @@ test_that("mvtnorm budget, tolerance, status, retry, and warning helpers work", 
 	)
 })
 
-# ------------------------------------------------------------------------------
-# 2. Divorce event_study (m = 26) converges with zero error > abseps completions
-# ------------------------------------------------------------------------------
 test_that("divorce event_study completes with zero error > abseps (#579)", {
 	skip_if_not_installed("bacondecomp")
 	res <- make_divorce_fit_579()
@@ -808,11 +771,8 @@ test_that("divorce event_study completes with zero error > abseps (#579)", {
 	expect_true(is.finite(sci$critical_value))
 })
 
-# ------------------------------------------------------------------------------
-# 3. alpha = 0.001 tightens qmvnorm and post-check abseps (large and small m)
-# ------------------------------------------------------------------------------
 test_that("alpha = 0.001 tightens qmvnorm and post-check abseps (#579)", {
-	# Small-m (m < 8): uses alpha / 40 = 2.5e-5 and 4x maxpts (500000L for m = 5)
+	# Small-m (m < 8): alpha / 40 = 2.5e-5, 4x maxpts (500000L for m = 5).
 	panel <- make_sim_panel_579()
 	real_qmvnorm <- mvtnorm::qmvnorm
 	real_pmvnorm <- mvtnorm::pmvnorm
@@ -852,8 +812,7 @@ test_that("alpha = 0.001 tightens qmvnorm and post-check abseps (#579)", {
 	expect_equal(chk_abseps_sm, rep(2.5e-5, length(chk_abseps_sm)))
 	expect_true(is.finite(sci_sm$critical_value))
 
-	# Large-m (divorce event_study, m = 26): uses alpha / 10 = 1e-4 for both
-	# qmvnorm and post-check pmvnorm
+	# Large-m (m = 26): alpha / 10 = 1e-4 for qmvnorm and post-check pmvnorm.
 	skip_if_not_installed("bacondecomp")
 	res <- make_divorce_fit_579()
 
@@ -891,11 +850,7 @@ test_that("alpha = 0.001 tightens qmvnorm and post-check abseps (#579)", {
 	expect_true(is.finite(sci$critical_value))
 })
 
-# ------------------------------------------------------------------------------
-# 4. End-to-end retry, aggregation, invalid-quantile, and direct helper behavior
-# ------------------------------------------------------------------------------
 test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregate warnings", {
-	# Signature and direct helper checks
 	expect_identical(
 		names(formals(fetwfe:::.maxt_adjusted_p_nd)),
 		c("estimates", "ses", "nondeg", "rho")
@@ -908,7 +863,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	nondeg4 <- rep(TRUE, 4)
 	pw4 <- 2 * stats::pnorm(-abs(est4 / se4))
 
-	# Scaled maxpts, adaptive abseps, and zero retries/warnings on z = 0
 	real_pmvnorm <- mvtnorm::pmvnorm
 	seen_maxpts <- integer(0)
 	seen_abseps <- numeric(0)
@@ -941,7 +895,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	)
 	expect_equal(adj_direct[2], 1)
 
-	# Direct helper emits fetwfe_mvtnorm_tolerance when retry still misses
 	ws_direct <- list()
 	adj_warn <- testthat::with_mocked_bindings(
 		withCallingHandlers(
@@ -970,11 +923,9 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	expect_true(all(adj_warn >= pw4))
 	expect_true(all(adj_warn <= pmin(1, 4 * pw4)))
 
-	# End-to-end simultaneousCIs() on simulated fit
 	panel <- make_sim_panel_579()
 	fit <- panel$fit
 
-	# Adjusted p-value pmvnorm retry succeeds at 4x maxpts -> zero warnings
 	real_qmvnorm <- mvtnorm::qmvnorm
 	retry_maxpts_seen <- integer(0)
 	qmv_done <- FALSE
@@ -1017,8 +968,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		fetwfe:::.mvtnorm_retry_maxpts(min(retry_maxpts_seen))
 	)
 
-	# Critical-value post-check retry succeeds at 4x maxpts (larger valid
-	# retry quantile) -> zero warnings
 	crit_retry_maxpts <- integer(0)
 	crit_try <- 0L
 	q1_retry_val <- NA_real_
@@ -1064,7 +1013,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		fetwfe:::.mvtnorm_retry_maxpts(crit_retry_maxpts[1L])
 	)
 
-	# Multiple effects persistently miss tolerance -> exactly one aggregated warning
 	ws_multi <- list()
 	sci_multi <- testthat::with_mocked_bindings(
 		withCallingHandlers(
@@ -1113,7 +1061,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 			pmin(1, m_multi * pw_multi) * (1 + 1e-6)
 	))
 
-	# qmvnorm() non-Normal message -> retries once at 4x maxpts and reports status
 	qmv_maxpts <- integer(0)
 	ws_maxiter <- list()
 	testthat::with_mocked_bindings(
@@ -1148,9 +1095,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	))
 	expect_false(grepl("estimated error", msg_maxiter, fixed = TRUE))
 
-	# qmvnorm() negative / non-finite quantile with "Normal Completion":
-	# falls back to conservative Bonferroni critical value so band is never NA
-	# or anti-conservative
+	# Non-finite/negative quantile with "Normal Completion" falls back to Bonferroni.
 	for (bad_q in list(-1, NA_real_, NaN, Inf)) {
 		n_qmv_bad <- 0L
 		ws_bad <- list()
@@ -1186,8 +1131,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		expect_false(grepl("Normal Completion", msg_bad, fixed = TRUE))
 	}
 
-	# qmvnorm() retry returning a smaller quantile keeps the larger valid first
-	# attempt and reports tail-probability deviation
 	q_worse_call <- 0L
 	ws_worse <- list()
 	sci_worse <- testthat::with_mocked_bindings(
@@ -1239,8 +1182,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	))
 	expect_false(grepl("adjusted p-values", msg_worse, fixed = TRUE))
 
-	# Post-check-only miss with real qmvnorm(): retries qmvnorm() once and warns
-	# naming the critical value and not adjusted p-values
 	real_qmvnorm <- mvtnorm::qmvnorm
 	n_qmv_postonly <- 0L
 	last_q_postonly <- NA_real_
@@ -1285,8 +1226,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	expect_true(grepl("the critical value", msg_postonly, fixed = TRUE))
 	expect_false(grepl("adjusted p-values", msg_postonly, fixed = TRUE))
 
-	# Adjusted p-values do not depend on alpha, and tied effects get identical
-	# adjusted p-values
 	p_a10 <- simultaneousCIs(
 		fit,
 		family = "event_study",
@@ -1324,7 +1263,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	)
 	expect_equal(p_tie[1], p_tie[2], tolerance = 1e-12)
 
-	# qmvnorm() retryable post-check failure retries once and succeeds silently
 	n_qmv_chk_retry <- 0L
 	n_chk_calls <- 0L
 	testthat::with_mocked_bindings(
@@ -1358,7 +1296,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	expect_identical(n_qmv_chk_retry, 2L)
 	expect_identical(n_chk_calls, 2L)
 
-	# Non-retryable post-check status does NOT retry qmvnorm()
 	n_qmv_nonretry <- 0L
 	ws_nonretry <- list()
 	testthat::with_mocked_bindings(
@@ -1405,9 +1342,6 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	expect_false(grepl("> abseps", msg_nonretry, fixed = TRUE))
 })
 
-# ------------------------------------------------------------------------------
-# 5. .fit_band_for_family() routing under warn = 0 and warn = 2
-# ------------------------------------------------------------------------------
 test_that("fetwfe_mvtnorm_tolerance surfaces under warn = 0 and errors under warn = 2", {
 	panel <- make_sim_panel_579()
 	sim <- panel$sim
@@ -1427,8 +1361,6 @@ test_that("fetwfe_mvtnorm_tolerance surfaces under warn = 0 and errors under war
 	}
 	anchor <- "Analytic max-T multivariate-normal integration did not meet tolerance"
 
-	# Under options(warn = 0): each route emits exactly one classed warning and
-	# still applies the simultaneous band.
 	old_w0 <- options(warn = 0)
 	on.exit(options(old_w0), add = TRUE)
 
@@ -1507,8 +1439,7 @@ test_that("fetwfe_mvtnorm_tolerance surfaces under warn = 0 and errors under war
 		.package = "mvtnorm"
 	)
 
-	# Under options(warn = 2): bare tryCatch() on every route errors loudly
-	# rather than degrading silently to pointwise.
+	# Under warn = 2, .fit_band_for_family()'s tryCatch() must escalate, not degrade.
 	options(warn = 2)
 	testthat::with_mocked_bindings(
 		{
@@ -1660,9 +1591,6 @@ test_that("high-dimensional print() muffles #433 while surfacing/escalating #579
 	)
 })
 
-# ------------------------------------------------------------------------------
-# 6. Determinism and .Random.seed preservation across all paths
-# ------------------------------------------------------------------------------
 test_that("simultaneousCIs() preserves .Random.seed and is ambient-seed deterministic (#579)", {
 	panel <- make_sim_panel_579()
 	fit <- panel$fit
@@ -1680,7 +1608,6 @@ test_that("simultaneousCIs() preserves .Random.seed and is ambient-seed determin
 		out
 	}
 
-	# Normal path
 	set.seed(123L)
 	seed_before <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
 	invisible(simultaneousCIs(fit, family = "event_study"))
@@ -1689,7 +1616,6 @@ test_that("simultaneousCIs() preserves .Random.seed and is ambient-seed determin
 		seed_before
 	)
 
-	# Retry / warning path
 	old_w <- options(warn = 0)
 	on.exit(options(old_w), add = TRUE)
 	set.seed(123L)
@@ -1707,7 +1633,6 @@ test_that("simultaneousCIs() preserves .Random.seed and is ambient-seed determin
 		seed_before
 	)
 
-	# options(warn = 2) error path
 	options(warn = 2)
 	set.seed(123L)
 	seed_before <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -1726,7 +1651,6 @@ test_that("simultaneousCIs() preserves .Random.seed and is ambient-seed determin
 	)
 	options(old_w)
 
-	# Determinism across two distinct ambient seeds (expect_equal, not identical)
 	set.seed(111L)
 	sci_111 <- simultaneousCIs(fit, family = "event_study")
 	set.seed(999L)
