@@ -1,64 +1,33 @@
-# Tests for the BETWFE partial-selection SE fix.
-#
-# Background: prior to v1.9.2, getPsiGUnfused() normalized psi_g by k_sel
-# (count of *selected* coefficients in cohort g's treatment block) rather
-# than k_full (the full block size). The cohort point estimate
-# cohort_tes[g] = mean(tes[first_ind_g:last_ind_g]) averages over the full
-# block (unselected entries are exact zeros post-bridge), so the variance
-# formula targeted the wrong estimand whenever the bridge solver zeroed
-# out some-but-not-all of a cohort's coefficients. Per-cohort SEs were
-# inflated by factor k_full / k_sel; overall att_se shifted (direction
-# depends on cohort-dispersion structure).
+# BETWFE partial-selection SE fix: getPsiGUnfused() normalizes by full cohort
+# block size k_full (not k_sel), plus a Monte Carlo SE/SD ratio check.
 
 test_that("getPsiGUnfused invariant: t(psi_g) %*% theta_sel == cohort_tes[g]", {
-	# Constructed scenario: cohort 1 occupies indices 1..4 (k_full = 4); the
-	# bridge selected positions 1, 2, 5 across all cohorts, so within cohort
-	# 1 only positions 1 and 2 are selected (k_sel = 2). theta_hat_treat_sel
-	# has 3 entries (length of sel_treat_inds_shifted).
+	# Cohort 1 is indices 1..4 (k_full = 4); positions 1-2 selected (3-4 zeroed).
 	psi_g <- fetwfe:::getPsiGUnfused(
 		first_ind_g = 1,
 		last_ind_g = 4,
 		sel_treat_inds_shifted = c(1L, 2L, 5L)
 	)
-	# Post-fix: psi_g = c(1/4, 1/4, 0).
 	expect_equal(psi_g, c(0.25, 0.25, 0))
 
-	# Invariant: psi_g %*% theta_sel matches cohort_tes[g] for a full
-	# cohort-block tes vector (zeros at unselected positions).
 	theta_sel <- c(1.0, 2.0, 3.0) # the bridge-selected coefficient values
-	# cohort_tes[1] = mean(tes[1:4]) where tes = c(1, 2, 0, 0)
-	# (positions 3-4 unselected → 0).
 	cohort_te_expected <- (1.0 + 2.0 + 0 + 0) / 4
 	expect_equal(as.numeric(psi_g %*% theta_sel), cohort_te_expected)
 })
 
 test_that("getPsiGUnfused is bit-identical to pre-fix on full-selection (ETWFE/twfeCovs path)", {
-	# When sel_treat_inds_shifted = 1:num_treats (the ETWFE / twfeCovs call
-	# shape), every index is "selected", so k_sel = k_full. The post-fix
-	# psi_g[inds_g] <- 1 / k_full equals the pre-fix
-	# psi_g[inds_g] <- 1; psi_g <- psi_g / sum(psi_g) = 1 / k_full.
 	num_treats <- 7L
 	psi_g <- fetwfe:::getPsiGUnfused(
 		first_ind_g = 1,
 		last_ind_g = 4,
 		sel_treat_inds_shifted = seq_len(num_treats)
 	)
-	# Cohort 1 occupies indices 1..4 (k_full=4), all selected.
 	expect_equal(psi_g, c(0.25, 0.25, 0.25, 0.25, 0, 0, 0))
 })
 
 test_that("BETWFE SE/SD ratio is ~1 under partial selection (MC)", {
 	skip_on_cran()
 
-	# A DGP where cohort 1 reliably has partial selection: cohort_betas
-	# of c(4, 4, 0, 0) so bridge selects positions 1-2 but zeros 3-4 at
-	# this signal-to-noise level. Two cohorts (R=2), short panel (T=5).
-	# `density = 0.5` controls the sparsity in genCoefs internally; the
-	# `eff_size = 4` and `sig_eps_sq = 1` combination gives a clear SNR.
-	#
-	# Critical: as of #250 the panel RNG is controlled by the `seed`
-	# argument to simulateData(), not by coefs_obj$seed. Pass a distinct
-	# `seed = 8000L + i` per rep to vary the noise across replications.
 	coefs_template <- genCoefs(
 		G = 2,
 		T = 5,
@@ -89,14 +58,11 @@ test_that("BETWFE SE/SD ratio is ~1 under partial selection (MC)", {
 		att_se[i] <- res$att_se
 	}
 
-	# Per-cohort SE/SD ratio should be ~1 post-fix (pre-fix it was ~2).
-	# Allow generous slack against MC noise on 30 reps.
+	# Generous MC bounds.
 	cohort1_ratio <- mean(catt_se_1, na.rm = TRUE) / sd(catt_hat_1)
 	expect_gt(cohort1_ratio, 0.7)
 	expect_lt(cohort1_ratio, 1.5)
 
-	# Overall att_se/sd ratio is also informative but the direction effect
-	# is more complex (att_var_2 can grow under the fix). Sanity bounds.
 	att_ratio <- mean(att_se, na.rm = TRUE) / sd(att_hat)
 	expect_gt(att_ratio, 0.5)
 	expect_lt(att_ratio, 3.0)

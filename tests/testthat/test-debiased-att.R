@@ -1,15 +1,9 @@
-# Tests for debiasedATT() / debiasedATTWithSimulatedData() (#291).
-#
-# The pivotal test compares the accessor on a cohort fit with an independent
-# reconstruction of paper eqs `debiased.att.def` and `debiased.att.se` on the
-# centered design (Section `sec.meth`).
+# debiasedATT() / debiasedATTWithSimulatedData(): fixed-p reconstruction,
+# OLS identity, fusion threading, att_var_2 reuse, and input guards.
 
-# Withheld internal debiasedATT() stress suite (#495).
 skip_on_cran()
 
-# The overall-ATT loading in theta coordinates, intercept first. It hard-codes
-# fusion_structure = "cohort", so it is valid only for cohort fits (the
-# accessor threads fit$fusion_structure).
+# Cohort-only ATT loading in theta coordinates (intercept first).
 .ref_a_theta <- function(fit) {
 	G <- fit$G
 	Tt <- fit$T
@@ -35,9 +29,6 @@ skip_on_cran()
 	c(0, as.numeric(crossprod(A, a_beta)))
 }
 
-# Inlined reference, for cohort fits (`.ref_a_theta()`). It writes the residual
-# as eq. `debiased.att.se` does on centered data, and takes N_T from the
-# simulated pdata.
 .ref_debiased_att <- function(fit, dat) {
 	Tt <- fit$T
 	cp <- fit$cohort_probs
@@ -78,8 +69,7 @@ skip_on_cran()
 		sig_eps_c_sq = 0.5,
 		seed = seed
 	)
-	# Single-sample fit (drop the auto-populated indep_counts): the debiased SE is
-	# validated for the single-sample case, and this avoids the two-sample warning.
+	# Single-sample fit (matches .ref_debiased_att()'s 1/N_T var_weight).
 	dat$indep_counts <- NA
 	list(
 		fit = fetwfeWithSimulatedData(
@@ -100,7 +90,6 @@ test_that("debiasedATT matches an independent reconstruction of eqs debiased.att
 })
 
 test_that("on a fixed-p fit debiasedATT equals the ETWFE estimate of the overall ATT on both gls routes (OLS identity, #507)", {
-	# The premise ?debiasedATT states for eq. `debiased.ols.identity` (#511).
 	mf <- .make_fit("cohort")
 	dat <- mf$dat
 	att_etwfe <- etwfeWithSimulatedData(dat)$att_hat
@@ -162,10 +151,7 @@ test_that("on a fixed-p fit debiasedATT's var_reg matches eq. debiased.att.se co
 		X <- f$internal$X_final
 		y <- as.numeric(f$internal$y_final)
 		expect_lt(ncol(X), nrow(X), label = paste("p for", nm))
-		# No centering: the direction comes from the exact inverse of [1, X]'s
-		# Gram, and the residual is the nuisance's own, intercept included. The
-		# tolerance is for the accessor's fixed ridge; comparing the ratio with 1
-		# keeps it relative.
+		# Uncentered [1, X] Gram reference; tolerance absorbs the accessor's ridge.
 		Z <- cbind(1, X)
 		e <- as.numeric(y - Z %*% f$internal$theta_hat)
 		w <- solve(crossprod(Z), .ref_a_theta(f))
@@ -192,7 +178,6 @@ test_that("debiasedATT return shape and Wald interval", {
 		function(x) is.numeric(x) && length(x) == 1L,
 		NA
 	)))
-	# SE is the sum of the two channels; CI is the Wald interval.
 	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
 	z <- stats::qnorm(0.975)
 	expect_equal(db$ci_low, db$att - z * db$se)
@@ -204,13 +189,11 @@ test_that("debiasedATT return shape and Wald interval", {
 test_that("debiased estimate differs from the fused att_hat", {
 	f <- .make_fit("cohort")
 	db <- debiasedATT(f$fit)
-	# By construction the debiased (ETWFE-direction) estimate is not the fused one.
 	expect_false(isTRUE(all.equal(db$att, f$fit$att_hat)))
 })
 
 test_that("debiasedATT generalizes to event-study fits (fusion_structure threaded)", {
-	# `.ref_a_theta()` hard-codes the cohort transform; the accessor threads the
-	# fit's own fusion_structure, so its identity guard passes on this fit.
+	# Caught via debiasedATT()'s ATT-direction identity guard on expect_no_error().
 	f <- .make_fit("event_study")
 	expect_identical(f$fit$fusion_structure, "event_study")
 	db <- expect_no_error(debiasedATT(f$fit))
@@ -225,9 +208,8 @@ test_that("debiasedATT generalizes to event-study fits (fusion_structure threade
 })
 
 test_that("debiasedATT handles a custom fusion_matrix fit (#236)", {
-	# A custom fusion_matrix fit has fusion_structure == "cohort" but a non-NULL
-	# internal$d_inv_treat; the accessor must thread that (not hard-code the
-	# built-in cohort transform), or the ATT-direction identity fails.
+	# Custom fusion_matrix reports fusion_structure == "cohort"; debiasedATT()'s
+	# ATT-direction guard catches failure to thread internal$d_inv_treat.
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -293,10 +275,6 @@ test_that("var_weight reuses the fit's att_var_2 (correct two-sample formula)", 
 		sig_eps_c_sq = 0.5,
 		seed = 7
 	)
-	# The cohort-weight channel is the fit's plug-in `att_var_2` on BOTH arms (no
-	# recompute, no warning). On the indep_counts fit `att_var_2` is the two-sample
-	# formula -- exactly the case the naive single-sample (1/N_T) recompute gets
-	# wrong, which is why reusing att_var_2 resolves it.
 	fit_indep <- fetwfeWithSimulatedData(dat, q = 0.5)
 	expect_true(isTRUE(fit_indep$indep_counts_used))
 	db_indep <- expect_no_warning(debiasedATT(fit_indep))
@@ -304,8 +282,7 @@ test_that("var_weight reuses the fit's att_var_2 (correct two-sample formula)", 
 		db_indep$var_weight,
 		fit_indep$internal$variance_components$att_var_2
 	)
-	# The two-sample att_var_2 genuinely differs from the single-sample (1/N_T)
-	# recompute (so the reuse is not a no-op on indep fits).
+	# Confirm two-sample att_var_2 differs from naive 1/N_T recompute.
 	X <- fit_indep$internal$X_final
 	ti <- fit_indep$treat_inds
 	u <- rep(seq_len(nrow(X) / fit_indep$T), each = fit_indep$T)
@@ -316,7 +293,6 @@ test_that("var_weight reuses the fit's att_var_2 (correct two-sample formula)", 
 		N_T
 	expect_false(isTRUE(all.equal(db_indep$var_weight, naive_vw)))
 
-	# Single-sample: att_var_2 equals that single-sample recompute.
 	dat$indep_counts <- NA
 	fit_single <- fetwfeWithSimulatedData(dat, q = 0.5)
 	expect_false(isTRUE(fit_single$indep_counts_used))
@@ -330,22 +306,18 @@ test_that("var_weight reuses the fit's att_var_2 (correct two-sample formula)", 
 test_that("debiasedATT input guards", {
 	f <- .make_fit("cohort")
 
-	# q >= 1 (no valid SE / calc_ses FALSE)
 	fit_q1 <- fetwfeWithSimulatedData(f$dat, q = 1)
 	expect_error(debiasedATT(fit_q1), "q < 1")
 
-	# add_ridge = TRUE (ridge-augmented design) is unsupported
 	fit_ridge <- fetwfeWithSimulatedData(f$dat, q = 0.5, add_ridge = TRUE)
 	expect_error(debiasedATT(fit_ridge), "add_ridge")
 
-	# non-fetwfe estimators are unsupported
 	expect_error(
 		debiasedATT(etwfeWithSimulatedData(f$dat)),
 		"requires a fitted"
 	)
 	expect_error(debiasedATT(list(a = 1)), "requires a fitted")
 
-	# alpha out of (0, 1)
 	expect_error(debiasedATT(f$fit, alpha = 1.5), "alpha")
 	expect_error(debiasedATT(f$fit, alpha = 0), "alpha")
 })

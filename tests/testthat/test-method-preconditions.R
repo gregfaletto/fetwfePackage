@@ -1,15 +1,5 @@
-# Tests for the method-entry preconditions introduced in #86.
-#
-# Two main goals:
-#   (1) #73 regression: eventStudy() returns all-NA SEs when the
-#       fitted object's calc_ses is FALSE (q = 1 for fetwfe/betwfe).
-#   (2) Cross-class method-entry checks: each .check_for_<method>()
-#       helper accepts well-formed input, returns the expected shape,
-#       and is wired into the corresponding method's entry point.
-
-# ------------------------------------------------------------------------------
-# Shared fixture
-# ------------------------------------------------------------------------------
+# Method-entry preconditions (.check_for_<method> / .assert_estimator_object)
+# and eventStudy() all-NA SE propagation when calc_ses is FALSE (q = 1).
 
 .precond_fixture_cache <- new.env(parent = emptyenv())
 .precond_fixture <- function(q = 0.5, seed = 1) {
@@ -40,20 +30,13 @@
 	get(key, envir = .precond_fixture_cache, inherits = FALSE)
 }
 
-# ------------------------------------------------------------------------------
-# #73 regression: eventStudy() respects the fit's calc_ses contract
-# ------------------------------------------------------------------------------
-
 test_that("eventStudy(fetwfe(q=1)) returns all-NA SEs and p-values (fixes #73)", {
 	fx <- .precond_fixture(q = 1)
-	# Sanity: the fit's own contract says no SEs.
 	expect_true(is.na(fx$fetwfe$att_se))
 	expect_false(isTRUE(fx$fetwfe$internal$calc_ses))
-	# eventStudy must respect that.
 	es <- eventStudy(fx$fetwfe)
 	expect_true(all(is.na(es$se)))
 	expect_true(all(is.na(es$p_value)))
-	# Point estimates ARE valid even without SEs.
 	expect_true(any(is.finite(es$estimate)))
 })
 
@@ -68,23 +51,16 @@ test_that("eventStudy(betwfe(q=1)) returns all-NA SEs (fixes #73 for BETWFE)", {
 
 test_that("eventStudy still produces finite SEs on the valid paths (regression check)", {
 	fx <- .precond_fixture(q = 0.5)
-	# fetwfe q=0.5 has valid SEs.
 	expect_true(isTRUE(fx$fetwfe$internal$calc_ses))
 	es_f <- eventStudy(fx$fetwfe)
 	expect_true(any(is.finite(es_f$se)))
-	# etwfe always has valid SEs (pure OLS).
 	expect_true(isTRUE(fx$etwfe$calc_ses))
 	es_e <- eventStudy(fx$etwfe)
 	expect_true(any(is.finite(es_e$se)))
-	# betwfe q=0.5 has valid SEs.
 	expect_true(isTRUE(fx$betwfe$calc_ses))
 	es_b <- eventStudy(fx$betwfe)
 	expect_true(any(is.finite(es_b$se)))
 })
-
-# ------------------------------------------------------------------------------
-# Each .check_for_<method> accepts well-formed input
-# ------------------------------------------------------------------------------
 
 test_that(".check_for_event_study returns has_valid_ses derived from calc_ses path", {
 	fx05 <- .precond_fixture(q = 0.5)
@@ -111,10 +87,6 @@ test_that(".check_for_augment / tidy / glance / plot / coef accept all 3 estimat
 	}
 })
 
-# ------------------------------------------------------------------------------
-# Each helper rejects non-estimator input with a clear message
-# ------------------------------------------------------------------------------
-
 test_that("preconditions reject non-estimator objects with a clear message", {
 	not_estimator <- list(att_hat = 0.5, foo = "bar")
 	expect_error(
@@ -134,16 +106,9 @@ test_that("preconditions reject non-estimator objects with a clear message", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Mutation: hand-modify a class object to violate the C1 contract; the
-# precondition (via .validate_<class>) catches it
-# ------------------------------------------------------------------------------
-
 test_that("precondition catches hand-modified objects that violate C1 (att_se NA but calc_ses FALSE)", {
 	fx <- .precond_fixture(q = 0.5)
 	res <- fx$fetwfe
-	# Mutate: set calc_ses=FALSE (now C1 requires att_se to be NA, but
-	# the original fit had a finite att_se).
 	res$internal$calc_ses <- FALSE
 	expect_true(is.finite(res$att_se)) # mutation set up the inconsistency
 	expect_error(
@@ -153,12 +118,7 @@ test_that("precondition catches hand-modified objects that violate C1 (att_se NA
 	)
 })
 
-# ------------------------------------------------------------------------------
-# Cluster-SE × q=1: contract gate cascades through the cluster path too
-# ------------------------------------------------------------------------------
-
 test_that("eventStudy respects calc_ses under se_type='cluster' × q=1", {
-	# Use a panel large enough for the cluster path to be well-conditioned.
 	sim <- simulateData(
 		genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1),
 		N = 200,
@@ -169,7 +129,6 @@ test_that("eventStudy respects calc_ses under se_type='cluster' × q=1", {
 	res <- suppressWarnings(
 		fetwfeWithSimulatedData(sim, q = 1, se_type = "cluster")
 	)
-	# Sanity: q=1 still means calc_ses=FALSE regardless of se_type.
 	expect_true(is.na(res$att_se))
 	expect_false(isTRUE(res$internal$calc_ses))
 	es <- eventStudy(res)
