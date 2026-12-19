@@ -1,21 +1,9 @@
-# Tests for #313: Omega-free simultaneousCIs() bootstrap bands on gls = FALSE
-# high-dimensional (p >= NT) fits.
-#
-# #307 made debiasedATT()'s overall-ATT SE Omega-free (a gls = FALSE fit -- un-
-# whitened, calc_ses = FALSE, no GLS/REML, no sig_eps_sq -- gets a cluster-robust
-# SE). The high-dim simultaneousCIs() bootstrap band is built the same way (the
-# empirical per-unit influence function, cluster-robust by construction; the
-# center re-fits its own q=1 nuisance on the un-whitened design), so it composes
-# un-whitened too. Previously the `has_valid_ses` gate (R/simultaneous_cis.R)
-# errored on every calc_ses = FALSE fit; now it lets the high-dim fetwfe bootstrap
-# path through while STILL erroring for method = "analytic" (needs sig_eps_sq) and
-# for fixed-p / non-fetwfe.
+# Omega-free simultaneousCIs(method = "bootstrap") on high-dim (p >= NT)
+# gls = FALSE fits, and calc_ses = FALSE rejection for analytic / fixed-p.
 
-# High-dimensional gls = FALSE bootstrap stress suite (#495).
 skip_on_cran()
 
-# ---- gls = FALSE high-dim fixture (raw panel, no supplied variances) ----------
-# N=20, T=8, d=12 => p = 376 >> NT = 160 (mirrors test-debiased-att-highdim.R).
+# High-dim un-whitened panel (p > NT, no supplied variances).
 .make_hd_panel_313 <- function() {
 	set.seed(3)
 	N <- 20L
@@ -110,9 +98,6 @@ test_that("gls = FALSE high-dim bootstrap band is deterministic at a fixed seed"
 })
 
 test_that("gls = FALSE high-dim band center matches debiasedATT() on the overall ATT (#303 cross-check)", {
-	# The overall-ATT custom contrast: cohort g loads its treatment cells with
-	# weight cohort_probs[g] / (#cells). The desparsified band centers on the
-	# Theorem 6.6 debiased estimate, equal to debiasedATT()$att.
 	G <- length(hd_nogls$cohort_probs)
 	Tt <- hd_nogls$T
 	nt <- length(hd_nogls$treat_inds)
@@ -136,8 +121,6 @@ test_that("gls = FALSE high-dim band center matches debiasedATT() on the overall
 })
 
 test_that("method = 'analytic' on a gls = FALSE fit still errors cleanly (not a cryptic NA crash)", {
-	# The analytic band needs sig_eps_sq (NA here); the gate must catch it with the
-	# calc_ses = FALSE message, NOT crash downstream in Sigma_1.
 	for (fam in c("cohort", "event_study")) {
 		expect_error(
 			simultaneousCIs(hd_nogls, family = fam, method = "analytic"),
@@ -147,8 +130,6 @@ test_that("method = 'analytic' on a gls = FALSE fit still errors cleanly (not a 
 })
 
 test_that("a fixed-p gls = FALSE fit still errors for the bootstrap band", {
-	# Small d => p < NT (fixed-p). gls = FALSE => calc_ses = FALSE. The Omega-free
-	# band is high-dim-only here.
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,

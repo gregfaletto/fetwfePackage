@@ -1,11 +1,6 @@
-# Tests for the multiplier-bootstrap method of simultaneousCIs() (#142, Phase 1).
-#
-# Covers the regression-channel families (cohort / all_post_treatment / custom),
-# where the cohort-probability variance term is zero. On a se_type = "cluster"
-# fit, the bootstrap per-effect SEs equal the analytic cluster per-effect SEs to
-# machine precision.
+# Multiplier-bootstrap simultaneousCIs() for fixed-p regression-channel
+# families (cohort, all_post_treatment, custom) and event_study smoke check.
 
-# Simultaneous multiplier bootstrap stress suite (#495).
 skip_on_cran()
 
 .boot_fit <- function(
@@ -36,7 +31,6 @@ skip_on_cran()
 }
 
 .se_from <- function(sc) {
-	# per-effect SE backed out of the pointwise band
 	(sc$ci$pointwise_ci_high - sc$ci$estimate) / sc$pointwise_critical_value
 }
 
@@ -50,9 +44,7 @@ test_that("bootstrap per-effect SEs match the analytic cluster SEs to machine pr
 		B = 500,
 		seed = 1
 	)
-	# crossprod(F)/n^2 == cluster Sigma / cadjust, and the bootstrap SE restores
-	# cadjust, so the per-effect SEs coincide with the analytic cluster SEs. The
-	# SEs do NOT depend on the random multipliers.
+	# SEs restore cadjust from crossprod(F)/n^2 and do not depend on multipliers.
 	expect_equal(.se_from(bo), .se_from(an), tolerance = 1e-9)
 })
 
@@ -163,8 +155,6 @@ test_that("method = 'analytic' is the default and matches omitting it", {
 		simultaneousCIs(fit, family = "cohort"),
 		simultaneousCIs(fit, family = "cohort", method = "analytic")
 	)
-	# the bootstrap return adds method/B/seed/multiplier and is otherwise the
-	# same S3 shape
 	bo <- simultaneousCIs(
 		fit,
 		family = "cohort",
@@ -178,11 +168,6 @@ test_that("method = 'analytic' is the default and matches omitting it", {
 })
 
 test_that("event_study is supported by the bootstrap method (#142 Phase 3)", {
-	# Phase 3 added the per-unit propensity influence-function channel, so
-	# event_study + method = "bootstrap" now returns a valid band (it used to
-	# stop()). See test-simultaneous-bootstrap-eventstudy-142.R for the anchor /
-	# SE-match / coverage tests; this just confirms it no longer errors and is
-	# consistent with the analytic path.
 	fit <- .boot_fit(se_type = "cluster")
 	bo <- simultaneousCIs(
 		fit,
@@ -195,7 +180,6 @@ test_that("event_study is supported by the bootstrap method (#142 Phase 3)", {
 	expect_identical(bo$family, "event_study")
 	expect_identical(bo$regime, "fixed-p")
 	expect_true(all(is.finite(bo$ci$simultaneous_ci_low)))
-	# and still works analytically
 	expect_s3_class(
 		simultaneousCIs(fit, family = "event_study", method = "analytic"),
 		"simultaneous_cis"
@@ -220,9 +204,6 @@ test_that("bootstrap validates B and seed", {
 })
 
 test_that("adjusted p-values are the dual of the simultaneous band (both sides)", {
-	# Weak-/sparse-effect DGP so the all_post_treatment family contains BOTH
-	# rejected and non-rejected cells, exercising both directions of the iff
-	# (a strong-effect DGP rejects every cell and never bites the non-reject side).
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -250,8 +231,6 @@ test_that("adjusted p-values are the dual of the simultaneous band (both sides)"
 	excludes_zero <- bo$ci$simultaneous_ci_low > 0 |
 		bo$ci$simultaneous_ci_high < 0
 	nd <- !is.na(bo$adjusted_p_values)
-	# outside band iff adjusted p < alpha -- over all non-degenerate effects, so
-	# both the reject and non-reject sides bite whenever the family has each.
 	expect_equal(excludes_zero[nd], (bo$adjusted_p_values < bo$alpha)[nd])
 })
 
@@ -272,8 +251,6 @@ test_that("the bootstrap method works for the non-FETWFE estimators (etwfe, betw
 		seed = 1
 	)
 	dat$indep_counts <- NA
-	# etwfe: full design, no selection (sel_feat_inds = NA path);
-	# betwfe: beta-space selected support.
 	for (fit in list(
 		etwfeWithSimulatedData(dat),
 		betwfeWithSimulatedData(dat)
@@ -293,8 +270,6 @@ test_that("the bootstrap method works for the non-FETWFE estimators (etwfe, betw
 })
 
 test_that(".simultaneous_bootstrap_crit handles degenerate / single-effect F without warnings", {
-	# All-degenerate F (zero-variance columns): no draw, no max()-over-empty
-	# warning, crit falls back to the exact pointwise quantile.
 	F0 <- matrix(0, 60, 3)
 	expect_no_warning(
 		r0 <- .simultaneous_bootstrap_crit(
@@ -310,7 +285,6 @@ test_that(".simultaneous_bootstrap_crit handles degenerate / single-effect F wit
 	)
 	expect_equal(r0$crit, stats::qnorm(1 - 0.05 / 2))
 	expect_null(r0$boot_max)
-	# Exactly one non-degenerate effect: same fallback, no warning.
 	set.seed(1)
 	F1 <- cbind(stats::rnorm(60), 0, 0)
 	expect_no_warning(
@@ -328,10 +302,7 @@ test_that(".simultaneous_bootstrap_crit handles degenerate / single-effect F wit
 
 test_that("bootstrap simultaneous bands attain near-nominal family-wise coverage", {
 	skip_on_cran()
-	# A small but honest family-wise coverage check for the cohort family: in what
-	# fraction of simulated panels does the simultaneous band cover ALL true cohort
-	# ATTs jointly? Nominal is 0.95; the lower bound is generous to absorb the
-	# modest nsim and finite N (this is a sanity floor, not a precise estimate).
+	# Generous finite-N sanity floor (nominal 0.95).
 	G <- 2L
 	T <- 4L
 	nsim <- 40L

@@ -1,18 +1,7 @@
-# Regression tests for #205. getGramInv() must degrade gracefully -- emit the
-# "not invertible" warning and return list(gram_inv = NA, calc_ses = FALSE) --
-# rather than abort with an uncaught LAPACK "system is computationally singular"
-# error (or silently invert a garbage near-singular Gram), when the
-# selected-feature Gram is (near-)singular. Pre-fix it guarded on an absolute
-# 1e-16 floor (below .Machine$double.eps) and then called an UNGUARDED solve();
-# the fix uses an rcond-aware relative tolerance and wraps solve() in a tryCatch
-# routing to the same graceful fallback.
+# getGramInv() graceful degradation on near-singular and exactly-singular
+# Grams: warns "not invertible" and returns list(gram_inv = NA, calc_ses = FALSE).
 
-# Build an N*T x p design whose column-centered Gram, (1/(NT)) X'X, has (to high
-# precision) the requested eigenvalues, by scaling an orthonormal, already-
-# centered basis. This lets us place the smallest Gram eigenvalue exactly in the
-# rcond regime that distinguishes the fixed guard from the old 1e-16 floor --
-# the off-diagonal coupling to the tiny eigendirection is ~1e-24, so the small
-# eigenvalue is well-resolved (not lost in floating-point noise).
+# Centered orthonormal basis scaled so (1/n) X'X has target eigenvalues.
 .make_X_for_eigvals <- function(N, T, eigvals) {
 	n <- N * T
 	p <- length(eigvals)
@@ -25,14 +14,9 @@
 test_that("getGramInv() does not abort on a near-singular Gram (#205)", {
 	N <- 60L
 	T <- 2L
-	# Smallest Gram eigenvalue ~1.5e-16: ABOVE the old absolute 1e-16 floor (so
-	# the old guard missed it), but rcond ~1.5e-16 is BELOW solve()'s tolerance
-	# (.Machine$double.eps ~2.2e-16), so the old unguarded solve() aborted with an
-	# uncaught LAPACK error. The fix's rcond-aware guard catches it first.
+	# Smallest eigenvalue (and rcond) sits below .Machine$double.eps (solve() tol).
 	X_final <- .make_X_for_eigvals(N, T, c(1, 1, 1.5e-16))
 
-	# On the OLD code this call either threw (solve abort) or returned
-	# calc_ses = TRUE (silent garbage inverse) -- both fail the assertions below.
 	expect_warning(
 		res <- getGramInv(
 			N = N,
