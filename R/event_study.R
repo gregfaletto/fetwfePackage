@@ -201,39 +201,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	}
 }
 
-#' Resolve cohort offsets and first-treatment-effect indices
-#'
-#' Package-wide cohort-offset resolver (`eventStudy()`, `cohortTimeATTs()`,
-#' `simultaneousCIs()`, `debiasedATT()`). Falls back to `getFirstInds(G, T)`
-#' when `.derive_cohort_offsets_from_fit(x)` returns `NULL`.
-#'
-#' @param x A fitted `"fetwfe"`, `"fetwfe_etwfe"`, `"betwfe"`, or `"twfeCovs"`
-#'   object.
-#' @param G,T Integers; treated cohorts and time periods.
-#' @return List with `cohort_offsets_int`, `first_inds`, and `cohort_labels`
-#'   (`NULL` on consecutive-cohort fallback).
-#' @keywords internal
-#' @noRd
-.resolve_cohort_offsets_and_first_inds <- function(x, G, T) {
-	cohort_offsets_int <- .derive_cohort_offsets_from_fit(x)
-	if (is.null(cohort_offsets_int)) {
-		list(
-			cohort_offsets_int = seq.int(2L, G + 1L),
-			first_inds = getFirstInds(G = G, T = T),
-			cohort_labels = NULL
-		)
-	} else {
-		list(
-			cohort_offsets_int = cohort_offsets_int,
-			first_inds = getFirstIndsFromOffsets(
-				cohort_offsets_int = cohort_offsets_int,
-				T = T
-			),
-			cohort_labels = .fit_cohort_labels(x)
-		)
-	}
-}
-
 #' Per-event-time treatment effects from cohort-time cells
 #'
 #' @description Aggregates `tau_E(e) = sum_{g in V_e} w_g * cell(g, e)` with

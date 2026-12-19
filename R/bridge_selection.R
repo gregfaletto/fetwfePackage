@@ -1,4 +1,4 @@
-# Bridge-regression coefficient selection for fetwfe_core().
+# Bridge-regression coefficient selection and response-scaling helpers.
 
 #' @title Back-transform scaled bridge coefficients to the unscaled design
 #' @description Maps a length-`(p + 1)` coefficient vector (intercept first)
@@ -340,4 +340,233 @@ getBetaCV <- function(
 	# all.equal(numeric(0), numeric(0)) returns TRUE.
 	stopifnot(length(lam_idx) == 1L)
 	lam_idx
+}
+
+#' Compute MSE (`SSE / (N * T)`) for each column of `beta_hat` (vector accepted
+#' as one column) with corresponding intercepts `eta_hat`.
+#' @keywords internal
+#' @noRd
+sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
+	beta_hat <- as.matrix(beta_hat)
+	stopifnot(nrow(beta_hat) == ncol(X_mod))
+	stopifnot(length(eta_hat) == ncol(beta_hat))
+
+	y_hat <- sweep(X_mod %*% beta_hat, 2, eta_hat, "+")
+	stopifnot(nrow(y_hat) == N * T)
+
+	ret <- colSums((y - y_hat)^2) / (N * T)
+
+	stopifnot(!anyNA(ret))
+	stopifnot(all(ret >= 0))
+
+	return(ret)
+}
+
+#' 4-way `grpreg::gBridge()` dispatch over non-NA `lambda.max` / `lambda.min`.
+#' @keywords internal
+#' @noRd
+.fit_bridge_with_lambda_path <- function(
+	X_final_scaled,
+	y_final,
+	q,
+	lambda.max,
+	lambda.min,
+	nlambda,
+	verbose
+) {
+	q <- as.double(q)
+	if (verbose) {
+		message("Estimating bridge regression...")
+		t0 <- Sys.time()
+	}
+
+	if (!is.na(lambda.max) & !is.na(lambda.min)) {
+		fit <- grpreg::gBridge(
+			X = X_final_scaled,
+			y = y_final,
+			gamma = q,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			nlambda = nlambda
+		)
+	} else if (!is.na(lambda.max)) {
+		fit <- grpreg::gBridge(
+			X = X_final_scaled,
+			y = y_final,
+			gamma = q,
+			lambda.max = lambda.max,
+			nlambda = nlambda
+		)
+	} else if (!is.na(lambda.min)) {
+		fit <- grpreg::gBridge(
+			X = X_final_scaled,
+			y = y_final,
+			gamma = q,
+			lambda.min = lambda.min,
+			nlambda = nlambda
+		)
+	} else {
+		fit <- grpreg::gBridge(
+			X = X_final_scaled,
+			y = y_final,
+			gamma = q,
+			nlambda = nlambda
+		)
+	}
+
+	if (verbose) {
+		message("Done! Time for estimation:")
+		message(Sys.time() - t0)
+	}
+
+	list(fit = fit)
+}
+
+#' Extract `lambda.max`, `lambda.min`, and endpoint model sizes from a `gBridge`
+#' fit (column 1 = smallest lambda / largest model; last column = largest
+#' lambda / smallest model).
+#' @keywords internal
+#' @noRd
+.lambda_path_diagnostics <- function(fit) {
+	list(
+		lambda.max = max(fit$lambda),
+		lambda.min = min(fit$lambda),
+		# Exclude unpenalized intercept in row 1 so sizes count selected features.
+		lambda.max_model_size = sum(fit$beta[-1, ncol(fit$beta)] != 0),
+		lambda.min_model_size = sum(fit$beta[-1, 1] != 0)
+	)
+}
+
+#' Positive, finite response scale for `grpreg` bridge fits: `sqrt(sig_eps_sq)`
+#' if finite positive scalar; else `stats::sd(y)` if finite positive; else `1`
+#' (used both for bridge standardization and `.simultaneous_cis_impl()`'s
+#' degeneracy reference).
+#' @keywords internal
+#' @noRd
+.bridge_response_scale <- function(sig_eps_sq = NA_real_, y = NULL) {
+	if (
+		is.numeric(sig_eps_sq) &&
+			length(sig_eps_sq) == 1L &&
+			is.finite(sig_eps_sq) &&
+			sig_eps_sq > 0
+	) {
+		return(sqrt(as.numeric(sig_eps_sq)))
+	}
+	if (!is.null(y)) {
+		s <- stats::sd(as.numeric(y))
+		if (is.finite(s) && s > 0) {
+			return(s)
+		}
+	}
+	1
+}
+
+#' Shared BIC/CV bridge-selection dispatch for `fetwfe_core()` and
+#' `betwfe_core()`. Divides `y_final` (GLS-transformed when `gls = TRUE`, plus
+#' any ridge pseudo-rows) and `y_bic` by `s = .bridge_response_scale(sig_eps_sq)`
+#' (`s = 1` when `gls = FALSE`, so `gls = FALSE` is unstandardized; #490),
+#' rescales `lambda.max` (`lambda.min` is a fraction in `grpreg`), and converts
+#' `theta_hat`, `fit$lambda`, and lambda diagnostics back to original units.
+#' @keywords internal
+#' @noRd
+.dispatch_bridge_selection <- function(
+	lambda_selection,
+	X_final_scaled,
+	y_final,
+	q,
+	lambda.max,
+	lambda.min,
+	nlambda,
+	cv_folds,
+	cv_seed,
+	N,
+	T,
+	p,
+	X_mod_bic,
+	y_bic,
+	scale_center,
+	scale_scale,
+	verbose,
+	sig_eps_sq
+) {
+	# On y / resp_scale, a penalty lambda is lambda / resp_scale^(2 - q)
+	# (paper \eqref{opt.prob}; #490 for gls = FALSE fits).
+	resp_scale <- .bridge_response_scale(sig_eps_sq)
+	lambda_unit <- resp_scale^(2 - q)
+	y_final <- y_final / resp_scale
+	y_bic <- y_bic / resp_scale
+	if (!is.na(lambda.max)) {
+		lambda.max <- lambda.max / lambda_unit
+	}
+
+	if (lambda_selection == "bic") {
+		bridge_fit <- .fit_bridge_with_lambda_path(
+			X_final_scaled = X_final_scaled,
+			y_final = y_final,
+			q = q,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			nlambda = nlambda,
+			verbose = verbose
+		)
+		res <- getBetaBIC(
+			fit = bridge_fit$fit,
+			N = N,
+			T = T,
+			p = p,
+			X_mod = X_mod_bic,
+			y = y_bic,
+			scale_center = scale_center,
+			scale_scale = scale_scale
+		)
+		fit <- bridge_fit$fit
+		cv_seed_used <- NA_integer_
+	} else {
+		# cv.grpreg builds its own lambda grid; warn if BIC grid knobs were passed.
+		if (!is.na(lambda.max) || !is.na(lambda.min) || nlambda != 100) {
+			warning(
+				"lambda.max, lambda.min, and nlambda are ignored under ",
+				"lambda_selection = 'cv' (cross-validation builds its own lambda ",
+				"grid). Set lambda_selection = 'bic' to use a custom lambda grid, ",
+				"or omit these arguments to silence this warning.",
+				call. = FALSE
+			)
+		}
+		if (verbose) {
+			message("Estimating bridge regression with 10-fold CV...")
+			t0 <- Sys.time()
+		}
+		res <- getBetaCV(
+			X_final_scaled = X_final_scaled,
+			y_final = y_final,
+			N = N,
+			T = T,
+			p = p,
+			scale_center = scale_center,
+			scale_scale = scale_scale,
+			gamma = q,
+			cv_folds = cv_folds,
+			cv_seed = cv_seed
+		)
+		if (verbose) {
+			message("Done! Time for estimation:")
+			message(Sys.time() - t0)
+		}
+		fit <- res$fit
+		cv_seed_used <- as.integer(res$cv_seed)
+	}
+
+	fit$lambda <- fit$lambda * lambda_unit
+	diag <- .lambda_path_diagnostics(fit)
+	list(
+		theta_hat = res$theta_hat * resp_scale,
+		lambda_star_ind = res$lambda_star_ind,
+		lambda_star_model_size = res$lambda_star_model_size,
+		fit = fit,
+		lambda.max = diag$lambda.max,
+		lambda.min = diag$lambda.min,
+		lambda.max_model_size = diag$lambda.max_model_size,
+		lambda.min_model_size = diag$lambda.min_model_size,
+		cv_seed_used = cv_seed_used
+	)
 }

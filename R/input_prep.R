@@ -535,3 +535,618 @@ check_etwfe_core_inputs <- function(
 		indep_count_data_available = indep_count_data_available
 	))
 }
+
+#' Cap a violation vector at `max_show` entries plus `"... and N more"`.
+#' @keywords internal
+#' @noRd
+.truncate_violations <- function(xs, max_show = 20L) {
+	if (length(xs) <= max_show) {
+		return(xs)
+	}
+	c(
+		xs[seq_len(max_show)],
+		paste0("... and ", length(xs) - max_show, " more")
+	)
+}
+
+#' Collect per-argument input violations without stopping on the first failure
+#' (cascade within an argument's checks, collect independently across arguments).
+#' Coerces `tbl_df` `pdata` to a plain `data.frame`.
+#' @keywords internal
+#' @noRd
+.collect_etwfe_input_violations <- function(
+	pdata,
+	time_var,
+	unit_var,
+	treatment,
+	response,
+	covs = c(),
+	indep_counts = NA,
+	sig_eps_sq = NA,
+	sig_eps_c_sq = NA,
+	verbose = FALSE,
+	alpha = 0.05,
+	add_ridge = FALSE
+) {
+	violations <- character(0)
+
+	pdata_ok <- is.data.frame(pdata)
+	if (!pdata_ok) {
+		violations <- c(
+			violations,
+			sprintf(
+				"pdata must be a data frame; got %s",
+				paste(class(pdata), collapse = "/")
+			)
+		)
+	} else {
+		if ("tbl_df" %in% class(pdata)) {
+			pdata <- as.data.frame(pdata)
+		}
+		if (nrow(pdata) < 4) {
+			violations <- c(
+				violations,
+				sprintf(
+					"pdata must have at least 4 rows (2 units at 2 times); got %d",
+					nrow(pdata)
+				)
+			)
+		}
+	}
+
+	if (!is.character(time_var) || length(time_var) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"time_var must be a single character string; got %s (length %d)",
+				paste(class(time_var), collapse = "/"),
+				length(time_var)
+			)
+		)
+	} else if (pdata_ok && !(time_var %in% colnames(pdata))) {
+		violations <- c(
+			violations,
+			sprintf(
+				"time_var = '%s' is not a column in pdata; columns are: %s",
+				time_var,
+				paste(colnames(pdata), collapse = ", ")
+			)
+		)
+	} else if (pdata_ok && !is.integer(pdata[[time_var]])) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the time_var column '%s' must be integer; got %s",
+				time_var,
+				paste(class(pdata[[time_var]]), collapse = "/")
+			)
+		)
+	} else if (pdata_ok && anyNA(pdata[[time_var]])) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the time_var column '%s' must not contain missing (NA) values",
+				time_var
+			)
+		)
+	}
+
+	if (!is.character(unit_var) || length(unit_var) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"unit_var must be a single character string; got %s (length %d)",
+				paste(class(unit_var), collapse = "/"),
+				length(unit_var)
+			)
+		)
+	} else if (pdata_ok && !(unit_var %in% colnames(pdata))) {
+		violations <- c(
+			violations,
+			sprintf(
+				"unit_var = '%s' is not a column in pdata; columns are: %s",
+				unit_var,
+				paste(colnames(pdata), collapse = ", ")
+			)
+		)
+	} else if (pdata_ok && !is.character(pdata[[unit_var]])) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the unit_var column '%s' must be character; got %s",
+				unit_var,
+				paste(class(pdata[[unit_var]]), collapse = "/")
+			)
+		)
+	}
+
+	if (!is.character(treatment) || length(treatment) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"treatment must be a single character string; got %s (length %d)",
+				paste(class(treatment), collapse = "/"),
+				length(treatment)
+			)
+		)
+	} else if (pdata_ok && !(treatment %in% colnames(pdata))) {
+		violations <- c(
+			violations,
+			sprintf(
+				"treatment = '%s' is not a column in pdata; columns are: %s",
+				treatment,
+				paste(colnames(pdata), collapse = ", ")
+			)
+		)
+	} else if (pdata_ok && !is.integer(pdata[[treatment]])) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the treatment column '%s' must be integer; got %s",
+				treatment,
+				paste(class(pdata[[treatment]]), collapse = "/")
+			)
+		)
+	} else if (pdata_ok && !all(pdata[, treatment] %in% c(0, 1))) {
+		bad_vals <- unique(pdata[, treatment][
+			!(pdata[, treatment] %in% c(0, 1))
+		])
+		violations <- c(
+			violations,
+			sprintf(
+				"the treatment column '%s' must contain only 0/1; saw other value(s): %s",
+				treatment,
+				paste(utils::head(bad_vals, 5), collapse = ", ")
+			)
+		)
+	}
+
+	if (length(covs) > 0) {
+		if (!is.character(covs)) {
+			violations <- c(
+				violations,
+				sprintf(
+					"covs must be a character vector of column names; got %s",
+					paste(class(covs), collapse = "/")
+				)
+			)
+		} else if (pdata_ok && !all(covs %in% colnames(pdata))) {
+			missing_covs <- covs[!(covs %in% colnames(pdata))]
+			violations <- c(
+				violations,
+				sprintf(
+					"covs contains name(s) not in pdata: %s",
+					paste(missing_covs, collapse = ", ")
+				)
+			)
+		} else if (pdata_ok) {
+			bad_cov_types <- character(0)
+			for (cov in covs) {
+				if (
+					!(is.numeric(pdata[[cov]]) ||
+						is.integer(pdata[[cov]]) ||
+						is.factor(pdata[[cov]]))
+				) {
+					bad_cov_types <- c(
+						bad_cov_types,
+						sprintf(
+							"'%s' (%s)",
+							cov,
+							paste(class(pdata[[cov]]), collapse = "/")
+						)
+					)
+				}
+			}
+			if (length(bad_cov_types) > 0) {
+				violations <- c(
+					violations,
+					sprintf(
+						"each cov column must be numeric, integer, or factor; offending column(s): %s",
+						paste(bad_cov_types, collapse = ", ")
+					)
+				)
+			}
+		}
+	}
+
+	if (!is.character(response) || length(response) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"response must be a single character string; got %s (length %d)",
+				paste(class(response), collapse = "/"),
+				length(response)
+			)
+		)
+	} else if (pdata_ok && !(response %in% colnames(pdata))) {
+		violations <- c(
+			violations,
+			sprintf(
+				"response = '%s' is not a column in pdata; columns are: %s",
+				response,
+				paste(colnames(pdata), collapse = ", ")
+			)
+		)
+	} else if (
+		pdata_ok &&
+			!(is.numeric(pdata[[response]]) || is.integer(pdata[[response]]))
+	) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the response column '%s' must be numeric or integer; got %s",
+				response,
+				paste(class(pdata[[response]]), collapse = "/")
+			)
+		)
+	} else if (pdata_ok && anyNA(pdata[[response]])) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the response column '%s' must not contain missing (NA) values",
+				response
+			)
+		)
+	}
+
+	indep_count_data_available <- FALSE
+	if (any(!is.na(indep_counts))) {
+		if (!is.integer(indep_counts)) {
+			violations <- c(
+				violations,
+				sprintf(
+					"indep_counts must be an integer vector; got %s",
+					paste(class(indep_counts), collapse = "/")
+				)
+			)
+		} else if (anyNA(indep_counts)) {
+			violations <- c(
+				violations,
+				"indep_counts must not contain missing (NA) values"
+			)
+		} else if (any(indep_counts <= 0)) {
+			violations <- c(
+				violations,
+				"At least one cohort in the independent count data has 0 members"
+			)
+		} else {
+			indep_count_data_available <- TRUE
+		}
+	}
+
+	if (any(!is.na(sig_eps_sq))) {
+		if (!(is.numeric(sig_eps_sq) || is.integer(sig_eps_sq))) {
+			violations <- c(
+				violations,
+				sprintf(
+					"sig_eps_sq must be numeric or integer; got %s",
+					paste(class(sig_eps_sq), collapse = "/")
+				)
+			)
+		} else if (length(sig_eps_sq) != 1) {
+			violations <- c(
+				violations,
+				sprintf(
+					"sig_eps_sq must be a single value; got length %d",
+					length(sig_eps_sq)
+				)
+			)
+		} else if (sig_eps_sq <= 0) {
+			violations <- c(
+				violations,
+				sprintf(
+					paste0(
+						"sig_eps_sq must be positive (strictly greater than 0); ",
+						"got %s. A value of 0 makes the GLS transform ",
+						"1 / sqrt(sig_eps_sq) non-finite (#185 SB2)."
+					),
+					format(sig_eps_sq)
+				)
+			)
+		}
+	}
+
+	if (any(!is.na(sig_eps_c_sq))) {
+		if (!(is.numeric(sig_eps_c_sq) || is.integer(sig_eps_c_sq))) {
+			violations <- c(
+				violations,
+				sprintf(
+					"sig_eps_c_sq must be numeric or integer; got %s",
+					paste(class(sig_eps_c_sq), collapse = "/")
+				)
+			)
+		} else if (length(sig_eps_c_sq) != 1) {
+			violations <- c(
+				violations,
+				sprintf(
+					"sig_eps_c_sq must be a single value; got length %d",
+					length(sig_eps_c_sq)
+				)
+			)
+		} else if (sig_eps_c_sq < 0) {
+			violations <- c(
+				violations,
+				sprintf(
+					"sig_eps_c_sq must be non-negative; got %s",
+					format(sig_eps_c_sq)
+				)
+			)
+		}
+	}
+
+	if (!is.logical(verbose) || length(verbose) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"verbose must be a single logical (TRUE or FALSE); got %s (length %d)",
+				paste(class(verbose), collapse = "/"),
+				length(verbose)
+			)
+		)
+	}
+
+	# Warn on alpha > 0.5 only when alpha itself is valid.
+	alpha_valid <- FALSE
+	if (!is.numeric(alpha) || length(alpha) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"alpha must be a single numeric; got %s (length %d)",
+				paste(class(alpha), collapse = "/"),
+				length(alpha)
+			)
+		)
+	} else if (!(alpha > 0 && alpha < 1)) {
+		violations <- c(
+			violations,
+			sprintf(
+				"alpha must be in (0, 1); got %s",
+				format(alpha)
+			)
+		)
+	} else {
+		alpha_valid <- TRUE
+	}
+	if (alpha_valid && alpha > 0.5) {
+		warning(
+			"Provided alpha > 0.5; are you sure you didn't mean to enter a smaller alpha? The confidence level will be 1 - alpha."
+		)
+	}
+
+	if (!is.logical(add_ridge) || length(add_ridge) != 1) {
+		violations <- c(
+			violations,
+			sprintf(
+				"add_ridge must be a single logical (TRUE or FALSE); got %s (length %d)",
+				paste(class(add_ridge), collapse = "/"),
+				length(add_ridge)
+			)
+		)
+	}
+
+	list(
+		violations = violations,
+		pdata = pdata,
+		indep_count_data_available = indep_count_data_available
+	)
+}
+
+#' Format per-argument violations into a single multi-line `stop()` message.
+#' @keywords internal
+#' @noRd
+.format_input_violations <- function(violations) {
+	paste0(
+		"Invalid inputs:\n  - ",
+		paste(violations, collapse = "\n  - ")
+	)
+}
+
+#' Auto-truncate a panel with no never-treated units by dropping periods at or
+#' after the latest cohort's adoption time (or error if
+#' `allow_no_never_treated = FALSE` or truncation leaves `< 2` periods or `< 1`
+#' treated cohort). Assumes absorbing treatment; violations in dropped periods
+#' are not seen by `idCohorts()`.
+#' @keywords internal
+#' @noRd
+.truncate_if_no_never_treated <- function(
+	pdata,
+	time_var,
+	unit_var,
+	treat_var,
+	allow_no_never_treated = TRUE
+) {
+	stopifnot(is.logical(allow_no_never_treated))
+	stopifnot(length(allow_no_never_treated) == 1)
+	stopifnot(!is.na(allow_no_never_treated))
+
+	treated_any <- tapply(
+		pdata[[treat_var]],
+		pdata[[unit_var]],
+		function(x) any(x == 1)
+	)
+	if (any(!treated_any)) {
+		return(pdata)
+	}
+
+	if (!isTRUE(allow_no_never_treated)) {
+		stop(
+			"No never-treated units detected in data to fit model; ",
+			"estimating treatment effects is not possible. Set ",
+			"`allow_no_never_treated = TRUE` to enable automatic panel ",
+			"truncation, which drops time periods at and after the latest ",
+			"cohort's start time so the latest-cohort units become the ",
+			"never-treated comparison group."
+		)
+	}
+
+	unit_first_treat <- tapply(
+		seq_len(nrow(pdata)),
+		pdata[[unit_var]],
+		function(idx) {
+			treated_rows <- idx[pdata[[treat_var]][idx] == 1]
+			min(pdata[[time_var]][treated_rows])
+		}
+	)
+	r_max <- max(unit_first_treat)
+	times_sorted <- sort(unique(pdata[[time_var]]))
+
+	# All units treated in period 1: defer to idCohorts()'s clearer error.
+	if (r_max <= times_sorted[1]) {
+		return(pdata)
+	}
+
+	retained_times <- times_sorted[times_sorted < r_max]
+	dropped_times <- times_sorted[times_sorted >= r_max]
+
+	if (length(retained_times) < 2) {
+		stop(
+			"Cannot estimate treatment effects: panel has no never-treated ",
+			"units, and truncating to the largest sub-panel where any ",
+			"units are still untreated would leave only ",
+			length(retained_times),
+			" time period(s) (need at least 2)."
+		)
+	}
+
+	retained_cohorts <- setdiff(unique(unit_first_treat), r_max)
+	if (length(retained_cohorts) < 1) {
+		stop(
+			"Cannot estimate treatment effects: panel has no never-treated ",
+			"units, and the truncated panel would have only ",
+			length(retained_cohorts),
+			" treated cohort(s). FETWFE/ETWFE/BETWFE/twfeCovs each require ",
+			"at least 1 treated cohort."
+		)
+	}
+
+	truncated <- pdata[pdata[[time_var]] %in% retained_times, , drop = FALSE]
+	warning(
+		"No never-treated units in input data; auto-truncated panel by ",
+		"dropping time periods at or after ",
+		r_max,
+		" (dropped: ",
+		paste(dropped_times, collapse = ", "),
+		"). The units that started treatment at ",
+		r_max,
+		" serve as the never-treated comparison group in the truncated ",
+		"panel. Set `allow_no_never_treated = FALSE` to disable this ",
+		"behavior."
+	)
+	truncated
+}
+
+#' Shared input validation (`estimator_type` selects `checkFetwfeInputs()` vs
+#' `checkEtwfeInputs()`), auto-truncation, and `prep_for_etwfe_core()` pipeline.
+#' @keywords internal
+#' @noRd
+.run_estimator_input_prep <- function(
+	pdata,
+	time_var,
+	unit_var,
+	treatment,
+	response,
+	covs = c(),
+	indep_counts = NA,
+	sig_eps_sq = NA,
+	sig_eps_c_sq = NA,
+	lambda.max = NA,
+	lambda.min = NA,
+	q = NA,
+	verbose = FALSE,
+	alpha = 0.05,
+	add_ridge = FALSE,
+	allow_no_never_treated = TRUE,
+	estimator_type,
+	lambda_selection = "cv",
+	cv_folds = 10L,
+	cv_seed = NULL
+) {
+	stopifnot(
+		is.character(estimator_type),
+		length(estimator_type) == 1,
+		estimator_type %in% c("fetwfe", "etwfe")
+	)
+
+	if (estimator_type == "etwfe") {
+		stopifnot(is.na(q) && is.na(lambda.max) && is.na(lambda.min))
+	}
+
+	if (estimator_type == "fetwfe") {
+		ret <- checkFetwfeInputs(
+			pdata = pdata,
+			time_var = time_var,
+			unit_var = unit_var,
+			treatment = treatment,
+			response = response,
+			covs = covs,
+			indep_counts = indep_counts,
+			sig_eps_sq = sig_eps_sq,
+			sig_eps_c_sq = sig_eps_c_sq,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			q = q,
+			verbose = verbose,
+			alpha = alpha,
+			add_ridge = add_ridge,
+			lambda_selection = lambda_selection,
+			cv_folds = cv_folds,
+			cv_seed = cv_seed
+		)
+	} else {
+		ret <- checkEtwfeInputs(
+			pdata = pdata,
+			time_var = time_var,
+			unit_var = unit_var,
+			treatment = treatment,
+			response = response,
+			covs = covs,
+			indep_counts = indep_counts,
+			sig_eps_sq = sig_eps_sq,
+			sig_eps_c_sq = sig_eps_c_sq,
+			verbose = verbose,
+			alpha = alpha,
+			add_ridge = add_ridge
+		)
+	}
+
+	pdata <- ret$pdata
+	indep_count_data_available <- ret$indep_count_data_available
+
+	pdata <- .truncate_if_no_never_treated(
+		pdata,
+		time_var = time_var,
+		unit_var = unit_var,
+		treat_var = treatment,
+		allow_no_never_treated = allow_no_never_treated
+	)
+
+	res1 <- prep_for_etwfe_core(
+		pdata = pdata,
+		response = response,
+		time_var = time_var,
+		unit_var = unit_var,
+		treatment = treatment,
+		covs = covs,
+		verbose = verbose,
+		indep_count_data_available = indep_count_data_available,
+		indep_counts = indep_counts
+	)
+
+	list(
+		pdata = res1$pdata,
+		covs = res1$covs,
+		X_ints = res1$X_ints,
+		y = res1$y,
+		y_mean = res1$y_mean,
+		N = res1$N,
+		T = res1$T,
+		d = res1$d,
+		p = res1$p,
+		in_sample_counts = res1$in_sample_counts,
+		num_treats = res1$num_treats,
+		first_inds = res1$first_inds,
+		first_year = res1$first_year,
+		G = res1$G,
+		indep_count_data_available = indep_count_data_available
+	)
+}

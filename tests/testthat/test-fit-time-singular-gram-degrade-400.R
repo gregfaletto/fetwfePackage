@@ -3,7 +3,7 @@ library(fetwfe)
 
 # Public etwfe() reachability of getGramInv()'s singular-Gram degrade:
 # near-collinearity at 1e-6 passes lm.fit() (1e-7) but fails getGramInv().
-# Backstop for R/utility.R's note that getGramInv() catches singular designs.
+# Backstop for R/result_assembly.R's note that getGramInv() catches singular designs.
 
 .singular_gram_panel <- function(near_dup) {
 	set.seed(3)
