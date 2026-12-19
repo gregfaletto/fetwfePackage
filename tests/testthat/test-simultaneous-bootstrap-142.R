@@ -44,7 +44,8 @@ test_that("bootstrap per-effect SEs match the analytic cluster SEs to machine pr
 		B = 500,
 		seed = 1
 	)
-	# SEs restore cadjust from crossprod(F)/n^2 and do not depend on multipliers.
+	# crossprod(F)/n^2 = cluster Sigma / cadjust; bootstrap SEs multiply cadjust
+	# back and do not depend on the random multipliers.
 	expect_equal(.se_from(bo), .se_from(an), tolerance = 1e-9)
 })
 
@@ -204,6 +205,8 @@ test_that("bootstrap validates B and seed", {
 })
 
 test_that("adjusted p-values are the dual of the simultaneous band (both sides)", {
+	# Weak/sparse DGP so all_post_treatment has rejected and non-rejected cells,
+	# exercising both directions of the iff (strong effects reject every cell).
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,

@@ -1,5 +1,5 @@
-# Golden numeric fingerprints for etwfe() and twfeCovs() across 7 configs
-# (wsum catches element reorderings that plain sums miss).
+# Golden numeric fingerprints for etwfe() and twfeCovs() across a fixture
+# matrix (wsum catches element reorderings that plain sums miss).
 
 .fp_327 <- function(fit) {
 	v <- c(
@@ -79,6 +79,7 @@
 	c4_d0 = list(G = 3, T = 5, d = 0),
 	c5_bigGT = list(G = 4, T = 6, d = 3),
 	c6_reml = list(G = 3, T = 5, d = 2, reml = TRUE),
+	# Exercises the two-sample indep_counts branch of getTeResultsOLS().
 	c7_indep = list(G = 3, T = 5, d = 2, indep = TRUE)
 )
 
@@ -222,6 +223,7 @@ test_that("etwfe() / twfeCovs() numeric output matches its golden fingerprint to
 				c(list(estimator = get(est)), cfg)
 			)
 			key <- paste0(est, "_", nm)
+			# Confirm indep_counts was used rather than falling back to in-sample.
 			if (isTRUE(cfg$indep)) {
 				expect_true(isTRUE(fit$indep_counts_used), info = key)
 			}

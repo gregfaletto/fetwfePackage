@@ -30,7 +30,7 @@ test_that(".simultaneous_bootstrap_crit() floors the K>=2 sup-t crit at qnorm(1-
 })
 
 test_that("simultaneousCIs(method='bootstrap') is never anti-conservative vs pointwise (#393)", {
-	# Real fit where adjusted p dips below pointwise; crit floor is tested above.
+	# Real fit where unfloored adjusted p dips below pointwise; crit tested above.
 	coefs <- genCoefs(
 		G = 2,
 		T = 5,

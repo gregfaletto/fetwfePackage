@@ -1,5 +1,6 @@
 # print.simultaneous_cis() / print.debiased_att() high-dimensional diagnostics
-# and back-compat "debiased_att" class + tidy() schema.
+# and back-compat "debiased_att" class + tidy() schema. Output is checked by
+# substring (not snapshot) because diagnostics include seed-dependent numbers.
 
 skip_if_not_installed("lme4")
 .fp_fit_326 <- local({
@@ -172,8 +173,8 @@ test_that("print.simultaneous_cis shows the high-dim diagnostics block only in t
 
 test_that("the high-dim event_study propensity-channel feasibility count uses the gate's slack (#326)", {
 	skip_on_cran()
-	# Nodewise solver binds near ~1e-10; without .riesz_feasible()'s slack,
-	# strict <= collapses the KKT-feasible count to 0.
+	# Nodewise solver binds the constraint with tiny round-off overshoot; without
+	# .riesz_feasible()'s slack, strict <= collapses the KKT-feasible count to 0.
 	sc_es <- suppressWarnings(simultaneousCIs(
 		.get_hd_fit_326(),
 		family = "event_study",

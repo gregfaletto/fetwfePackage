@@ -352,6 +352,7 @@ test_that("the rule receives the reference sig_eps_sq / (N * T), or var(y) / (N 
 		)
 	}
 
+	# High-dimensional gls = FALSE block (skips on CRAN even if top skip lifts).
 	skip_on_cran()
 	sim_hd <- simulateData(
 		genCoefs(G = 3, T = 5, d = 20, density = 0.08, eff_size = 6, seed = 11),

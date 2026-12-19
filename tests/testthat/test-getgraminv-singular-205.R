@@ -14,7 +14,8 @@
 test_that("getGramInv() does not abort on a near-singular Gram (#205)", {
 	N <- 60L
 	T <- 2L
-	# Smallest eigenvalue (and rcond) sits below .Machine$double.eps (solve() tol).
+	# Smallest eigenvalue sits above the old 1e-16 floor (so the old guard missed
+	# it) and below .Machine$double.eps (solve()'s tolerance).
 	X_final <- .make_X_for_eigvals(N, T, c(1, 1, 1.5e-16))
 
 	expect_warning(

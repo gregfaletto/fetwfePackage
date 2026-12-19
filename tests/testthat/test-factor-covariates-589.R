@@ -168,6 +168,7 @@ test_that("unused first factor level matches droplevels() across all four estima
 		twfeCovs = twfeCovs
 	)
 
+	# Independent numeric-indicator reference (bypasses processFactors()).
 	pd_manual <- pd
 	pd_manual$region_C <- as.numeric(pd$region == "C")
 	pd_manual$region_D <- as.numeric(pd$region == "D")
