@@ -1,14 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# #268: malformed `out_names` (passed through attgtToFetwfeDf()/etwfeToFetwfeDf()
-# to .fetwfe_df_core()) must error with the documented four-name contract, not a
-# cryptic internal error ("attempt to select less than one element", "$ operator is
-# invalid for atomic vectors"). The named-character-vector case is the subtle one:
-# it carries the four names yet the assembly indexes with `$`, invalid for an atomic
-# vector -- so the guard must require a *list*, not merely the right names.
-# ------------------------------------------------------------------------------
+# Malformed out_names must error with the four-name list contract (including
+# a named character vector, which fails $ indexing despite having all 4 names).
 test_that("malformed out_names errors with the four-name contract message (#268)", {
 	df <- data.frame(
 		county = rep(1:3, each = 3),
@@ -28,27 +22,23 @@ test_that("malformed out_names errors with the four-name contract message (#268)
 	}
 	msg <- "must be a list containing the four names"
 
-	# Missing a required key.
 	expect_error(
 		call_with(list(time = "t", unit = "u", treatment = "tr")),
 		msg,
 		fixed = TRUE
 	)
-	# Mistyped key (`treat` instead of `treatment`).
 	expect_error(
 		call_with(list(time = "t", unit = "u", treat = "tr", response = "r")),
 		msg,
 		fixed = TRUE
 	)
-	# Named character VECTOR: carries all four names but is not a list.
 	expect_error(
 		call_with(c(time = "t", unit = "u", treatment = "tr", response = "r")),
 		msg,
 		fixed = TRUE
 	)
 
-	# A well-formed list must NOT raise the contract error (any later error -- e.g.
-	# from the tiny panel -- is unrelated to out_names validation).
+	# Valid list must not trigger the out_names error (later panel errors allowed).
 	good_err <- tryCatch(
 		{
 			call_with(list(

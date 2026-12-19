@@ -1,16 +1,6 @@
-# Regression test for #323: the high-dim `lambda_c = "cv"` band must CV its penalty
-# constant on the SAME overall-ATT direction debiasedATT() uses, INCLUDING under
-# scattered (non-consecutive) cohort adoption.
-#
-# `.simultaneous_cis_impl()` built the CV-selection direction `a_att` with hard-coded
-# consecutive-adoption block sizes `(T-1):(T-G)`. Under scattered adoption (offsets
-# 2,4,7 here) the real per-cohort sizes differ -- (7,5,2) vs the consecutive (7,6,5)
-# -- and the consecutive sizes both mis-weight AND OVERRUN `treat_inds` (they sum to
-# 18 > num_treats = 14), so the band CV'd a wrong/fallback constant and diverged from
-# debiasedATT(). The fix uses `diff(c(first_inds, num_treats + 1L))` (the resolver's
-# sizes, matching debiased_att.R).
+# High-dimensional lambda_c = "cv" band CVs the same overall-ATT direction
+# as debiasedATT() under scattered (non-consecutive) cohort adoption.
 
-# High-dimensional scattered-adoption CV stress suite (#495).
 skip_on_cran()
 
 .mk_panel_323 <- function(
@@ -65,7 +55,6 @@ test_that("high-dim lambda_c='cv' band CVs the same constant as debiasedATT() on
 		verbose = FALSE,
 		gls = FALSE
 	)
-	# fixture invariants: genuinely high-dim full design + scattered adoption.
 	expect_gte(ncol(fit$internal$X_final), nrow(fit$internal$X_final))
 	G <- fit$G
 	T_ <- fit$T
@@ -76,13 +65,11 @@ test_that("high-dim lambda_c='cv' band CVs the same constant as debiasedATT() on
 		T = T_
 	)$first_inds
 	sizes <- diff(c(first_inds, num_treats + 1L))
-	# the bug's root: the resolved sizes differ from the consecutive assumption AND
-	# the consecutive sizes overrun treat_inds under scattered adoption.
+	# Scattered cohort sizes differ from (T-1):(T-G), which overruns treat_inds.
 	expect_identical(as.integer(sizes), c(7L, 5L, 2L))
 	expect_false(identical(as.integer(sizes), as.integer((T_ - 1L):(T_ - G))))
 	expect_gt(sum((T_ - 1L):(T_ - G)), num_treats)
 
-	# overall-ATT custom contrast, built with the CORRECT resolved sizes.
 	cohort_of_treat <- rep(seq_len(G), times = sizes)
 	contrast <- numeric(num_treats)
 	for (g in seq_len(G)) {
@@ -102,8 +89,6 @@ test_that("high-dim lambda_c='cv' band CVs the same constant as debiasedATT() on
 	))
 	expect_identical(sc$regime, "high-dimensional")
 	db <- debiasedATT(fit, lambda_c = "cv")
-	# #295 identity: one CV'd lambda_c serves point + band, so the overall-ATT band
-	# center equals debiasedATT()$att. The buggy consecutive-size a_att CVs a
-	# different constant on scattered data and breaks this.
+	# Shared CV'd lambda_c makes the overall-ATT band center equal debiasedATT()$att.
 	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-7)
 })

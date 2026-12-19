@@ -1,12 +1,9 @@
-# ------------------------------------------------------------------------------
-# Helpers for se_type tests.
-# simulateData() produces F1-conforming shocks only; for the serially-correlated
-# fixture we add an AR(1) shock per unit on top of the simulated response.
-# ------------------------------------------------------------------------------
+# Helpers for se_type tests. simulateData() generates F1-conforming shocks,
+# so make_ar1_panel() adds per-unit AR(1) shocks on top of the response.
 make_se_type_panel <- function(seed = 2026, N = 120) {
 	set.seed(seed)
 	sim_coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# Continue ambient RNG from set.seed() above (coefs has no stored seed).
 	simulateData(
 		sim_coefs,
 		N = N,
@@ -19,7 +16,7 @@ make_se_type_panel <- function(seed = 2026, N = 120) {
 make_ar1_panel <- function(seed = 7, N = 150, rho = 0.85, sd_e = 1) {
 	set.seed(seed)
 	sim_coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# coefs built without a seed: continue the ambient RNG (seed = NA, #250).
+	# Continue ambient RNG from set.seed() above (coefs has no stored seed).
 	sim <- simulateData(
 		sim_coefs,
 		N = N,

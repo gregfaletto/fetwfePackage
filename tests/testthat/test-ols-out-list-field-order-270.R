@@ -1,14 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# #270: etwfe() and twfeCovs() now share .assemble_ols_estimator() for their entry
-# bodies. The two estimators' top-level out-lists have the SAME 35 fields but a
-# DIFFERENT historical order at positions 24-26 (etwfe: alpha, calc_ses, se_type;
-# twfeCovs: calc_ses, se_type, alpha). identical()-based consumers and backward
-# compatibility depend on these orders, and the shared assembler reorders by name
-# for twfeCovs -- so pin both orders against a silent regression.
-# ------------------------------------------------------------------------------
+# Pin exact top-level field order of etwfe() and twfeCovs() from
+# .assemble_ols_estimator(): same field set, swapped at positions 24-26.
 test_that("etwfe()/twfeCovs() top-level field order is preserved by the shared assembler (#270)", {
 	cf <- genCoefs(G = 4, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 270)
 	sim <- simulateData(
@@ -70,12 +64,10 @@ test_that("etwfe()/twfeCovs() top-level field order is preserved by the shared a
 		"catt_band_applied", # #460
 		"internal"
 	)
-	# twfeCovs differs from etwfe ONLY at positions 24-26.
 	twfecovs_order <- etwfe_order
 	twfecovs_order[24:26] <- c("calc_ses", "se_type", "alpha")
 
 	expect_identical(names(e), etwfe_order)
 	expect_identical(names(t), twfecovs_order)
-	# Same field SET, differing only in the alpha/calc_ses/se_type block.
 	expect_setequal(names(e), names(t))
 })

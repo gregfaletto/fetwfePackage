@@ -1,15 +1,6 @@
-# Shared test helpers for the event-study fusion transform (issues #40, #237).
-#
-# `.es_difference()` is the forward event-study differencing operator
-# theta = D^{(2)}_ES beta, implemented directly from the paper's *prose*
-# (Faletto 2025, Lemma event.study.sing.val.lem) and therefore independent of
-# the package's inverse-transform matrix code. Recovering theta from a generated
-# beta with it is a genuine cross-check, not a tautological round-trip through
-# the same matrix that built beta.
-#
-# testthat sources helper-*.R before any test-*.R, so these are available to
-# every test file. tests/testthat/test-event-study-fusion-40.R predates this
-# helper and keeps its own local copies; this file does not change that.
+# Shared helpers for event-study fusion tests. .es_difference() implements
+# theta = D^{(2)}_ES beta directly from Lemma event.study.sing.val.lem, so
+# recovery cross-checks the package's inverse-transform matrix independently.
 
 .es_difference <- function(beta, first_inds, n_k, G) {
 	theta <- numeric(length(beta))

@@ -1,13 +1,8 @@
-# Tests for getTes()'s `actual_event_time_tes` accessor and the internal
-# `.true_event_time_effects()` helper (#388). The load-bearing test binds the
-# helper to the estimator's `eventStudy()` estimand. `.event_study_core()` is
-# folded onto this helper (#389; single source of truth).
+# getTes()$actual_event_time_tes and the shared .true_event_time_effects()
+# helper backing both getTes() and eventStudy().
 
-# Multi-DGP event-time getTes() stress suite (#495).
 skip_on_cran()
 
-# Helper: the event-time effects the estimator targets, computed from a fit's
-# estimated cells + resolved cohort structure.
 .helper_est_from_fit <- function(fit) {
 	offs <- fetwfe:::.resolve_cohort_offsets_and_first_inds(fit, fit$G, fit$T)
 	fetwfe:::.true_event_time_effects(
@@ -19,7 +14,6 @@ skip_on_cran()
 	)
 }
 
-# Helper: one marginal and one multinomial genCoefs DGP.
 .gettes_dgps <- function() {
 	list(
 		marginal = genCoefs(
@@ -176,8 +170,7 @@ test_that("event-time truth matches the estimand under event_study fusion", {
 })
 
 test_that(".true_event_time_effects returns NA at an event time no cohort reaches", {
-	# Synthetic offsets 5,6 with T=6: V_e = which(offsets <= 6 - e).
-	# e=0 -> {1,2}; e=1 -> {1}; e=2 -> {} (offsets <= 4) -> NA; likewise e=3,4.
+	# Offsets 5,6 with T = 6: V_e = which(offsets <= 6 - e) is empty for e >= 2.
 	res <- fetwfe:::.true_event_time_effects(
 		cell_effects = rep(1, 20),
 		first_inds = c(1L, 6L),
@@ -193,8 +186,6 @@ test_that(".true_event_time_effects returns NA at an event time no cohort reache
 })
 
 test_that(".true_event_time_effects() single-sources eventStudy()'s estimand (fetwfe/etwfe/betwfe, #389)", {
-	# After #389 both estimator loops compute their point estimates by calling
-	# `.true_event_time_effects()` (with `empty_value = 0`).
 	for (seed in 1:6) {
 		coefs <- genCoefs(
 			G = 3,
@@ -283,9 +274,7 @@ test_that("getTes() takes actual_event_time_tes from .true_event_time_effects() 
 })
 
 test_that(".true_event_time_effects() `empty_value` controls the unreached-event-time fill (#389)", {
-	# Synthetic offsets 5,6 with T=6: event times 2,3,4 are reached by no cohort
-	# (V_e empty). The default fills NA (truth convention); the estimator loops
-	# pass empty_value = 0 (a zero pooled estimate). Reached rows are unaffected.
+	# Default fills NA for unreached event times (e >= 2); estimators pass 0.
 	args <- list(
 		cell_effects = rep(1, 20),
 		first_inds = c(1L, 6L),

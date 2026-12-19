@@ -1,19 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# ------------------------------------------------------------------------------
-# #343: pin the EXACT top-level and $internal field ORDER of the assembled
-# betwfe()/fetwfe() fit objects. test-ols-out-list-field-order-270.R pins the OLS
-# pair (etwfe/twfeCovs); the bridge pair had no order pin -- the class validators
-# (test-class-validators.R) and doc-slot-parity test check the field SET, not the
-# order. identical()-based consumers, print snapshots, and the planned
-# .assemble_bridge_estimator() consolidation (#344) all depend on this order, so
-# lock it against silent drift. (Note the two estimators legitimately differ:
-# betwfe carries X_ints/y/X_final/y_final at the top level while fetwfe nests
-# them in $internal and instead carries fusion_structure/fusion_matrix at the
-# top; fetwfe also orders alpha before calc_ses, and its $internal adds theta_hat
-# and d_inv_treat.)
-# ------------------------------------------------------------------------------
+# Pin exact top-level and $internal field order of betwfe() and fetwfe() fits
+# (validators check field sets, not order; identical() and snapshots need order).
 test_that("betwfe()/fetwfe() top-level and internal field order is stable (#343)", {
 	cf <- genCoefs(G = 4, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 270)
 	sim <- simulateData(

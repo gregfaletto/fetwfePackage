@@ -1,8 +1,6 @@
-# etwfe() returns class "fetwfe_etwfe" (#523), so that fetwfe leaves the etwfe
-# package's fits, of class c("etwfe", "fixest") or c("etwfe", "fixest_multi"),
-# to their own methods. The stand-ins below carry those two class vectors.
-#
-# Each dispatch block defines its stubs beside the generics it calls; see #537.
+# etwfe() returns class "fetwfe_etwfe", leaving etwfe-package fits of class
+# c("etwfe", "fixest") or c("etwfe", "fixest_multi") to their own methods.
+# Each dispatch block defines its stubs locally beside the generics it calls.
 
 # The refit sentence. Blocks that expect it pin it whole; blocks that expect
 # none look for its last words.
@@ -174,7 +172,6 @@ test_that("etwfe() returns class fetwfe_etwfe, with fetwfe's methods and accesso
 	simultaneousCIs = simultaneousCIs
 )
 
-# Each accessor's first sentence, through "Got class: ".
 .first523 <- c(
 	eventStudy = "eventStudy() requires a fitted object from fetwfe(), etwfe(), or betwfe(). Got class: ",
 	cohortStudy = "cohortStudy() requires a fitted object from fetwfe(), etwfe(), betwfe(), or twfeCovs(). Got class: ",

@@ -1,5 +1,4 @@
 # Tests for attgtToFetwfeDf()
-# Run with: testthat::test_file("tests/testthat/test-attgtToFetwfeDf.R")
 
 library(testthat)
 
@@ -34,7 +33,6 @@ test_that("basic happy path works", {
 	)
 	expect_true(all(tidy$time_var == as.integer(tidy$time_var)))
 	expect_true(all(tidy$treatment %in% 0:1))
-	# treated unit 3 should switch on in 2001 and stay on
 	unit3 <- subset(tidy, unit_var == "3")
 	expect_equal(unit3$treatment, c(0L, 1L, 1L))
 })

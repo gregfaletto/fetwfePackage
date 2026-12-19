@@ -1,9 +1,6 @@
-# eventStudy() and simultaneousCIs(family = "event_study") report only the event
-# times at least one cohort reaches (#515), on the issue's panel: the simulation
-# of test-plot-methods-29.R's `.plot_setup()`, with the units first treated in
-# period 2 dropped.
+# eventStudy() and simultaneousCIs(family = "event_study") report only event
+# times reached by at least one cohort (dropping period-2 adopters here).
 
-# Unreached event-time regression suite (#495).
 skip_on_cran()
 
 .esu515_cache <- new.env(parent = emptyenv())
@@ -15,9 +12,7 @@ skip_on_cran()
 	get(key, envir = .esu515_cache, inherits = FALSE)
 }
 
-# The panel, its number of periods `T`, and the event times its cohorts reach,
-# computed from the adoption periods rather than from a fit: a cohort adopting
-# in period `a` reaches event times 0 to `T - a`.
+# Cohort adopting in period a reaches event times 0..(T - a).
 .esu515_panel <- function() {
 	.esu515_memo("panel", function() {
 		set.seed(2026)
@@ -69,8 +64,6 @@ test_that(".reached_event_times() returns the event times some cohort reaches", 
 })
 
 for (est in c("fetwfe", "etwfe", "betwfe")) {
-	# Pins: values computed from the panel.
-
 	test_that(
 		paste0("eventStudy() reports the reached event times (", est, ")"),
 		{
@@ -190,8 +183,7 @@ for (est in c("fetwfe", "etwfe", "betwfe")) {
 		paste0("print() previews the reached event times (", est, ")"),
 		{
 			skip_if_not_installed("lme4")
-			# With room for one row fewer than the reached event times, the
-			# preview reports exactly one more.
+			# Room for n - 1 reached rows should report exactly 1 more event time.
 			n <- length(.esu515_panel()$reached)
 			out <- capture.output(print(
 				.esu515_fit(est),
@@ -211,8 +203,6 @@ for (est in c("fetwfe", "etwfe", "betwfe")) {
 			)
 		}
 	)
-
-	# Parity checks.
 
 	test_that(
 		paste0("eventStudy() applies the simultaneous band (", est, ")"),
