@@ -1,5 +1,5 @@
-# High-dimensional lambda_c = "cv" band CVs the same overall-ATT direction
-# as debiasedATT() under scattered (non-consecutive) cohort adoption.
+# High-dimensional lambda_c = "cv" band CVs lambda_c on the same overall-ATT
+# direction as debiasedATT() under scattered (non-consecutive) cohort adoption.
 
 skip_on_cran()
 
@@ -89,6 +89,6 @@ test_that("high-dim lambda_c='cv' band CVs the same constant as debiasedATT() on
 	))
 	expect_identical(sc$regime, "high-dimensional")
 	db <- debiasedATT(fit, lambda_c = "cv")
-	# Shared CV'd lambda_c makes the overall-ATT band center equal debiasedATT()$att.
+	# Shared CV'd lambda_c (#295): overall-ATT band center equals debiasedATT()$att.
 	expect_equal(sc$ci$estimate, db$att, tolerance = 1e-7)
 })

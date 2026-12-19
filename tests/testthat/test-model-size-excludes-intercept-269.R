@@ -1,8 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# Model-size diagnostics (lambda.max/min/star_model_size) count selected slope
-# features only, excluding the always-present intercept at theta_hat[1].
+# Model-size diagnostics count selected slopes only (excluding theta_hat[1]);
+# the lambda_star_model_size equality is what discriminates from intercept+1.
 test_that("reported model sizes count features and exclude the intercept (#269)", {
 	skip_if_not_installed("lme4")
 

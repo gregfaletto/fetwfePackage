@@ -1,6 +1,6 @@
 # etwfe() returns class "fetwfe_etwfe", leaving etwfe-package fits of class
 # c("etwfe", "fixest") or c("etwfe", "fixest_multi") to their own methods.
-# Each dispatch block defines its stubs locally beside the generics it calls.
+# Each dispatch block defines its stubs locally beside the generics (see #537).
 
 # The refit sentence. Blocks that expect it pin it whole; blocks that expect
 # none look for its last words.

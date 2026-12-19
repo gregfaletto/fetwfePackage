@@ -12,7 +12,8 @@ skip_on_cran()
 	get(key, envir = .esu515_cache, inherits = FALSE)
 }
 
-# Cohort adopting in period a reaches event times 0..(T - a).
+# Reached event times computed from adoption periods (not a fit): a cohort
+# adopting in period a reaches 0..(T - a).
 .esu515_panel <- function() {
 	.esu515_memo("panel", function() {
 		set.seed(2026)

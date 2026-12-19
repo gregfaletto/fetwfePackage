@@ -1,6 +1,7 @@
 # Shared helpers for event-study fusion tests. .es_difference() implements
-# theta = D^{(2)}_ES beta directly from Lemma event.study.sing.val.lem, so
-# recovery cross-checks the package's inverse-transform matrix independently.
+# theta = D^{(2)}_ES beta directly from the paper's prose (Lemma
+# event.study.sing.val.lem), independently of the inverse-transform matrix.
+# (test-event-study-fusion-40.R keeps its own local copies of these helpers.)
 
 .es_difference <- function(beta, first_inds, n_k, G) {
 	theta <- numeric(length(beta))

@@ -1,5 +1,5 @@
-# Checks withholding of debiasedATT() / debiasedATTWithSimulatedData():
-# namespace exports, S3 method registrations, and REML / calc_ses stop text.
+# Checks withholding of debiasedATT() / debiasedATTWithSimulatedData() until
+# #527 re-exports them: exports, S3 registrations, and REML / calc_ses stops.
 
 # The method registered for a generic, read from the S3 registry in the
 # generic's namespace rather than looked up by name.

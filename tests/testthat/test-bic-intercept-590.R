@@ -400,7 +400,7 @@ test_that("gls = FALSE and sig_eps_c_sq = 0 non-ridge BIC coincide with whitened
 		list(res = res, cap = cap)
 	}
 
-	# fetwfe with gls = FALSE (c = 1, resp_scale = 1).
+	# fetwfe with gls = FALSE (c = 1; resp_scale = 1 under #490)
 	out_ols <- run_with_spies(fetwfe(
 		pdata = pdata,
 		time_var = sim$time_var,

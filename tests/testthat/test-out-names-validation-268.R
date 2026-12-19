@@ -2,7 +2,7 @@ library(testthat)
 library(fetwfe)
 
 # Malformed out_names must error with the four-name list contract (including
-# a named character vector, which fails $ indexing despite having all 4 names).
+# a named character vector, which fails $ indexing despite having every name).
 test_that("malformed out_names errors with the four-name contract message (#268)", {
 	df <- data.frame(
 		county = rep(1:3, each = 3),
@@ -38,7 +38,7 @@ test_that("malformed out_names errors with the four-name contract message (#268)
 		fixed = TRUE
 	)
 
-	# Valid list must not trigger the out_names error (later panel errors allowed).
+	# Valid list must not raise the out_names error (any later error is unrelated).
 	good_err <- tryCatch(
 		{
 			call_with(list(

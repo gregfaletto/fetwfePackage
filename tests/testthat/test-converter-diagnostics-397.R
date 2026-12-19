@@ -25,7 +25,7 @@
 test_that("attgtToFetwfeDf: no false 'reversal' warning; output is row-order-invariant; Inf accepted (#397)", {
 	asc <- .conv_397(.attgt_397[order(.attgt_397$period), ])
 
-	# Descending time must not emit a false reversal warning; converter sorts.
+	# Descending time must not warn; internal sorting makes output order-invariant.
 	w <- testthat::capture_warnings(
 		desc <- .conv_397(.attgt_397[order(-.attgt_397$period), ])
 	)

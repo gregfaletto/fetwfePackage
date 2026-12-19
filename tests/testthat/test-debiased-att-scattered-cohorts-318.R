@@ -1,5 +1,6 @@
 # debiasedATT() under scattered (non-consecutive) cohort adoption resolves
-# actual cohort offsets so a_theta' theta_hat == att_hat in both regimes.
+# actual offsets so its ATT-direction guard (a_theta' theta_hat == att_hat)
+# passes in both regimes.
 
 # Integer-coercible cohort labels so the resolver derives actual offsets.
 .mk_panel_318 <- function(adopt, d = 3L, N = 24L, T = 8L, seed = 5) {

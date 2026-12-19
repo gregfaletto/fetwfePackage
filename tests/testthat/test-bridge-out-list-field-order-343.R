@@ -2,7 +2,7 @@ library(testthat)
 library(fetwfe)
 
 # Pin exact top-level and $internal field order of betwfe() and fetwfe() fits
-# (validators check field sets, not order; identical() and snapshots need order).
+# (validators check field sets, not order; identical() consumers depend on it).
 test_that("betwfe()/fetwfe() top-level and internal field order is stable (#343)", {
 	cf <- genCoefs(G = 4, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 270)
 	sim <- simulateData(

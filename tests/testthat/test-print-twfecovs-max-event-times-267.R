@@ -1,8 +1,8 @@
 library(testthat)
 library(fetwfe)
 
-# print.twfeCovs() accepts max_event_times as a no-op (matching sibling print
-# methods) without double-binding into .print_estimator_output().
+# print.twfeCovs() exposes max_event_times like sibling print methods, ignores
+# it (no event-study section), and does not double-bind into the print helper.
 test_that("print.twfeCovs() accepts max_event_times without erroring (#267)", {
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 5, R = 2, seed = 123)

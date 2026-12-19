@@ -2,7 +2,7 @@ library(testthat)
 library(fetwfe)
 
 # Pin exact top-level field order of etwfe() and twfeCovs() from
-# .assemble_ols_estimator(): same field set, swapped at positions 24-26.
+# .assemble_ols_estimator() (identical() consumers depend on it).
 test_that("etwfe()/twfeCovs() top-level field order is preserved by the shared assembler (#270)", {
 	cf <- genCoefs(G = 4, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 270)
 	sim <- simulateData(

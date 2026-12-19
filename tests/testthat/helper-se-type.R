@@ -3,7 +3,7 @@
 make_se_type_panel <- function(seed = 2026, N = 120) {
 	set.seed(seed)
 	sim_coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue ambient RNG from set.seed() above (coefs has no stored seed).
+	# seed = NA continues the ambient RNG from set.seed() above.
 	simulateData(
 		sim_coefs,
 		N = N,
@@ -16,7 +16,7 @@ make_se_type_panel <- function(seed = 2026, N = 120) {
 make_ar1_panel <- function(seed = 7, N = 150, rho = 0.85, sd_e = 1) {
 	set.seed(seed)
 	sim_coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue ambient RNG from set.seed() above (coefs has no stored seed).
+	# seed = NA continues the ambient RNG from set.seed() above.
 	sim <- simulateData(
 		sim_coefs,
 		N = N,
