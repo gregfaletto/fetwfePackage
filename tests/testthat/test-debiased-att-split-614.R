@@ -504,6 +504,29 @@ test_that(".validate_debiased_att_inputs() returns expected context across regim
 		ctx_fp$var_weight,
 		fp_614$cohort$internal$variance_components$att_var_2
 	)
+	expect_null(ctx_fp$B)
+
+	ctx_lazy <- fetwfe:::.validate_debiased_att_inputs(
+		fit = fp_614$cohort,
+		alpha = NULL,
+		method = "analytic",
+		B = stop("must not evaluate B"),
+		seed = stop("must not evaluate seed"),
+		lambda_c = 1.0,
+		riesz_max_iter = 2500L,
+		riesz_tol = 1e-9,
+		cv_time_budget = Inf
+	)
+	expect_identical(names(ctx_lazy), expected_names)
+	expect_null(ctx_lazy$B)
+	db_lazy <- debiasedATT(
+		fp_614$cohort,
+		method = "analytic",
+		B = stop("must not evaluate B"),
+		seed = stop("must not evaluate seed")
+	)
+	expect_s3_class(db_lazy, "debiased_att")
+	expect_true(is.finite(db_lazy$att))
 
 	# Fixed-p bootstrap coerces B to integer and respects explicit alpha.
 	ctx_boot <- fetwfe:::.validate_debiased_att_inputs(

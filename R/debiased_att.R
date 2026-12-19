@@ -533,7 +533,7 @@ debiasedATT <- function(
 
 	list(
 		alpha = alpha,
-		B = B,
+		B = if (method == "bootstrap") B,
 		riesz_max_iter = riesz_max_iter,
 		X = X,
 		y = y,
