@@ -1,23 +1,10 @@
 library(testthat)
 library(fetwfe)
 
-# ==============================================================================
-# Seed / RNG conventions (#254).
-#
-# Two roles, two conventions:
-#   A (estimator nuisance): fixed seed + restore the caller's RNG via
-#     .with_preserved_rng() -- getTes()'s truth integration follows this.
-#   B (data generation): ambient / advance the caller's stream --
-#     genCoefs()/genCoefsCore()/simulateDataCore() follow this, and `seed = NA`
-#     is a silent-ambient value (harmonized with simulateData()).
-#
-# All getTes() coverage uses a NON-MARGINAL (multinomial) DGP so the call
-# routes through .expected_cohort_probs() (the formerly-perturbing path); a
-# marginal coefs object would be vacuous here.
-# ==============================================================================
+# RNG conventions: getTes() preserves caller .Random.seed; genCoefs(),
+# genCoefsCore(), and simulateDataCore() accept seed = NA.
 
-# Shared non-marginal fixture (multinomial => non-marginal => routes through
-# .expected_cohort_probs()). seed = 42 makes the truth deterministic.
+# Non-marginal DGP forces .expected_cohort_probs() (marginal would be vacuous).
 coefs_nm <- genCoefs(
 	G = 3,
 	T = 5,
@@ -28,17 +15,10 @@ coefs_nm <- genCoefs(
 	seed = 42
 )
 
-# ------------------------------------------------------------------------------
-# (3a) The non-marginal att_true is pinned.
-# ------------------------------------------------------------------------------
 test_that("getTes() att_true matches on the non-marginal fixture", {
 	expect_equal(getTes(coefs_nm)$att_true, 1.822751, tolerance = 1e-6)
 })
 
-# ------------------------------------------------------------------------------
-# (3b) NON-PERTURBATION (seeded caller): getTes() must not advance the caller's
-# .Random.seed (Convention A). This is the core bug-fix regression.
-# ------------------------------------------------------------------------------
 test_that("getTes() does not perturb the caller's RNG (seeded caller)", {
 	set.seed(1)
 	before <- .Random.seed
@@ -46,13 +26,6 @@ test_that("getTes() does not perturb the caller's RNG (seeded caller)", {
 	expect_identical(.Random.seed, before)
 })
 
-# ------------------------------------------------------------------------------
-# (3c) NA-seed coefs: the cross-item blocker regression. A coefs object whose
-# $seed is NA must let getTes() run (mc_seed becomes NA -> .with_preserved_rng
-# -> .apply_seed treats NA as ambient) AND leave .Random.seed unchanged. Because
-# genCoefs(seed = NA) is now legal (item 2b), the freshly-built variant must run
-# too.
-# ------------------------------------------------------------------------------
 test_that("getTes() runs on an NA-seed coefs object and preserves the RNG", {
 	coefs_na <- coefs_nm
 	coefs_na$seed <- NA
@@ -79,10 +52,7 @@ test_that("getTes() runs on a freshly genCoefs(seed = NA) non-marginal coefs", {
 	)
 })
 
-# ------------------------------------------------------------------------------
-# (3d) NULL-seed coefs: getTes() runs and leaves .Random.seed unchanged. No
-# att_true pin -- the truth is drawn from the ambient stream (non-deterministic).
-# ------------------------------------------------------------------------------
+# No att_true pin: NULL seed draws from the ambient stream.
 test_that("getTes() runs on a NULL-seed coefs object and preserves the RNG", {
 	coefs_null <- coefs_nm
 	coefs_null$seed <- NULL
@@ -95,12 +65,6 @@ test_that("getTes() runs on a NULL-seed coefs object and preserves the RNG", {
 	expect_identical(.Random.seed, before)
 })
 
-# ------------------------------------------------------------------------------
-# Item 2: `seed = NA` is a silent-ambient value across the data-gen API, and
-# honors an outer set.seed() (Convention B: ambient draw advances the caller's
-# stream). genCoefs / genCoefsCore / simulateDataCore must run without error and
-# be reproducible under the same outer seed.
-# ------------------------------------------------------------------------------
 test_that("genCoefs(seed = NA) runs silently and honors an outer set.seed()", {
 	expect_no_error(
 		genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = NA)
@@ -197,10 +161,6 @@ test_that("simulateDataCore(seed = NA) runs silently and honors an outer set.see
 	expect_identical(a$X, b$X)
 })
 
-# ------------------------------------------------------------------------------
-# Item 2: invalid seeds (non-numeric, length > 1) error with the canonical
-# message from .apply_seed().
-# ------------------------------------------------------------------------------
 test_that("the data-gen functions reject invalid seeds with the canonical message", {
 	expect_error(
 		genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = "x"),

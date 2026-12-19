@@ -1,31 +1,9 @@
-# Regression tests for #165 / hardened in #178: the GLS whitening step in
-# `.estimate_variance_and_gls()` (R/gls_machinery.R) uses the block-apply
-# identity (I_N kron A) %*% vec_{T,N}(M) = vec_{T,N}(A %*% M) instead of
-# materializing the (N*T) x (N*T) Kronecker matrix.
-#
-# Block 1 (sanity prologue): the algebraic identity `(I_N kron A) %*% vec(M)
-# = vec(A %*% M)` holds for a small numeric fixture. Documents the math the
-# optimization relies on; this assertion is necessary but not sufficient.
-#
-# Block 2: directly call `fetwfe:::.estimate_variance_and_gls()`
-# and assert its `y_gls` / `X_gls` match an explicit-Kronecker reference
-# computed inline.
-#
-# Block 3 (sig_eps_c_sq = 0 edge case): same production-call shape as
-# Block 2, exercising the degenerate-covariance branch where the closed
-# form collapses to `(1/sqrt(sig_eps_sq)) * I_T`. This block keeps
-# `tolerance = 0` where Block 2 no longer does, and that is deliberate: on
-# this branch `A` is exactly diagonal, so both operation orders are bit-equal
-# on any BLAS. See the comment at the assertions for why.
+# Block-apply GLS whitening in .estimate_variance_and_gls() vs. explicit
+# Kronecker reference, including the sig_eps_c_sq = 0 diagonal edge case.
 
 library(testthat)
 
 test_that("block-apply identity `(I_N kron A) %*% vec(M) = vec(A %*% M)` holds (sanity prologue)", {
-	# The mathematical identity that justifies the block-apply form. Holds
-	# for any conformable `A` (T x T), `y` (N*T-vector in (unit, time)
-	# order), `X` (N*T x p in the same order). This is a sanity check on
-	# the math, NOT a check on the production code (the production code's
-	# correctness is locked by Block 2 below).
 	set.seed(1L)
 	N <- 7L
 	T <- 4L
@@ -34,11 +12,9 @@ test_that("block-apply identity `(I_N kron A) %*% vec(M) = vec(A %*% M)` holds (
 	y <- rnorm(N * T)
 	X <- matrix(rnorm(N * T * p), nrow = N * T, ncol = p)
 
-	# Explicit Kronecker form.
 	y_kron <- as.vector(kronecker(diag(N), A) %*% y)
 	X_kron <- kronecker(diag(N), A) %*% X
 
-	# Block-apply form.
 	y_block <- as.vector(A %*% matrix(y, nrow = T))
 	X_block <- matrix(A %*% matrix(X, nrow = T), nrow = N * T, ncol = p)
 
@@ -51,17 +27,13 @@ test_that("block-apply identity `(I_N kron A) %*% vec(M) = vec(A %*% M)` holds (
 })
 
 test_that(".estimate_variance_and_gls() matches explicit Kronecker GLS form (load-bearing)", {
-	# Tiny fixture. Variance components supplied so the REML path in
-	# `estOmegaSqrtInv()` doesn't fire; we're testing the GLS transform,
-	# not the variance-component estimator.
+	# Supply variances so REML does not run; this tests the GLS transform only.
 	set.seed(42L)
 	N <- 12L
 	T <- 5L
 	p <- 7L
 	y <- rnorm(N * T)
 	X_mod <- matrix(rnorm(N * T * p), nrow = N * T, ncol = p)
-	# X_ints is the input to the REML estimator and only consulted when
-	# variance components are NA; any conformable matrix works here.
 	X_ints <- X_mod
 	sig_eps_sq <- 2.3
 	sig_eps_c_sq <- 1.1
@@ -78,9 +50,6 @@ test_that(".estimate_variance_and_gls() matches explicit Kronecker GLS form (loa
 		verbose = FALSE
 	)
 
-	# Explicit-Kronecker reference. Mirrors `.estimate_variance_and_gls()`'s
-	# closed form for `Omega_sqrt_inv` (in `R/gls_machinery.R`) and its scaling
-	# `A <- sqrt(sig_eps_sq) * Omega_sqrt_inv`.
 	J_over_T <- matrix(1 / T, nrow = T, ncol = T)
 	Omega_sqrt_inv <- (1 / sqrt(sig_eps_sq)) *
 		(diag(T) - J_over_T) +
@@ -90,10 +59,6 @@ test_that(".estimate_variance_and_gls() matches explicit Kronecker GLS form (loa
 	y_gls_ref <- big_kron %*% y # (N*T) x 1 matrix
 	X_gls_ref <- big_kron %*% X_mod # (N*T) x p matrix
 
-	# Production return shapes per `.estimate_variance_and_gls()`: `y_gls` is
-	# (N*T) x 1 matrix (NOT a length-N*T vector); `X_gls` is (N*T) x p
-	# matrix. `ignore_attr = "dimnames"` ignores only dimnames while still
-	# checking `dim`.
 	expect_equal(
 		res$y_gls,
 		y_gls_ref,
@@ -111,10 +76,6 @@ test_that(".estimate_variance_and_gls() matches explicit Kronecker GLS form (loa
 })
 
 test_that(".estimate_variance_and_gls() handles sig_eps_c_sq = 0 (edge case)", {
-	# Degenerate-covariance branch: when `sig_eps_c_sq = 0`, the closed
-	# form for `Omega_sqrt_inv` reduces to `(1/sqrt(sig_eps_sq)) * I_T`
-	# (per the comment in `.estimate_variance_and_gls()`). Verify the production
-	# function still matches the explicit Kronecker form on this branch.
 	set.seed(7L)
 	N <- 30L
 	T <- 4L
@@ -144,15 +105,8 @@ test_that(".estimate_variance_and_gls() handles sig_eps_c_sq = 0 (edge case)", {
 	A <- sqrt(sig_eps_sq) * Omega_sqrt_inv
 	big_kron <- kronecker(diag(N), A)
 
-	# `tolerance = 0` here is deliberate, not an oversight left behind when
-	# Blocks 1-2 were widened (#427). On this branch `sig_eps_c_sq = 0` makes
-	# `sig_eps_sq + T * sig_eps_c_sq` bit-identical to `sig_eps_sq`, so the two
-	# `1 / sqrt(...)` coefficients above are the same double and `A`'s
-	# off-diagonals cancel to *exactly* zero -- verified at T = 4, 5, 7. `A` is
-	# then exactly diagonal, every cross term in both operation orders is exactly
-	# zero, and `a + 0 = a` under any summation order. Byte-equality here is
-	# guaranteed by the branch condition rather than by the BLAS, so it is a real
-	# invariant worth pinning exactly.
+	# tolerance = 0 is deliberate: at sig_eps_c_sq = 0, A is exact diagonal
+	# (off-diagonals cancel identically), so both operation orders are bit-equal.
 	expect_equal(
 		res$y_gls,
 		big_kron %*% y,

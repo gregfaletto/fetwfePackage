@@ -1,10 +1,5 @@
-# Direct unit tests and dispatch-wiring checks for the bootstrap path's helpers
-# (#614): `.simultaneous_cis_bootstrap_dispatch()`, the four lists that it and
-# `.simultaneous_cis_impl()` hand to `.simultaneous_cis_bootstrap()`, and the
-# worker's phase helpers. Every fit passes its variances, so no block needs
-# lme4. The blocks that fit a high-dimensional (p >= NT) panel call
-# skip_on_cran() for runtime, as the high-dimensional bootstrap suite does
-# (#495).
+# Dispatch wiring and direct unit tests for the simultaneousCIs()
+# method = "bootstrap" helpers (fixed-p and high-dimensional routes).
 
 .bss_fields <- list(
 	boot_opts = c(
@@ -59,8 +54,7 @@
 	"pointwise_ci_high"
 )
 
-# Fixed-p (p < NT) fixtures. The fetwfe fit's bridge leaves some treatment
-# cells unselected, which D2 checks.
+# Fixed-p fixtures; the fetwfe fit leaves some treatment cells unselected (D2).
 .bss_fp_sim <- local({
 	coefs <- genCoefs(
 		G = 3,
@@ -75,9 +69,7 @@
 .bss_fp_fit <- fetwfeWithSimulatedData(.bss_fp_sim)
 .bss_fp_etwfe <- etwfeWithSimulatedData(.bss_fp_sim)
 
-# High-dimensional (p >= NT) fixtures, built on first use: seed 1 is
-# `.make_highdim_sim_fit()`'s recipe in test-simultaneous-bootstrap-highdim-142.R,
-# and seed 6 that file's #304 recipe, whose bridge zeroes every treatment cell.
+# Cached high-dim (p >= NT) fits: seed 1 selects; seed 6 zeroes all treatments.
 .bss_hd_cache <- new.env(parent = emptyenv())
 .bss_hd_fit <- function(seed, add_ridge = FALSE) {
 	key <- paste0("seed", seed, if (add_ridge) "_ridge" else "")
@@ -114,8 +106,6 @@
 	.bss_hd_cache[[key]]
 }
 
-# Evaluates `expr` with `.simultaneous_cis_bootstrap()` wrapped to record the
-# four lists it receives before calling the real worker.
 .bss_record_worker <- function(expr) {
 	real_worker <- fetwfe:::.simultaneous_cis_bootstrap
 	rec <- new.env(parent = emptyenv())
@@ -149,8 +139,6 @@
 	)
 }
 
-# The high-dimensional directions rebuilt from the fit's slots with the
-# builders the dispatch helper calls.
 .bss_hd_reference <- function(fit, family) {
 	G <- fit$G
 	T_ <- fit$T
@@ -206,8 +194,6 @@
 	)
 }
 
-# ---- Dispatch wiring, through simultaneousCIs(method = "bootstrap") ----------
-
 test_that("W1: the worker receives the four documented lists, carrying the call's bootstrap controls (#614)", {
 	real_crit <- fetwfe:::.simultaneous_bootstrap_crit
 	crit_args <- list()
@@ -257,13 +243,11 @@ test_that("W1: the worker receives the four documented lists, carrying the call'
 		expect_null(rec$highdim_spec[[fld]])
 	}
 	expect_null(rec$family_spec[["J_list"]])
-	# The critical value is drawn at the call's controls, not at defaults.
 	expect_length(crit_args, 1L)
 	expect_identical(
 		crit_args[[1L]],
 		rec$boot_opts[c("alpha", "B", "multiplier", "seed")]
 	)
-	# The result reports the controls the band was drawn at.
 	expect_identical(
 		unclass(rec$result)[c("alpha", "B", "seed", "multiplier")],
 		rec$boot_opts[c("alpha", "B", "seed", "multiplier")]
@@ -309,8 +293,7 @@ test_that("W3: high-dimensional cohort targets and a_att come from the fit's slo
 	expect_identical(rec$result$regime, "high-dimensional")
 	ref <- .bss_hd_reference(fit, "cohort")
 	expect_equal(rec$highdim_spec[["targets"]], ref$targets)
-	# The reference weights cohorts by `fit$cohort_probs`, as debiasedATT()
-	# does, not by `fit$cohort_probs_overall`.
+	# Uses fit$cohort_probs (like debiasedATT()), not cohort_probs_overall.
 	expect_equal(rec$highdim_spec[["a_att"]], ref$a_att)
 	expect_null(rec$highdim_spec[["cell_targets"]])
 	expect_null(rec$highdim_spec[["j_cells"]])
@@ -372,7 +355,7 @@ test_that("W6: a high-dimensional add_ridge = TRUE fit hands the worker its ridg
 
 test_that("W7: var_ref and w2 reach the bootstrap critical value as the analytic band computes them (#614)", {
 	num_treats <- length(.bss_fp_fit$treat_inds)
-	# Rows of unequal norm: w2 = rowSums(contrasts^2) = c(16, 1.5625).
+	# Unequal row norms: w2 = c(16, 1.5625).
 	contrasts <- matrix(0, 2L, num_treats)
 	contrasts[1L, 1:4] <- 2
 	contrasts[2L, 5:6] <- c(1, 0.75)
@@ -450,8 +433,6 @@ test_that("W8: high-dimensional targets follow a non-default fusion transform (#
 		)
 	}
 	nt <- length(.bss_hd_fit(1)$treat_inds)
-	# One fit with a user fusion_matrix and one with the event_study fusion
-	# structure.
 	for (fit in list(
 		fit_with(fusion_matrix = 2 * diag(nt)),
 		fit_with(fusion_structure = "event_study")
@@ -470,8 +451,6 @@ test_that("W8: high-dimensional targets follow a non-default fusion transform (#
 		)
 	}
 })
-
-# ---- Composition: each new function is on the production route ---------------
 
 test_that("C1: the worker's result carries the fixed-p channel, the adjusted p-values and the diagnostics step (#614)", {
 	call_boot <- function() {
@@ -581,8 +560,6 @@ test_that("C4: the high-dimensional regression helper sets the high-dimensional 
 	}
 })
 
-# ---- Direct unit tests of each helper ------------------------------------------
-
 test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NULL highdim_spec on a fixed-p fit (#614)", {
 	captured <- NULL
 	testthat::with_mocked_bindings(
@@ -659,7 +636,7 @@ test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NUL
 		list(targets = NULL, a_att = NULL, cell_targets = NULL, j_cells = NULL)
 	)
 
-	# A J_list the helper receives is replaced, not kept beside the new one.
+	# Incoming J_list is replaced rather than duplicated.
 	received <- NULL
 	testthat::with_mocked_bindings(
 		fetwfe:::.simultaneous_cis_bootstrap_dispatch(
@@ -701,7 +678,6 @@ test_that("D2: .simultaneous_bootstrap_regression_fixedp() builds F_reg on the z
 		fs <- rec$family_spec
 		reg <- fetwfe:::.simultaneous_bootstrap_regression_fixedp(fc, fs)
 
-		# Zero-pad over the full design, then keep the selected columns.
 		psi_padded <- matrix(0, ncol(fc$X_final), fs$K)
 		psi_padded[fc$treat_inds[fc$sel_treat_inds_shifted], ] <- fs$Psi
 		if (all(is.na(fc$sel_feat_inds))) {
@@ -728,7 +704,6 @@ test_that("D2: .simultaneous_bootstrap_regression_fixedp() builds F_reg on the z
 			expect_null(reg[[fld]])
 		}
 	}
-	# The selecting fit really does pad: some treatment cells are unselected.
 	expect_lt(
 		sum(.bss_fp_fit$internal$theta_hat[-1][.bss_fp_fit$treat_inds] != 0),
 		length(.bss_fp_fit$treat_inds)
@@ -736,7 +711,6 @@ test_that("D2: .simultaneous_bootstrap_regression_fixedp() builds F_reg on the z
 })
 
 test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, the penalty and both IF builders (#614)", {
-	# Synthetic inputs: N = 3 units, T = 2 periods, p = 8 > N*T = 6.
 	N <- 3L
 	T_ <- 2L
 	n <- N * T_
@@ -914,7 +888,6 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 		)
 		list(reg = reg, calls = as.list(calls))
 	}
-	# A_db[g, k] = sum_j j_cells[[k]][g, j] * tau_db[j], written out.
 	repool <- function(j_cells, G) {
 		A <- matrix(0, G, length(j_cells))
 		for (k in seq_along(j_cells)) {
@@ -926,7 +899,6 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 	}
 	sig_expected <- crossprod(X) / n
 
-	# --- Fixed lambda_c, event_study, G = 2. ---
 	out <- run(boot_opts, fit_ctx, family_spec, highdim_spec)
 	reg <- out$reg
 	calls <- out$calls
@@ -963,7 +935,6 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 	expect_equal(reg$A_db, repool(j_cells_g2, 2L))
 	expect_identical(dim(reg$A_db), c(2L, K))
 
-	# --- lambda_c = "cv": the CV node resolves the constant both builders use. ---
 	out_cv <- run(
 		modifyList(boot_opts, list(lambda_c = "cv")),
 		fit_ctx,
@@ -983,7 +954,6 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 	expect_identical(calls_cv$reg_if$lambda_c, 0.37)
 	expect_identical(calls_cv$cells$lambda_c, 0.37)
 
-	# --- G == 1: A_db stays a 1 x K matrix. ---
 	j_cells_g1 <- list(
 		matrix(c(0.5, 0.25, 0.25), 1L, num_treats),
 		matrix(c(0, 1, 0), 1L, num_treats)
@@ -997,7 +967,6 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 	expect_identical(dim(out_g1$reg$A_db), c(1L, K))
 	expect_equal(out_g1$reg$A_db, repool(j_cells_g1, 1L))
 
-	# --- A family without the propensity channel builds no cell directions. ---
 	out_cohort <- run(
 		boot_opts,
 		fit_ctx,
@@ -1020,7 +989,6 @@ test_that("D4: .simultaneous_bootstrap_adjusted_p() gives max-T p-values floored
 	ses <- c(0.5, 0.2)
 	t_stat <- abs(estimates) / ses # 2.4 and 3.5
 
-	# Single non-degenerate effect branch: boot_max is NULL.
 	bc_null <- list(
 		crit = stats::qnorm(0.975),
 		ses = ses,
@@ -1045,7 +1013,6 @@ test_that("D4: .simultaneous_bootstrap_adjusted_p() gives max-T p-values floored
 	expect_equal(adj[2L], 2 * stats::pnorm(-3.5))
 	expect_gt(adj[2L], mean(bc_mc$boot_max >= t_stat[2L]))
 
-	# Degenerate effects get NA: a nondeg = FALSE effect, and a zero SE.
 	bc_deg <- modifyList(bc_mc, list(nondeg = c(FALSE, TRUE)))
 	adj_deg <- fetwfe:::.simultaneous_bootstrap_adjusted_p(bc_deg, estimates)
 	expect_identical(adj_deg[1L], NA_real_)
@@ -1085,7 +1052,6 @@ test_that("D5: .warn_simultaneous_bootstrap_feasibility() counts infeasible effe
 		"`propensity_converged` (per-cohort-cell) diagnostics."
 	)
 
-	# One infeasible effect direction of two, no cell directions.
 	res <- catch_warnings(fetwfe:::.warn_simultaneous_bootstrap_feasibility(
 		hd_F(c(0.1, 5), c(TRUE, TRUE)),
 		cell_diag = NULL
@@ -1096,8 +1062,6 @@ test_that("D5: .warn_simultaneous_bootstrap_feasibility() counts infeasible effe
 		paste0("simultaneousCIs(): 1 of 2", expected_tail)
 	)
 
-	# The cell directions are folded into the count: one bad effect and one
-	# non-converged cell, of two effects and three cells.
 	cell_diag <- list(
 		feasibility = c(0.1, 0.1, 0.1),
 		converged = c(TRUE, FALSE, TRUE),
@@ -1112,8 +1076,6 @@ test_that("D5: .warn_simultaneous_bootstrap_feasibility() counts infeasible effe
 		fixed = TRUE
 	)
 
-	# A feasible but non-converged effect direction counts, and so does a
-	# converged but infeasible cell direction.
 	expect_warning(
 		fetwfe:::.warn_simultaneous_bootstrap_feasibility(
 			hd_F(c(0.1, 0.2), c(TRUE, FALSE)),
@@ -1137,7 +1099,6 @@ test_that("D5: .warn_simultaneous_bootstrap_feasibility() counts infeasible effe
 		fixed = TRUE
 	)
 
-	# Feasible directions, and a fixed-p F_mat, do not warn.
 	expect_silent(fetwfe:::.warn_simultaneous_bootstrap_feasibility(
 		hd_F(c(0.1, 0.2), c(TRUE, TRUE)),
 		cell_diag = modifyList(cell_diag, list(converged = c(TRUE, TRUE, TRUE)))
@@ -1177,7 +1138,6 @@ test_that("D6: .attach_simultaneous_bootstrap_diagnostics() appends the high-dim
 		lambda_node = c(0.7, 0.8, 0.9)
 	)
 
-	# lambda_c = "cv" with per-cell diagnostics.
 	cv_out <- fetwfe:::.attach_simultaneous_bootstrap_diagnostics(
 		out,
 		F_mat = F_hd,
@@ -1222,8 +1182,6 @@ test_that("D6: .attach_simultaneous_bootstrap_diagnostics() appends the high-dim
 	expect_identical(cv_out$propensity_lambda_node, cell_diag$lambda_node)
 	expect_s3_class(cv_out, "simultaneous_cis")
 
-	# A fixed lambda_c without per-cell diagnostics: no $lambda_cv, no
-	# propensity_* fields.
 	fixed_out <- fetwfe:::.attach_simultaneous_bootstrap_diagnostics(
 		out,
 		F_mat = F_hd,
@@ -1246,7 +1204,6 @@ test_that("D6: .attach_simultaneous_bootstrap_diagnostics() appends the high-dim
 	expect_identical(fixed_out$lambda_c, 0.6)
 	expect_identical(fixed_out$lambda_c_selection, "fixed")
 
-	# A fixed-p F_mat leaves `out` unchanged.
 	F_fp <- matrix(0, 3L, 2L)
 	attr(F_fp, "highdim") <- FALSE
 	expect_identical(
