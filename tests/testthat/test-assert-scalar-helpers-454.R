@@ -556,6 +556,39 @@ test_that("genCoefs() rejects NA, NaN, and non-finite assignment strengths with 
 		)
 		expect_null(call_of(e_is), info = deparse1(bad))
 	}
+
+	e_null <- tryCatch(
+		genCoefs(
+			G = 3,
+			T = 5,
+			d = 2,
+			density = 0.5,
+			eff_size = 1,
+			assignment_type = "multinomial",
+			assignment_strength = NULL,
+			seed = 1L
+		),
+		error = function(e) e
+	)
+	expect_identical(
+		msg_of(e_null),
+		"assignment_strength must be a non-negative numeric scalar"
+	)
+	expect_null(call_of(e_null))
+
+	ok_null_int <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 2,
+		density = 0.5,
+		eff_size = 1,
+		assignment_type = "multinomial",
+		assignment_strength = 1,
+		assignment_interactions = list(c(1, 2)),
+		assignment_interaction_strength = NULL,
+		seed = 1L
+	)
+	expect_s3_class(ok_null_int, "FETWFE_coefs")
 })
 
 test_that("genCoefs() and genCoefsCore() reject out-of-range n_signal_cohorts without coercion warnings (#454)", {
