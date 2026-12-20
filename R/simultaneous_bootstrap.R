@@ -228,7 +228,10 @@
 #' nonlinear in its target, the two agree only at leading order (a second-order
 #' variance residual). This removes the first-order post-selection inconsistency
 #' (a bridge-zeroed cohort contributing 0 vs its O(1) debiased magnitude); the
-#' residual is the deliberate scope boundary of #309. Deterministic (no RNG).
+#' residual is the deliberate scope boundary of #309. Forcing the band center to
+#' equal the pooled per-cell average merely shifts the identical gap onto
+#' `Sigma_1` (remaining second-order in the variance), so the residual is
+#' deliberately left rather than "fixed." Deterministic (no RNG).
 #'
 #' @param X Numeric `NT x p`; the FULL (uncentered) design.
 #' @param resid Numeric length `NT`; the q=1 nuisance residuals (shared with

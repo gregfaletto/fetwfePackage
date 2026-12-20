@@ -206,7 +206,7 @@ test_that("every exported function has an @examples block", {
 					": exported but man/",
 					fn,
 					".Rd has no \\examples block. ",
-					"Public functions require examples (per AGENTS.md)."
+					"Public functions require examples."
 				)
 			)
 		}

@@ -88,6 +88,12 @@
 #' post-fit un-shrink are outside the validated construction); the accessor errors
 #' on them.
 #'
+#' Per-cohort weights and treatment-cell indices are built from the fit's actual
+#' adoption offsets via `.resolve_cohort_offsets_and_first_inds()` and
+#' `diff(c(first_inds, num_treats + 1L))`, rather than `getFirstInds(G, T)`,
+#' which assumes consecutive adoption cohorts and mis-assigns cells on scattered
+#' panels such as `bacondecomp::divorce` (#318).
+#'
 #' @section Assumptions:
 #' The uniformly-valid SE relies on the hypotheses of paper Theorem
 #' `debiased.att.thm`:
