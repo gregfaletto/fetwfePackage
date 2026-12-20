@@ -755,6 +755,7 @@ print.debiased_att <- function(x, ...) {
 	}
 	ci_label <- if (is.na(level)) "Wald CI" else sprintf("%g%% CI", level)
 	cat(sprintf("  Estimate:   %.4f\n", x$att))
+	# Always cluster-robust (no se_type selector); kept unqualified (#446).
 	cat(sprintf("  Std. Error: %.4f\n", x$se))
 	cat(sprintf("  %s: [%.4f, %.4f]\n", ci_label, x$ci_low, x$ci_high))
 	if (boot) {
