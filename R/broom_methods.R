@@ -6,19 +6,18 @@
 NULL
 
 .validate_conf_level <- function(conf.level) {
-	if (
-		!is.numeric(conf.level) ||
-			length(conf.level) != 1L ||
-			!is.finite(conf.level) ||
-			conf.level <= 0 ||
-			conf.level >= 1
-	) {
-		stop(
+	.assert_scalar_numeric(
+		conf.level,
+		"conf.level",
+		lo = 0,
+		hi = 1,
+		lo_inclusive = FALSE,
+		hi_inclusive = FALSE,
+		msg = paste0(
 			"`conf.level` must be a single number in (0, 1); got ",
-			deparse(conf.level),
-			call. = FALSE
+			paste(deparse(conf.level), collapse = "")
 		)
-	}
+	)
 	invisible(NULL)
 }
 
@@ -422,13 +421,14 @@ tidy.betwfe <- function(
 			call. = FALSE
 		)
 	}
-	if (!is.logical(conf.int) || length(conf.int) != 1L || is.na(conf.int)) {
-		stop(
+	.assert_scalar_logical(
+		conf.int,
+		"conf.int",
+		msg = paste0(
 			"`conf.int` must be a single non-NA logical (`TRUE` or `FALSE`); got ",
-			deparse1(conf.int),
-			call. = FALSE
+			deparse1(conf.int)
 		)
-	}
+	)
 	missing_cols <- setdiff(required, names(x))
 	if (length(missing_cols) > 0L) {
 		stop(

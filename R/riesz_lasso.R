@@ -400,77 +400,40 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	# Validated unconditionally even when unused (e.g., p < NT, or
 	# method = "analytic" in simultaneousCIs()) so malformed controls fail loudly
 	# at call time.
-	if (
-		!(identical(lambda_c, "cv") ||
-			(is.numeric(lambda_c) &&
-				length(lambda_c) == 1L &&
-				is.finite(lambda_c) &&
-				lambda_c > 0))
-	) {
-		stop(
-			sprintf(
-				"%s(): `lambda_c` must be a single finite positive number or \"cv\".",
-				fn_name
-			),
-			call. = FALSE
+	if (!identical(lambda_c, "cv")) {
+		.assert_scalar_numeric(
+			lambda_c,
+			"lambda_c",
+			lo = 0,
+			lo_inclusive = FALSE,
+			fn_name = fn_name,
+			msg = "`lambda_c` must be a single finite positive number or \"cv\"."
 		)
 	}
-	if (
-		!is.numeric(riesz_max_iter) ||
-			length(riesz_max_iter) != 1L ||
-			is.na(riesz_max_iter) ||
-			riesz_max_iter < 1 ||
-			riesz_max_iter != round(riesz_max_iter)
-	) {
-		stop(
-			sprintf(
-				"%s(): `riesz_max_iter` must be a single positive integer.",
-				fn_name
-			),
-			call. = FALSE
-		)
-	}
-	# `Inf` passes `Inf != round(Inf)` above and is caught here alongside values
-	# exceeding `.Machine$integer.max`.
-	if (.exceeds_integer_max(riesz_max_iter)) {
-		stop(
-			sprintf(
-				"%s(): `riesz_max_iter` %s.",
-				fn_name,
-				.format_int_max_range(riesz_max_iter)
-			),
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(riesz_tol) ||
-			length(riesz_tol) != 1L ||
-			!is.finite(riesz_tol) ||
-			riesz_tol <= 0
-	) {
-		stop(
-			sprintf(
-				"%s(): `riesz_tol` must be a single finite positive number.",
-				fn_name
-			),
-			call. = FALSE
-		)
-	}
-	if (
-		!is.numeric(cv_time_budget) ||
-			length(cv_time_budget) != 1L ||
-			is.na(cv_time_budget) ||
-			cv_time_budget <= 0
-	) {
-		stop(
-			sprintf(
-				"%s(): `cv_time_budget` must be a single positive number (seconds) or `Inf`.",
-				fn_name
-			),
-			call. = FALSE
-		)
-	}
-	as.integer(riesz_max_iter)
+	riesz_max_iter <- .assert_scalar_int(
+		riesz_max_iter,
+		"riesz_max_iter",
+		lo = 1,
+		fn_name = fn_name
+	)
+	.assert_scalar_numeric(
+		riesz_tol,
+		"riesz_tol",
+		lo = 0,
+		lo_inclusive = FALSE,
+		fn_name = fn_name,
+		msg = "`riesz_tol` must be a single finite positive number."
+	)
+	.assert_scalar_numeric(
+		cv_time_budget,
+		"cv_time_budget",
+		lo = 0,
+		lo_inclusive = FALSE,
+		allow_inf = TRUE,
+		fn_name = fn_name,
+		msg = "`cv_time_budget` must be a single positive number (seconds) or `Inf`."
+	)
+	riesz_max_iter
 }
 
 #' @title Attach high-dimensional nodewise diagnostics to a result list

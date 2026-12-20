@@ -2,6 +2,13 @@
 
 ### Defensive improvements
 
+- `genCoefs()`, `genCoefsCore()`, and `simulateData()` now reject non-finite or
+  missing scalar arguments (`T`, `G`, `d`, `density`, `eff_size`,
+  `assignment_strength`, `assignment_interaction_strength`, `N`, `sig_eps_sq`,
+  and `sig_eps_c_sq`) and out-of-range `n_signal_cohorts` at entry with named
+  errors instead of silently accepting infinite assignment strengths or failing
+  downstream (#454, #464, #550, #612).
+
 - `simultaneousCIs()` now rejects `riesz_tol = Inf` as well as `riesz_max_iter`
   values that are `Inf`, non-integer, or above `.Machine$integer.max`
   (preserving `cv_time_budget = Inf`) (#614, #612). Previously, on `fetwfe()`
