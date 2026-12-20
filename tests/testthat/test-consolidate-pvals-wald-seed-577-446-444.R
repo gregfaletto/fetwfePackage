@@ -283,6 +283,27 @@ test_that(".simultaneous_cis_analytic_conservative routes through .compute_p_val
 		is.na(res_deg$adjusted_p_values[2L]) &&
 			!is.nan(res_deg$adjusted_p_values[2L])
 	)
+
+	res_sub <- suppressMessages(fetwfe:::.simultaneous_cis_analytic_conservative(
+		Sigma_1 = diag(c(0.04, 1e-20)),
+		Sigma_2 = diag(c(0, 0)),
+		estimates = c(0.6, 1e-9),
+		K = 2L,
+		pointwise_crit = pw_crit,
+		bonferroni_crit = bonf_crit,
+		var_ref = 0.04,
+		w2 = c(1, 1)
+	))
+	expect_true(is.finite(fetwfe:::.compute_p_values(1e-9, 1e-10)))
+	expect_equal(
+		res_sub$adjusted_p_values[1L],
+		pmin(1, 2 * 2 * stats::pnorm(-abs(0.6 / 0.2))),
+		tolerance = 1e-12
+	)
+	expect_true(
+		is.na(res_sub$adjusted_p_values[2L]) &&
+			!is.nan(res_sub$adjusted_p_values[2L])
+	)
 })
 
 test_that(".simultaneous_bootstrap_adjusted_p routes both paths through .compute_p_values", {
