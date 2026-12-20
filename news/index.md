@@ -4,6 +4,20 @@
 
 ### Defensive improvements
 
+- [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md),
+  [`genCoefsCore()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefsCore.md),
+  and
+  [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
+  now reject non-finite or missing scalar arguments (`T`, `G`, `d`,
+  `eff_size`, `assignment_strength`, `assignment_interaction_strength`,
+  `N`, `sig_eps_sq`, and `sig_eps_c_sq`) and out-of-range
+  `n_signal_cohorts` at entry with named errors instead of silently
+  accepting infinite assignment strengths or failing downstream
+  ([\#454](https://github.com/gregfaletto/fetwfePackage/issues/454),
+  [\#464](https://github.com/gregfaletto/fetwfePackage/issues/464),
+  [\#550](https://github.com/gregfaletto/fetwfePackage/issues/550),
+  [\#612](https://github.com/gregfaletto/fetwfePackage/issues/612)).
+
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   now rejects `riesz_tol = Inf` as well as `riesz_max_iter` values that
   are `Inf`, non-integer, or above `.Machine$integer.max` (preserving
