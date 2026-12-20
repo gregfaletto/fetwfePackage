@@ -111,7 +111,7 @@ print.summary.fetwfe_etwfe <- function(x, ...) {
 		cls,
 		where = "internal"
 	)
-	.check_type_sanity(x, cls, has_alpha = TRUE, has_att_selected = FALSE)
+	.check_type_sanity(x, cls, has_att_selected = FALSE)
 	.check_se_consistency(x, cls)
 	.check_p_value_na(x, cls)
 	.check_catt_df_shape(x, cls)

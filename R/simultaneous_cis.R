@@ -519,7 +519,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @title Shared worker for simultaneousCIs()
 #' @param x A validated fitted estimator object.
 #' @param family Character (already `match.arg`-resolved).
-#' @param alpha Numeric significance level, or `NULL` to inherit `.alpha_of(x)`.
+#' @param alpha Numeric significance level, or `NULL` to inherit `x$alpha`.
 #' @param contrasts `K x num_treats` contrast matrix for `family = "custom"`,
 #'   else `NULL`.
 #' @param has_valid_ses Logical; from `.check_for_simultaneous_cis()`.
@@ -547,7 +547,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	warn_caller = "simultaneousCIs()"
 ) {
 	if (is.null(alpha)) {
-		alpha <- .alpha_of(x)
+		alpha <- x$alpha
 	}
 	.validate_alpha_arg(alpha, "simultaneousCIs")
 	method <- match.arg(method, c("analytic", "bootstrap"))
@@ -998,7 +998,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			)
 		}
 		# Clamp to exact [pointwise, Bonferroni(m_nd)] bounds (dual of
-		# `.maxt_adjusted_p_nd()`); fall back to Bonferroni if non-finite or
+		# `.maxt_adjusted_p_nd_core()`); fall back to Bonferroni if non-finite or
 		# negative so the band never becomes NA or anti-conservative.
 		bonferroni_crit_nd <- stats::qnorm(1 - alpha / (2 * m_nd))
 		raw_crit <- rng_out$crit
@@ -1509,9 +1509,17 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 }
 
 #' @title Core single-step max-T adjusted p-values with integration diagnostics
-#' @inheritParams .maxt_adjusted_p_nd
+#' @description Computes `1 - P(max_j |Z_j| <= |z_k|)` for `Z ~ N(0, rho)`
+#'   (Hothorn, Bretz & Westfall 2008), clamped to `[p_k, min(1, m * p_k)]`
+#'   (exact bounds absorbing QMC error and `1 - pmvnorm()` cancellation at
+#'   large `|z_k|`).
+#' @param estimates,ses Numeric vectors of length `K`.
+#' @param nondeg Logical length `K` (`sum(nondeg) >= 2`).
+#' @param rho Correlation matrix `cov2cor(Sigma[nondeg, nondeg])`.
 #' @return List with `adjusted_p_values`, `n_missed`, `n_tol_missed`,
 #'   `max_error`, `worst_abseps`, `n_other_missed`, `other_msg`, `any_retried`.
+#' @details Must run inside the caller's `.Random.seed` save/restore region
+#'   (resets `set.seed(1L)` per effect).
 #' @keywords internal
 #' @noRd
 .maxt_adjusted_p_nd_core <- function(estimates, ses, nondeg, rho) {
@@ -1586,33 +1594,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		other_msg = other_msg,
 		any_retried = any_retried
 	)
-}
-
-#' @title Single-step max-T multiplicity-adjusted p-values
-#' @description Computes `1 - P(max_j |Z_j| <= |z_k|)` for `Z ~ N(0, rho)`
-#'   (Hothorn, Bretz & Westfall 2008), clamped to `[p_k, min(1, m * p_k)]`
-#'   (exact bounds absorbing QMC error and `1 - pmvnorm()` cancellation at
-#'   large `|z_k|`).
-#' @param estimates,ses Numeric vectors of length `K`.
-#' @param nondeg Logical length `K` (`sum(nondeg) >= 2`).
-#' @param rho Correlation matrix `cov2cor(Sigma[nondeg, nondeg])`.
-#' @return Numeric length `K` (`NA_real_` for degenerate effects).
-#' @details Must run inside the caller's `.Random.seed` save/restore region
-#'   (resets `set.seed(1L)` per effect). `.simultaneous_cis_analytic_gaussian()`
-#'   calls `.maxt_adjusted_p_nd_core()` directly so `fetwfe_mvtnorm_tolerance`
-#'   fires once outside `.with_preserved_rng()`.
-#' @keywords internal
-#' @noRd
-.maxt_adjusted_p_nd <- function(estimates, ses, nondeg, rho) {
-	core <- .maxt_adjusted_p_nd_core(estimates, ses, nondeg, rho)
-	if (core$n_missed > 0L) {
-		.warn_mvtnorm_tolerance(
-			crit_diag = list(missed = FALSE),
-			pval_diag = core,
-			m = length(which(nondeg))
-		)
-	}
-	core$adjusted_p_values
 }
 
 #' @title Which effects of a band's family are non-degenerate

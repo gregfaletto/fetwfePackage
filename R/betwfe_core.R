@@ -444,8 +444,6 @@ betwfe <- function(
 		cv_seed = cv_seed
 	)
 
-	pdata <- prep$pdata
-	covs <- prep$covs
 	X_ints <- prep$X_ints
 	y <- prep$y
 	y_mean <- prep$y_mean
@@ -457,7 +455,6 @@ betwfe <- function(
 	num_treats <- prep$num_treats
 	first_inds <- prep$first_inds
 	first_year <- prep$first_year
-	G <- prep$G
 	indep_count_data_available <- prep$indep_count_data_available
 
 	rm(prep)
@@ -562,8 +559,6 @@ betwfe <- function(
 #' the simulator's independent cohort counts (`simulated_obj$indep_counts`) to
 #' `betwfe()`, so `"conservative"` gives the same `att_se` as `"default"`.
 #' Default is `"default"`.
-#' @param cv_folds Integer; number of folds for the CV path. Ignored when
-#'   `lambda_selection = "bic"`. Default is 10.
 #' @inheritParams betwfe
 #' @param ci_type Character; one of `"simultaneous"` (default) or
 #'   `"pointwise"`. Controls the confidence-interval bounds reported for the

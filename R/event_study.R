@@ -281,17 +281,9 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	.validate_alpha_arg(alpha, "eventStudy")
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
-	is_fetwfe <- inherits(x, "fetwfe")
-	if (is_fetwfe) {
-		if (is.null(x$internal) || is.null(x$internal$theta_hat)) {
-			stop(
-				"eventStudy(): theta_hat missing from x$internal. Re-fit with fetwfe() at version 1.7.0 or later.",
-				call. = FALSE
-			)
-		}
-	} else if (is.null(x$cohort_probs_overall)) {
+	if (inherits(x, "fetwfe") && is.null(x$internal$theta_hat)) {
 		stop(
-			"eventStudy(): cohort_probs_overall missing from object. Re-fit with etwfe() / betwfe() at version 1.7.0 or later.",
+			"eventStudy(): theta_hat missing from x$internal. Re-fit with fetwfe() at version 1.7.0 or later.",
 			call. = FALSE
 		)
 	}
@@ -368,10 +360,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		e <- event_times[k]
 		V_e <- which(cohort_offsets_int <= T - e)
 		n_cohorts[k] <- length(V_e)
-		if (length(V_e) == 0L) {
-			ses[k] <- NA_real_
-			next
-		}
 
 		probs_Ve <- cohort_probs_overall[V_e]
 		S_V <- sum(probs_Ve)

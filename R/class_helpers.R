@@ -269,14 +269,6 @@
 	)
 }
 
-#' @title Resolve the alpha a fit's catt_df was built at
-#' @description Returns `x$alpha` for all four classes.
-#' @keywords internal
-#' @noRd
-.alpha_of <- function(x) {
-	x$alpha
-}
-
 #' @title C10 -- Simultaneous band is never narrower than the pointwise band
 #' @description
 #' Encodes the invariant that a family-wise (uniform) band is never narrower
@@ -299,7 +291,7 @@
 			all(is.finite(se)) &&
 			all(se > 0)
 	) {
-		z <- stats::qnorm(1 - .alpha_of(x) / 2)
+		z <- stats::qnorm(1 - x$alpha / 2)
 		pw_width <- 2 * z * se
 		sim_width <- cd$ci_high - cd$ci_low
 		.assert_contract(
@@ -473,14 +465,12 @@
 
 #' @title C8 -- Type sanity (universal across all 4 classes)
 #' @description
-#' `has_alpha` is TRUE for all four classes. `has_att_selected` is TRUE for
-#' fetwfe/betwfe.
+#' `has_att_selected` is TRUE for fetwfe/betwfe.
 #' @keywords internal
 #' @noRd
 .check_type_sanity <- function(
 	x,
 	cls,
-	has_alpha = TRUE,
 	has_att_selected = FALSE
 ) {
 	for (slot in c("N", "T", "G", "p")) {
@@ -560,17 +550,15 @@
 		"C8 treat_int_inds is NULL or numeric/integer",
 		cls
 	)
-	if (has_alpha) {
-		.assert_contract(
-			is.numeric(x$alpha) &&
-				length(x$alpha) == 1L &&
-				x$alpha > 0 &&
-				x$alpha < 1,
-			"C8 alpha in (0, 1)",
-			cls,
-			detail = paste0("alpha = ", format(x$alpha))
-		)
-	}
+	.assert_contract(
+		is.numeric(x$alpha) &&
+			length(x$alpha) == 1L &&
+			x$alpha > 0 &&
+			x$alpha < 1,
+		"C8 alpha in (0, 1)",
+		cls,
+		detail = paste0("alpha = ", format(x$alpha))
+	)
 	if (has_att_selected) {
 		.assert_contract(
 			is.logical(x$att_selected) && length(x$att_selected) == 1L,
