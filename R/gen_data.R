@@ -140,19 +140,26 @@ simulateData <- function(
 			call. = FALSE
 		)
 	}
-	if (!is.numeric(N) || length(N) != 1 || N <= 0) {
-		stop("N must be a positive numeric value")
-	}
-	if (!is.numeric(sig_eps_sq) || length(sig_eps_sq) != 1 || sig_eps_sq <= 0) {
-		stop("sig_eps_sq must be a positive numeric value")
-	}
-	if (
-		!is.numeric(sig_eps_c_sq) ||
-			length(sig_eps_c_sq) != 1 ||
-			sig_eps_c_sq < 0
-	) {
-		stop("sig_eps_c_sq must be a non-negative numeric value")
-	}
+	.assert_scalar_numeric(
+		N,
+		"N",
+		lo = 0,
+		lo_inclusive = FALSE,
+		msg = "N must be a positive numeric value"
+	)
+	.assert_scalar_numeric(
+		sig_eps_sq,
+		"sig_eps_sq",
+		lo = 0,
+		lo_inclusive = FALSE,
+		msg = "sig_eps_sq must be a positive numeric value"
+	)
+	.assert_scalar_numeric(
+		sig_eps_c_sq,
+		"sig_eps_c_sq",
+		lo = 0,
+		msg = "sig_eps_c_sq must be a non-negative numeric value"
+	)
 
 	G <- coefs_obj$G
 	T <- coefs_obj$T

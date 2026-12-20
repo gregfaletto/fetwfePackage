@@ -439,12 +439,7 @@ fetwfe <- function(
 		c("default", "conservative", "cluster")
 	)
 	ci_type <- match.arg(ci_type)
-	if (!is.logical(gls) || length(gls) != 1L || is.na(gls)) {
-		stop(
-			"fetwfe(): `gls` must be a single logical (TRUE or FALSE).",
-			call. = FALSE
-		)
-	}
+	.assert_scalar_logical(gls, "gls", fn_name = "fetwfe")
 	if (!gls) {
 		if (isTRUE(add_ridge)) {
 			stop(

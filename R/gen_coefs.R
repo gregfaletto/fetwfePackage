@@ -35,24 +35,16 @@
 		)
 	}
 	if (!is.null(n_signal_cohorts)) {
-		k <- n_signal_cohorts
-		if (
-			!is.numeric(k) ||
-				length(k) != 1L ||
-				!is.finite(k) ||
-				k != round(k) ||
-				k < 1
-		) {
-			stop(
-				"genCoefs(): `n_signal_cohorts` must be a single positive ",
-				"integer.",
-				call. = FALSE
-			)
-		}
+		k <- .assert_scalar_int(
+			n_signal_cohorts,
+			"n_signal_cohorts",
+			lo = 1,
+			fn_name = "genCoefs"
+		)
 		if (k > G - 1) {
 			stop(
 				"genCoefs(): `n_signal_cohorts` (",
-				as.integer(k),
+				k,
 				") must be ",
 				"<= G - 1 (",
 				G - 1,
@@ -1112,47 +1104,46 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 #' @keywords internal
 #' @noRd
 .validate_gen_coefs_scalars <- function(T, G, d, density, eff_size) {
-	# `is.na()` catches `NA_real_`/`NA_integer_`/`NaN` (which pass
-	# `is.numeric()`). Each `is.na()` MUST follow `length(x) != 1`: `||` errors
-	# on length > 1 under R >= 4.4.0.
-	if (!is.numeric(T) || length(T) != 1 || is.na(T) || T < 2) {
-		stop(
-			"T must be a numeric value greater than or equal to 2",
-			call. = FALSE
-		)
-	}
+	.assert_scalar_numeric(
+		T,
+		"T",
+		lo = 2,
+		msg = "T must be a numeric value greater than or equal to 2"
+	)
 
-	if (!is.numeric(G) || length(G) != 1 || is.na(G) || G < 1) {
-		stop(
-			"G must be a numeric value greater than or equal to 1 (at least one treated cohort)",
-			call. = FALSE
-		)
-	}
+	.assert_scalar_numeric(
+		G,
+		"G",
+		lo = 1,
+		msg = "G must be a numeric value greater than or equal to 1 (at least one treated cohort)"
+	)
 
 	if (G > T - 1) {
 		stop("G must be less than or equal to T - 1", call. = FALSE)
 	}
 
-	if (!is.numeric(d) || length(d) != 1 || is.na(d) || d < 0) {
-		stop("d must be a non-negative numeric value", call. = FALSE)
-	}
+	.assert_scalar_numeric(
+		d,
+		"d",
+		lo = 0,
+		msg = "d must be a non-negative numeric value"
+	)
 
-	if (
-		!is.numeric(density) ||
-			length(density) != 1 ||
-			is.na(density) ||
-			density <= 0 ||
-			density > 1
-	) {
-		stop(
-			"density must be numeric, greater than 0 and at most 1",
-			call. = FALSE
-		)
-	}
+	.assert_scalar_numeric(
+		density,
+		"density",
+		lo = 0,
+		hi = 1,
+		lo_inclusive = FALSE,
+		hi_inclusive = TRUE,
+		msg = "density must be numeric, greater than 0 and at most 1"
+	)
 
-	if (!is.numeric(eff_size) || length(eff_size) != 1 || is.na(eff_size)) {
-		stop("eff_size must be a numeric value", call. = FALSE)
-	}
+	.assert_scalar_numeric(
+		eff_size,
+		"eff_size",
+		msg = "eff_size must be a numeric value"
+	)
 
 	invisible()
 }

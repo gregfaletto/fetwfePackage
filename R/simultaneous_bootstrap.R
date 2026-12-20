@@ -67,49 +67,9 @@
 #' @keywords internal
 #' @noRd
 .validate_boot_args <- function(B, seed, fn_name) {
-	if (
-		!is.numeric(B) ||
-			length(B) != 1L ||
-			is.na(B) ||
-			B < 1 ||
-			B != round(B)
-	) {
-		stop(
-			sprintf("%s(): `B` must be a single positive integer.", fn_name),
-			call. = FALSE
-		)
-	}
-	# `Inf` slips through the branch above (`Inf < 1` and `Inf != round(Inf)`
-	# are FALSE); `!is.finite()` inside `.exceeds_integer_max()` catches it
-	# before `as.integer()`.
-	if (.exceeds_integer_max(B)) {
-		stop(
-			sprintf("%s(): `B` %s.", fn_name, .format_int_max_range(B)),
-			call. = FALSE
-		)
-	}
-	if (
-		!is.null(seed) &&
-			(!is.numeric(seed) ||
-				length(seed) != 1L ||
-				is.na(seed) ||
-				seed != round(seed))
-	) {
-		stop(
-			sprintf("%s(): `seed` must be NULL or a single integer.", fn_name),
-			call. = FALSE
-		)
-	}
-	# Keeps the friendly `fn_name`-flavored front door for the bootstrap path,
-	# rather than falling through to `.apply_seed()`'s generic wording several
-	# frames later. (#440)
-	if (!is.null(seed) && .exceeds_integer_max(seed)) {
-		stop(
-			sprintf("%s(): `seed` %s.", fn_name, .format_int_max_range(seed)),
-			call. = FALSE
-		)
-	}
-	as.integer(B)
+	B <- .assert_scalar_int(B, "B", lo = 1, fn_name = fn_name)
+	.assert_scalar_int(seed, "seed", allow_null = TRUE, fn_name = fn_name)
+	B
 }
 
 #' Per-unit regression influence-function matrix `F_reg` (N_units x K), fixed-p

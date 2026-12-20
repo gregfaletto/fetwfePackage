@@ -2,24 +2,190 @@
 #' @importFrom Matrix bdiag
 #' @importFrom stats qnorm pnorm predict coef model.matrix setNames lm
 
+#' @title Assert that a user-facing argument is a numeric scalar within bounds
+#' @param x Value to validate.
+#' @param name Character scalar; argument name used in default error messages.
+#' @param lo Numeric scalar; lower bound (default `-Inf`).
+#' @param hi Numeric scalar; upper bound (default `Inf`).
+#' @param lo_inclusive Logical scalar; whether `x == lo` is permitted (default
+#'   `TRUE`).
+#' @param hi_inclusive Logical scalar; whether `x == hi` is permitted (default
+#'   `TRUE`).
+#' @param allow_null Logical scalar; if `TRUE`, `x = NULL` returns
+#'   `invisible(NULL)` (default `FALSE`).
+#' @param allow_inf Logical scalar; if `TRUE`, infinite values within bounds
+#'   are permitted while `NA`/`NaN` are still rejected (default `FALSE`).
+#' @param fn_name Optional character scalar; calling function name prefixed as
+#'   `"<fn_name>(): "` on failure.
+#' @param msg Optional character scalar; custom error-message body (evaluated
+#'   only on failure).
+#' @return `invisible(x)` (or `invisible(NULL)` when `allow_null = TRUE` and
+#'   `is.null(x)`).
+#' @keywords internal
+#' @noRd
+.assert_scalar_numeric <- function(
+	x,
+	name,
+	lo = -Inf,
+	hi = Inf,
+	lo_inclusive = TRUE,
+	hi_inclusive = TRUE,
+	allow_null = FALSE,
+	allow_inf = FALSE,
+	fn_name = NULL,
+	msg = NULL
+) {
+	if (is.null(x)) {
+		if (isTRUE(allow_null)) {
+			return(invisible(NULL))
+		}
+		invalid <- TRUE
+	} else {
+		invalid <- !is.numeric(x) ||
+			length(x) != 1L ||
+			(if (allow_inf) is.na(x) else !is.finite(x)) ||
+			(if (lo_inclusive) x < lo else x <= lo) ||
+			(if (hi_inclusive) x > hi else x >= hi)
+	}
+	if (invalid) {
+		prefix <- if (is.null(fn_name)) "" else paste0(fn_name, "(): ")
+		body <- if (is.null(msg)) {
+			null_prefix <- if (isTRUE(allow_null)) "NULL or " else ""
+			finite_word <- if (isTRUE(allow_inf)) "" else "finite "
+			has_lo <- is.finite(lo)
+			has_hi <- is.finite(hi)
+			range_desc <- if (has_lo && has_hi) {
+				sprintf(
+					" in %s%s, %s%s",
+					if (lo_inclusive) "[" else "(",
+					format(lo),
+					format(hi),
+					if (hi_inclusive) "]" else ")"
+				)
+			} else if (has_lo) {
+				sprintf(" %s %s", if (lo_inclusive) ">=" else ">", format(lo))
+			} else if (has_hi) {
+				sprintf(" %s %s", if (hi_inclusive) "<=" else "<", format(hi))
+			} else {
+				""
+			}
+			sprintf(
+				"`%s` must be %sa single %snumeric value%s.",
+				name,
+				null_prefix,
+				finite_word,
+				range_desc
+			)
+		} else {
+			msg
+		}
+		stop(prefix, body, call. = FALSE)
+	}
+	invisible(x)
+}
+
+#' @title Assert that a user-facing argument is a non-NA logical scalar
+#' @inheritParams .assert_scalar_numeric
+#' @return `invisible(x)`.
+#' @keywords internal
+#' @noRd
+.assert_scalar_logical <- function(
+	x,
+	name,
+	fn_name = NULL,
+	msg = NULL
+) {
+	if (!is.logical(x) || length(x) != 1L || is.na(x)) {
+		prefix <- if (is.null(fn_name)) "" else paste0(fn_name, "(): ")
+		body <- if (is.null(msg)) {
+			sprintf("`%s` must be a single logical (TRUE or FALSE).", name)
+		} else {
+			msg
+		}
+		stop(prefix, body, call. = FALSE)
+	}
+	invisible(x)
+}
+
+#' @title Assert that a user-facing argument is an integer scalar within
+#'   `.Machine$integer.max`
+#' @inheritParams .assert_scalar_numeric
+#' @param msg Optional character scalar; custom error-message body for shape,
+#'   type, or bound failures (evaluated only on failure; does not override
+#'   `.exceeds_integer_max()` range errors).
+#' @return `as.integer(x)` (or `invisible(NULL)` when `allow_null = TRUE` and
+#'   `is.null(x)`).
+#' @keywords internal
+#' @noRd
+.assert_scalar_int <- function(
+	x,
+	name,
+	lo = -Inf,
+	hi = Inf,
+	allow_null = FALSE,
+	fn_name = NULL,
+	msg = NULL
+) {
+	if (is.null(x) && isTRUE(allow_null)) {
+		return(invisible(NULL))
+	}
+	if (
+		!is.numeric(x) ||
+			length(x) != 1L ||
+			is.na(x) ||
+			x < lo ||
+			x > hi ||
+			x != round(x)
+	) {
+		prefix <- if (is.null(fn_name)) "" else paste0(fn_name, "(): ")
+		body <- if (is.null(msg)) {
+			null_prefix <- if (isTRUE(allow_null)) "NULL or " else ""
+			desc <- if (lo == 1 && is.infinite(hi) && hi > 0) {
+				"a single positive integer"
+			} else if (lo == 0 && is.infinite(hi) && hi > 0) {
+				"a single non-negative integer"
+			} else if (is.finite(lo) && is.finite(hi)) {
+				sprintf("a single integer in [%s, %s]", format(lo), format(hi))
+			} else if (is.finite(lo)) {
+				sprintf("a single integer >= %s", format(lo))
+			} else if (is.finite(hi)) {
+				sprintf("a single integer <= %s", format(hi))
+			} else {
+				"a single integer"
+			}
+			sprintf("`%s` must be %s%s.", name, null_prefix, desc)
+		} else {
+			msg
+		}
+		stop(prefix, body, call. = FALSE)
+	}
+	# `Inf != round(Inf)` is `FALSE`, so `Inf` reaches `.exceeds_integer_max()`
+	# and receives the range message alongside values above `.Machine$integer.max`.
+	if (.exceeds_integer_max(x)) {
+		prefix <- if (is.null(fn_name)) "" else paste0(fn_name, "(): ")
+		stop(
+			prefix,
+			sprintf("`%s` %s.", name, .format_int_max_range(x)),
+			call. = FALSE
+		)
+	}
+	as.integer(x)
+}
+
 #' @title Validate an `alpha` significance-level argument in (0, 1).
 #' @keywords internal
 #' @noRd
 .validate_alpha_arg <- function(alpha, fn_name) {
-	if (
-		!is.numeric(alpha) ||
-			length(alpha) != 1L ||
-			is.na(alpha) ||
-			alpha <= 0 ||
-			alpha >= 1
-	) {
-		stop(
-			fn_name,
-			"(): `alpha` must be a single number in (0, 1).",
-			call. = FALSE
-		)
-	}
-	invisible(alpha)
+	.assert_scalar_numeric(
+		alpha,
+		"alpha",
+		lo = 0,
+		hi = 1,
+		lo_inclusive = FALSE,
+		hi_inclusive = FALSE,
+		fn_name = fn_name,
+		msg = "`alpha` must be a single number in (0, 1)."
+	)
 }
 
 #' Shared remedy sentence for the `p >= NT` post-selection fallback band

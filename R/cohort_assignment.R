@@ -16,21 +16,17 @@
 #' @keywords internal
 #' @noRd
 .validate_strength_arg <- function(x, name, allow_null = FALSE) {
-	if (is.null(x)) {
-		if (allow_null) {
-			return(invisible(NULL))
-		}
-		stop(sprintf("%s must be a non-negative numeric scalar", name))
-	}
-	if (!is.numeric(x) || length(x) != 1 || x < 0) {
-		if (allow_null) {
-			stop(sprintf(
-				"%s must be a non-negative numeric scalar (or NULL)",
-				name
-			))
-		}
-		stop(sprintf("%s must be a non-negative numeric scalar", name))
-	}
+	.assert_scalar_numeric(
+		x,
+		name,
+		lo = 0,
+		allow_null = allow_null,
+		msg = sprintf(
+			"%s must be a non-negative numeric scalar%s",
+			name,
+			if (allow_null) " (or NULL)" else ""
+		)
+	)
 	invisible(NULL)
 }
 
