@@ -1082,6 +1082,9 @@
 #' @noRd
 .simultaneous_bootstrap_adjusted_p <- function(bc, estimates_used) {
 	ses <- bc$ses
+	if (length(ses) == 0L) {
+		return(numeric(0))
+	}
 	# Degenerate effects (`!bc$nondeg`) get finite bands from `ses` but `NA`
 	# adjusted p-values. When `boot_max` is NULL (<= 1 non-degenerate effect),
 	# return the pointwise `.compute_p_values()` directly.

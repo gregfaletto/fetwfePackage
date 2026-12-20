@@ -337,6 +337,21 @@ test_that(".simultaneous_bootstrap_adjusted_p routes both paths through .compute
 	)
 	expect_equal(p_boot_mock[1:2], c(0.73, 0.73), tolerance = 1e-12)
 	expect_true(is.na(p_boot_mock[3L]))
+
+	expect_identical(
+		fetwfe:::.simultaneous_bootstrap_adjusted_p(
+			list(ses = numeric(0), nondeg = logical(0), boot_max = NULL),
+			numeric(0)
+		),
+		numeric(0)
+	)
+	expect_identical(
+		fetwfe:::.simultaneous_bootstrap_adjusted_p(
+			list(ses = numeric(0), nondeg = logical(0), boot_max = c(1.0, 2.0)),
+			numeric(0)
+		),
+		numeric(0)
+	)
 })
 
 test_that(".att_wald_ci delegates to .wald_ci_bounds and preserves unnamed length-2 contract", {
