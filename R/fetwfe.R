@@ -492,8 +492,6 @@ fetwfe <- function(
 		cv_seed = cv_seed
 	)
 
-	pdata <- prep$pdata
-	covs <- prep$covs
 	X_ints <- prep$X_ints
 	y <- prep$y
 	y_mean <- prep$y_mean
@@ -634,8 +632,6 @@ fetwfe <- function(
 #' `"cluster"`, as in [fetwfe()]; see its `se_type` entry. This wrapper passes
 #' the simulator's independent cohort counts (`simulated_obj$indep_counts`) to
 #' `fetwfe()`, so `"conservative"` gives the same `att_se` as `"default"`.
-#' @param cv_folds Integer; number of folds for the CV path. Ignored when
-#'   `lambda_selection = "bic"`. Default is 10.
 #' @inheritParams fetwfe
 #' @param fusion_structure Character; one of `"cohort"` or `"event_study"`.
 #'   `"cohort"` (the default) uses the within-cohort / between-cohort two-way

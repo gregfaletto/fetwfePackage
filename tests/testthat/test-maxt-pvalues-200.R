@@ -2,7 +2,7 @@
 
 skip_on_cran()
 
-test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
+test_that(".maxt_adjusted_p_nd_core matches direct pmvnorm under the same seed", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho <- matrix(0.45, K, K)
@@ -11,7 +11,9 @@ test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
 	ses <- rep(1, K)
 
 	set.seed(1)
-	adj <- .maxt_adjusted_p_nd(estimates, ses, rep(TRUE, K), rho)
+	core <- .maxt_adjusted_p_nd_core(estimates, ses, rep(TRUE, K), rho)
+	expect_identical(core$n_missed, 0L)
+	adj <- core$adjusted_p_values
 
 	set.seed(1)
 	indep <- vapply(
@@ -38,7 +40,7 @@ test_that(".maxt_adjusted_p_nd matches direct pmvnorm under the same seed", {
 	expect_true(any(adj > pw + 1e-4))
 })
 
-test_that(".maxt_adjusted_p_nd is the dual of the qmvnorm critical value", {
+test_that(".maxt_adjusted_p_nd_core is the dual of the qmvnorm critical value", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho <- matrix(0.45, K, K)
@@ -47,7 +49,9 @@ test_that(".maxt_adjusted_p_nd is the dual of the qmvnorm critical value", {
 	ses <- rep(1, K)
 
 	set.seed(1)
-	adj <- .maxt_adjusted_p_nd(estimates, ses, rep(TRUE, K), rho)
+	core <- .maxt_adjusted_p_nd_core(estimates, ses, rep(TRUE, K), rho)
+	expect_identical(core$n_missed, 0L)
+	adj <- core$adjusted_p_values
 	set.seed(1)
 	crit <- mvtnorm::qmvnorm(
 		1 - 0.05,
@@ -62,7 +66,7 @@ test_that(".maxt_adjusted_p_nd is the dual of the qmvnorm critical value", {
 	expect_equal((z > crit)[!near], (adj < 0.05)[!near])
 })
 
-test_that(".maxt_adjusted_p_nd scatters NA into degenerate slots", {
+test_that(".maxt_adjusted_p_nd_core scatters NA into degenerate slots", {
 	skip_if_not_installed("mvtnorm")
 	K <- 5L
 	rho_full <- matrix(0.4, K, K)
@@ -73,7 +77,9 @@ test_that(".maxt_adjusted_p_nd scatters NA into degenerate slots", {
 	rho_nd <- rho_full[nondeg, nondeg]
 
 	set.seed(1)
-	adj <- .maxt_adjusted_p_nd(estimates, ses, nondeg, rho_nd)
+	core <- .maxt_adjusted_p_nd_core(estimates, ses, nondeg, rho_nd)
+	expect_identical(core$n_missed, 0L)
+	adj <- core$adjusted_p_values
 	expect_true(all(is.na(adj[!nondeg])))
 	expect_true(all(!is.na(adj[nondeg])))
 	pw <- 2 * stats::pnorm(-abs(estimates / ses))
@@ -191,7 +197,7 @@ test_that("tidy() p.value matches catt_df p_value (cohort rows)", {
 	expect_equal(cohort_p, fit$catt_df$p_value)
 })
 
-test_that(".maxt_adjusted_p_nd stays within [p, min(1, m p)] across the tail (#551)", {
+test_that(".maxt_adjusted_p_nd_core stays within [p, min(1, m p)] across the tail (#551)", {
 	skip_if_not_installed("mvtnorm")
 	equicorr <- function(r, k) {
 		rho <- matrix(r, k, k)
@@ -216,10 +222,15 @@ test_that(".maxt_adjusted_p_nd stays within [p, min(1, m p)] across the tail (#5
 		m <- sum(nondeg)
 		below_floor <- character(0)
 		above_cap <- character(0)
+		missed_z1 <- character(0)
 		for (z1 in seq(3, 12, by = 0.25)) {
 			estimates <- c(z1, others)
 			set.seed(1)
-			adj <- .maxt_adjusted_p_nd(estimates, ses, nondeg, rho)
+			core <- .maxt_adjusted_p_nd_core(estimates, ses, nondeg, rho)
+			if (core$n_missed != 0L) {
+				missed_z1 <- c(missed_z1, format(z1))
+			}
+			adj <- core$adjusted_p_values
 			pw <- 2 * stats::pnorm(-abs(estimates / ses))
 			if (any(adj[nondeg] < pw[nondeg])) {
 				below_floor <- c(below_floor, format(z1))
@@ -228,6 +239,7 @@ test_that(".maxt_adjusted_p_nd stays within [p, min(1, m p)] across the tail (#5
 				above_cap <- c(above_cap, format(z1))
 			}
 		}
+		expect_identical(missed_z1, character(0), info = nm)
 		expect_identical(below_floor, character(0), info = nm)
 		expect_identical(above_cap, character(0), info = nm)
 	}
@@ -235,12 +247,14 @@ test_that(".maxt_adjusted_p_nd stays within [p, min(1, m p)] across the tail (#5
 	# Far-tail check at z = 9.8.
 	K <- 5L
 	set.seed(1)
-	adj <- .maxt_adjusted_p_nd(
+	core <- .maxt_adjusted_p_nd_core(
 		c(9.8, others),
 		ses,
 		rep(TRUE, K),
 		equicorr(0.45, K)
 	)
+	expect_identical(core$n_missed, 0L)
+	adj <- core$adjusted_p_values
 	pw1 <- 2 * stats::pnorm(-9.8)
 	expect_gte(adj[1], pw1)
 	expect_lte(adj[1], K * pw1)

@@ -125,7 +125,7 @@ print.summary.fetwfe <- function(x, ...) {
 		cls,
 		where = "internal"
 	)
-	.check_type_sanity(x, cls, has_alpha = TRUE, has_att_selected = TRUE)
+	.check_type_sanity(x, cls, has_att_selected = TRUE)
 	.check_se_consistency(x, cls)
 	.check_selection_consistency(x, cls)
 	.check_p_value_na(x, cls)

@@ -884,7 +884,7 @@ getTeResults2 <- function(
 }
 
 #' @title Compute the first ATT variance term (theta-convergence)
-#' @description Shared by [getTeResultsOLS()] and [getTeResults2()]: the
+#' @description Shared by `getTeResultsOLS()` and `getTeResults2()`: the
 #'   `att_var_1` piece of the overall-ATT variance. The cluster branch floors the
 #'   Liang-Zeger sandwich quadratic form at zero (#84 item 9, with the #139
 #'   two-tier diagnostic via `.floor_cluster_quad()`); the non-cluster branch is
@@ -939,7 +939,7 @@ getTeResults2 <- function(
 }
 
 #' @title Assemble the `getTeResults*()` return list
-#' @description Shared by [getTeResultsOLS()] and [getTeResults2()]: combines the
+#' @description Shared by `getTeResultsOLS()` and `getTeResults2()`: combines the
 #'   two variance pieces into `att_te_se` and packages the 5-field result. When
 #'   `calc_ses` is `FALSE` every SE / variance slot is `NA`. The tight Gaussian
 #'   combination `att_var_1 + att_var_2` is used for the independent-sample case
@@ -1035,7 +1035,7 @@ getPsiGFused <- function(
 	sel_treat_inds_shifted,
 	d_inv_treat
 ) {
-	stopifnot(length(sel_treat_inds_shifted) >= 0)
+	stopifnot(length(sel_treat_inds_shifted) >= 1)
 	stopifnot(last_ind_g >= first_ind_g)
 
 	if (last_ind_g > first_ind_g) {

@@ -850,9 +850,9 @@ test_that("alpha = 0.001 tightens qmvnorm and post-check abseps (#579)", {
 	expect_true(is.finite(sci$critical_value))
 })
 
-test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregate warnings", {
+test_that("direct .maxt_adjusted_p_nd_core() and simultaneousCIs() retry and aggregate warnings", {
 	expect_identical(
-		names(formals(fetwfe:::.maxt_adjusted_p_nd)),
+		names(formals(fetwfe:::.maxt_adjusted_p_nd_core)),
 		c("estimates", "ses", "nondeg", "rho")
 	)
 
@@ -866,11 +866,11 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	real_pmvnorm <- mvtnorm::pmvnorm
 	seen_maxpts <- integer(0)
 	seen_abseps <- numeric(0)
-	adj_direct <- testthat::with_mocked_bindings(
+	core_direct <- testthat::with_mocked_bindings(
 		expect_no_warning(
 			fetwfe:::.with_preserved_rng(
 				1L,
-				fetwfe:::.maxt_adjusted_p_nd(est4, se4, nondeg4, rho4)
+				fetwfe:::.maxt_adjusted_p_nd_core(est4, se4, nondeg4, rho4)
 			)
 		),
 		pmvnorm = function(lower, upper, corr, algorithm, ...) {
@@ -886,6 +886,9 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		},
 		.package = "mvtnorm"
 	)
+	expect_identical(core_direct$n_missed, 0L)
+	expect_false(core_direct$any_retried)
+	adj_direct <- core_direct$adjusted_p_values
 	expect_true(is.numeric(adj_direct))
 	expect_length(adj_direct, 4L)
 	expect_identical(seen_maxpts, rep(100000L, 4L))
@@ -895,15 +898,8 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 	)
 	expect_equal(adj_direct[2], 1)
 
-	ws_direct <- list()
-	adj_warn <- testthat::with_mocked_bindings(
-		withCallingHandlers(
-			fetwfe:::.maxt_adjusted_p_nd(est4, se4, nondeg4, rho4),
-			warning = function(w) {
-				ws_direct[[length(ws_direct) + 1L]] <<- w
-				invokeRestart("muffleWarning")
-			}
-		),
+	core_miss <- testthat::with_mocked_bindings(
+		fetwfe:::.maxt_adjusted_p_nd_core(est4, se4, nondeg4, rho4),
 		pmvnorm = function(lower, upper, corr, algorithm, ...) {
 			structure(
 				0.9,
@@ -913,6 +909,22 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		},
 		.package = "mvtnorm"
 	)
+	expect_identical(core_miss$n_missed, 4L)
+	expect_identical(core_miss$n_tol_missed, 4L)
+	expect_true(core_miss$any_retried)
+
+	ws_direct <- list()
+	withCallingHandlers(
+		fetwfe:::.warn_mvtnorm_tolerance(
+			crit_diag = list(missed = FALSE),
+			pval_diag = core_miss,
+			m = 4L
+		),
+		warning = function(w) {
+			ws_direct[[length(ws_direct) + 1L]] <<- w
+			invokeRestart("muffleWarning")
+		}
+	)
 	expect_length(ws_direct, 1L)
 	expect_s3_class(ws_direct[[1]], "fetwfe_mvtnorm_tolerance")
 	expect_true(grepl(
@@ -920,6 +932,7 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 		conditionMessage(ws_direct[[1]]),
 		fixed = TRUE
 	))
+	adj_warn <- core_miss$adjusted_p_values
 	expect_true(all(adj_warn >= pw4))
 	expect_true(all(adj_warn <= pmin(1, 4 * pw4)))
 
@@ -1252,15 +1265,17 @@ test_that("direct .maxt_adjusted_p_nd() and simultaneousCIs() retry and aggregat
 
 	rho_tie <- matrix(0.4, 3, 3)
 	diag(rho_tie) <- 1
-	p_tie <- fetwfe:::.with_preserved_rng(
+	core_tie <- fetwfe:::.with_preserved_rng(
 		1L,
-		fetwfe:::.maxt_adjusted_p_nd(
+		fetwfe:::.maxt_adjusted_p_nd_core(
 			c(2.0, 2.0, 1.0),
 			rep(1, 3),
 			rep(TRUE, 3),
 			rho_tie
 		)
 	)
+	expect_identical(core_tie$n_missed, 0L)
+	p_tie <- core_tie$adjusted_p_values
 	expect_equal(p_tie[1], p_tie[2], tolerance = 1e-12)
 
 	n_qmv_chk_retry <- 0L
