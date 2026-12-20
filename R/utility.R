@@ -606,6 +606,24 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 	)
 }
 
+#' Two-sided normal Wald confidence-interval bounds
+#'
+#' @param estimates Numeric vector of point estimates.
+#' @param ses Numeric vector of standard errors (same length as `estimates`; may
+#'   contain `NA` or `0`).
+#' @param alpha Numeric scalar significance level in `(0, 1)`.
+#' @return Named list with numeric vectors `ci_low` and `ci_high`
+#'   (`estimates -/+ stats::qnorm(1 - alpha / 2) * ses`).
+#' @keywords internal
+#' @noRd
+.wald_ci_bounds <- function(estimates, ses, alpha) {
+	z <- stats::qnorm(1 - alpha / 2)
+	list(
+		ci_low = estimates - z * ses,
+		ci_high = estimates + z * ses
+	)
+}
+
 #' Return `TRUE` if scalar `x` is non-finite or `abs(x) > .Machine$integer.max`.
 #' Strict `>` accepts `.Machine$integer.max` (default-seed clip value); `abs()`
 #' matches R's symmetric `+/- 2147483647` integer bounds.
@@ -631,6 +649,19 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 			format(value)
 		}
 	)
+}
+
+#' Silently clip a package-computed default seed to `.Machine$integer.max`
+#'
+#' @param x Non-negative numeric scalar computed in double precision (e.g.,
+#'   `as.numeric(N) * as.numeric(T)`); values below `-.Machine$integer.max` are
+#'   outside the domain because only the upper bound is clipped.
+#' @return Length-1 integer
+#'   `as.integer(min(as.numeric(x), .Machine$integer.max))`.
+#' @keywords internal
+#' @noRd
+.clip_seed_to_int_max <- function(x) {
+	as.integer(min(as.numeric(x), .Machine$integer.max))
 }
 
 #' Apply `seed`: `NULL`, scalar `NA`, or `NaN` leaves the ambient RNG untouched;

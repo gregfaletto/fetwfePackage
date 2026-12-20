@@ -1082,23 +1082,30 @@
 #' @noRd
 .simultaneous_bootstrap_adjusted_p <- function(bc, estimates_used) {
 	ses <- bc$ses
-	# Degenerate effects (`!bc$nondeg`) get finite bands from `ses` but `NA`
-	# adjusted p-values (`& ses > 0` is a floating-point belt since `nondeg`
-	# implies `col_ss > 0` and `ses > 0`). When `boot_max` is NULL (<= 1
-	# non-degenerate effect), use two-sided `2 * pnorm(-|t|)`.
-	t_stat <- ifelse(bc$nondeg & ses > 0, abs(estimates_used) / ses, NA_real_)
-	adjusted_p_values <- if (is.null(bc$boot_max)) {
-		2 * stats::pnorm(-abs(t_stat))
-	} else {
-		vapply(
-			t_stat,
-			function(t) if (is.na(t)) NA_real_ else mean(bc$boot_max >= t),
-			numeric(1)
-		)
+	if (length(ses) == 0L) {
+		return(numeric(0))
 	}
+	# Degenerate effects (`!bc$nondeg`) get finite bands from `ses` but `NA`
+	# adjusted p-values. When `boot_max` is NULL (<= 1 non-degenerate effect),
+	# return the pointwise `.compute_p_values()` directly.
+	pw_p <- ifelse(
+		bc$nondeg,
+		.compute_p_values(estimates_used, ses),
+		NA_real_
+	)
+	if (is.null(bc$boot_max)) {
+		return(pw_p)
+	}
+	# `& ses > 0` is a floating-point belt since `nondeg` implies `ses > 0`.
+	t_stat <- ifelse(bc$nondeg & ses > 0, abs(estimates_used) / ses, NA_real_)
+	adjusted_p_values <- vapply(
+		t_stat,
+		function(t) if (is.na(t)) NA_real_ else mean(bc$boot_max >= t),
+		numeric(1)
+	)
 	# Floor at pointwise two-sided p (#393) -- dual of the crit floor in
 	# `.simultaneous_bootstrap_crit()` (NA-preserving via `pmax(NA, NA)`).
-	pmax(adjusted_p_values, 2 * stats::pnorm(-abs(t_stat)))
+	pmax(adjusted_p_values, pw_p)
 }
 
 #' Attach the high-dimensional diagnostics to a bootstrap band

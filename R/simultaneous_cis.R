@@ -923,8 +923,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		adjusted_p_values <- rep(NA_real_, K)
 		nd_one <- which(nondeg)
 		if (length(nd_one) == 1L) {
-			adjusted_p_values[nd_one] <- 2 *
-				stats::pnorm(-abs(estimates[nd_one] / ses[nd_one]))
+			adjusted_p_values[nd_one] <- .compute_p_values(
+				estimates[nd_one],
+				ses[nd_one]
+			)
 		}
 	} else {
 		Sigma_nd <- Sigma[nondeg, nondeg, drop = FALSE]
@@ -1051,7 +1053,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	crit <- if (K == 1L) pointwise_crit else bonferroni_crit
 	pw_cons <- ifelse(
 		.band_nondegenerate(ses^2, var_ref, w2),
-		2 * stats::pnorm(-abs(estimates / ses)),
+		.compute_p_values(estimates, ses),
 		NA_real_
 	)
 	adjusted_p_values <- pmin(1, K * pw_cons)

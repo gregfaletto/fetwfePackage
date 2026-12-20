@@ -369,12 +369,12 @@ debiasedATT <- function(
 	var_reg <- sum(unit_scores^2) / n^2
 
 	se_db <- sqrt(var_reg + var_weight)
-	z <- stats::qnorm(1 - alpha / 2)
+	ci <- .att_wald_ci(att_db, se_db, alpha)
 	out <- list(
 		att = att_db,
 		se = se_db,
-		ci_low = att_db - z * se_db,
-		ci_high = att_db + z * se_db,
+		ci_low = ci[1L],
+		ci_high = ci[2L],
 		var_reg = var_reg,
 		var_weight = var_weight
 	)
@@ -755,6 +755,7 @@ print.debiased_att <- function(x, ...) {
 	}
 	ci_label <- if (is.na(level)) "Wald CI" else sprintf("%g%% CI", level)
 	cat(sprintf("  Estimate:   %.4f\n", x$att))
+	# Always cluster-robust (no se_type selector); kept unqualified (#446).
 	cat(sprintf("  Std. Error: %.4f\n", x$se))
 	cat(sprintf("  %s: [%.4f, %.4f]\n", ci_label, x$ci_low, x$ci_high))
 	if (boot) {

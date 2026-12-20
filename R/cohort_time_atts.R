@@ -118,7 +118,6 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 		alpha <- x$alpha
 	}
 	.validate_alpha_arg(alpha, "cohortTimeATTs")
-	z <- stats::qnorm(1 - alpha / 2)
 
 	beta_hat <- x$beta_hat
 	treat_inds <- x$treat_inds
@@ -259,13 +258,14 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 	}
 	stopifnot(row == num_treats)
 
+	bounds <- .wald_ci_bounds(estimates, ses, alpha)
 	out <- data.frame(
 		cohort = cohorts,
 		time = times,
 		estimate = estimates,
 		se = ses,
-		ci_low = estimates - z * ses,
-		ci_high = estimates + z * ses,
+		ci_low = bounds$ci_low,
+		ci_high = bounds$ci_high,
 		p_value = .compute_p_values(estimates, ses),
 		stringsAsFactors = FALSE
 	)

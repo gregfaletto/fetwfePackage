@@ -1801,12 +1801,13 @@ getCohortATTsFinal <- function(
 	if (calc_ses & all(!is.na(gram_inv))) {
 		stopifnot(length(cohort_te_ses) == G)
 
+		bounds <- .wald_ci_bounds(cohort_tes, cohort_te_ses, alpha)
 		cohort_te_df <- data.frame(
 			c_names,
 			cohort_tes,
 			cohort_te_ses,
-			cohort_tes - stats::qnorm(1 - alpha / 2) * cohort_te_ses,
-			cohort_tes + stats::qnorm(1 - alpha / 2) * cohort_te_ses,
+			bounds$ci_low,
+			bounds$ci_high,
 			.compute_p_values(cohort_tes, cohort_te_ses)
 		)
 

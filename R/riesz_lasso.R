@@ -254,7 +254,7 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 
 	# Unit-major balanced panel: unit i occupies rows ((i-1)*T + 1):(i*T).
 	# Order units from X alone since the Riesz loss does not involve y.
-	cv_seed <- as.integer(min(as.numeric(N_units) * T, .Machine$integer.max))
+	cv_seed <- .clip_seed_to_int_max(as.numeric(N_units) * as.numeric(T))
 	ord <- .cv_unit_order(X, N_units, T)
 	fold <- .with_preserved_rng(
 		cv_seed,

@@ -279,7 +279,6 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		alpha <- x$alpha
 	}
 	.validate_alpha_arg(alpha, "eventStudy")
-	z <- stats::qnorm(1 - alpha / 2)
 	ci_type <- .resolve_event_study_ci_type(x, ci_type)
 
 	is_fetwfe <- inherits(x, "fetwfe")
@@ -438,8 +437,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		event_times,
 		n_cohorts,
 		estimates,
-		ses,
-		z
+		ses
 	)
 }
 
@@ -507,11 +505,17 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 #' Assemble the event-study output data frame
 #'
-#' @description Builds the `"eventStudy"` data frame, defaulting to pointwise
-#'   Wald bounds and p-values unless `ci_low`/`ci_high`/`p_value` are supplied.
-#' @param event_times,n_cohorts,estimates,ses,z Per-event-time inputs.
-#' @param ci_low,ci_high,p_value Optional simultaneous bounds and adjusted
-#'   p-values; `NULL` computes pointwise values.
+#' @description Builds the `"eventStudy"` data frame from precomputed bounds
+#'   (`ci_low`, `ci_high`) or, when `z` is supplied, computes pointwise Wald
+#'   bounds `estimates -/+ z * ses`. Defaults `p_value` via
+#'   `.compute_p_values()`.
+#' @param event_times,n_cohorts,estimates,ses Per-event-time inputs.
+#' @param z Optional numeric critical value; required when `ci_low` or
+#'   `ci_high` is `NULL`, and ignored when both bounds are supplied.
+#' @param ci_low,ci_high Precomputed pointwise or simultaneous confidence
+#'   bounds; optional only when `z` is supplied.
+#' @param p_value Optional numeric p-values; `NULL` computes pointwise values
+#'   via `.compute_p_values()`.
 #' @param band_applied Required logical scalar stored as
 #'   `attr(out, "band_applied")` (read by `print()` / `summary()`). Left
 #'   un-defaulted so callers must pass the fact explicitly, and appended last to
@@ -523,12 +527,19 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	n_cohorts,
 	estimates,
 	ses,
-	z,
+	z = NULL,
 	ci_low = NULL,
 	ci_high = NULL,
 	p_value = NULL,
 	band_applied
 ) {
+	if ((is.null(ci_low) || is.null(ci_high)) && is.null(z)) {
+		stop(
+			".assemble_event_study_df(): `z` must be supplied when ",
+			"`ci_low` or `ci_high` is NULL.",
+			call. = FALSE
+		)
+	}
 	if (is.null(ci_low)) {
 		ci_low <- estimates - z * ses
 	}
@@ -558,7 +569,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' @param alpha Numeric significance level.
 #' @param ci_type `"simultaneous"` or `"pointwise"`.
 #' @param calc_ses Logical; the LOCAL SE-availability gate.
-#' @param event_times,n_cohorts,estimates,ses,z Forwarded to
+#' @param event_times,n_cohorts,estimates,ses Forwarded to
 #'   `.assemble_event_study_df()`.
 #' @return An `"eventStudy"` data frame with `attr(., "band_applied")`.
 #' @keywords internal
@@ -571,22 +582,26 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	event_times,
 	n_cohorts,
 	estimates,
-	ses,
-	z
+	ses
 ) {
 	sb <- if (identical(ci_type, "simultaneous") && calc_ses) {
 		.event_study_simultaneous_bounds(x, alpha, estimates, ses)
 	} else {
 		NULL
 	}
+	bounds <- if (is.null(sb)) {
+		.wald_ci_bounds(estimates, ses, alpha)
+	} else {
+		sb
+	}
 	.assemble_event_study_df(
 		event_times,
 		n_cohorts,
 		estimates,
 		ses,
-		z,
-		ci_low = sb$ci_low,
-		ci_high = sb$ci_high,
+		z = NULL,
+		ci_low = bounds$ci_low,
+		ci_high = bounds$ci_high,
 		p_value = sb$adjusted_p_values,
 		# Pass `!is.null(sb)` directly (do not re-derive from `is.null(ci_low)`
 		# inside the assembler): covers both the gate above and degradation.
