@@ -88,7 +88,8 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' `p >= NT` fits with computed standard errors (including
 #' `ci_type = "pointwise"` fits), `print()` and `summary()` render a two-line
 #' post-selection caveat under their CATT preview and `plot()` renders the same
-#' two-line caveat as its ggplot caption whenever `conf_int = TRUE`.
+#' two-line caveat as its ggplot caption when intervals are drawn (see
+#' [plot.fetwfe()]).
 #'
 #' **Numerical-integration tolerance warnings.** Under `ci_type = "simultaneous"`,
 #' if any checked `mvtnorm` integration for the event-study band still misses

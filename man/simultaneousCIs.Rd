@@ -268,7 +268,8 @@ inside \code{print()}, \code{summary()}, or \code{plot()}, all three of which mu
 instead, on \code{p >= NT} fits with computed standard errors (including
 \code{ci_type = "pointwise"} fits), \code{print()} and \code{summary()} render a two-line
 post-selection caveat under their CATT preview and \code{plot()} renders the same
-two-line caveat as its ggplot caption whenever \code{conf_int = TRUE}. It also
+two-line caveat as its ggplot caption when intervals are drawn (see
+\code{\link[=plot.fetwfe]{plot.fetwfe()}}). It also
 does not fire on the \code{p >= NT} all-zero-support path, which returns a
 degenerate band and carries its own (#304) condition already.
 

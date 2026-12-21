@@ -254,7 +254,8 @@ utils::globalVariables(c(
 #' instead, on `p >= NT` fits with computed standard errors (including
 #' `ci_type = "pointwise"` fits), `print()` and `summary()` render a two-line
 #' post-selection caveat under their CATT preview and `plot()` renders the same
-#' two-line caveat as its ggplot caption whenever `conf_int = TRUE`. It also
+#' two-line caveat as its ggplot caption when intervals are drawn (see
+#' [plot.fetwfe()]). It also
 #' does not fire on the `p >= NT` all-zero-support path, which returns a
 #' degenerate band and carries its own (#304) condition already.
 #'

@@ -552,6 +552,41 @@ test_that("plot() keys caption wording on each view's own band_applied status (#
 		plot(na_catt, type = "catt", alpha = 0.1),
 		info = "catt all-NA explicit alpha"
 	)
+
+	# Partial-NA views (at least one finite interval drawn) still show the
+	# caption in both plot(type = "catt") and plot(type = "event_study").
+	part_catt <- hd_bet
+	part_catt$catt_df$se[-1L] <- NA_real_
+	part_catt$catt_df$ci_low[-1L] <- NA_real_
+	part_catt$catt_df$ci_high[-1L] <- NA_real_
+	.expect_caption_lines(
+		plot(part_catt, type = "catt"),
+		.PHC_LINE1_BAND,
+		.PHC_REMEDY_OTHER,
+		info = "catt partial-NA"
+	)
+	.expect_caption_lines(
+		plot(part_catt, type = "catt", alpha = 0.1),
+		.PHC_LINE1_INTERVALS,
+		.PHC_REMEDY_OTHER,
+		info = "catt partial-NA explicit alpha"
+	)
+
+	es_part <- fetwfe:::.event_study_quiet(hd_bet)
+	es_part$se[-1L] <- NA_real_
+	es_part$ci_low[-1L] <- NA_real_
+	es_part$ci_high[-1L] <- NA_real_
+	p_part_es <- testthat::with_mocked_bindings(
+		plot(hd_bet, type = "event_study"),
+		.event_study_quiet = function(...) es_part,
+		.package = "fetwfe"
+	)
+	.expect_caption_lines(
+		p_part_es,
+		.PHC_LINE1_BAND,
+		.PHC_REMEDY_OTHER,
+		info = "es partial-NA"
+	)
 })
 
 test_that("plot() omits the high-dim caption on p < NT and calc_ses = FALSE fits (#461)", {

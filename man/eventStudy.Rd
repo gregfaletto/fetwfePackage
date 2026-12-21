@@ -140,7 +140,8 @@ that condition, so they do not repeat it on every render; instead, on
 \code{p >= NT} fits with computed standard errors (including
 \code{ci_type = "pointwise"} fits), \code{print()} and \code{summary()} render a two-line
 post-selection caveat under their CATT preview and \code{plot()} renders the same
-two-line caveat as its ggplot caption whenever \code{conf_int = TRUE}.
+two-line caveat as its ggplot caption when intervals are drawn (see
+\code{\link[=plot.fetwfe]{plot.fetwfe()}}).
 
 \strong{Numerical-integration tolerance warnings.} Under \code{ci_type = "simultaneous"},
 if any checked \code{mvtnorm} integration for the event-study band still misses
