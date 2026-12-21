@@ -147,6 +147,10 @@ NULL
 			"estimator>`."
 		)
 	}
+	if (!is.data.frame(data)) {
+		stop("augment(): `data` must be a data.frame.")
+	}
+	data <- as.data.frame(data)
 
 	response <- x$response_col_name
 	if (is.null(response)) {
@@ -157,16 +161,6 @@ NULL
 			"like a fitted object from an earlier dev build."
 		)
 	}
-	if (!(response %in% names(data))) {
-		stop(
-			"augment(): the response column '",
-			response,
-			"' (from `x$response_col_name`) is not in `data`. Rename or ",
-			"restore that column before calling augment()."
-		)
-	}
-
-	X <- x$internal$X_ints
 
 	# `covs` is omitted: unused here, and the validator allows NULL (only on
 	# hand-built or legacy objects; shipped d = 0 fits store character(0)).
@@ -183,20 +177,126 @@ NULL
 		)
 	}
 
+	y_mean <- x$y_mean
+	if (is.null(y_mean)) {
+		stop(
+			"augment(): the fitted object does not carry `y_mean`. This ",
+			"looks like a fitted object from an earlier dev build."
+		)
+	}
+
+	unit_var <- x$unit_var
+	time_var <- x$time_var
+	treatment <- x$treatment
+
+	if (!(response %in% names(data))) {
+		stop(
+			"augment(): the response column '",
+			response,
+			"' (from `x$response_col_name`) is not in `data`. Rename or ",
+			"restore that column before calling augment()."
+		)
+	}
+	if (!is.numeric(data[[response]]) || !is.null(dim(data[[response]]))) {
+		stop("augment(): column '", response, "' must be numeric.")
+	}
+
+	if (!(unit_var %in% names(data))) {
+		stop(
+			"augment(): the unit column '",
+			unit_var,
+			"' (from `x$unit_var`) is not in `data`."
+		)
+	}
+	if (!is.character(data[[unit_var]]) || !is.null(dim(data[[unit_var]]))) {
+		stop(
+			"augment(): unit column '",
+			unit_var,
+			"' must be a character vector (matching fit-time storage type)."
+		)
+	}
+	if (anyNA(data[[unit_var]])) {
+		stop(
+			"augment(): unit column '",
+			unit_var,
+			"' must not contain missing values (NA)."
+		)
+	}
+
+	if (!(time_var %in% names(data))) {
+		stop(
+			"augment(): the time column '",
+			time_var,
+			"' (from `x$time_var`) is not in `data`."
+		)
+	}
+	if (!is.integer(data[[time_var]]) || !is.null(dim(data[[time_var]]))) {
+		stop(
+			"augment(): time column '",
+			time_var,
+			"' must be an integer vector (matching fit-time storage type)."
+		)
+	}
+	if (anyNA(data[[time_var]])) {
+		stop(
+			"augment(): time column '",
+			time_var,
+			"' must not contain missing values (NA)."
+		)
+	}
+
+	X <- x$internal$X_ints
+
+	if (nrow(data) < nrow(X)) {
+		stop(
+			"augment(): `data` has ",
+			nrow(data),
+			" rows, fewer than the ",
+			nrow(X),
+			" rows in the fitted design."
+		)
+	}
+
 	# Auto-trim first-period-treated units unless `data` is already pre-trimmed.
 	if (nrow(data) != nrow(X)) {
+		if (!(treatment %in% names(data))) {
+			stop(
+				"augment(): the treatment column '",
+				treatment,
+				"' (from `x$treatment`) is not in `data`, and is required to ",
+				"auto-trim first-period-treated units when `nrow(data)` ",
+				"exceeds the fitted design."
+			)
+		}
+		if (
+			!is.integer(data[[treatment]]) || !is.null(dim(data[[treatment]]))
+		) {
+			stop(
+				"augment(): treatment column '",
+				treatment,
+				"' must be an integer vector with 0/1 values."
+			)
+		}
+		if (!all(data[[treatment]] %in% c(0L, 1L))) {
+			stop(
+				"augment(): treatment column '",
+				treatment,
+				"' must contain only 0L and 1L values (no NAs or other values)."
+			)
+		}
+
 		ret <- idCohorts(
 			df = data,
-			time_var = x$time_var,
-			unit_var = x$unit_var,
-			treat_var = x$treatment
+			time_var = time_var,
+			unit_var = unit_var,
+			treat_var = treatment
 		)
 		# idCohorts() drops treat_var, so filter original `data` by surviving
 		# units to keep all user columns. Relies on idCohorts() making only
 		# unit-level drops (partial-time drops would trip the nrow() check below).
-		kept_units <- unique(ret$df[[x$unit_var]])
+		kept_units <- unique(ret$df[[unit_var]])
 		data <- data[
-			data[[x$unit_var]] %in% kept_units,
+			data[[unit_var]] %in% kept_units,
 			,
 			drop = FALSE
 		]
@@ -216,25 +316,46 @@ NULL
 	# Match the (unit_var, time_var) ascending row order of X_ints
 	# (prepXints() / addDummies() in R/design_matrix.R).
 	data <- data[
-		order(data[[x$unit_var]], data[[x$time_var]], decreasing = FALSE),
+		order(data[[unit_var]], data[[time_var]], decreasing = FALSE),
 		,
 		drop = FALSE
 	]
 
-	y_obs <- data[[response]]
-	if (!is.numeric(y_obs)) {
-		stop("augment(): column '", response, "' must be numeric.")
-	}
-
-	beta <- x$beta_hat
-
-	y_mean <- x$y_mean
-	if (is.null(y_mean)) {
+	u_sorted <- data[[unit_var]]
+	t_sorted <- data[[time_var]]
+	n_units <- length(unique(u_sorted))
+	n_times <- length(unique(t_sorted))
+	# Byte-order radix sort avoids locale-collation ties hiding duplicates.
+	ord_chk <- order(u_sorted, t_sorted, method = "radix")
+	u_chk <- u_sorted[ord_chk]
+	t_chk <- t_sorted[ord_chk]
+	has_dup_key <- nrow(data) > 1L &&
+		any(
+			u_chk[-1L] == u_chk[-nrow(data)] &
+				t_chk[-1L] == t_chk[-nrow(data)]
+		)
+	if (n_units != x$N || n_times != x$T || has_dup_key) {
 		stop(
-			"augment(): the fitted object does not carry `y_mean`. This ",
-			"looks like a fitted object from an earlier dev build."
+			"augment(): `data` must form a balanced ",
+			x$N,
+			" x ",
+			x$T,
+			" panel with unique (",
+			unit_var,
+			", ",
+			time_var,
+			") rows; observed ",
+			n_units,
+			" unique units, ",
+			n_times,
+			" unique time periods",
+			if (has_dup_key) ", and duplicate (unit, time) rows" else "",
+			"."
 		)
 	}
+
+	y_obs <- data[[response]]
+	beta <- x$beta_hat
 
 	# Under compound-symmetric GLS whitening (paper eq. g.def / opt.prob),
 	# Omega^{-1/2} 1 = c * 1, so subtracting sum(colMeans(X) * beta) gives
@@ -814,22 +935,26 @@ glance.betwfe <- function(x, ...) {
 #' design matrix `X_ints`, subtracting `sum(colMeans(X_ints) * beta_hat)` restores
 #' the fitted intercept on the original-response scale.
 #'
-#' `data` is auto-handled to match the fitted design: rows are auto-sorted
-#' by `(unit, time)`, and any first-period-treated units (whose treatment
+#' `data` is auto-handled to match the fitted design: `data.frame` subclasses
+#' (such as a `tibble` / `tbl_df`) are coerced via [as.data.frame()] so a plain
+#' `data.frame` is returned, any first-period-treated units (whose treatment
 #' effect cannot be identified by the estimator) are auto-trimmed via
-#' `idCohorts()`. So you can pass the same raw `pdata` you handed to
-#' `fetwfe()` --- the method takes care of alignment. The only hard
-#' requirement is that `data` contains the response column under its
-#' original name.
+#' `idCohorts()`, rows are sorted ascending by `(unit, time)`, and the
+#' resulting panel is verified to be balanced with `x$N` unique units, `x$T`
+#' unique periods, and no duplicate `(unit, time)` rows.
 #'
 #' @param x An object of class `"fetwfe"`.
-#' @param data A panel `data.frame` with one row per unit-period (any
-#'   sort order --- augment auto-sorts), containing the response column
-#'   under the same name used at fit time (see `x$response_col_name`).
-#'   First-period-treated units, if present, are auto-trimmed.
+#' @param data A panel `data.frame` (or subclass such as a `tibble`, coerced
+#'   via [as.data.frame()]) in any row order, containing the numeric response
+#'   column (`x$response_col_name`), character `x$unit_var` (no `NA`), integer
+#'   `x$time_var` (no `NA`), and --- when `nrow(data)` exceeds the fitted
+#'   design so first-period-treated units must be auto-trimmed --- 0/1 integer
+#'   `x$treatment`. After any auto-trimming, `data` must form a balanced
+#'   `x$N` by `x$T` panel with unique `(unit, time)` rows.
 #' @param ... Unused.
-#' @return The aligned panel `data.frame` (sorted, first-period-treated units
-#'   dropped) with two extra numeric columns: `.fitted` and `.resid`.
+#' @return A plain `data.frame` containing the aligned panel (sorted ascending
+#'   by `(unit, time)`, first-period-treated units dropped) with two extra
+#'   numeric columns: `.fitted` and `.resid`.
 #' @examples
 #' \dontrun{
 #'   sim <- simulateData(genCoefs(G = 3, T = 6, d = 2, density = 0.5,
@@ -845,16 +970,11 @@ augment.fetwfe <- function(x, data, ...) {
 
 #' Augment user-supplied data with fitted values and residuals from an etwfe fit
 #'
-#' Same shape as [augment.fetwfe()], dispatched on class `"fetwfe_etwfe"`. `data`
-#' is auto-sorted by `(unit, time)` and any first-period-treated units
-#' are auto-trimmed; pass the same raw `pdata` you handed to `etwfe()`.
+#' Same shape as [augment.fetwfe()], dispatched on class `"fetwfe_etwfe"`.
 #'
 #' @param x An object of class `"fetwfe_etwfe"`.
-#' @param data A panel `data.frame` with the response column under
-#'   `x$response_col_name`. Any sort order; first-period-treated units
-#'   are auto-trimmed.
-#' @param ... Unused.
-#' @return The aligned panel with `.fitted` and `.resid` columns appended.
+#' @inheritParams augment.fetwfe
+#' @return See [augment.fetwfe()].
 #' @examples
 #' \dontrun{
 #'   sim <- simulateData(genCoefs(G = 3, T = 6, d = 2, density = 0.5,
@@ -893,16 +1013,11 @@ augment.twfeCovs <- function(x, data, ...) {
 
 #' Augment user-supplied data with fitted values and residuals from a betwfe fit
 #'
-#' Same shape as [augment.fetwfe()], dispatched on class `"betwfe"`. `data`
-#' is auto-sorted by `(unit, time)` and any first-period-treated units
-#' are auto-trimmed; pass the same raw `pdata` you handed to `betwfe()`.
+#' Same shape as [augment.fetwfe()], dispatched on class `"betwfe"`.
 #'
 #' @param x An object of class `"betwfe"`.
-#' @param data A panel `data.frame` with the response column under
-#'   `x$response_col_name`. Any sort order; first-period-treated units
-#'   are auto-trimmed.
-#' @param ... Unused.
-#' @return The aligned panel with `.fitted` and `.resid` columns appended.
+#' @inheritParams augment.fetwfe
+#' @return See [augment.fetwfe()].
 #' @examples
 #' \dontrun{
 #'   sim <- simulateData(genCoefs(G = 3, T = 6, d = 2, density = 0.5,
