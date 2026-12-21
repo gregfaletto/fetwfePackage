@@ -250,11 +250,13 @@ utils::globalVariables(c(
 #'
 #' [eventStudy()] signals the same condition, for the same reason. It does
 #' **not** fire at fit time (a `ci_type = "simultaneous"` fit is silent), nor
-#' inside `print()`, `summary()`, or `plot()`, all three of which muffle it; of
-#' those, `print()` and `summary()` render a two-line caveat under their CATT
-#' preview instead, and `plot()` renders none. It also does not fire on the
-#' `p >= NT` all-zero-support path, which returns a degenerate band and carries
-#' its own (#304) condition already.
+#' inside `print()`, `summary()`, or `plot()`, all three of which muffle it;
+#' instead, on `p >= NT` fits with computed standard errors (including
+#' `ci_type = "pointwise"` fits), `print()` and `summary()` render a two-line
+#' post-selection caveat under their CATT preview and `plot()` renders the same
+#' two-line caveat as its ggplot caption whenever `conf_int = TRUE`. It also
+#' does not fire on the `p >= NT` all-zero-support path, which returns a
+#' degenerate band and carries its own (#304) condition already.
 #'
 #' A `gls = FALSE` (`calc_ses = FALSE`) high-dimensional `fetwfe()` fit has no
 #' analytic standard errors at all, so `method = "analytic"` errors there rather

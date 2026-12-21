@@ -16,7 +16,9 @@ pooled coefficients from \code{\link[=eventStudy]{eventStudy()}}) or \code{"catt
 ATTs from \code{result$catt_df}).}
 
 \item{conf_int}{Logical; if \code{TRUE} (default), include confidence
-interval error bars.}
+interval error bars. When \code{FALSE} on a high-dimensional (\code{p >= N * T})
+fit, no intervals are drawn and the high-dimensional post-selection
+caveat caption is omitted.}
 
 \item{alpha}{Numeric; overrides the fit's alpha for CI computation.
 \code{NULL} (default) uses the fit's alpha (so 95\% CIs when the fit's
@@ -55,6 +57,20 @@ view, points are shape- and color-coded by whether the bridge
 penalty left that cohort's ATT nonzero (\code{selected = TRUE}) or
 zeroed it out (\code{selected = FALSE}). For \code{etwfe} (no selection),
 all points are uniformly styled.
+}
+\details{
+\strong{High-dimensional (\code{p >= N * T}) caveat caption.} When \code{x} is a
+high-dimensional fit (\code{p >= N * T}) with computed standard errors
+(\code{calc_ses = TRUE}) and \code{conf_int = TRUE}, \code{plot()} adds a two-line
+post-selection under-coverage caveat as the ggplot caption for both
+\code{type = "event_study"} and \code{type = "catt"}, including on
+\code{ci_type = "pointwise"} fits and on \code{type = "catt"} calls with an explicit
+\code{alpha}. The first line adjusts according to whether the displayed view
+shows the simultaneous fallback band or pointwise post-selection intervals,
+and the second line states the estimator-specific remedy (see
+\code{\link[=simultaneousCIs]{simultaneousCIs()}} for the uniformly valid high-dimensional bootstrap
+band). The caption is omitted when \code{conf_int = FALSE}, when \code{p < N * T}, or
+when standard errors were not computed (\code{calc_ses = FALSE}).
 }
 \examples{
 \dontrun{

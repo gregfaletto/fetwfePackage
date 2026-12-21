@@ -34,7 +34,9 @@ utils::globalVariables(c(
 #'   pooled coefficients from [eventStudy()]) or `"catt"` (per-cohort
 #'   ATTs from `result$catt_df`).
 #' @param conf_int Logical; if `TRUE` (default), include confidence
-#'   interval error bars.
+#'   interval error bars. When `FALSE` on a high-dimensional (`p >= N * T`)
+#'   fit, no intervals are drawn and the high-dimensional post-selection
+#'   caveat caption is omitted.
 #' @param alpha Numeric; overrides the fit's alpha for CI computation.
 #'   `NULL` (default) uses the fit's alpha (so 95% CIs when the fit's
 #'   alpha is 0.05). With the default `NULL`, both views show the fit's
@@ -52,6 +54,20 @@ utils::globalVariables(c(
 #'   bands at a different alpha, refit at that alpha or call
 #'   [simultaneousCIs()] directly.
 #' @param ... Currently unused; reserved for future arguments.
+#'
+#' @details
+#' **High-dimensional (`p >= N * T`) caveat caption.** When `x` is a
+#' high-dimensional fit (`p >= N * T`) with computed standard errors
+#' (`calc_ses = TRUE`) and `conf_int = TRUE`, `plot()` adds a two-line
+#' post-selection under-coverage caveat as the ggplot caption for both
+#' `type = "event_study"` and `type = "catt"`, including on
+#' `ci_type = "pointwise"` fits and on `type = "catt"` calls with an explicit
+#' `alpha`. The first line adjusts according to whether the displayed view
+#' shows the simultaneous fallback band or pointwise post-selection intervals,
+#' and the second line states the estimator-specific remedy (see
+#' [simultaneousCIs()] for the uniformly valid high-dimensional bootstrap
+#' band). The caption is omitted when `conf_int = FALSE`, when `p < N * T`, or
+#' when standard errors were not computed (`calc_ses = FALSE`).
 #'
 #' @return A `ggplot` object. Users can customize further via standard
 #'   ggplot layer-addition syntax (e.g.,
@@ -97,6 +113,7 @@ plot.fetwfe <- function(
 #' points are uniformly styled (no `selected = TRUE / FALSE` encoding).
 #'
 #' @inheritParams plot.fetwfe
+#' @inherit plot.fetwfe details
 #' @return A `ggplot` object.
 #' @seealso [plot.fetwfe()] for the full documentation; [eventStudy()];
 #'   [cohortStudy()].
@@ -133,6 +150,7 @@ plot.fetwfe_etwfe <- function(
 #' = nonzero, FALSE = zeroed by the bridge penalty).
 #'
 #' @inheritParams plot.fetwfe
+#' @inherit plot.fetwfe details
 #' @return A `ggplot` object.
 #' @seealso [plot.fetwfe()] for the full documentation; [eventStudy()];
 #'   [cohortStudy()].
@@ -254,7 +272,7 @@ plot.twfeCovs <- function(x, ...) {
 		p <- p +
 			ggplot2::geom_point(size = 3, color = "steelblue")
 	}
-	p +
+	p <- p +
 		ggplot2::geom_hline(
 			yintercept = 0,
 			linetype = "dashed",
@@ -266,13 +284,23 @@ plot.twfeCovs <- function(x, ...) {
 			title = "Cohort Average Treatment Effects"
 		) +
 		ggplot2::theme_minimal()
+	caption <- if (isTRUE(conf_int)) {
+		.highdim_plot_caption(
+			x,
+			band_applied = is.null(alpha) && isTRUE(x$catt_band_applied)
+		)
+	}
+	if (!is.null(caption)) {
+		p <- p + ggplot2::labs(caption = caption)
+	}
+	p
 }
 
 .plot_event_study <- function(x, conf_int, alpha) {
-	# .event_study_quiet() muffles only the p >= NT post-selection-fallback
-	# warning. Unlike print()/summary(), the event-study view intentionally
-	# adds no caveat caption to the ggplot; plot(type = "catt") reads catt_df
-	# directly, so it has nothing to muffle.
+	# .event_study_quiet() muffles only the classed
+	# `fetwfe_highdim_postselection_band` warning; when `conf_int = TRUE`, the
+	# high-dimensional caveat is surfaced in the plot caption below instead,
+	# while all other warnings and errors still propagate.
 	es <- .event_study_quiet(x, alpha = alpha)
 	p <- ggplot2::ggplot(
 		es,
@@ -291,7 +319,7 @@ plot.twfeCovs <- function(x, ...) {
 				color = "gray40"
 			)
 	}
-	p +
+	p <- p +
 		ggplot2::geom_hline(
 			yintercept = 0,
 			linetype = "dashed",
@@ -303,4 +331,14 @@ plot.twfeCovs <- function(x, ...) {
 			title = "Event-Study Average Treatment Effects"
 		) +
 		ggplot2::theme_minimal()
+	caption <- if (isTRUE(conf_int)) {
+		.highdim_plot_caption(
+			x,
+			band_applied = isTRUE(attr(es, "band_applied"))
+		)
+	}
+	if (!is.null(caption)) {
+		p <- p + ggplot2::labs(caption = caption)
+	}
+	p
 }

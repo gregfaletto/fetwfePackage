@@ -84,9 +84,11 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' }
 #'
 #' `print()`, `summary()`, and `plot()` call this function internally and muffle
-#' that condition, so they do not repeat it on every render; `print()` and
-#' `summary()` render a two-line caveat under their CATT preview instead, and
-#' `plot()` renders none.
+#' that condition, so they do not repeat it on every render; instead, on
+#' `p >= NT` fits with computed standard errors (including
+#' `ci_type = "pointwise"` fits), `print()` and `summary()` render a two-line
+#' post-selection caveat under their CATT preview and `plot()` renders the same
+#' two-line caveat as its ggplot caption whenever `conf_int = TRUE`.
 #'
 #' **Numerical-integration tolerance warnings.** Under `ci_type = "simultaneous"`,
 #' if any checked `mvtnorm` integration for the event-study band still misses
@@ -505,9 +507,9 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 #' @param p_value Optional numeric p-values; `NULL` computes pointwise values
 #'   via `.compute_p_values()`.
 #' @param band_applied Required logical scalar stored as
-#'   `attr(out, "band_applied")` (read by `print()` / `summary()`). Left
-#'   un-defaulted so callers must pass the fact explicitly, and appended last to
-#'   preserve positional calls.
+#'   `attr(out, "band_applied")` (read by `print()` / `summary()` / `plot()`).
+#'   Left un-defaulted so callers must pass the fact explicitly, and appended
+#'   last to preserve positional calls.
 #' @keywords internal
 #' @noRd
 .assemble_event_study_df <- function(
