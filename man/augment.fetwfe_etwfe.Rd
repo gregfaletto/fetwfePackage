@@ -9,19 +9,21 @@
 \arguments{
 \item{x}{An object of class \code{"fetwfe_etwfe"}.}
 
-\item{data}{A panel \code{data.frame} with the response column under
-\code{x$response_col_name}. Any sort order; first-period-treated units
-are auto-trimmed.}
+\item{data}{A panel \code{data.frame} (or subclass such as a \code{tibble}, coerced
+via \code{\link[=as.data.frame]{as.data.frame()}}) in any row order, containing the numeric response
+column (\code{x$response_col_name}), character \code{x$unit_var} (no \code{NA}), integer
+\code{x$time_var} (no \code{NA}), and --- when \code{nrow(data)} exceeds the fitted
+design so first-period-treated units must be auto-trimmed --- 0/1 integer
+\code{x$treatment}. After any auto-trimming, \code{data} must form a balanced
+\code{x$N} by \code{x$T} panel with unique \verb{(unit, time)} rows.}
 
 \item{...}{Unused.}
 }
 \value{
-The aligned panel with \code{.fitted} and \code{.resid} columns appended.
+See \code{\link[=augment.fetwfe]{augment.fetwfe()}}.
 }
 \description{
-Same shape as \code{\link[=augment.fetwfe]{augment.fetwfe()}}, dispatched on class \code{"fetwfe_etwfe"}. \code{data}
-is auto-sorted by \verb{(unit, time)} and any first-period-treated units
-are auto-trimmed; pass the same raw \code{pdata} you handed to \code{etwfe()}.
+Same shape as \code{\link[=augment.fetwfe]{augment.fetwfe()}}, dispatched on class \code{"fetwfe_etwfe"}.
 }
 \examples{
 \dontrun{

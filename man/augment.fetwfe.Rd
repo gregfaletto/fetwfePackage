@@ -9,16 +9,20 @@
 \arguments{
 \item{x}{An object of class \code{"fetwfe"}.}
 
-\item{data}{A panel \code{data.frame} with one row per unit-period (any
-sort order --- augment auto-sorts), containing the response column
-under the same name used at fit time (see \code{x$response_col_name}).
-First-period-treated units, if present, are auto-trimmed.}
+\item{data}{A panel \code{data.frame} (or subclass such as a \code{tibble}, coerced
+via \code{\link[=as.data.frame]{as.data.frame()}}) in any row order, containing the numeric response
+column (\code{x$response_col_name}), character \code{x$unit_var} (no \code{NA}), integer
+\code{x$time_var} (no \code{NA}), and --- when \code{nrow(data)} exceeds the fitted
+design so first-period-treated units must be auto-trimmed --- 0/1 integer
+\code{x$treatment}. After any auto-trimming, \code{data} must form a balanced
+\code{x$N} by \code{x$T} panel with unique \verb{(unit, time)} rows.}
 
 \item{...}{Unused.}
 }
 \value{
-The aligned panel \code{data.frame} (sorted, first-period-treated units
-dropped) with two extra numeric columns: \code{.fitted} and \code{.resid}.
+A plain \code{data.frame} containing the aligned panel (sorted ascending
+by \verb{(unit, time)}, first-period-treated units dropped) with two extra
+numeric columns: \code{.fitted} and \code{.resid}.
 }
 \description{
 Computes \code{.fitted = as.vector(X_ints \%*\% beta_hat) - sum(colMeans(X_ints) * beta_hat) + x$y_mean}
@@ -29,13 +33,13 @@ design matrix \code{X_ints}, subtracting \code{sum(colMeans(X_ints) * beta_hat)}
 the fitted intercept on the original-response scale.
 }
 \details{
-\code{data} is auto-handled to match the fitted design: rows are auto-sorted
-by \verb{(unit, time)}, and any first-period-treated units (whose treatment
+\code{data} is auto-handled to match the fitted design: \code{data.frame} subclasses
+(such as a \code{tibble} / \code{tbl_df}) are coerced via \code{\link[=as.data.frame]{as.data.frame()}} so a plain
+\code{data.frame} is returned, any first-period-treated units (whose treatment
 effect cannot be identified by the estimator) are auto-trimmed via
-\code{idCohorts()}. So you can pass the same raw \code{pdata} you handed to
-\code{fetwfe()} --- the method takes care of alignment. The only hard
-requirement is that \code{data} contains the response column under its
-original name.
+\code{idCohorts()}, rows are sorted ascending by \verb{(unit, time)}, and the
+resulting panel is verified to be balanced with \code{x$N} unique units, \code{x$T}
+unique periods, and no duplicate \verb{(unit, time)} rows.
 }
 \examples{
 \dontrun{

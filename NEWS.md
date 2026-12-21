@@ -33,6 +33,12 @@
 
 ### Bug fixes
 
+- `augment.fetwfe()`, `augment.fetwfe_etwfe()`, and `augment.betwfe()` now
+  accept `tibble` and other `data.frame` subclasses (returning a plain
+  `data.frame`), validate required columns and fit-time storage types, and
+  verify a balanced panel with unique `(unit, time)` rows before aligning
+  `.fitted` and `.resid` (#608).
+
 - `simultaneousCIs()` now rejects `lambda_c = Inf` instead of silently
   computing identically zero high-dimensional nodewise directions (which
   omitted the debiasing correction, dropped the regression variance term, and
