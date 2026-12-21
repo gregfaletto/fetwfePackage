@@ -565,6 +565,39 @@ test_that("augment() rejects collation-tie interleaved duplicate keys across est
 	}
 })
 
+test_that("augment() rejects mixed UTF-8 and Latin-1 duplicate keys across estimators", {
+	fx <- .aug608_fixture()
+	d0 <- fx$pdata_pre
+	u_vals <- sort(unique(d0$unit))
+	t_vals <- sort(unique(d0$time))
+
+	u_utf8 <- enc2utf8("\u00e9")
+	u_mid <- enc2utf8("\u0100")
+	u_lat1 <- "\xe9"
+	Encoding(u_lat1) <- "latin1"
+
+	d_enc <- d0
+	d_enc$unit[d_enc$unit == u_vals[1L]] <- u_utf8
+	d_enc$unit[d_enc$unit == u_vals[2L]] <- u_mid
+	idx_c1 <- which(d_enc$unit == u_vals[3L] & d_enc$time == t_vals[1L])[1L]
+	d_enc$unit[idx_c1] <- u_lat1
+
+	for (nm in names(fx$fits)) {
+		fit <- fx$fits[[nm]]
+		expect_error(
+			generics::augment(fit, data = d_enc),
+			paste0(
+				"observed ",
+				fit$N,
+				" unique units, ",
+				fit$T,
+				" unique time periods, and duplicate (unit, time) rows."
+			),
+			fixed = TRUE
+		)
+	}
+})
+
 test_that("augment() rejects too-few-rows inputs before idCohorts()", {
 	fx <- .aug608_fixture()
 	fit <- fx$fits$fetwfe

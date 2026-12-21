@@ -325,9 +325,10 @@ NULL
 	t_sorted <- data[[time_var]]
 	n_units <- length(unique(u_sorted))
 	n_times <- length(unique(t_sorted))
-	# Byte-order radix sort avoids locale-collation ties hiding duplicates.
-	ord_chk <- order(u_sorted, t_sorted, method = "radix")
-	u_chk <- u_sorted[ord_chk]
+	# Byte-order radix sort on UTF-8 avoids collation and encoding ties hiding duplicates.
+	u_utf8 <- enc2utf8(u_sorted)
+	ord_chk <- order(u_utf8, t_sorted, method = "radix")
+	u_chk <- u_utf8[ord_chk]
 	t_chk <- t_sorted[ord_chk]
 	has_dup_key <- nrow(data) > 1L &&
 		any(
