@@ -212,66 +212,119 @@ test_that("augment() rejects missing unit_var and time_var on both paths", {
 	}
 })
 
-test_that("augment() rejects wrong storage types and matrix columns for unit_var and time_var", {
+test_that("augment() accepts non-tibble data.frame subclasses and returns plain data.frame", {
+	fx <- .aug608_fixture()
+	sub_p1 <- structure(
+		fx$pdata_p1,
+		class = c("custom_panel", "data.frame")
+	)
+	sub_pre <- structure(
+		fx$pdata_pre,
+		class = c("custom_panel", "data.frame")
+	)
+
+	for (nm in names(fx$fits)) {
+		fit <- fx$fits[[nm]]
+		ref <- generics::augment(fit, data = fx$pdata_pre)
+
+		expect_warning(
+			aug_p1 <- generics::augment(fit, data = sub_p1),
+			"treated in the first time period",
+			fixed = TRUE
+		)
+		expect_identical(class(aug_p1), "data.frame")
+		expect_identical(aug_p1$unit, ref$unit)
+		expect_identical(aug_p1$time, ref$time)
+		expect_equal(aug_p1$.fitted, ref$.fitted, tolerance = 1e-10)
+		expect_equal(aug_p1$.resid, ref$.resid, tolerance = 1e-10)
+
+		aug_pre <- generics::augment(fit, data = sub_pre)
+		expect_identical(class(aug_pre), "data.frame")
+		expect_identical(aug_pre$unit, ref$unit)
+		expect_identical(aug_pre$time, ref$time)
+		expect_equal(aug_pre$.fitted, ref$.fitted, tolerance = 1e-10)
+		expect_equal(aug_pre$.resid, ref$.resid, tolerance = 1e-10)
+	}
+})
+
+test_that("augment() rejects wrong storage types and matrix columns for unit_var and time_var on both paths", {
 	fx <- .aug608_fixture()
 	fit <- fx$fits$fetwfe
-	d0 <- fx$pdata_pre
 
-	d_unit_fac <- d0
-	d_unit_fac$unit <- factor(d0$unit, levels = rev(sort(unique(d0$unit))))
-	expect_error(
-		generics::augment(fit, data = d_unit_fac),
-		"augment(): unit column 'unit' must be a character vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+	for (d0 in list(fx$pdata_pre, fx$pdata_p1)) {
+		d_unit_fac <- d0
+		d_unit_fac$unit <- factor(
+			d0$unit,
+			levels = rev(sort(unique(d0$unit)))
+		)
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_unit_fac),
+				"augment(): unit column 'unit' must be a character vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
 
-	d_unit_int <- d0
-	d_unit_int$unit <- as.integer(factor(d0$unit))
-	expect_error(
-		generics::augment(fit, data = d_unit_int),
-		"augment(): unit column 'unit' must be a character vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+		d_unit_int <- d0
+		d_unit_int$unit <- as.integer(factor(d0$unit))
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_unit_int),
+				"augment(): unit column 'unit' must be a character vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
 
-	d_unit_mat <- d0
-	d_unit_mat$unit <- I(cbind(d0$unit, d0$unit))
-	expect_error(
-		generics::augment(fit, data = d_unit_mat),
-		"augment(): unit column 'unit' must be a character vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+		d_unit_mat <- d0
+		d_unit_mat$unit <- I(cbind(d0$unit, d0$unit))
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_unit_mat),
+				"augment(): unit column 'unit' must be a character vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
 
-	d_time_chr <- d0
-	d_time_chr$time <- as.character(d0$time)
-	expect_error(
-		generics::augment(fit, data = d_time_chr),
-		"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+		d_time_chr <- d0
+		d_time_chr$time <- as.character(d0$time)
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_time_chr),
+				"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
 
-	d_time_dbl <- d0
-	d_time_dbl$time <- as.numeric(d0$time)
-	expect_error(
-		generics::augment(fit, data = d_time_dbl),
-		"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+		d_time_dbl <- d0
+		d_time_dbl$time <- as.numeric(d0$time)
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_time_dbl),
+				"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
 
-	d_time_fac <- d0
-	d_time_fac$time <- factor(d0$time)
-	expect_error(
-		generics::augment(fit, data = d_time_fac),
-		"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+		d_time_fac <- d0
+		d_time_fac$time <- factor(d0$time)
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_time_fac),
+				"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
 
-	d_time_mat <- d0
-	d_time_mat$time <- I(cbind(d0$time, d0$time))
-	expect_error(
-		generics::augment(fit, data = d_time_mat),
-		"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
-		fixed = TRUE
-	)
+		d_time_mat <- d0
+		d_time_mat$time <- I(cbind(d0$time, d0$time))
+		expect_no_warning(
+			expect_error(
+				generics::augment(fit, data = d_time_mat),
+				"augment(): time column 'time' must be an integer vector (matching fit-time storage type).",
+				fixed = TRUE
+			)
+		)
+	}
 })
 
 test_that("augment() rejects non-numeric and matrix response columns on both paths", {
@@ -518,9 +571,8 @@ test_that("augment() rejects collation-tie interleaved duplicate keys across est
 	u_vals <- sort(unique(d0$unit))
 	t_vals <- sort(unique(d0$time))
 
-	old_collate <- Sys.getlocale("LC_COLLATE")
 	if (isTRUE(capabilities("ICU"))) {
-		old_icu <- icuGetCollate()
+		old_icu <- icuGetCollate(type = "valid")
 		on.exit(
 			{
 				if (identical(old_icu, "ICU not in use")) {
@@ -528,7 +580,6 @@ test_that("augment() rejects collation-tie interleaved duplicate keys across est
 				} else {
 					icuSetCollate(locale = old_icu)
 				}
-				suppressWarnings(Sys.setlocale("LC_COLLATE", old_collate))
 			},
 			add = TRUE
 		)
