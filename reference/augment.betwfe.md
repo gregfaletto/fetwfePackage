@@ -2,10 +2,7 @@
 
 Same shape as
 [`augment.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.fetwfe.md),
-dispatched on class `"betwfe"`. `data` is auto-sorted by `(unit, time)`
-and any first-period-treated units are auto-trimmed; pass the same raw
-`pdata` you handed to
-[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md).
+dispatched on class `"betwfe"`.
 
 ## Usage
 
@@ -22,9 +19,14 @@ augment(x, data, ...)
 
 - data:
 
-  A panel `data.frame` with the response column under
-  `x$response_col_name`. Any sort order; first-period-treated units are
-  auto-trimmed.
+  A panel `data.frame` (or subclass such as a `tibble`, coerced via
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html)) in any
+  row order, containing the numeric response column
+  (`x$response_col_name`), character `x$unit_var` (no `NA`), integer
+  `x$time_var` (no `NA`), and — when `nrow(data)` exceeds the fitted
+  design so first-period-treated units must be auto-trimmed — 0/1
+  integer `x$treatment`. After any auto-trimming, `data` must form a
+  balanced `x$N` by `x$T` panel with unique `(unit, time)` rows.
 
 - ...:
 
@@ -32,7 +34,8 @@ augment(x, data, ...)
 
 ## Value
 
-The aligned panel with `.fitted` and `.resid` columns appended.
+See
+[`augment.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.fetwfe.md).
 
 ## Examples
 

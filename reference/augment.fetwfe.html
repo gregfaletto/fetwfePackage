@@ -70,10 +70,13 @@ the fitted intercept on the original-response scale.</p>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>A panel <code>data.frame</code> with one row per unit-period (any
-sort order — augment auto-sorts), containing the response column
-under the same name used at fit time (see <code>x$response_col_name</code>).
-First-period-treated units, if present, are auto-trimmed.</p></dd>
+<dd><p>A panel <code>data.frame</code> (or subclass such as a <code>tibble</code>, coerced
+via <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>) in any row order, containing the numeric response
+column (<code>x$response_col_name</code>), character <code>x$unit_var</code> (no <code>NA</code>), integer
+<code>x$time_var</code> (no <code>NA</code>), and — when <code>nrow(data)</code> exceeds the fitted
+design so first-period-treated units must be auto-trimmed — 0/1 integer
+<code>x$treatment</code>. After any auto-trimming, <code>data</code> must form a balanced
+<code>x$N</code> by <code>x$T</code> panel with unique <code>(unit, time)</code> rows.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -82,18 +85,19 @@ First-period-treated units, if present, are auto-trimmed.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>The aligned panel <code>data.frame</code> (sorted, first-period-treated units
-dropped) with two extra numeric columns: <code>.fitted</code> and <code>.resid</code>.</p>
+    <p>A plain <code>data.frame</code> containing the aligned panel (sorted ascending
+by <code>(unit, time)</code>, first-period-treated units dropped) with two extra
+numeric columns: <code>.fitted</code> and <code>.resid</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>data</code> is auto-handled to match the fitted design: rows are auto-sorted
-by <code>(unit, time)</code>, and any first-period-treated units (whose treatment
+    <p><code>data</code> is auto-handled to match the fitted design: <code>data.frame</code> subclasses
+(such as a <code>tibble</code> / <code>tbl_df</code>) are coerced via <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> so a plain
+<code>data.frame</code> is returned, any first-period-treated units (whose treatment
 effect cannot be identified by the estimator) are auto-trimmed via
-<code>idCohorts()</code>. So you can pass the same raw <code>pdata</code> you handed to
-<code><a href="fetwfe.html">fetwfe()</a></code> — the method takes care of alignment. The only hard
-requirement is that <code>data</code> contains the response column under its
-original name.</p>
+<code>idCohorts()</code>, rows are sorted ascending by <code>(unit, time)</code>, and the
+resulting panel is verified to be balanced with <code>x$N</code> unique units, <code>x$T</code>
+unique periods, and no duplicate <code>(unit, time)</code> rows.</p>
     </div>
 
     <div class="section level2">

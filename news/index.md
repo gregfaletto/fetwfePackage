@@ -60,6 +60,16 @@
 
 ### Bug fixes
 
+- [`augment.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.fetwfe.md),
+  [`augment.fetwfe_etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.fetwfe_etwfe.md),
+  and
+  [`augment.betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.betwfe.md)
+  now accept `tibble` and other `data.frame` subclasses (returning a
+  plain `data.frame`), validate required columns and fit-time storage
+  types, and verify a balanced panel with unique `(unit, time)` rows
+  before aligning `.fitted` and `.resid`
+  ([\#608](https://github.com/gregfaletto/fetwfePackage/issues/608)).
+
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   now rejects `lambda_c = Inf` instead of silently computing identically
   zero high-dimensional nodewise directions (which omitted the debiasing
