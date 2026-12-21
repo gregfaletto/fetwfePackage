@@ -42,6 +42,7 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap band under-covers + warns (#30
 
 	bfit1 <- fit_one(1001L)
 	expect_gte(ncol(bfit1$internal$X_final), nrow(bfit1$internal$X_final)) # p >= NT
+	expect_true(any(bfit1$beta_hat[bfit1$treat_inds] != 0))
 	expect_warning(
 		bo1 <- simultaneousCIs(
 			bfit1,
@@ -50,13 +51,14 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap band under-covers + warns (#30
 			B = 200,
 			seed = 1L
 		),
-		"under-?cover|unreliable"
+		"no desparsified band",
+		fixed = TRUE
 	)
 	expect_identical(bo1$regime, "fixed-p") # NOT the fetwfe-only desparsified path
 	expect_identical(nrow(bo1$ci), G) # G cohort rows, in cohort order
 
-	# Restrict coverage to fixed-p fallback reps (excluding all-zeroed bridge
-	# fits that take the degenerate early exit with regime = NULL).
+	# Restrict coverage to non-degenerate fixed-p fallback reps (excluding
+	# all-zeroed bridge fits that take the degenerate early exit).
 	nreps <- 40L
 	covered <- logical(nreps)
 	on_308_path <- logical(nreps)
@@ -69,7 +71,8 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap band under-covers + warns (#30
 			B = 200,
 			seed = r
 		))
-		on_308_path[r] <- identical(bo$regime, "fixed-p")
+		on_308_path[r] <- identical(bo$regime, "fixed-p") &&
+			any(bfit$beta_hat[bfit$treat_inds] != 0)
 		covered[r] <- all(
 			truth >= bo$ci$simultaneous_ci_low &
 				truth <= bo$ci$simultaneous_ci_high

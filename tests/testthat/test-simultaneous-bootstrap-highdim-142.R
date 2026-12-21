@@ -557,6 +557,7 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 		sig_eps_c_sq = 0.5
 	)
 	expect_gte(ncol(bfit$internal$X_final), nrow(bfit$internal$X_final))
+	expect_true(any(bfit$beta_hat[bfit$treat_inds] != 0))
 
 	for (fam in c("event_study", "cohort")) {
 		expect_warning(
@@ -567,7 +568,8 @@ test_that("non-fetwfe (betwfe) high-dim bootstrap uses the fixed-p band, not an 
 				B = 200,
 				seed = 1
 			),
-			"under-?cover|unreliable"
+			"no desparsified band",
+			fixed = TRUE
 		)
 		expect_s3_class(bo, "simultaneous_cis")
 		expect_identical(bo$regime, "fixed-p")

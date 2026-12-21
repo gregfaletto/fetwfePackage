@@ -560,6 +560,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	)
 	if (method == "bootstrap") {
 		B <- .validate_boot_args(B, seed, "simultaneousCIs")
+		multiplier <- match.arg(multiplier, c("rademacher", "mammen", "webb"))
 	}
 
 	is_fetwfe <- inherits(x, "fetwfe")
@@ -701,6 +702,17 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			pointwise_ci_high = estimates,
 			stringsAsFactors = FALSE
 		)
+		extras <- if (identical(method, "bootstrap")) {
+			list(
+				method = "bootstrap",
+				B = B,
+				seed = seed,
+				multiplier = multiplier,
+				regime = "fixed-p"
+			)
+		} else {
+			list()
+		}
 		return(.assemble_simultaneous_cis_result(
 			ci = ci,
 			adjusted_p_values = rep(NA_real_, K),
@@ -709,7 +721,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			bonferroni_critical_value = bonferroni_crit,
 			family = family,
 			alpha = alpha,
-			K = K
+			K = K,
+			extras = extras
 		))
 	}
 
@@ -930,6 +943,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		}
 	} else {
 		Sigma_nd <- Sigma[nondeg, nondeg, drop = FALSE]
+		Sigma_nd <- 0.5 * (Sigma_nd + t(Sigma_nd))
 		rho <- tryCatch(
 			stats::cov2cor(Sigma_nd),
 			error = function(e) {
@@ -950,6 +964,11 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 				call. = FALSE
 			)
 		}
+		# Symmetrize after cov2cor() and clamp in place (preserving matrix
+		# dim/dimnames) to clean rounding overshoot in (1, 1 + 1e-8] (#668).
+		rho <- 0.5 * (rho + t(rho))
+		rho[] <- pmax(-1, pmin(1, rho))
+		diag(rho) <- 1
 		if (!requireNamespace("mvtnorm", quietly = TRUE)) {
 			stop(
 				"simultaneousCIs(): the `mvtnorm` package is required for ",
