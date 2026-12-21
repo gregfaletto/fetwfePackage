@@ -350,7 +350,11 @@ NULL
 			" unique units, ",
 			n_times,
 			" unique time periods",
-			if (has_dup_key) ", and duplicate (unit, time) rows" else "",
+			if (has_dup_key) {
+				paste0(", and duplicate (", unit_var, ", ", time_var, ") rows")
+			} else {
+				""
+			},
 			"."
 		)
 	}

@@ -598,6 +598,49 @@ test_that("augment() rejects mixed UTF-8 and Latin-1 duplicate keys across estim
 	}
 })
 
+test_that("augment() interpolates custom unit_var and time_var names in duplicate-key error", {
+	fx <- .aug608_fixture()
+	d_custom <- fx$pdata_pre
+	names(d_custom)[names(d_custom) == "unit"] <- "state_id"
+	names(d_custom)[names(d_custom) == "time"] <- "year_num"
+
+	fit_custom <- fetwfe(
+		pdata = d_custom,
+		time_var = "year_num",
+		unit_var = "state_id",
+		treatment = "treatment",
+		covs = "cov1",
+		response = "y",
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		verbose = FALSE
+	)
+
+	u_vals <- sort(unique(d_custom$state_id))
+	t_vals <- sort(unique(d_custom$year_num))
+	d_dup <- d_custom
+	idx_b1 <- which(
+		d_dup$state_id == u_vals[2L] & d_dup$year_num == t_vals[1L]
+	)[1L]
+	d_dup$state_id[idx_b1] <- u_vals[1L]
+
+	expect_error(
+		generics::augment(fit_custom, data = d_dup),
+		paste0(
+			"augment(): `data` must form a balanced ",
+			fit_custom$N,
+			" x ",
+			fit_custom$T,
+			" panel with unique (state_id, year_num) rows; observed ",
+			fit_custom$N,
+			" unique units, ",
+			fit_custom$T,
+			" unique time periods, and duplicate (state_id, year_num) rows."
+		),
+		fixed = TRUE
+	)
+})
+
 test_that("augment() rejects too-few-rows inputs before idCohorts()", {
 	fx <- .aug608_fixture()
 	fit <- fx$fits$fetwfe
