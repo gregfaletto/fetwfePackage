@@ -484,7 +484,7 @@
 				paste0(
 					"Failed to draw %scohort assignments satisfying %s ",
 					"after %d attempts at assignment_type = '%s', ",
-					"assignment_strength = %g, N = %d, G = %d, d = %d. ",
+					"assignment_strength = %g, N = %s, G = %s, d = %s. ",
 					"Under covariate-dependent assignment with strong covariate-cohort ",
 					"coupling, the smallest treated cohorts can have arbitrarily small ",
 					"counts. %s"
@@ -510,7 +510,7 @@
 					)
 				)
 			}
-			stop(msg)
+			stop(msg, call. = FALSE)
 		}
 	}
 	list(

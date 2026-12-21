@@ -181,6 +181,12 @@ fit's \code{se_type} does \strong{not} affect the regression channel ---
 with \code{add_ridge = TRUE} are \strong{not} supported (the ridge-augmented design and
 post-fit un-shrink are outside the validated construction); the accessor errors
 on them.
+
+Per-cohort weights and treatment-cell indices are built from the fit's actual
+adoption offsets via \code{.resolve_cohort_offsets_and_first_inds()} and
+\code{diff(c(first_inds, num_treats + 1L))}, rather than \code{getFirstInds(G, T)},
+which assumes consecutive adoption cohorts and mis-assigns cells on scattered
+panels such as \code{bacondecomp::divorce} (#318).
 }
 \section{Assumptions}{
 

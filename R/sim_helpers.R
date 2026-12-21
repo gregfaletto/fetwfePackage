@@ -249,6 +249,10 @@ genCohortTimeFE <- function(N, T, G, d, guarantee_rank_condition = FALSE) {
 #' @noRd
 genAssignments <- function(N, G, guarantee_rank_condition = FALSE, d = NA) {
 	stopifnot(N >= G + 1)
+	if (guarantee_rank_condition) {
+		stopifnot(all(!is.na(d)))
+		stopifnot(d >= 0)
+	}
 	# Rejection sampling: callers' `N >= G + 1` / `N >= (G + 1) * (d + 1)`
 	# guarantee only achievability, not tractability (at N = G + 1,
 	# P(success) = (G+1)! / (G+1)^(G+1)). Cap retries without changing the draw
@@ -311,8 +315,6 @@ genAssignments <- function(N, G, guarantee_rank_condition = FALSE, d = NA) {
 		]
 		pass_condition <- all(assignments >= 1)
 		if (guarantee_rank_condition) {
-			stopifnot(all(!is.na(d)))
-			stopifnot(d >= 0)
 			pass_condition <- all(assignments >= d + 1)
 		}
 	}
