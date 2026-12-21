@@ -58,16 +58,19 @@ utils::globalVariables(c(
 #' @details
 #' **High-dimensional (`p >= N * T`) caveat caption.** When `x` is a
 #' high-dimensional fit (`p >= N * T`) with computed standard errors
-#' (`calc_ses = TRUE`) and `conf_int = TRUE`, `plot()` adds a two-line
-#' post-selection under-coverage caveat as the ggplot caption for both
-#' `type = "event_study"` and `type = "catt"`, including on
-#' `ci_type = "pointwise"` fits and on `type = "catt"` calls with an explicit
-#' `alpha`. The first line adjusts according to whether the displayed view
-#' shows the simultaneous fallback band or pointwise post-selection intervals,
-#' and the second line states the estimator-specific remedy (see
-#' [simultaneousCIs()] for the uniformly valid high-dimensional bootstrap
-#' band). The caption is omitted when `conf_int = FALSE`, when `p < N * T`, or
-#' when standard errors were not computed (`calc_ses = FALSE`).
+#' (`calc_ses = TRUE`), `conf_int = TRUE`, and at least one finite interval in
+#' the displayed view, `plot()` adds a two-line post-selection under-coverage
+#' caveat as the ggplot caption for both `type = "event_study"` and
+#' `type = "catt"`, including on `ci_type = "pointwise"` fits and on
+#' `type = "catt"` calls with an explicit `alpha`. The first line adjusts
+#' according to whether the displayed view shows the simultaneous fallback band
+#' or pointwise post-selection intervals, and the second line states the
+#' estimator-specific remedy (see [simultaneousCIs()] for the uniformly valid
+#' high-dimensional bootstrap band). The caption is omitted when
+#' `conf_int = FALSE`, when `p < N * T`, when standard errors were not computed
+#' (`calc_ses = FALSE`), or when no finite intervals are available for the
+#' displayed view (for example, an all-zero-support event-study view with `NA`
+#' bounds).
 #'
 #' @return A `ggplot` object. Users can customize further via standard
 #'   ggplot layer-addition syntax (e.g.,
@@ -284,7 +287,8 @@ plot.twfeCovs <- function(x, ...) {
 			title = "Cohort Average Treatment Effects"
 		) +
 		ggplot2::theme_minimal()
-	caption <- if (isTRUE(conf_int)) {
+	has_intervals <- any(is.finite(catt$ci_low) & is.finite(catt$ci_high))
+	caption <- if (isTRUE(conf_int) && has_intervals) {
 		.highdim_plot_caption(
 			x,
 			band_applied = is.null(alpha) && isTRUE(x$catt_band_applied)
@@ -298,9 +302,10 @@ plot.twfeCovs <- function(x, ...) {
 
 .plot_event_study <- function(x, conf_int, alpha) {
 	# .event_study_quiet() muffles only the classed
-	# `fetwfe_highdim_postselection_band` warning; when `conf_int = TRUE`, the
-	# high-dimensional caveat is surfaced in the plot caption below instead,
-	# while all other warnings and errors still propagate.
+	# `fetwfe_highdim_postselection_band` warning; when `conf_int = TRUE` and
+	# finite intervals are available, the high-dimensional caveat is surfaced
+	# in the plot caption below instead, while all other warnings and errors
+	# still propagate.
 	es <- .event_study_quiet(x, alpha = alpha)
 	p <- ggplot2::ggplot(
 		es,
@@ -331,7 +336,8 @@ plot.twfeCovs <- function(x, ...) {
 			title = "Event-Study Average Treatment Effects"
 		) +
 		ggplot2::theme_minimal()
-	caption <- if (isTRUE(conf_int)) {
+	has_intervals <- any(is.finite(es$ci_low) & is.finite(es$ci_high))
+	caption <- if (isTRUE(conf_int) && has_intervals) {
 		.highdim_plot_caption(
 			x,
 			band_applied = isTRUE(attr(es, "band_applied"))

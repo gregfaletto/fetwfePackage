@@ -489,7 +489,8 @@ test_that("plot() keys caption wording on each view's own band_applied status (#
 	p_deg_es <- plot(deg, type = "event_study")
 	.expect_caption_lines(p_deg_es, .PHC_LINE1_BAND, .PHC_REMEDY_OTHER)
 
-	# Direction 2a (mocked): catt_band_applied = TRUE, event_study band_applied = FALSE.
+	# Direction 2: catt_band_applied = TRUE, event_study band_applied = FALSE
+	# with finite pointwise event-study bounds.
 	hd_bet <- .phc("hd_bet_mc")
 	expect_true(hd_bet$catt_band_applied)
 	p_mock_es <- testthat::with_mocked_bindings(
@@ -504,22 +505,52 @@ test_that("plot() keys caption wording on each view's own band_applied status (#
 		.PHC_REMEDY_OTHER
 	)
 
-	# Direction 2b (unmocked degenerate fit): catt_band_applied = TRUE,
-	# event_study band_applied = FALSE.
+	# Degenerate all-zero-support fit: catt_df has finite [0, 0] bounds under
+	# catt_band_applied = TRUE (shows fallback caption), while eventStudy()
+	# returns all-NA bounds (no error bars drawn, so caption is omitted).
 	dg <- .phc("degen_bet")
+	es_dg <- fetwfe:::.event_study_quiet(dg)
 	expect_true(dg$p >= dg$N * dg$T)
+	expect_true(isTRUE(dg$internal$calc_ses))
 	expect_true(dg$catt_band_applied)
-	expect_false(isTRUE(attr(fetwfe:::.event_study_quiet(dg), "band_applied")))
+	expect_true(all(
+		is.finite(dg$catt_df$ci_low) & is.finite(dg$catt_df$ci_high)
+	))
+	expect_true(all(is.na(es_dg$ci_low)) && all(is.na(es_dg$ci_high)))
 
-	.expect_caption_lines(
-		plot(dg, type = "event_study"),
-		.PHC_LINE1_INTERVALS,
-		.PHC_REMEDY_OTHER
-	)
+	.expect_no_caption(plot(dg, type = "event_study"), info = "degen es all-NA")
 	.expect_caption_lines(
 		plot(dg, type = "catt"),
 		.PHC_LINE1_BAND,
 		.PHC_REMEDY_OTHER
+	)
+
+	# Singular selected-support Gram fallback in eventStudy() also yields all-NA
+	# bounds on a calc_ses = TRUE high-dim fit and omits the caption.
+	p_sing_es <- testthat::with_mocked_bindings(
+		plot(hd_bet, type = "event_study"),
+		.recompute_gram_and_sandwich = function(...) {
+			list(
+				gram_inv = NULL,
+				calc_ses = FALSE,
+				sandwich_full = NULL,
+				treat_block_mask = NULL
+			)
+		},
+		.package = "fetwfe"
+	)
+	.expect_no_caption(p_sing_es, info = "singular Gram es all-NA")
+
+	# All-NA catt_df bounds on a calc_ses = TRUE high-dim fit also omit the
+	# caption in plot(type = "catt") (both default and explicit alpha).
+	na_catt <- hd_bet
+	na_catt$catt_df$se[] <- NA_real_
+	na_catt$catt_df$ci_low[] <- NA_real_
+	na_catt$catt_df$ci_high[] <- NA_real_
+	.expect_no_caption(plot(na_catt, type = "catt"), info = "catt all-NA")
+	.expect_no_caption(
+		plot(na_catt, type = "catt", alpha = 0.1),
+		info = "catt all-NA explicit alpha"
 	)
 })
 
