@@ -16,7 +16,9 @@ pooled coefficients from \code{\link[=eventStudy]{eventStudy()}}) or \code{"catt
 ATTs from \code{result$catt_df}).}
 
 \item{conf_int}{Logical; if \code{TRUE} (default), include confidence
-interval error bars.}
+interval error bars. When \code{FALSE} on a high-dimensional (\code{p >= N * T})
+fit, no intervals are drawn and the high-dimensional post-selection
+caveat caption is omitted.}
 
 \item{alpha}{Numeric; overrides the fit's alpha for CI computation.
 \code{NULL} (default) uses the fit's alpha (so 95\% CIs when the fit's
@@ -44,6 +46,23 @@ A \code{ggplot} object.
 Parallel to \code{\link[=plot.fetwfe]{plot.fetwfe()}}. BETWFE uses the same bridge-penalty
 selection mechanism, so \code{selected} is encoded the same way (TRUE
 = nonzero, FALSE = zeroed by the bridge penalty).
+}
+\details{
+\strong{High-dimensional (\code{p >= N * T}) caveat caption.} When \code{x} is a
+high-dimensional fit (\code{p >= N * T}) with computed standard errors
+(\code{calc_ses = TRUE}), \code{conf_int = TRUE}, and at least one finite interval in
+the displayed view, \code{plot()} adds a two-line post-selection under-coverage
+caveat as the ggplot caption for both \code{type = "event_study"} and
+\code{type = "catt"}, including on \code{ci_type = "pointwise"} fits and on
+\code{type = "catt"} calls with an explicit \code{alpha}. The first line adjusts
+according to whether the displayed view shows the simultaneous fallback band
+or pointwise post-selection intervals, and the second line states the
+estimator-specific remedy (see \code{\link[=simultaneousCIs]{simultaneousCIs()}} for the uniformly valid
+high-dimensional bootstrap band). The caption is omitted when
+\code{conf_int = FALSE}, when \code{p < N * T}, when standard errors were not computed
+(\code{calc_ses = FALSE}), or when no finite intervals are available for the
+displayed view (for example, an all-zero-support event-study view with \code{NA}
+bounds).
 }
 \examples{
 \dontrun{

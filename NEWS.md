@@ -33,6 +33,18 @@
 
 ### Bug fixes
 
+- `plot.fetwfe()`, `plot.fetwfe_etwfe()`, and `plot.betwfe()` now display the
+  two-line high-dimensional (`p >= NT`) post-selection under-coverage caveat as
+  the ggplot caption for both `type = "event_study"` and `type = "catt"`
+  whenever `conf_int = TRUE` and finite intervals are available for the
+  displayed view, omitting it when `conf_int = FALSE` or no finite intervals
+  are drawn (#461, #488).
+
+- `print()` and `summary()` now also display the high-dimensional (`p >= NT`)
+  post-selection caveat on `ci_type = "pointwise"` fits (using the
+  `"these are post-selection intervals"` wording), matching degraded
+  `ci_type = "simultaneous"` fits that display the same intervals (#488).
+
 - `augment.fetwfe()`, `augment.fetwfe_etwfe()`, and `augment.betwfe()` now
   accept `tibble` and other `data.frame` subclasses (returning a plain
   `data.frame`), validate required columns and fit-time storage types, and
