@@ -60,6 +60,18 @@
 
 ### Bug fixes
 
+- [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  now preserves bootstrap return fields (`method`, `B`, `seed`,
+  `multiplier`, and `regime = "fixed-p"`) on degenerate all-zero-support
+  fits (fixed-`p` fits and high-dimensional
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  fits) under `method = "bootstrap"`, and restores exact symmetry and
+  clamps correlation rounding overshoot with `|rho|` in `(1, 1 + 1e-8]`
+  before calling `mvtnorm` instead of failing with a
+  non-positive-semidefinite error or silently degrading to pointwise
+  intervals
+  ([\#668](https://github.com/gregfaletto/fetwfePackage/issues/668)).
+
 - [`plot.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe.md),
   [`plot.fetwfe_etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe_etwfe.md),
   and
