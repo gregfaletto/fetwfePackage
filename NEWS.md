@@ -33,6 +33,14 @@
 
 ### Bug fixes
 
+- `simultaneousCIs()` now preserves bootstrap return fields (`method`, `B`,
+  `seed`, `multiplier`, and `regime = "fixed-p"`) on degenerate
+  all-zero-support fits (fixed-`p` fits and high-dimensional `betwfe()` fits)
+  under `method = "bootstrap"`, and restores exact symmetry and clamps
+  correlation rounding overshoot with `|rho|` in `(1, 1 + 1e-8]` before calling
+  `mvtnorm` instead of failing with a non-positive-semidefinite error or
+  silently degrading to pointwise intervals (#668).
+
 - `plot.fetwfe()`, `plot.fetwfe_etwfe()`, and `plot.betwfe()` now display the
   two-line high-dimensional (`p >= NT`) post-selection under-coverage caveat as
   the ggplot caption for both `type = "event_study"` and `type = "catt"`
