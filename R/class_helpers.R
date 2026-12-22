@@ -781,14 +781,13 @@
 	}
 }
 
-#' @title Rendered caveat for a high-dimensional post-selection fallback band
+#' @title Rendered caveat for high-dimensional post-selection intervals
 #'
 #' @description
-#' Returns the two-line notice `print()` and `summary()` render under the CATT
-#' preview when the fit's stored band is the `p >= NT` post-selection fallback,
-#' or `NULL` when it is not. The interactive user reads the band on screen and
-#' never sees the `warning()` [simultaneousCIs()] and [eventStudy()] emit for
-#' the same band (#433).
+#' Returns the two-line notice rendered under the CATT preview by `print()` and
+#' `summary()`, and adapted for `plot()` captions by `.highdim_plot_caption()`,
+#' whenever `isTRUE(calc_ses)` and `isTRUE(p >= N * T_)`, or `NULL` otherwise
+#' (#433, #461, #488).
 #'
 #' Takes **scalars, never the object**: `summary.<class>` lists carry no
 #' top-level `p` / `N` / `T` and do not inherit `"fetwfe"`, so
@@ -796,9 +795,9 @@
 #' fit and `print.summary.<class>` renders it directly.
 #'
 #' @details
-#' - `.fit_band_for_family()` passes no `method`, taking the `"analytic"`
-#'   default, so both `fetwfe` and non-`fetwfe` `p >= NT` fits need the notice
-#'   (with different remedies from `.highdim_band_remedy()`).
+#' - Both `fetwfe` and non-`fetwfe` `p >= NT` fits with computed standard errors
+#'   receive the caveat (with estimator-specific remedies from
+#'   `.highdim_band_remedy()`), regardless of `ci_type`.
 #' - `isTRUE(calc_ses)` is load-bearing: a `p >= NT` `fetwfe(gls = FALSE)` fit
 #'   can carry `ci_type = "simultaneous"` with all-`NA` `catt_df` bounds.
 #'   `band_applied` cannot be inferred from band width because
@@ -808,11 +807,11 @@
 #'   unlike the warning: at fit time `#304` is a `message()` suppressed by
 #'   `.fit_band_for_family()`, so without this notice an interactive user would
 #'   see all-zero bounds under a `[simultaneous 95% CI]` header with no caveat.
-#' - No method-entry precondition runs before these reads, so each guard is its
-#'   own `if`, wrapping the numeric comparison in `isTRUE()`, and `is.numeric()`
-#'   prevents lexicographic comparisons like `"356" >= 60 * 5`.
+#' - For `print()` / `summary()` callers, no method-entry precondition runs
+#'   before these reads (`plot()` runs `.check_for_plot(x)`), so each guard is
+#'   its own `if`, wrapping the numeric comparison in `isTRUE()`, and
+#'   `is.numeric()` prevents lexicographic comparisons like `"356" >= 60 * 5`.
 #'
-#' @param ci_type Character scalar or `NULL`; the object's `ci_type` slot.
 #' @param p,N,T_ Numeric scalars; the design's column count, unit count, and
 #'   time-period count. `T_` is spelled with the underscore because `T` is
 #'   `TRUE`'s alias.
@@ -820,15 +819,15 @@
 #'   errors.
 #' @param is_fetwfe Logical scalar; `inherits(x, "fetwfe")` **on the fit**, not
 #'   on a summary object (a `summary.fetwfe` does not inherit `fetwfe`).
-#' @param band_applied Logical scalar (default `FALSE`, appended last for
-#'   positional callers); the fit's `catt_band_applied` slot (#460), selecting
-#'   whether the first line names the fallback band or post-selection intervals.
+#' @param band_applied Logical scalar (default `FALSE`); whether the displayed
+#'   family uses the simultaneous fallback band (`TRUE`, selecting `"this band
+#'   is the post-selection fallback"`) or pointwise post-selection intervals
+#'   (`FALSE`, selecting `"these are post-selection intervals"`).
 #' @return A length-1 character ready to `cat()` -- two lines plus a trailing
 #'   blank line -- or `NULL` when no notice applies.
 #' @keywords internal
 #' @noRd
 .highdim_postselection_band_notice <- function(
-	ci_type,
 	p,
 	N,
 	T_,
@@ -836,9 +835,6 @@
 	is_fetwfe,
 	band_applied = FALSE
 ) {
-	if (!identical(ci_type, "simultaneous")) {
-		return(NULL)
-	}
 	if (!isTRUE(calc_ses)) {
 		return(NULL)
 	}
@@ -870,26 +866,46 @@
 #' @title The high-dimensional post-selection caveat, resolved from a fit
 #' @description Extracts the scalars `.highdim_postselection_band_notice()`
 #'   needs from a fitted estimator object and returns its result (shared by
-#'   `.print_estimator_output()` and `.summary_estimator_output()`).
+#'   `.print_estimator_output()`, `.summary_estimator_output()`, and
+#'   `.highdim_plot_caption()`).
 #' @details Reads `calc_ses` from `x$internal$calc_ses` uniformly across all
 #'   four estimator classes.
 #' @param x A fitted `fetwfe` / `fetwfe_etwfe` / `betwfe` / `twfeCovs` object (never a
 #'   `summary.*` list, which carries no top-level `p` / `N` / `T`).
+#' @inheritParams .highdim_postselection_band_notice
 #' @return A length-1 character ready to `cat()`, or `NULL` when no notice
 #'   applies.
 #' @keywords internal
 #' @noRd
-.highdim_notice_from_fit <- function(x) {
+.highdim_notice_from_fit <- function(
+	x,
+	band_applied = isTRUE(x$catt_band_applied)
+) {
 	is_fetwfe <- inherits(x, "fetwfe")
 	.highdim_postselection_band_notice(
-		ci_type = x$ci_type,
 		p = x$p,
 		N = x$N,
 		T_ = x$T,
 		calc_ses = x$internal$calc_ses,
 		is_fetwfe = is_fetwfe,
-		band_applied = isTRUE(x$catt_band_applied)
+		band_applied = band_applied
 	)
+}
+
+#' @title High-dimensional post-selection caveat formatted for a plot caption
+#' @description Adapts `.highdim_notice_from_fit()` for `ggplot2::labs()` by
+#'   stripping continuation-line indentation and trailing newlines (#461).
+#' @inheritParams .highdim_notice_from_fit
+#' @return A length-1 two-line character string with no trailing newline, or
+#'   `NULL` when no caveat applies.
+#' @keywords internal
+#' @noRd
+.highdim_plot_caption <- function(x, band_applied) {
+	notice <- .highdim_notice_from_fit(x, band_applied = band_applied)
+	if (is.null(notice)) {
+		return(NULL)
+	}
+	sub("\n+$", "", gsub("\n  ", "\n", notice, fixed = TRUE))
 }
 
 #' @title Two-sided Wald interval for a scalar estimate

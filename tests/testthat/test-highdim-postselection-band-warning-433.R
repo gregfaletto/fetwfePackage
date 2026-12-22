@@ -425,42 +425,71 @@ test_that("print/summary render the #433 caveat exactly once (fetwfe)", {
 	expect_equal(sum(grepl(.HPB433_REMEDY_FETWFE, out_s, fixed = TRUE)), 1L)
 })
 
-test_that("the #433 caveat does not render on p < NT or on ci_type = 'pointwise'", {
+test_that("the #433 caveat does not render on p < NT", {
 	skip_on_cran()
 
 	lo <- .hpb433("lo_betwfe")
 	expect_equal(
-		sum(grepl(.HPB433_NOTICE, capture.output(print(lo)), fixed = TRUE)),
+		sum(grepl("post-selection", capture.output(print(lo)), fixed = TRUE)),
 		0L
 	)
 	expect_equal(
 		sum(grepl(
-			.HPB433_NOTICE,
+			"post-selection",
 			capture.output(print(summary(lo))),
 			fixed = TRUE
 		)),
 		0L
 	)
 	expect_null(summary(lo)$highdim_band_notice)
+})
+
+test_that("the #433 caveat renders on p >= NT ci_type = 'pointwise' (#488)", {
+	skip_on_cran()
 
 	pw <- .hpb433("hd_betwfe_pointwise")
 	expect_true(pw$p >= pw$N * pw$T)
 	expect_identical(pw$ci_type, "pointwise")
+	expect_false(isTRUE(pw$catt_band_applied))
+
+	out <- capture.output(print(pw))
 	expect_equal(
-		sum(grepl(.HPB433_NOTICE, capture.output(print(pw)), fixed = TRUE)),
-		0L
+		sum(grepl("these are post-selection intervals", out, fixed = TRUE)),
+		1L
 	)
 	expect_equal(
-		sum(grepl(
-			.HPB433_NOTICE,
-			capture.output(print(summary(pw))),
-			fixed = TRUE
-		)),
+		sum(grepl(.HPB433_REMEDY_OTHER, out, fixed = TRUE)),
+		1L
+	)
+	expect_equal(
+		sum(grepl(.HPB433_NOTICE, out, fixed = TRUE)),
 		0L
+	)
+
+	out_s <- capture.output(print(summary(pw)))
+	expect_equal(
+		sum(grepl("these are post-selection intervals", out_s, fixed = TRUE)),
+		1L
+	)
+	expect_equal(
+		sum(grepl(.HPB433_REMEDY_OTHER, out_s, fixed = TRUE)),
+		1L
+	)
+	expect_equal(
+		sum(grepl(.HPB433_NOTICE, out_s, fixed = TRUE)),
+		0L
+	)
+
+	s_pw <- summary(pw)
+	expect_type(s_pw$highdim_band_notice, "character")
+	expect_match(
+		s_pw$highdim_band_notice,
+		"these are post-selection intervals",
+		fixed = TRUE
 	)
 })
 
-# Pins `isTRUE(calc_ses)` in the notice gate (no caveat when bounds are all NA).
+# Checks `isTRUE(calc_ses)` in the notice gate when bounds are all NA.
 test_that("the #433 caveat does not render when calc_ses is FALSE", {
 	skip_on_cran()
 
@@ -472,17 +501,18 @@ test_that("the #433 caveat does not render when calc_ses is FALSE", {
 	expect_true(all(is.na(fit$catt_df$ci_low)))
 
 	expect_equal(
-		sum(grepl(.HPB433_NOTICE, capture.output(print(fit)), fixed = TRUE)),
+		sum(grepl("post-selection", capture.output(print(fit)), fixed = TRUE)),
 		0L
 	)
 	expect_equal(
 		sum(grepl(
-			.HPB433_NOTICE,
+			"post-selection",
 			capture.output(print(summary(fit))),
 			fixed = TRUE
 		)),
 		0L
 	)
+	expect_null(summary(fit)$highdim_band_notice)
 })
 
 # Degenerate `p >= N*T` fits still render the notice: at fit time the empty-support
@@ -545,10 +575,10 @@ test_that("options(warn = 2) does not silently downgrade the band (#433)", {
 test_that("the #433 notice helper rejects non-numeric dimensions", {
 	nt <- fetwfe:::.highdim_postselection_band_notice
 
-	# Positive controls: pin both `band_applied = FALSE` (default) and `TRUE` wordings.
+	# Positive controls: pin `band_applied = FALSE` (default), `TRUE`, and
+	# `is_fetwfe = FALSE`.
 	expect_match(
 		nt(
-			ci_type = "simultaneous",
 			p = 356,
 			N = 60,
 			T_ = 5,
@@ -561,7 +591,6 @@ test_that("the #433 notice helper rejects non-numeric dimensions", {
 
 	expect_match(
 		nt(
-			ci_type = "simultaneous",
 			p = 356,
 			N = 60,
 			T_ = 5,
@@ -573,9 +602,20 @@ test_that("the #433 notice helper rejects non-numeric dimensions", {
 		fixed = TRUE
 	)
 
+	expect_match(
+		nt(
+			p = 356,
+			N = 60,
+			T_ = 5,
+			calc_ses = TRUE,
+			is_fetwfe = FALSE
+		),
+		.HPB433_REMEDY_OTHER,
+		fixed = TRUE
+	)
+
 	for (bad in list("356", list(356), TRUE)) {
 		expect_null(nt(
-			ci_type = "simultaneous",
 			p = bad,
 			N = 60,
 			T_ = 5,
@@ -584,7 +624,6 @@ test_that("the #433 notice helper rejects non-numeric dimensions", {
 		))
 	}
 	expect_null(nt(
-		ci_type = "simultaneous",
 		p = 356,
 		N = "60",
 		T_ = 5,
@@ -592,7 +631,6 @@ test_that("the #433 notice helper rejects non-numeric dimensions", {
 		is_fetwfe = TRUE
 	))
 	expect_null(nt(
-		ci_type = "simultaneous",
 		p = 356,
 		N = 60,
 		T_ = "5",
@@ -600,9 +638,8 @@ test_that("the #433 notice helper rejects non-numeric dimensions", {
 		is_fetwfe = TRUE
 	))
 
-	expect_null(nt(NULL, 356, 60, 5, TRUE, TRUE))
-	expect_null(nt("simultaneous", NULL, 60, 5, TRUE, TRUE))
-	expect_null(nt("simultaneous", NA_real_, 60, 5, TRUE, TRUE))
-	expect_null(nt(c("simultaneous", "pointwise"), 356, 60, 5, TRUE, TRUE))
-	expect_null(nt("simultaneous", 356, 60, 5, FALSE, TRUE))
+	expect_null(nt(NULL, 60, 5, TRUE, TRUE))
+	expect_null(nt(NA_real_, 60, 5, TRUE, TRUE))
+	expect_null(nt(356, 60, 5, FALSE, TRUE))
+	expect_null(nt(299, 60, 5, TRUE, TRUE))
 })

@@ -264,11 +264,14 @@ withCallingHandlers(
 
 \code{\link[=eventStudy]{eventStudy()}} signals the same condition, for the same reason. It does
 \strong{not} fire at fit time (a \code{ci_type = "simultaneous"} fit is silent), nor
-inside \code{print()}, \code{summary()}, or \code{plot()}, all three of which muffle it; of
-those, \code{print()} and \code{summary()} render a two-line caveat under their CATT
-preview instead, and \code{plot()} renders none. It also does not fire on the
-\code{p >= NT} all-zero-support path, which returns a degenerate band and carries
-its own (#304) condition already.
+inside \code{print()}, \code{summary()}, or \code{plot()}, all three of which muffle it;
+instead, on \code{p >= NT} fits with computed standard errors (including
+\code{ci_type = "pointwise"} fits), \code{print()} and \code{summary()} render a two-line
+post-selection caveat under their CATT preview and \code{plot()} renders the same
+two-line caveat as its ggplot caption when intervals are drawn (see
+\code{\link[=plot.fetwfe]{plot.fetwfe()}}). It also
+does not fire on the \code{p >= NT} all-zero-support path, which returns a
+degenerate band and carries its own (#304) condition already.
 
 A \code{gls = FALSE} (\code{calc_ses = FALSE}) high-dimensional \code{fetwfe()} fit has no
 analytic standard errors at all, so \code{method = "analytic"} errors there rather
