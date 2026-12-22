@@ -101,6 +101,14 @@
   [`data.frame()`](https://rdrr.io/r/base/data.frame.html)
   ([\#614](https://github.com/gregfaletto/fetwfePackage/issues/614)).
 
+- `simultaneousCIs(..., method = "bootstrap")` now centers per-unit
+  regression influence functions before drawing multiplier-bootstrap
+  sup-t replicates and computing their studentization scale (matching
+  Theorem `debiased.highdim.joint.thm`), removing rank-1 correlation
+  distortion on high-dimensional (`p >= NT`) fits while keeping
+  fixed-`p` results and per-effect standard errors unchanged
+  ([\#670](https://github.com/gregfaletto/fetwfePackage/issues/670)).
+
 ## Version 1.57.0 (2026-12-08)
 
 CRAN release: 2026-12-14

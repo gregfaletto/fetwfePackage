@@ -170,10 +170,11 @@ stochastic.
 
 Setting `method = "bootstrap"` computes a multiplier-bootstrap sup-t
 critical value following Chernozhukov, Chetverikov, and Kato (2013)—the
-same procedure `did` uses. It perturbs the per-unit influence functions
-$`\hat f_i^{(k)}`$ with random multipliers $`\xi_i`$
-(`multiplier = "rademacher"`, `"mammen"`, or `"webb"`), forms
-$`T^{(b)} = \max_k |\frac{1}{N}\sum_i \xi_i \hat f_i^{(k)}| / \widehat{\mathrm{sd}}_k`$
+same procedure `did` uses. It perturbs the centered per-unit influence
+functions $`\hat f_i^{(k)} - \bar{\hat f}^{(k)}`$ with random
+multipliers $`\xi_i`$ (`multiplier = "rademacher"`, `"mammen"`, or
+`"webb"`), forms
+$`T^{(b)} = \max_k |\frac{1}{N}\sum_i \xi_i (\hat f_i^{(k)} - \bar{\hat f}^{(k)})| / \widehat{\mathrm{sd}}_k`$
 across $`B`$ replicates, and takes the $`(1-\alpha)`$ quantile.
 
 As both $`N`$ and $`B`$ grow, the analytic and bootstrap critical values
