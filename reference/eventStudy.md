@@ -173,10 +173,14 @@ muffled precisely:
 [`summary()`](https://rdrr.io/r/base/summary.html), and
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) call this
 function internally and muffle that condition, so they do not repeat it
-on every render; [`print()`](https://rdrr.io/r/base/print.html) and
+on every render; instead, on `p >= NT` fits with computed standard
+errors (including `ci_type = "pointwise"` fits),
+[`print()`](https://rdrr.io/r/base/print.html) and
 [`summary()`](https://rdrr.io/r/base/summary.html) render a two-line
-caveat under their CATT preview instead, and
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) renders none.
+post-selection caveat under their CATT preview and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) renders the
+same two-line caveat as its ggplot caption when intervals are drawn (see
+[`plot.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe.md)).
 
 **Numerical-integration tolerance warnings.** Under
 `ci_type = "simultaneous"`, if any checked `mvtnorm` integration for the

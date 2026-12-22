@@ -70,7 +70,9 @@ ATTs from <code>result$catt_df</code>).</p></dd>
 
 <dt id="arg-conf-int">conf_int<a class="anchor" aria-label="anchor" href="#arg-conf-int"></a></dt>
 <dd><p>Logical; if <code>TRUE</code> (default), include confidence
-interval error bars.</p></dd>
+interval error bars. When <code>FALSE</code> on a high-dimensional (<code>p &gt;= N * T</code>)
+fit, no intervals are drawn and the high-dimensional post-selection
+caveat caption is omitted.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
@@ -99,6 +101,24 @@ bands at a different alpha, refit at that alpha or call
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggplot</code> object.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><strong>High-dimensional (<code>p &gt;= N * T</code>) caveat caption.</strong> When <code>x</code> is a
+high-dimensional fit (<code>p &gt;= N * T</code>) with computed standard errors
+(<code>calc_ses = TRUE</code>), <code>conf_int = TRUE</code>, and at least one finite interval in
+the displayed view, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> adds a two-line post-selection under-coverage
+caveat as the ggplot caption for both <code>type = "event_study"</code> and
+<code>type = "catt"</code>, including on <code>ci_type = "pointwise"</code> fits and on
+<code>type = "catt"</code> calls with an explicit <code>alpha</code>. The first line adjusts
+according to whether the displayed view shows the simultaneous fallback band
+or pointwise post-selection intervals, and the second line states the
+estimator-specific remedy (see <code><a href="simultaneousCIs.html">simultaneousCIs()</a></code> for the uniformly valid
+high-dimensional bootstrap band). The caption is omitted when
+<code>conf_int = FALSE</code>, when <code>p &lt; N * T</code>, when standard errors were not computed
+(<code>calc_ses = FALSE</code>), or when no finite intervals are available for the
+displayed view (for example, an all-zero-support event-study view with <code>NA</code>
+bounds).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -60,6 +60,26 @@
 
 ### Bug fixes
 
+- [`plot.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe.md),
+  [`plot.fetwfe_etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe_etwfe.md),
+  and
+  [`plot.betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.betwfe.md)
+  now display the two-line high-dimensional (`p >= NT`) post-selection
+  under-coverage caveat as the ggplot caption for both
+  `type = "event_study"` and `type = "catt"` whenever `conf_int = TRUE`
+  and finite intervals are available for the displayed view, omitting it
+  when `conf_int = FALSE` or no finite intervals are drawn
+  ([\#461](https://github.com/gregfaletto/fetwfePackage/issues/461),
+  [\#488](https://github.com/gregfaletto/fetwfePackage/issues/488)).
+
+- [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) now also display
+  the high-dimensional (`p >= NT`) post-selection caveat on
+  `ci_type = "pointwise"` fits (using the
+  `"these are post-selection intervals"` wording), matching degraded
+  `ci_type = "simultaneous"` fits that display the same intervals
+  ([\#488](https://github.com/gregfaletto/fetwfePackage/issues/488)).
+
 - [`augment.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.fetwfe.md),
   [`augment.fetwfe_etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/augment.fetwfe_etwfe.md),
   and

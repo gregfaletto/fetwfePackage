@@ -238,9 +238,12 @@ precisely:</p>
 <span><span class="op">)</span></span></code></pre></div>
 
 <p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> call this function internally and muffle
-that condition, so they do not repeat it on every render; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> render a two-line caveat under their CATT preview instead, and
-<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> renders none.</p>
+that condition, so they do not repeat it on every render; instead, on
+<code>p &gt;= NT</code> fits with computed standard errors (including
+<code>ci_type = "pointwise"</code> fits), <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> render a two-line
+post-selection caveat under their CATT preview and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> renders the same
+two-line caveat as its ggplot caption when intervals are drawn (see
+<code><a href="plot.fetwfe.html">plot.fetwfe()</a></code>).</p>
 <p><strong>Numerical-integration tolerance warnings.</strong> Under <code>ci_type = "simultaneous"</code>,
 if any checked <code>mvtnorm</code> integration for the event-study band still misses
 tolerance (see "Numerical integration" in <code><a href="simultaneousCIs.html">simultaneousCIs()</a></code>),

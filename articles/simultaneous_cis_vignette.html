@@ -412,9 +412,15 @@ same warning for the same reason. You can catch or muffle
 <code>"fetwfe_highdim_postselection_band"</code> with
 <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers()</a></code>. At fit time,
 <code>ci_type = "simultaneous"</code> doesn’t emit that warning.
-Instead, <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> add a two-line
-caveat under the CATT preview, while <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows no
-caveat.</p>
+Instead, on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>≥</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p \geq NT</annotation></semantics></math>
+fits with computed standard errors (including
+<code>ci_type = "pointwise"</code> fits), <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> add a two-line post-selection caveat under the
+CATT preview and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> displays the same two-line caveat
+as its caption when intervals are drawn (see <code><a href="../reference/plot.fetwfe.html">?plot.fetwfe</a></code>),
+naming whether the simultaneous fallback band or pointwise
+post-selection intervals are shown.</p>
 <p>Two
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>≥</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p \geq NT</annotation></semantics></math>
 edge cases behave differently from that warning:</p>

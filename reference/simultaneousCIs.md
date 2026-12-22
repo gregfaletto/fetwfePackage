@@ -334,11 +334,14 @@ fit time (a `ci_type = "simultaneous"` fit is silent), nor inside
 [`print()`](https://rdrr.io/r/base/print.html),
 [`summary()`](https://rdrr.io/r/base/summary.html), or
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html), all three of
-which muffle it; of those,
+which muffle it; instead, on `p >= NT` fits with computed standard
+errors (including `ci_type = "pointwise"` fits),
 [`print()`](https://rdrr.io/r/base/print.html) and
 [`summary()`](https://rdrr.io/r/base/summary.html) render a two-line
-caveat under their CATT preview instead, and
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) renders none.
+post-selection caveat under their CATT preview and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) renders the
+same two-line caveat as its ggplot caption when intervals are drawn (see
+[`plot.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe.md)).
 It also does not fire on the `p >= NT` all-zero-support path, which
 returns a degenerate band and carries its own (#304) condition already.
 

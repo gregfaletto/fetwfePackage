@@ -336,11 +336,16 @@ emits the same warning for the same reason. You can catch or muffle
 `"fetwfe_highdim_postselection_band"` with
 [`withCallingHandlers()`](https://rdrr.io/r/base/conditions.html). At
 fit time, `ci_type = "simultaneous"` doesn’t emit that warning. Instead,
+on $`p \geq NT`$ fits with computed standard errors (including
+`ci_type = "pointwise"` fits),
 [`print()`](https://rdrr.io/r/base/print.html) and
-[`summary()`](https://rdrr.io/r/base/summary.html) add a two-line caveat
-under the CATT preview, while
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows no
-caveat.
+[`summary()`](https://rdrr.io/r/base/summary.html) add a two-line
+post-selection caveat under the CATT preview and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) displays the
+same two-line caveat as its caption when intervals are drawn (see
+[`?plot.fetwfe`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe.md)),
+naming whether the simultaneous fallback band or pointwise
+post-selection intervals are shown.
 
 Two $`p \geq NT`$ edge cases behave differently from that warning:
 

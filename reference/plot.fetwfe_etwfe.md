@@ -34,6 +34,9 @@ plot(x, type = c("event_study", "catt"), conf_int = TRUE, alpha = NULL, ...)
 - conf_int:
 
   Logical; if `TRUE` (default), include confidence interval error bars.
+  When `FALSE` on a high-dimensional (`p >= N * T`) fit, no intervals
+  are drawn and the high-dimensional post-selection caveat caption is
+  omitted.
 
 - alpha:
 
@@ -65,6 +68,27 @@ plot(x, type = c("event_study", "catt"), conf_int = TRUE, alpha = NULL, ...)
 ## Value
 
 A `ggplot` object.
+
+## Details
+
+**High-dimensional (`p >= N * T`) caveat caption.** When `x` is a
+high-dimensional fit (`p >= N * T`) with computed standard errors
+(`calc_ses = TRUE`), `conf_int = TRUE`, and at least one finite interval
+in the displayed view,
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) adds a two-line
+post-selection under-coverage caveat as the ggplot caption for both
+`type = "event_study"` and `type = "catt"`, including on
+`ci_type = "pointwise"` fits and on `type = "catt"` calls with an
+explicit `alpha`. The first line adjusts according to whether the
+displayed view shows the simultaneous fallback band or pointwise
+post-selection intervals, and the second line states the
+estimator-specific remedy (see
+[`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+for the uniformly valid high-dimensional bootstrap band). The caption is
+omitted when `conf_int = FALSE`, when `p < N * T`, when standard errors
+were not computed (`calc_ses = FALSE`), or when no finite intervals are
+available for the displayed view (for example, an all-zero-support
+event-study view with `NA` bounds).
 
 ## See also
 
