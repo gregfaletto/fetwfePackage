@@ -430,13 +430,18 @@
 #'
 #' @description
 #' Given the per-unit regression IF matrix `F` (`N x K`) and, optionally, the
-#' per-unit propensity IF matrix `F_pi` (`N x K`, `event_study` only), draws `B`
-#' multiplier-bootstrap replicates of the studentized max-statistic
-#' `T_b = max_k |sum_i xi_i F[i,k] + sum_i eta_i F_pi[i,k]| / sd_k`,
-#' `sd_k = sqrt(css_reg_k + css_pi_k)` (`css_* = colSums(F_*^2)`), and returns the
-#' `(1 - alpha)` quantile as the simultaneous critical value, along with the
-#' per-effect standard errors. The two channels use INDEPENDENT multiplier
-#' streams (`xi` for regression, `eta` for propensity), reproducing the paper's
+#' per-unit propensity IF matrix `F_pi` (`N x K`, `event_study` only; mean-zero
+#' by `.build_propensity_if()`), centers each column of `F`
+#' (`F_centered = F - colMeans(F)`, Theorem `debiased.highdim.joint.thm` and
+#' Theorem `thm:mb-validity` Step 2; a no-op on fixed-`p` where OLS normal
+#' equations force `colMeans(F) == 0`), draws `B` multiplier-bootstrap
+#' replicates of the studentized max-statistic
+#' `T_b = max_k |sum_i xi_i F_centered[i,k] + sum_i eta_i F_pi[i,k]| / sd_k`,
+#' `sd_k = sqrt(css_reg_centered_k + css_pi_k)`, and returns the `(1 - alpha)`
+#' quantile as the simultaneous critical value, along with the per-effect
+#' standard errors (using uncentered `css_reg = colSums(F^2)` per Eq.
+#' `debiased.att.se`). The two channels use INDEPENDENT multiplier streams (`xi`
+#' for regression, `eta` for propensity), reproducing the paper's
 #' zero-cross-term `Var(f_i) = V_1 + V_2` (Thm C.1 Step 5). Effects
 #' `.band_nondegenerate()` classes degenerate are excluded from the max.
 #'
@@ -466,32 +471,37 @@
 	N <- nrow(F_mat)
 	K <- ncol(F_mat)
 	n_obs_sq <- n^2 # (N*T)^2
-	css_reg <- colSums(F_mat^2) # regression-channel crossprod diagonal
+	F_centered <- F_mat - rep(colMeans(F_mat), each = N)
+	css_reg_centered <- colSums(F_centered^2)
+	css_reg <- colSums(F_mat^2) # uncentered regression sum of squares (Eq. debiased.att.se)
 	css_pi <- if (is.null(F_pi_mat)) {
 		rep(0, K) # no propensity channel (non-event_study families)
 	} else {
 		colSums(F_pi_mat^2)
 	}
-	col_ss <- css_reg + css_pi # combined sd_k^2 = diag(Sigma_1) + diag(Sigma_2)
-	# Degeneracy uses the COMBINED column sums, so a propensity-only-variance
-	# effect is not dropped. `col_ss` sits on `n^2` times the variance scale, so
+	# Combined centered sd_k^2 (equals diag(Sigma_1) + diag(Sigma_2) on fixed-p).
+	col_ss_centered <- css_reg_centered + css_pi
+	# Degeneracy uses the COMBINED centered column sums, so a propensity-only-
+	# variance effect is not dropped and `sd_k[nondeg] > 0` holds.
+	# `col_ss_centered` sits on `n^2` times the variance scale, so
 	# `.band_nondegenerate()` gets the reference on that scale too.
-	nondeg <- .band_nondegenerate(col_ss, n_obs_sq * var_ref, w2)
-	sd_k <- sqrt(col_ss)
-	# Apply cadjust = N/(N-1) to the regression channel only (matching analytic
-	# cluster Sigma_1, while multinomial Sigma_2 carries no cadjust), so the
-	# event_study bootstrap SE matches the analytic cluster SE to machine
-	# precision. cadjust is deliberately NOT applied to the studentization
-	# (`col_ss` above): `crit` calibrates on cov2cor(Sigma_1 + Sigma_2), giving
-	# an O(1/N) weighting shift vs analytic qmvnorm for event_study (#302).
-	# Reused on the high-dim channel for uniformity (marginally wider than
-	# debiasedATT()'s regression SE).
+	nondeg <- .band_nondegenerate(col_ss_centered, n_obs_sq * var_ref, w2)
+	sd_k <- sqrt(col_ss_centered)
+	# Apply cadjust = N/(N-1) to the uncentered regression channel only
+	# (matching analytic cluster Sigma_1, while multinomial Sigma_2 carries no
+	# cadjust), so the event_study bootstrap SE matches the analytic cluster SE
+	# to machine precision. cadjust is deliberately NOT applied to the
+	# studentization (`col_ss_centered` above): `crit` calibrates on the
+	# centered two-channel correlation matrix (matching cov2cor(Sigma_1 +
+	# Sigma_2) on fixed-p), giving an O(1/N) weighting shift vs analytic
+	# qmvnorm for event_study (#302). Reused on the high-dim channel for
+	# uniformity (marginally wider than debiasedATT()'s regression SE).
 	cadjust <- N / (N - 1)
 	ses <- sqrt((cadjust * css_reg + css_pi) / n_obs_sq)
 
 	draw_boot <- function() {
 		Xi <- .draw_multipliers(N, B, multiplier) # N x B
-		G <- crossprod(F_mat[, nondeg, drop = FALSE], Xi) # K_nd x B
+		G <- crossprod(F_centered[, nondeg, drop = FALSE], Xi) # K_nd x B
 		if (!is.null(F_pi_mat)) {
 			Eta <- .draw_multipliers(N, B, multiplier) # N x B, independent of Xi
 			G <- G + crossprod(F_pi_mat[, nondeg, drop = FALSE], Eta)

@@ -55,6 +55,13 @@
   return 0-row plain data frames with `character(0)` `term` and `numeric(0)`
   `statistic` on zero-row inputs instead of failing in `data.frame()` (#614).
 
+- `simultaneousCIs(..., method = "bootstrap")` now centers per-unit regression
+  influence functions before drawing multiplier-bootstrap sup-t replicates and
+  computing their studentization scale (matching Theorem
+  `debiased.highdim.joint.thm`), removing rank-1 correlation distortion on
+  high-dimensional (`p >= NT`) fits while keeping fixed-`p` results and
+  per-effect standard errors unchanged (#670).
+
 ## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes
