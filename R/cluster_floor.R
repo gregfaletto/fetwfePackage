@@ -1,5 +1,5 @@
 # Two-tier diagnostic floors for PSD variance quantities: cluster-sandwich
-# quadratic forms, model-based covariance diagonals, and cohort-probability
+# quadratic forms, model-based variances, and cohort-probability
 # variances.
 #
 # Two helper families live here with a deliberate classing asymmetry:
