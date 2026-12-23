@@ -71,7 +71,7 @@ test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() re
 		expect_null(call_of(e_d))
 	}
 
-	for (bad_pair in list(c(1.5, 2.5), c(NA_real_, 1), c(3e9, 1))) {
+	for (bad_pair in list(c(1.5, 2.5), c(1, 1.5), c(NA_real_, 1), c(3e9, 1))) {
 		e_int <- expect_no_warning(tryCatch(
 			genCoefs(
 				G = 2,
@@ -135,6 +135,33 @@ test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() re
 	))
 	expect_match(msg_of(e_core_n), "integer", fixed = TRUE)
 	expect_null(call_of(e_core_n))
+
+	core_args <- list(
+		N = 20,
+		T = 5,
+		G = 2,
+		d = 1,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		beta = cf$beta,
+		gen_ints = TRUE,
+		seed = 1L
+	)
+	size_msgs <- c(
+		T = "T must be an integer value greater than or equal to 2",
+		G = "G must be an integer value greater than or equal to 1",
+		d = "d must be a non-negative integer value"
+	)
+	for (nm in names(size_msgs)) {
+		bad_args <- core_args
+		bad_args[[nm]] <- bad_args[[nm]] + 0.5
+		e_size <- expect_no_warning(tryCatch(
+			do.call(simulateDataCore, bad_args),
+			error = identity
+		))
+		expect_identical(msg_of(e_size), size_msgs[[nm]])
+		expect_null(call_of(e_size))
+	}
 
 	e_core_grc <- expect_no_warning(tryCatch(
 		simulateDataCore(
