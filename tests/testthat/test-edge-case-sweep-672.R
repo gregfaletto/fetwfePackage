@@ -45,7 +45,7 @@ test_that("fetwfeWithSimulatedData(sim, gls = FALSE) emits no spurious variance 
 	)
 })
 
-test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() reject fractional dims, NA flags, and fractional interaction indices (#672)", {
+test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() reject fractional dims, bad variances, NA flags, and fractional interaction indices (#672)", {
 	cf <- genCoefs(G = 2, T = 5, d = 1, density = 0.5, eff_size = 1, seed = 1L)
 
 	for (fn in list(genCoefs, genCoefsCore)) {
@@ -161,6 +161,23 @@ test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() re
 		))
 		expect_identical(msg_of(e_size), size_msgs[[nm]])
 		expect_null(call_of(e_size))
+	}
+
+	var_msgs <- c(
+		sig_eps_sq = "sig_eps_sq must be a positive numeric value",
+		sig_eps_c_sq = "sig_eps_c_sq must be a non-negative numeric value"
+	)
+	for (nm in names(var_msgs)) {
+		for (bad in list(NA_real_, Inf, "1", -1)) {
+			bad_args <- core_args
+			bad_args[[nm]] <- bad
+			e_var <- expect_no_warning(tryCatch(
+				do.call(simulateDataCore, bad_args),
+				error = identity
+			))
+			expect_identical(msg_of(e_var), var_msgs[[nm]])
+			expect_null(call_of(e_var))
+		}
 	}
 
 	e_core_grc <- expect_no_warning(tryCatch(
