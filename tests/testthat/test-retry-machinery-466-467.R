@@ -111,7 +111,11 @@ test_that("simulateData() rejects non-integral N at entry and reports integral N
 	)
 	expect_s3_class(e_frac, "error")
 	expect_null(call_of(e_frac))
-	expect_match(msg_of(e_frac), "N must be a positive integer value", fixed = TRUE)
+	expect_match(
+		msg_of(e_frac),
+		"N must be a positive integer value",
+		fixed = TRUE
+	)
 
 	e <- expect_no_warning(
 		tryCatch(

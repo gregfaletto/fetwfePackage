@@ -266,7 +266,11 @@ test_that(".build_jacobian() accepts never-treated share <= 1e-6 while rejecting
 	expect_true(all(is.finite(j_fet)))
 
 	expect_error(
-		fetwfe:::.build_jacobian(c(0.5, 0.5), G = 2L, mode = "scalar_block_avg"),
+		fetwfe:::.build_jacobian(
+			c(0.5, 0.5),
+			G = 2L,
+			mode = "scalar_block_avg"
+		),
 		"sum(cohort_probs_overall) < 1 is not TRUE",
 		fixed = TRUE
 	)
