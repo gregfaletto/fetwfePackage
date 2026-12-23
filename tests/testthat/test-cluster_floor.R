@@ -286,6 +286,7 @@ test_that(".floor_cluster_quad_diag passes through what it should", {
 		conditionMessage(e),
 		fixed = TRUE
 	))
+	expect_match(conditionMessage(e), "ci_type = \"pointwise\"", fixed = TRUE)
 	# Character matrix passes through unchanged.
 	chr <- matrix(letters[1:4], 2, 2)
 	expect_silent(out_chr <- fetwfe:::.floor_cluster_quad_diag(chr, "t"))
