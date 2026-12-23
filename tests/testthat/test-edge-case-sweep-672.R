@@ -71,7 +71,7 @@ test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() re
 		expect_null(call_of(e_d))
 	}
 
-	for (bad_pair in list(c(1.5, 2.5), c(1, 1.5), c(NA_real_, 1), c(3e9, 1))) {
+	for (bad_pair in list(c(1.5, 2), c(1, 1.5), c(NA_real_, 1), c(3e9, 1))) {
 		e_int <- expect_no_warning(tryCatch(
 			genCoefs(
 				G = 2,
