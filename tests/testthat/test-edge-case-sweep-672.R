@@ -305,10 +305,22 @@ test_that(".validate_fetwfe() and post-estimation accessors allow never-treated 
 	)
 })
 
-test_that("model-based scalar variance sites floor tiny negative rounding noise without NaN (#672)", {
+test_that("model-based scalar variance sites floor rounding noise, warn on larger negatives, and stop below -1 (#672)", {
+	mock_gram_inv <- function(g, k) {
+		function(...) {
+			list(
+				gram_inv = matrix(g, k, k),
+				calc_ses = TRUE,
+				sandwich_full = NULL,
+				treat_block_mask = NULL
+			)
+		}
+	}
+
+	# Each site below is a function of `g`, the value filling the inverse Gram.
 	# .compute_att_var1() model-based branch
 	psi_mat <- matrix(c(1, 0), nrow = 1L, ncol = 2L)
-	v1 <- expect_no_warning(
+	att_var_1 <- function(g) {
 		fetwfe:::.compute_att_var1(
 			psi_mat = psi_mat,
 			cohort_probs = c(0.5, 0.5),
@@ -316,46 +328,43 @@ test_that("model-based scalar variance sites floor tiny negative rounding noise 
 			sandwich_full = NULL,
 			treat_block_mask = NULL,
 			sig_eps_sq = 1,
-			gram_inv = matrix(-1e-12, 1L, 1L),
+			gram_inv = matrix(g, 1L, 1L),
 			N = 10L,
 			T = 5L,
 			label = "test_site/att_var_1"
 		)
-	)
+	}
+	v1 <- expect_no_warning(att_var_1(-1e-12))
 	expect_identical(v1, 0)
 
 	# getCohortATTsFinal() model-based branch
 	X_dummy <- matrix(0, nrow = 10L, ncol = 2L)
-	res_catt <- testthat::with_mocked_bindings(
-		fetwfe:::getCohortATTsFinal(
-			N = 5L,
-			T = 2L,
-			G = 1L,
-			num_treats = 1L,
-			X_final = X_dummy,
-			sig_eps_sq = 1,
-			tes = 0.5,
-			c_names = "2",
-			first_inds = 1L,
-			calc_ses = TRUE,
-			sel_feat_inds = NA,
-			sel_treat_inds_shifted = 1L,
-			treat_inds = 1L,
-			fused = FALSE,
-			include_selected = FALSE,
-			se_type = "default"
-		),
-		.recompute_gram_and_sandwich = function(...) {
-			list(
-				gram_inv = matrix(-1e-12, 1L, 1L),
+	catt_ses <- function(g) {
+		res_catt <- testthat::with_mocked_bindings(
+			fetwfe:::getCohortATTsFinal(
+				N = 5L,
+				T = 2L,
+				G = 1L,
+				num_treats = 1L,
+				X_final = X_dummy,
+				sig_eps_sq = 1,
+				tes = 0.5,
+				c_names = "2",
+				first_inds = 1L,
 				calc_ses = TRUE,
-				sandwich_full = NULL,
-				treat_block_mask = NULL
-			)
-		},
-		.package = "fetwfe"
-	)
-	expect_identical(as.numeric(res_catt$cohort_te_ses), 0)
+				sel_feat_inds = NA,
+				sel_treat_inds_shifted = 1L,
+				treat_inds = 1L,
+				fused = FALSE,
+				include_selected = FALSE,
+				se_type = "default"
+			),
+			.recompute_gram_and_sandwich = mock_gram_inv(g, 1L),
+			.package = "fetwfe"
+		)
+		as.numeric(res_catt$cohort_te_ses)
+	}
+	expect_identical(catt_ses(-1e-12), 0)
 
 	# .event_study_core() and cohortTimeATTs() model-based branches
 	cf <- genCoefs(G = 2, T = 4, d = 0, density = 1, eff_size = 1, seed = 672L)
@@ -367,37 +376,63 @@ test_that("model-based scalar variance sites floor tiny negative rounding noise 
 		seed = 672L
 	)
 	fit <- fetwfeWithSimulatedData(sim, q = 0.5, verbose = FALSE)
-	es_neg <- testthat::with_mocked_bindings(
-		eventStudy(fit),
-		.recompute_gram_and_sandwich = function(...) {
-			k <- length(which(fit$internal$theta_hat[fit$treat_inds + 1L] != 0))
-			list(
-				gram_inv = matrix(-1e-14, k, k),
-				calc_ses = TRUE,
-				sandwich_full = NULL,
-				treat_block_mask = NULL
-			)
-		},
-		.package = "fetwfe"
-	)
-	expect_true(all(is.finite(es_neg$se)))
-	expect_true(all(es_neg$se >= 0))
+	k <- length(which(fit$internal$theta_hat[fit$treat_inds + 1L] != 0))
+	# Pointwise, because the simultaneous band floors its own diagonal.
+	event_study_ses <- function(g) {
+		testthat::with_mocked_bindings(
+			eventStudy(fit, ci_type = "pointwise"),
+			.recompute_gram_and_sandwich = mock_gram_inv(g, k),
+			.package = "fetwfe"
+		)$se
+	}
+	es_ses <- event_study_ses(-1e-14)
+	expect_true(all(is.finite(es_ses)))
+	expect_true(all(es_ses >= 0))
 
-	cta_neg <- testthat::with_mocked_bindings(
-		cohortTimeATTs(fit),
-		.recompute_gram_and_sandwich = function(...) {
-			k <- length(which(fit$internal$theta_hat[fit$treat_inds + 1L] != 0))
-			list(
-				gram_inv = matrix(-1e-14, k, k),
-				calc_ses = TRUE,
-				sandwich_full = NULL,
-				treat_block_mask = NULL
-			)
-		},
-		.package = "fetwfe"
+	cohort_time_ses <- function(g) {
+		testthat::with_mocked_bindings(
+			cohortTimeATTs(fit),
+			.recompute_gram_and_sandwich = mock_gram_inv(g, k),
+			.package = "fetwfe"
+		)$se
+	}
+	cta_ses <- cohort_time_ses(-1e-14)
+	expect_true(all(is.finite(cta_ses)))
+	expect_true(all(cta_ses >= 0))
+
+	# Warning and error tiers, by site label.
+	sites <- list(
+		"test_site/att_var_1_model" = att_var_1,
+		"getCohortATTsFinal/cohort_te_se_model" = catt_ses,
+		"event_study/var_1_e_model" = event_study_ses,
+		"cohort_time_atts/var_1_model" = cohort_time_ses
 	)
-	expect_true(all(is.finite(cta_neg$se)))
-	expect_true(all(cta_neg$se >= 0))
+	for (nm in names(sites)) {
+		site <- paste0("site '", nm, "'")
+
+		ws <- list()
+		out <- withCallingHandlers(
+			sites[[nm]](-1e-3),
+			warning = function(w) {
+				ws[[length(ws) + 1L]] <<- w
+				invokeRestart("muffleWarning")
+			}
+		)
+		expect_gt(length(ws), 0L, label = paste("Warning count at", nm))
+		for (w in ws) {
+			expect_s3_class(w, "fetwfe_negative_variance_floored")
+			expect_match(msg_of(w), site, fixed = TRUE)
+		}
+		expect_true(all(is.finite(out) & out >= 0), info = nm)
+		# A floored variance counts as 0.
+		expect_equal(out, sites[[nm]](0), info = nm)
+
+		e <- tryCatch(sites[[nm]](-1e6), error = identity)
+		expect_s3_class(e, "fetwfe_negative_variance_catastrophic")
+		expect_match(msg_of(e), site, fixed = TRUE)
+		# Not on the simultaneous-band path, so the pointwise remedy must be absent.
+		expect_no_match(msg_of(e), "ci_type", fixed = TRUE)
+	}
 })
 
 test_that(".compute_cluster_robust_sandwich() and .recompute_gram_and_sandwich() honor on_singular = 'degrade' (#672)", {

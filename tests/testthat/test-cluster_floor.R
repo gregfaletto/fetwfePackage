@@ -177,17 +177,33 @@ test_that(".floor_variance_diag errors on catastrophic negatives", {
 	expect_true(grepl("(indices 2;", msg, fixed = TRUE))
 	expect_true(grepl("site 'some_site'", msg, fixed = TRUE))
 	expect_true(grepl("file an issue", msg, fixed = TRUE))
+	# The `ci_type` remedy appears only when the caller passes it.
+	expect_false(grepl("ci_type", msg, fixed = TRUE))
+	e_band <- tryCatch(
+		fetwfe:::.floor_variance_diag(
+			c(1, -2.4, -1e-8),
+			"some_site",
+			remedy = fetwfe:::.SIMULTANEOUS_BAND_REMEDY_MSG
+		),
+		error = function(e) e
+	)
+	expect_s3_class(e_band, "fetwfe_negative_variance_catastrophic")
+	msg_band <- conditionMessage(e_band)
 	# Remedy wording stays valid on direct `simultaneousCIs()` calls too
 	# ("To obtain a fit without...", not "pass ci_type = ...").
 	expect_true(grepl(
 		"To obtain a fit without the simultaneous band, refit with ",
-		msg,
+		msg_band,
 		fixed = TRUE
 	))
-	expect_true(grepl("ci_type = \"pointwise\"", msg, fixed = TRUE))
-	# Warning tier omits ci_type remedy.
+	expect_true(grepl("ci_type = \"pointwise\"", msg_band, fixed = TRUE))
+	# Warning tier omits the remedy even when the caller passes it.
 	ws <- .clf_collect(
-		fetwfe:::.floor_variance_diag(c(1, -1e-8), "some_site"),
+		fetwfe:::.floor_variance_diag(
+			c(1, -1e-8),
+			"some_site",
+			remedy = fetwfe:::.SIMULTANEOUS_BAND_REMEDY_MSG
+		),
 		"fetwfe_negative_variance_floored"
 	)
 	expect_false(grepl(
@@ -822,7 +838,7 @@ test_that("no call site neuters .floor_cluster_quad's diagnostic contract", {
 	)
 	expect_identical(
 		paste(names(formals(fetwfe:::.floor_variance_diag)), collapse = ", "),
-		"v, site"
+		"v, site, remedy"
 	)
 	expect_identical(
 		paste(

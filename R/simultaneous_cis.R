@@ -929,7 +929,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	# floor its diagonal; label `"simultaneous_cis_impl/Sigma"` is pinned.
 	ses <- sqrt(.floor_variance_diag(
 		diag(Sigma),
-		"simultaneous_cis_impl/Sigma"
+		"simultaneous_cis_impl/Sigma",
+		remedy = .SIMULTANEOUS_BAND_REMEDY_MSG
 	))
 
 	# Exclude degenerate effects before `cov2cor()` (requires positive diag).
@@ -1065,7 +1066,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	# is pinned.
 	v1 <- .floor_variance_diag(
 		diag(Sigma_1),
-		"simultaneous_cis_impl/Sigma_1"
+		"simultaneous_cis_impl/Sigma_1",
+		remedy = .SIMULTANEOUS_BAND_REMEDY_MSG
 	)
 	# Bare `pmax()` is defense in depth (`.assemble_joint_cov_var2()` already
 	# floors its diagonal); removing that upstream floor would silently absorb

@@ -76,8 +76,7 @@
 }
 
 
-# Shared catastrophic-tier remedy clause for simultaneous-band sites
-# (`.floor_psd_diag_core()` default and `.assemble_joint_cov_var2()`).
+# Shared catastrophic-tier remedy clause for simultaneous-band sites.
 # Trailing space is intentional: concatenated between sentences.
 # @keywords internal
 #' @noRd
@@ -239,17 +238,18 @@
 }
 
 
-# Vectorized floor for model-based covariance diagonals (subject "variance",
+# Vectorized floor for model-based variances (subject "variance",
 # not a sandwich form). Outside `test-cluster_floor.R`'s `.clf_floor_fns`; see
 # that file's `WHAT GETS THROUGH` list.
 #
-# @param v numeric vector -- a covariance diagonal.
+# @param v numeric vector or scalar -- model-based variance to floor.
 # @param site character scalar -- short site identifier for the message.
+# @param remedy see `.floor_cohort_prob_var()`.
 # @return `pmax(v, 0)`.
 # @keywords internal
 #' @noRd
-.floor_variance_diag <- function(v, site) {
-	.floor_psd_diag_core(v, site, "variance")
+.floor_variance_diag <- function(v, site, remedy = NULL) {
+	.floor_psd_diag_core(v, site, "variance", remedy = remedy)
 }
 
 
