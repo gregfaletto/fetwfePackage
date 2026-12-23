@@ -195,7 +195,8 @@
 
 # Shared message when the selected-support Gram matrix is singular: used by
 # `getGramInv()` (`warning()`, degrading SEs to `NA`) and
-# `.compute_cluster_robust_sandwich()` (`stop()`, aborting cluster SEs).
+# `.compute_cluster_robust_sandwich()` (`stop()` under `on_singular = "stop"`
+# or `warning()` returning `NULL` under `on_singular = "degrade"`).
 # Editing this string changes both routes. Not for `.build_regression_if()` or
 # `.SINGULAR_GRAM_ANALYTIC_STOP_MSG` (`R/simultaneous_cis.R`).
 

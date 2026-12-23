@@ -333,11 +333,11 @@
 		"C5 cohort_probs_overall in [0, 1]",
 		cls
 	)
-	# Strict < 1 - 1e-6 matches the existing guard inside
-	# `getSecondVarTermDataApp()` (R/variance_machinery.R).
+	# Strict < 1 matches `.compute_cohort_probs()` (R/input_prep.R) and
+	# `.build_jacobian()` (R/variance_machinery.R).
 	.assert_contract(
-		sum(x$cohort_probs_overall) < 1 - 1e-6,
-		"C5 sum(cohort_probs_overall) < 1 - 1e-6",
+		sum(x$cohort_probs_overall) < 1,
+		"C5 sum(cohort_probs_overall) < 1",
 		cls,
 		detail = paste0(
 			"sum = ",

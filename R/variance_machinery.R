@@ -379,8 +379,12 @@ getPsiGUnfused <- function(
 #'   `X_final`.
 #' @param sel_feat_inds Integer vector or `NULL` (default: use all columns of
 #'   `X_final`).
+#' @param on_singular `"stop"` (default) errors with `.SINGULAR_GRAM_NO_SE_MSG`
+#'   when `crossprod(X_S_centered)` is singular; `"degrade"` warns with
+#'   `.SINGULAR_GRAM_NO_SE_MSG` and returns `NULL` fields.
 #' @return A list with `sandwich_full` (Liang-Zeger cluster-robust sandwich) and
-#'   `treat_block_mask` (logical vector of length `ncol(X_S)`).
+#'   `treat_block_mask` (logical vector of length `ncol(X_S)`), or `NULL` fields
+#'   when `on_singular = "degrade"` and the centered Gram is singular.
 #' @keywords internal
 #' @noRd
 .assemble_cluster_robust_sandwich <- function(

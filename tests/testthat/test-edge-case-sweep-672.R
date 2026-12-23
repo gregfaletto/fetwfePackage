@@ -272,6 +272,35 @@ test_that(".build_jacobian() accepts never-treated share <= 1e-6 while rejecting
 	)
 })
 
+test_that(".validate_fetwfe() and post-estimation accessors allow never-treated share <= 1e-6 (#672)", {
+	cf <- genCoefs(G = 2, T = 4, d = 0, density = 1, eff_size = 1, seed = 672L)
+	sim <- simulateData(
+		cf,
+		N = 30,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		seed = 672L
+	)
+	fit <- fetwfeWithSimulatedData(sim, q = 0.5, verbose = FALSE)
+	fit$cohort_probs_overall <- c(0.5, 0.5 - 1e-7)
+
+	expect_silent(fetwfe:::.validate_fetwfe(fit))
+	expect_no_error(es <- eventStudy(fit))
+	expect_true(all(is.finite(es$se)))
+	expect_no_error(cta <- cohortTimeATTs(fit))
+	expect_true(all(is.finite(cta$se)))
+	expect_no_error(sci <- simultaneousCIs(fit, family = "cohort"))
+	expect_true(all(is.finite(sci$ci$simultaneous_ci_low)))
+
+	fit_bad <- fit
+	fit_bad$cohort_probs_overall <- c(0.5, 0.5)
+	expect_error(
+		fetwfe:::.validate_fetwfe(fit_bad),
+		"C5 sum(cohort_probs_overall) < 1",
+		fixed = TRUE
+	)
+})
+
 test_that("model-based scalar variance sites floor tiny negative rounding noise without NaN (#672)", {
 	# .compute_att_var1() model-based branch
 	psi_mat <- matrix(c(1, 0), nrow = 1L, ncol = 2L)
@@ -347,7 +376,8 @@ test_that("model-based scalar variance sites floor tiny negative rounding noise 
 		},
 		.package = "fetwfe"
 	)
-	expect_true(all(!is.nan(es_neg$se)))
+	expect_true(all(is.finite(es_neg$se)))
+	expect_true(all(es_neg$se >= 0))
 
 	cta_neg <- testthat::with_mocked_bindings(
 		cohortTimeATTs(fit),
@@ -362,7 +392,8 @@ test_that("model-based scalar variance sites floor tiny negative rounding noise 
 		},
 		.package = "fetwfe"
 	)
-	expect_true(all(!is.nan(cta_neg$se)))
+	expect_true(all(is.finite(cta_neg$se)))
+	expect_true(all(cta_neg$se >= 0))
 })
 
 test_that(".compute_cluster_robust_sandwich() and .recompute_gram_and_sandwich() honor on_singular = 'degrade' (#672)", {
