@@ -330,7 +330,8 @@ processCovs <- function(
 	# Defense-in-depth integrity check (idCohorts() enforces this upstream);
 	# tabulate-style counts stay O(N*T).
 	unit_id_vec <- df[, unit_var]
-	row_counts <- table(unit_id_vec)
+	# `exclude = NA` because table() also drops the text "NaN" by default.
+	row_counts <- table(unit_id_vec, exclude = NA)
 	expected_units <- as.character(units)
 	# Use match() against names(row_counts) instead of character subscripting so
 	# an empty-string unit ID "" does not return NA in R.

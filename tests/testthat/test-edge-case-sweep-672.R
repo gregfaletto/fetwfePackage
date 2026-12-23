@@ -205,7 +205,7 @@ test_that("genCoefs(), genCoefsCore(), simulateData(), and simulateDataCore() re
 	expect_null(call_of(e_core_gi))
 })
 
-test_that("processCovs() and fetwfe() support balanced panels with empty-string unit ID '' (#672)", {
+test_that("processCovs(), fetwfe(), and etwfe() support balanced panels with unit IDs '' and 'NaN' (#672)", {
 	set.seed(672)
 	T_n <- 4L
 	units <- c("", paste0("u", 2:10))
@@ -265,6 +265,35 @@ test_that("processCovs() and fetwfe() support balanced panels with empty-string 
 			T = T_n,
 			verbose = FALSE
 		),
+		"does not have exactly T = 4 observations",
+		fixed = TRUE
+	)
+
+	# etwfe() is unpenalized, so its estimate is not set to zero.
+	etwfe_att <- function(pdata) {
+		etwfe(
+			pdata = pdata,
+			time_var = "time",
+			unit_var = "unit",
+			treatment = "treatment",
+			response = "y",
+			covs = "cov1",
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			verbose = FALSE
+		)$att_hat
+	}
+	att <- etwfe_att(df)
+	expect_true(att != 0)
+	df_nan <- df
+	df_nan$unit[df_nan$unit == ""] <- "NaN"
+	expect_equal(etwfe_att(df_nan), att)
+
+	# A missing unit ID is still refused.
+	df_na <- df
+	df_na$unit[df_na$unit == ""] <- NA
+	expect_error(
+		etwfe_att(df_na),
 		"does not have exactly T = 4 observations",
 		fixed = TRUE
 	)
