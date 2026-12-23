@@ -85,7 +85,7 @@ test_that(".retry_until_rank_ok() formats non-integral N, G, and d without warni
 	expect_match(msg_of(e_d), "N = 1, G = 3, d = 1.5.", fixed = TRUE)
 })
 
-test_that("simulateData() reports non-integral N exhaustion without format crash or call prefix (#466, #467)", {
+test_that("simulateData() rejects non-integral N at entry and reports integral N exhaustion without call prefix (#466, #467, #672)", {
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -96,7 +96,7 @@ test_that("simulateData() reports non-integral N exhaustion without format crash
 		assignment_strength = 50,
 		seed = 1L
 	)
-	e <- expect_no_warning(
+	e_frac <- expect_no_warning(
 		tryCatch(
 			simulateData(
 				coefs,
@@ -109,9 +109,26 @@ test_that("simulateData() reports non-integral N exhaustion without format crash
 			error = function(e) e
 		)
 	)
+	expect_s3_class(e_frac, "error")
+	expect_null(call_of(e_frac))
+	expect_match(msg_of(e_frac), "N must be a positive integer value", fixed = TRUE)
+
+	e <- expect_no_warning(
+		tryCatch(
+			simulateData(
+				coefs,
+				N = 8L,
+				sig_eps_sq = 0.5,
+				sig_eps_c_sq = 0.5,
+				guarantee_rank_condition = TRUE,
+				seed = 1L
+			),
+			error = function(e) e
+		)
+	)
 	expect_s3_class(e, "error")
 	expect_null(call_of(e))
-	expect_match(msg_of(e), "N = 8.5, G = 3, d = 1.", fixed = TRUE)
+	expect_match(msg_of(e), "N = 8, G = 3, d = 1.", fixed = TRUE)
 })
 
 test_that(".retry_until_rank_ok() formats non-rank-condition auxiliary label exhaustion (#467)", {

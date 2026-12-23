@@ -1921,7 +1921,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		}
 		probs_Ve <- cohort_probs_overall[V_e]
 		S_V <- sum(probs_Ve)
-		if (S_V <= 0) {
+		if (!is.finite(S_V) || S_V <= 0) {
 			next
 		}
 		weights_Ve <- probs_Ve / S_V

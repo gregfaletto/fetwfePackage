@@ -366,7 +366,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 		probs_Ve <- cohort_probs_overall[V_e]
 		S_V <- sum(probs_Ve)
-		if (S_V <= 0) {
+		if (!is.finite(S_V) || S_V <= 0) {
 			ses[k] <- NA_real_
 			next
 		}
@@ -392,11 +392,14 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 				"event_study/var_1_e"
 			)
 		} else {
-			var_1_e <- sig_eps_sq *
-				as.numeric(
-					t(psi_e_theta) %*% gram_inv %*% psi_e_theta
-				) /
-				(N * T)
+			var_1_e <- .floor_variance_diag(
+				sig_eps_sq *
+					as.numeric(
+						t(psi_e_theta) %*% gram_inv %*% psi_e_theta
+					) /
+					(N * T),
+				"event_study/var_1_e_model"
+			)
 		}
 
 		var_2_e <- .event_study_var2(
@@ -461,7 +464,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 	masked <- numeric(G)
 	masked[V_e] <- cohort_probs_overall[V_e]
 	S_V <- sum(masked)
-	if (S_V <= 0 || length(V_e) <= 1L) {
+	if (!is.finite(S_V) || S_V <= 0 || length(V_e) <= 1L) {
 		# |V_e| = 1: single-cohort weight is 1; Jacobian vanishes.
 		return(0)
 	}

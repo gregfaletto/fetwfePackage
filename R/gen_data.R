@@ -147,6 +147,12 @@ simulateData <- function(
 		lo_inclusive = FALSE,
 		msg = "N must be a positive numeric value"
 	)
+	.assert_scalar_int(
+		N,
+		"N",
+		lo = 1,
+		msg = "N must be a positive integer value"
+	)
 	.assert_scalar_numeric(
 		sig_eps_sq,
 		"sig_eps_sq",
@@ -159,6 +165,11 @@ simulateData <- function(
 		"sig_eps_c_sq",
 		lo = 0,
 		msg = "sig_eps_c_sq must be a non-negative numeric value"
+	)
+	.assert_scalar_logical(
+		guarantee_rank_condition,
+		"guarantee_rank_condition",
+		fn_name = "simulateData"
 	)
 
 	G <- coefs_obj$G
@@ -428,6 +439,17 @@ simulateDataCore <- function(
 			assignment_type
 		))
 	}
+
+	.assert_scalar_logical(
+		gen_ints,
+		"gen_ints",
+		fn_name = "simulateDataCore"
+	)
+	.assert_scalar_logical(
+		guarantee_rank_condition,
+		"guarantee_rank_condition",
+		fn_name = "simulateDataCore"
+	)
 
 	res <- testSimulateDataCoreInputs(
 		beta = beta,

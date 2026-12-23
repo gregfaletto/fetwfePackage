@@ -492,12 +492,45 @@ testSimulateDataCoreInputs <- function(
 	sig_eps_sq,
 	sig_eps_c_sq
 ) {
+	.assert_scalar_int(
+		T,
+		"T",
+		lo = 2,
+		msg = "T must be an integer value greater than or equal to 2"
+	)
+	.assert_scalar_int(
+		G,
+		"G",
+		lo = 1,
+		msg = "G must be an integer value greater than or equal to 1"
+	)
 	stopifnot(G <= T - 1)
-	stopifnot(T >= 2)
-	stopifnot(G >= 1)
+	.assert_scalar_int(
+		d,
+		"d",
+		lo = 0,
+		msg = "d must be a non-negative integer value"
+	)
+	.assert_scalar_int(
+		N,
+		"N",
+		lo = 1,
+		msg = "N must be a positive integer value"
+	)
 	stopifnot(N >= G + 1)
-	stopifnot(sig_eps_sq > 0)
-	stopifnot(sig_eps_c_sq >= 0)
+	.assert_scalar_numeric(
+		sig_eps_sq,
+		"sig_eps_sq",
+		lo = 0,
+		lo_inclusive = FALSE,
+		msg = "sig_eps_sq must be a positive numeric value"
+	)
+	.assert_scalar_numeric(
+		sig_eps_c_sq,
+		"sig_eps_c_sq",
+		lo = 0,
+		msg = "sig_eps_c_sq must be a non-negative numeric value"
+	)
 
 	num_treats <- getNumTreats(G = G, T = T)
 	p_expected <- getP(G = G, T = T, d = d, num_treats = num_treats)

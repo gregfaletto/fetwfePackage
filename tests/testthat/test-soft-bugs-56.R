@@ -1,4 +1,4 @@
-# .assemble_event_study_df() SE-masking, sum(cohort_probs_overall) < 1 - 1e-6
+# .assemble_event_study_df() SE-masking, sum(cohort_probs_overall) < 1
 # guards in variance helpers, and idCohorts() error-message paren balance.
 
 test_that(".assemble_event_study_df masks zero and negative SEs to NA p-value", {
@@ -30,21 +30,18 @@ test_that(".assemble_event_study_df masks zero and negative SEs to NA p-value", 
 	)
 }
 
-test_that("getSecondVarTermOLS fires the post-fix guard for sums in the new rejection band", {
-	cpo <- c(0.5, 0.5 - 5e-7)
-	stopifnot(abs(sum(cpo) - (1 - 5e-7)) < 1e-12)
-	expect_error(
-		.minimal_ols_call(cpo),
-		"1 - 1e-06",
-		fixed = TRUE
-	)
-})
+test_that("getSecondVarTermOLS allows small positive never-treated share and rejects sum >= 1 (#672)", {
+	cpo_valid <- c(0.5, 0.5 - 5e-7)
+	stopifnot(abs(sum(cpo_valid) - (1 - 5e-7)) < 1e-12)
+	expect_silent(.minimal_ols_call(cpo_valid))
 
-test_that("getSecondVarTermOLS does NOT fire on sums inside the old (loose) band but outside the new (loose) one", {
-	# 1 - 5e-6 lies outside [1 - 1e-6, 1) (was inside old 1e-5 band); must pass.
-	cpo <- c(0.5, 0.5 - 5e-6)
-	stopifnot(abs(sum(cpo) - (1 - 5e-6)) < 1e-12)
-	expect_silent(.minimal_ols_call(cpo))
+	for (cpo_bad in list(c(0.5, 0.5), c(0.5, 0.6))) {
+		expect_error(
+			.minimal_ols_call(cpo_bad),
+			"sum(cohort_probs_overall) < 1 is not TRUE",
+			fixed = TRUE
+		)
+	}
 })
 
 .minimal_fetwfe_call <- function(cohort_probs_overall) {
@@ -66,18 +63,17 @@ test_that("getSecondVarTermOLS does NOT fire on sums inside the old (loose) band
 	)
 }
 
-test_that("getSecondVarTermDataApp fires the new symmetric guard for sums in the new rejection band", {
-	cpo <- c(0.5, 0.5 - 5e-7)
-	expect_error(
-		.minimal_fetwfe_call(cpo),
-		"1 - 1e-06",
-		fixed = TRUE
-	)
-})
+test_that("getSecondVarTermDataApp allows small positive never-treated share and rejects sum >= 1 (#672)", {
+	cpo_valid <- c(0.5, 0.5 - 5e-7)
+	expect_silent(.minimal_fetwfe_call(cpo_valid))
 
-test_that("getSecondVarTermDataApp does NOT fire for sums outside the new rejection band", {
-	cpo <- c(0.5, 0.5 - 5e-6)
-	expect_silent(.minimal_fetwfe_call(cpo))
+	for (cpo_bad in list(c(0.5, 0.5), c(0.5, 0.6))) {
+		expect_error(
+			.minimal_fetwfe_call(cpo_bad),
+			"sum(cohort_probs_overall) < 1 is not TRUE",
+			fixed = TRUE
+		)
+	}
 })
 
 test_that("idCohorts unbalanced-panel error message has balanced parens", {

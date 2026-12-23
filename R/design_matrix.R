@@ -332,7 +332,12 @@ processCovs <- function(
 	unit_id_vec <- df[, unit_var]
 	row_counts <- table(unit_id_vec)
 	expected_units <- as.character(units)
-	row_counts_named <- row_counts[expected_units]
+	# Use match() against names(row_counts) instead of character subscripting so
+	# an empty-string unit ID "" does not return NA in R.
+	row_counts_named <- as.integer(row_counts)[match(
+		expected_units,
+		names(row_counts)
+	)]
 	bad_unit_idx <- which(is.na(row_counts_named) | row_counts_named != T)
 	if (length(bad_unit_idx) > 0) {
 		s <- expected_units[bad_unit_idx[1]]
