@@ -12,7 +12,9 @@
 
 - `genCoefs()`, `genCoefsCore()`, `simulateData()`, and `simulateDataCore()` now
   reject fractional `T`, `G`, `d`, and `N` with a clear error instead of failing
-  later with an unclear one (#672).
+  later with an unclear one. `simulateDataCore()` now also gives a clear error
+  when `T`, `G`, `d`, `N`, `sig_eps_sq`, or `sig_eps_c_sq` is missing, infinite,
+  or not numeric (#672).
 
 - `simulateData()` and `simulateDataCore()` now require
   `guarantee_rank_condition` to be `TRUE` or `FALSE`, and `simulateDataCore()`
