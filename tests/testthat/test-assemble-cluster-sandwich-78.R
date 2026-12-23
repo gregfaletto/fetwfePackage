@@ -210,6 +210,8 @@ test_that(".compute_cluster_robust_sandwich emits helpful error", {
 	expect_s3_class(e, "error")
 	emsg <- if (inherits(e, "condition")) conditionMessage(e) else NA_character_
 	expect_identical(emsg, fetwfe:::.SINGULAR_GRAM_NO_SE_MSG)
+	# The message stands alone, with no internal call shown (#453).
+	expect_null(conditionCall(e))
 	# Pin literal wording alongside the constant-reuse check above.
 	expect_true(grepl(
 		"Gram matrix corresponding to selected features is not invertible",

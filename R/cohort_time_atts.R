@@ -243,9 +243,12 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 					"cohort_time_atts/var_1"
 				)
 			} else {
-				var_1 <- sig_eps_sq *
-					as.numeric(t(psi_cell) %*% gram_inv %*% psi_cell) /
-					(N * T)
+				var_1 <- .floor_variance_diag(
+					sig_eps_sq *
+						as.numeric(t(psi_cell) %*% gram_inv %*% psi_cell) /
+						(N * T),
+					"cohort_time_atts/var_1_model"
+				)
 			}
 
 			ses[row] <- sqrt(.combine_att_variance(

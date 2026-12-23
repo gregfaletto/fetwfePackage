@@ -316,8 +316,12 @@ getPsiGUnfused <- function(
 #'   selected support.
 #' @param N Integer; number of units.
 #' @param T Integer; number of time periods (panel is balanced).
+#' @param on_singular `"stop"` (default) errors with `.SINGULAR_GRAM_NO_SE_MSG`
+#'   when `crossprod(X_S_centered)` is singular; `"degrade"` warns with
+#'   `.SINGULAR_GRAM_NO_SE_MSG` and returns `NULL`.
 #' @return A p_S-by-p_S symmetric matrix giving the cluster-robust sandwich
-#'   variance on the selected support.
+#'   variance on the selected support, or `NULL` when `on_singular = "degrade"`
+#'   and the centered Gram is singular.
 #' @references
 #' Liang, K.-Y., & Zeger, S. L. (1986). Longitudinal data analysis using
 #'   generalized linear models. *Biometrika* 73(1), 13-22.
@@ -326,19 +330,30 @@ getPsiGUnfused <- function(
 #'   Economics* 119(1), 249-275.
 #' @keywords internal
 #' @noRd
-.compute_cluster_robust_sandwich <- function(X_S, residuals, N, T) {
+.compute_cluster_robust_sandwich <- function(
+	X_S,
+	residuals,
+	N,
+	T,
+	on_singular = c("stop", "degrade")
+) {
+	on_singular <- match.arg(on_singular)
 	stopifnot(nrow(X_S) == N * T)
 	stopifnot(length(residuals) == N * T)
 	X_S_centered <- scale(X_S, center = TRUE, scale = FALSE)
 	# Convert LAPACK rank-deficiency error into `.SINGULAR_GRAM_NO_SE_MSG`
-	# (shared with `getGramInv()` in `R/gls_machinery.R`, where it backs a
-	# `warning()` rather than this `stop()`).
+	# (shared with `getGramInv()` in `R/gls_machinery.R`).
 	gram_inv_full <- tryCatch(
 		solve(crossprod(X_S_centered)),
-		error = function(e) {
-			stop(.SINGULAR_GRAM_NO_SE_MSG)
-		}
+		error = function(e) NULL
 	)
+	if (is.null(gram_inv_full)) {
+		if (identical(on_singular, "degrade")) {
+			warning(.SINGULAR_GRAM_NO_SE_MSG)
+			return(NULL)
+		}
+		stop(.SINGULAR_GRAM_NO_SE_MSG, call. = FALSE)
+	}
 	# Vectorized cluster meat: `sum_i (X_i' eps_i)(X_i' eps_i)' = crossprod(XEps)`
 	# with per-unit row sums via `rowsum()`.
 	weighted <- X_S_centered * residuals
@@ -364,8 +379,12 @@ getPsiGUnfused <- function(
 #'   `X_final`.
 #' @param sel_feat_inds Integer vector or `NULL` (default: use all columns of
 #'   `X_final`).
+#' @param on_singular `"stop"` (default) errors with `.SINGULAR_GRAM_NO_SE_MSG`
+#'   when `crossprod(X_S_centered)` is singular; `"degrade"` warns with
+#'   `.SINGULAR_GRAM_NO_SE_MSG` and returns `NULL` fields.
 #' @return A list with `sandwich_full` (Liang-Zeger cluster-robust sandwich) and
-#'   `treat_block_mask` (logical vector of length `ncol(X_S)`).
+#'   `treat_block_mask` (logical vector of length `ncol(X_S)`), or `NULL` fields
+#'   when `on_singular = "degrade"` and the centered Gram is singular.
 #' @keywords internal
 #' @noRd
 .assemble_cluster_robust_sandwich <- function(
@@ -374,8 +393,10 @@ getPsiGUnfused <- function(
 	N,
 	T,
 	treat_inds,
-	sel_feat_inds = NULL
+	sel_feat_inds = NULL,
+	on_singular = c("stop", "degrade")
 ) {
+	on_singular <- match.arg(on_singular)
 	X_S <- if (is.null(sel_feat_inds)) {
 		X_final
 	} else {
@@ -387,8 +408,12 @@ getPsiGUnfused <- function(
 		X_S = X_S,
 		residuals = ols_fit$residuals,
 		N = N,
-		T = T
+		T = T,
+		on_singular = on_singular
 	)
+	if (is.null(sandwich_full)) {
+		return(list(sandwich_full = NULL, treat_block_mask = NULL))
+	}
 	treat_block_mask <- if (is.null(sel_feat_inds)) {
 		mask <- logical(ncol(X_S))
 		mask[treat_inds] <- TRUE
@@ -579,10 +604,19 @@ getPsiGUnfused <- function(
 			N = N,
 			T = T,
 			treat_inds = treat_inds,
-			sel_feat_inds = sel_arg
+			sel_feat_inds = sel_arg,
+			on_singular = "degrade"
 		)
-		sandwich_full <- res_cl$sandwich_full
-		treat_block_mask <- res_cl$treat_block_mask
+		if (is.null(res_cl$sandwich_full)) {
+			if (on_singular == "stop") {
+				stop(stop_message, call. = FALSE)
+			}
+			gram_inv <- NA
+			calc_ses <- FALSE
+		} else {
+			sandwich_full <- res_cl$sandwich_full
+			treat_block_mask <- res_cl$treat_block_mask
+		}
 	}
 	list(
 		gram_inv = gram_inv,
@@ -932,9 +966,12 @@ getTeResults2 <- function(
 			label
 		)
 	} else {
-		sig_eps_sq *
-			as.numeric(t(psi_att) %*% gram_inv %*% psi_att) /
-			(N * T)
+		.floor_variance_diag(
+			sig_eps_sq *
+				as.numeric(t(psi_att) %*% gram_inv %*% psi_att) /
+				(N * T),
+			paste0(label, "_model")
+		)
 	}
 }
 
@@ -1227,7 +1264,7 @@ getSecondVarTermDataApp <- function(
 
 	if (mode == "scalar_block_avg") {
 		stopifnot(length(cohort_probs_overall) == G)
-		stopifnot(sum(cohort_probs_overall) < 1 - 1e-6)
+		stopifnot(sum(cohort_probs_overall) < 1)
 
 		if (is.null(d_inv_treat_sel)) {
 			# OLS-family path: G x G Jacobian; column g is -pi_g/S^2 off-diagonal
@@ -1304,7 +1341,7 @@ getSecondVarTermDataApp <- function(
 	masked <- numeric(G)
 	masked[V_e] <- cohort_probs_overall[V_e]
 	S_V <- sum(masked)
-	if (S_V <= 0 || length(V_e) <= 1L) {
+	if (!is.finite(S_V) || S_V <= 0 || length(V_e) <= 1L) {
 		return(matrix(0, nrow = G, ncol = ncol(d_inv_treat_sel)))
 	}
 	jacobian_e <- matrix(0, nrow = G, ncol = ncol(d_inv_treat_sel))
@@ -1764,15 +1801,16 @@ getCohortATTsFinal <- function(
 					"getCohortATTsFinal/cohort_te_se"
 				))
 			} else {
-				cohort_te_ses[g] <- sqrt(
+				cohort_te_ses[g] <- sqrt(.floor_variance_diag(
 					sig_eps_sq *
 						as.numeric(
 							t(psi_g) %*%
 								gram_inv %*%
 								psi_g
 						) /
-						(N * T)
-				)
+						(N * T),
+					"getCohortATTsFinal/cohort_te_se_model"
+				))
 			}
 		}
 	}

@@ -342,6 +342,36 @@ test_that("the model-based floors warn and still return a band (#470)", {
 	expect_true(grepl("simultaneous_cis_impl/Sigma", msg_c, fixed = TRUE))
 })
 
+test_that("the model-based floors' errors name the pointwise remedy (#470, #672)", {
+	.mfc470_skip()
+
+	neg_gram_1e6 <- function(...) {
+		g <- .mfc470_neg_gram(...)
+		g$gram_inv <- 1e6 * g$gram_inv
+		g
+	}
+
+	sites <- c(default = .MFC470_SIGMA, conservative = .MFC470_SIGMA1)
+	for (nm in names(sites)) {
+		fit <- .mfc470(nm)
+		err <- testthat::with_mocked_bindings(
+			tryCatch(
+				simultaneousCIs(fit, family = "cohort"),
+				error = function(e) e
+			),
+			.recompute_gram_and_sandwich = neg_gram_1e6,
+			.package = "fetwfe"
+		)
+		expect_s3_class(err, "fetwfe_negative_variance_catastrophic")
+		msg <- conditionMessage(err)
+		expect_true(grepl(sites[[nm]], msg, fixed = TRUE), info = nm)
+		expect_true(
+			grepl("refit with ci_type = \"pointwise\"", msg, fixed = TRUE),
+			info = nm
+		)
+	}
+})
+
 # Cross-estimator route check (`betwfe` through `.finalize_ci_type()`).
 test_that("the catastrophic tier propagates on a non-fetwfe fit too (#470)", {
 	.mfc470_skip()

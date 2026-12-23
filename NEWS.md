@@ -1,6 +1,25 @@
 ## Version 1.57.0.9000
 
+### Breaking changes
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, `eventStudy()`, and
+  `cohortTimeATTs()` now stop with a named error when a model-based variance is
+  below `-1`, including in calls that used to return `NaN` standard errors.
+  `print()`, `summary()`, and `plot()` can stop the same way, because they
+  compute the event study (#672).
+
 ### Defensive improvements
+
+- `genCoefs()`, `genCoefsCore()`, `simulateData()`, and `simulateDataCore()` now
+  reject fractional `T`, `G`, `d`, and `N` with a clear error instead of failing
+  later with an unclear one. `simulateDataCore()` now also gives a clear error
+  when `T`, `G`, `d`, `N`, `sig_eps_sq`, or `sig_eps_c_sq` is missing, infinite,
+  or not numeric (#672).
+
+- `simulateData()` and `simulateDataCore()` now require
+  `guarantee_rank_condition` to be `TRUE` or `FALSE`, and `simulateDataCore()`
+  requires the same of `gen_ints`; values such as `1`, `0`, and `"TRUE"` used to
+  be accepted (#672).
 
 - `genCoefs()`, `genCoefsCore()`, and `simulateData()` now reject non-finite or
   missing scalar arguments (`T`, `G`, `d`, `eff_size`, `assignment_strength`,
@@ -32,6 +51,30 @@
   swallowed any `conf.int` value via `...`.
 
 ### Bug fixes
+
+- `genCoefs()` now rejects a fractional index in `assignment_interactions`,
+  where it used to read a pair such as `c(1, 2.5)` as `c(1, 2)` (#672).
+
+- `fetwfeWithSimulatedData(gls = FALSE)` no longer warns that `sig_eps_sq` and
+  `sig_eps_c_sq` are ignored; they came from the simulated data, not from the
+  caller (#672).
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now accept a balanced
+  panel with a unit named `""` or `"NaN"`, where they used to stop and report
+  that the unit did not cover all time periods (#672).
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, and the functions that read
+  their fits now accept a positive never-treated share of `1e-6` or less, as
+  with one never-treated unit among more than a million (#672).
+
+- A model-based variance between `-1` and 0 now counts as 0, with a warning when
+  it is below `-1e-10`. It could previously give a `NaN` standard error or one
+  that was too small, or stop the call with an internal error (#672).
+
+- With `se_type = "cluster"`, `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`,
+  `eventStudy()`, and `cohortTimeATTs()` now give a warning and `NA` standard
+  errors, instead of an error, when the Gram matrix turns out to be singular
+  while the cluster-robust variance is being computed (#672).
 
 - `simultaneousCIs()` now preserves bootstrap return fields (`method`, `B`,
   `seed`, `multiplier`, and `regime = "fixed-p"`) on degenerate

@@ -397,14 +397,20 @@ genCoefs <- function(
 					length(p)
 				))
 			}
-			j <- as.integer(p[1L])
-			k_idx <- as.integer(p[2L])
-			if (anyNA(c(j, k_idx))) {
-				stop(sprintf(
-					"assignment_interactions[[%d]] coerced to NA; must be integer indices",
-					k
-				))
-			}
+			idx_msg <- sprintf(
+				"assignment_interactions[[%d]] must contain integer indices",
+				k
+			)
+			j <- .assert_scalar_int(
+				p[1L],
+				sprintf("assignment_interactions[[%d]][1]", k),
+				msg = idx_msg
+			)
+			k_idx <- .assert_scalar_int(
+				p[2L],
+				sprintf("assignment_interactions[[%d]][2]", k),
+				msg = idx_msg
+			)
 			if (j < 1L || j > d || k_idx < 1L || k_idx > d) {
 				stop(sprintf(
 					"assignment_interactions[[%d]] = c(%d, %d) has an index outside [1, d = %d]",
@@ -1110,12 +1116,24 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 		lo = 2,
 		msg = "T must be a numeric value greater than or equal to 2"
 	)
+	.assert_scalar_int(
+		T,
+		"T",
+		lo = 2,
+		msg = "T must be an integer value greater than or equal to 2"
+	)
 
 	.assert_scalar_numeric(
 		G,
 		"G",
 		lo = 1,
 		msg = "G must be a numeric value greater than or equal to 1 (at least one treated cohort)"
+	)
+	.assert_scalar_int(
+		G,
+		"G",
+		lo = 1,
+		msg = "G must be an integer value greater than or equal to 1 (at least one treated cohort)"
 	)
 
 	if (G > T - 1) {
@@ -1127,6 +1145,12 @@ getActualCohortTes <- function(G, first_inds, treat_inds, coefs, num_treats) {
 		"d",
 		lo = 0,
 		msg = "d must be a non-negative numeric value"
+	)
+	.assert_scalar_int(
+		d,
+		"d",
+		lo = 0,
+		msg = "d must be a non-negative integer value"
 	)
 
 	.assert_scalar_numeric(
