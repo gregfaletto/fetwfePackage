@@ -2,7 +2,45 @@
 
 ## Version 1.57.0.9000
 
+### Breaking changes
+
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
+  [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+  and
+  [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md)
+  now stop with a named error when a model-based variance is below `-1`,
+  including in calls that used to return `NaN` standard errors.
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) can stop the
+  same way, because they compute the event study
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
 ### Defensive improvements
+
+- [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md),
+  [`genCoefsCore()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefsCore.md),
+  [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md),
+  and
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md)
+  now reject fractional `T`, `G`, `d`, and `N` with a clear error
+  instead of failing later with an unclear one.
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md)
+  now also gives a clear error when `T`, `G`, `d`, `N`, `sig_eps_sq`, or
+  `sig_eps_c_sq` is missing, infinite, or not numeric
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
+  and
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md)
+  now require `guarantee_rank_condition` to be `TRUE` or `FALSE`, and
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md)
+  requires the same of `gen_ints`; values such as `1`, `0`, and `"TRUE"`
+  used to be accepted
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
 - [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md),
   [`genCoefsCore()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefsCore.md),
@@ -59,6 +97,54 @@
   silently swallowed any `conf.int` value via `...`.
 
 ### Bug fixes
+
+- [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
+  now rejects a fractional index in `assignment_interactions`, where it
+  used to read a pair such as `c(1, 2.5)` as `c(1, 2)`
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- `fetwfeWithSimulatedData(gls = FALSE)` no longer warns that
+  `sig_eps_sq` and `sig_eps_c_sq` are ignored; they came from the
+  simulated data, not from the caller
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now accept a balanced panel with a unit named `""` or `"NaN"`, where
+  they used to stop and report that the unit did not cover all time
+  periods
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
+  and the functions that read their fits now accept a positive
+  never-treated share of `1e-6` or less, as with one never-treated unit
+  among more than a million
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- A model-based variance between `-1` and 0 now counts as 0, with a
+  warning when it is below `-1e-10`. It could previously give a `NaN`
+  standard error or one that was too small, or stop the call with an
+  internal error
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- With `se_type = "cluster"`,
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
+  [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+  and
+  [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md)
+  now give a warning and `NA` standard errors, instead of an error, when
+  the Gram matrix turns out to be singular while the cluster-robust
+  variance is being computed
+  ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   now preserves bootstrap return fields (`method`, `B`, `seed`,
