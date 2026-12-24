@@ -206,6 +206,7 @@ plot.twfeCovs <- function(x, ...) {
 
 .plot_estimator <- function(x, type, conf_int, alpha) {
 	.check_for_plot(x)
+	.assert_scalar_logical(conf_int, "conf_int")
 	if (!requireNamespace("ggplot2", quietly = TRUE)) {
 		stop(
 			"plot() for fetwfe / etwfe / betwfe results requires the ",

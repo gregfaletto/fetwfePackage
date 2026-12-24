@@ -50,6 +50,12 @@
   length > 1), while `tidy.cohortStudy()` and `tidy.cohortTimeATTs()` silently
   swallowed any `conf.int` value via `...`.
 
+- `tidy()` on `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` fits and on
+  `getTes()` output now requires `conf.int` to be `TRUE` or `FALSE`, and
+  `plot()` on `fetwfe()`, `etwfe()`, and `betwfe()` fits requires the same of
+  `conf_int`. `tidy()` used to accept values such as `1` and `"TRUE"`, and
+  `plot()` used to leave out the error bars without a message (#669).
+
 ### Bug fixes
 
 - `genCoefs()` now rejects a fractional index in `assignment_interactions`,

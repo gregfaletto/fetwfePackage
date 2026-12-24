@@ -310,3 +310,15 @@ test_that("plot() joins a two-row event study's points with a line", {
 	expect_identical(nrow(eventStudy(fit)), 2L)
 	expect_true("GeomLine" %in% .geom_names_515(fit))
 })
+
+test_that("plot() rejects a conf_int that is not TRUE or FALSE (#669)", {
+	res <- .plot_fit("etwfe")
+	for (bad in list(1, "yes", NA, c(TRUE, FALSE), NULL)) {
+		for (ty in c("catt", "event_study")) {
+			expect_error(
+				plot(res, type = ty, conf_int = bad),
+				"`conf_int` must be a single logical"
+			)
+		}
+	}
+})
