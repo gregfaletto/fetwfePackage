@@ -86,23 +86,25 @@ test_that("inputs that would be silently recoded are rejected (#609)", {
 	bad$county[bad$county == 1] <- NaN
 	expect_error(convert(bad), "Missing values in `county`")
 
-	bad <- df
-	bad$first.treat[bad$county == 1] <- -Inf
-	expect_error(convert(bad), "must not be `-Inf`")
+	for (g in c(-Inf, -3, -0.5)) {
+		bad <- df
+		bad$first.treat[bad$county == 1] <- g
+		for (drop in c(TRUE, FALSE)) {
+			expect_error(
+				convert(bad, drop_first_period_treated = drop),
+				"negative values"
+			)
+		}
+	}
 
 	bad <- df
-	bad$first.treat[bad$county == 1] <- -3
-	expect_error(
-		convert(bad, drop_first_period_treated = FALSE),
-		"negative values"
-	)
+	bad$first.treat[bad$county == 1] <- NA
+	expect_error(convert(bad), "Missing values in `first.treat`")
+
 	early <- df
 	early$first.treat[early$county == 1] <- 2000
 	kept <- convert(early, drop_first_period_treated = FALSE)
 	expect_equal(kept$treatment[kept$unit_var == "1"], c(1L, 1L, 1L))
-
-	# Dropped as treated in the first period, as before.
-	expect_setequal(convert(bad)$unit_var, c("2", "3"))
 
 	bad <- df
 	bad$response <- bad$lpop
@@ -118,5 +120,16 @@ test_that("inputs that would be silently recoded are rejected (#609)", {
 			)
 		),
 		"must be distinct"
+	)
+})
+
+test_that("a text cohort gives the same result as a numeric one (#609)", {
+	df <- make_simple_df()
+	text <- df
+	# As text, " 2001" can sort before "0" and look negative.
+	text$first.treat <- paste0(" ", text$first.treat)
+	expect_equal(
+		attgtToFetwfeDf(text, "lemp", "year", "county", "first.treat"),
+		attgtToFetwfeDf(df, "lemp", "year", "county", "first.treat")
 	)
 })

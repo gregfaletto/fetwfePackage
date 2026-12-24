@@ -277,11 +277,16 @@ etwfeToFetwfeDf <- function(
 	if (anyNA(df[[vars$id]])) {
 		stop("Missing values in `", vars$id, "`.", call. = FALSE)
 	}
-	if (any(df[[vars$g]] == -Inf, na.rm = TRUE)) {
+	# Check before as.integer() turns -0.5 into 0 and the first-period drop
+	# removes these units.
+	if (any(as.numeric(df[[vars$g]]) < 0, na.rm = TRUE)) {
 		stop(
 			"`",
 			vars$g,
-			"` must not be `-Inf`; code never-treated units as 0 or `Inf`.",
+			"` has negative values; code never-treated units as 0 or `Inf`. ",
+			"If cohorts start before period 1, add the same number to the time ",
+			"column and to every treated unit's cohort, so that every cohort is ",
+			"at least 1.",
 			call. = FALSE
 		)
 	}
@@ -330,17 +335,6 @@ etwfeToFetwfeDf <- function(
 				)
 			}
 		}
-	}
-
-	# A negative `g` left at this point would be coded as never treated.
-	if (any(df[[vars$g]] < 0)) {
-		stop(
-			"`",
-			vars$g,
-			"` has negative values; code never-treated units as 0 or `Inf`, ",
-			"and shift the periods if cohorts start before period 1.",
-			call. = FALSE
-		)
 	}
 
 	treat_dummy <- ifelse(

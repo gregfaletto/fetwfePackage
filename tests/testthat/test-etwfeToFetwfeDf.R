@@ -111,5 +111,5 @@ test_that("factor years and a -Inf cohort are rejected (#609)", {
 
 	bad <- make_simple_df()
 	bad$first.treat[bad$county == 1] <- -Inf
-	expect_error(convert(bad), "`first.treat` must not be `-Inf`")
+	expect_error(convert(bad), "negative values")
 })
