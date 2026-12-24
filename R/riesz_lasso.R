@@ -54,6 +54,8 @@ riesz_lasso <- function(Sig, a, lambda, max_iter = 5000L, tol = 1e-9) {
 			break
 		}
 	}
+	# Recompute: the incremental updates accumulate rounding error (#667).
+	Sv <- as.numeric(Sig %*% v)
 	# Take the max over all p coordinates, including skipped zero-diagonal
 	# columns: a zero Gram column with nonzero a_j means no Riesz representer
 	# exists in that coordinate, so feasibility must reflect |a_j| (#325).
@@ -172,7 +174,7 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 #' @param X Numeric `n x p` (`n = N*T`); unit-major balanced design.
 #' @param N_units,T Integer; units and time periods.
 #' @param mult_grid Numeric; multipliers of the theory scale to search.
-#' @param nfolds Integer; CV folds over units.
+#' @param nfolds Integer; CV folds over units, at most one per unit.
 #' @param riesz_max_iter,riesz_tol Nodewise-solver controls.
 #' @param gate_max_iter Integer; iteration cap for the full-data feasibility
 #'   gate (capped at `riesz_max_iter`).
@@ -180,11 +182,11 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 #'   (`NULL` -> `min(riesz_max_iter, 5000L)`). Non-converging fold solves bail
 #'   their grid point.
 #' @param cv_time_budget Numeric; wall-clock budget in seconds (`Inf` = off,
-#'   fully deterministic). On timeout, falls back to `lambda_c = 1.0` with a
-#'   warning.
+#'   fully deterministic), including the feasibility gate. On timeout, falls
+#'   back to `lambda_c = 1.0` with a warning.
 #' @return A list with `lambda_c`, `fallback`, `fallback_reason`
-#'   (`"infeasible"`, `"all_bailed"`, `"time"`, or `NA`), `cv_loss`, `feasible`,
-#'   `bailed`, and `mult_grid`.
+#'   (`"infeasible"`, `"too_few_units"`, `"all_bailed"`, `"nonfinite"`,
+#'   `"time"`, or `NA`), `cv_loss`, `feasible`, `bailed`, and `mult_grid`.
 #' @keywords internal
 #' @noRd
 .cv_lambda_node <- function(
@@ -201,7 +203,10 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	cv_fold_max_iter = NULL,
 	cv_time_budget = Inf
 ) {
+	t0 <- .cv_elapsed()
 	p <- length(a)
+	# At most one fold per unit: an empty test fold makes every loss `NaN`.
+	nfolds <- min(as.integer(nfolds), as.integer(N_units))
 	# Cap fold solves at 5000 sweeps even when riesz_max_iter is raised: folds
 	# only rank grid points while the deployed solve keeps the full budget.
 	if (is.null(cv_fold_max_iter)) {
@@ -251,6 +256,14 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	if (length(feas_idx) == 0L) {
 		return(.fallback("infeasible"))
 	}
+	if (nfolds < 2L) {
+		warning(
+			"The lambda_c cross-validation needs at least 2 units; ",
+			"fell back to the theory scale (lambda_c = 1.0).",
+			call. = FALSE
+		)
+		return(.fallback("too_few_units"))
+	}
 
 	# Unit-major balanced panel: unit i occupies rows ((i-1)*T + 1):(i*T).
 	# Order units from X alone since the Riesz loss does not involve y.
@@ -264,7 +277,6 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	# Loop fold-outer / grid-inner so each fold's train/test Gram is built once
 	# while only one fold's two p x p Grams stay live in memory.
 	loss_sum <- rep(0, length(mult_grid))
-	t0 <- .cv_elapsed()
 	timed_out <- FALSE
 	over_budget <- function() {
 		is.finite(cv_time_budget) &&
@@ -327,6 +339,9 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	cv_loss[fully_scored] <- loss_sum[fully_scored] / nfolds
 	if (length(fully_scored) == 0L) {
 		return(.fallback("all_bailed"))
+	}
+	if (!any(is.finite(cv_loss[fully_scored]))) {
+		return(.fallback("nonfinite"))
 	}
 	best <- fully_scored[which.min(cv_loss[fully_scored])]
 	list(

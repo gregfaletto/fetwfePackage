@@ -405,3 +405,131 @@ test_that(".cv_lambda_node's grid anchors on scale = max(abs(a)) (#366)", {
 	)
 	expect_identical(r$feasible, feasible_expected)
 })
+
+test_that(".cv_lambda_node() uses at most one fold per unit (#667)", {
+	set.seed(667)
+	N <- 4L
+	T <- 6L
+	X <- matrix(rnorm(N * T * 3), N * T, 3)
+	Sig <- crossprod(X) / nrow(X)
+	a <- c(1, 0, 0)
+	r <- .cv_lambda_node(Sig, a, X, N, T)
+	expect_false(r$fallback)
+	# With 4 units the folds are leave-one-unit-out; compute that loss by hand.
+	lam0 <- lambda_node_default(p = 3L, N = N, scale = max(abs(a)))
+	held_out_loss <- function(i, m) {
+		te <- ((i - 1L) * T + 1L):(i * T)
+		v <- as.numeric(riesz_lasso(
+			crossprod(X[-te, ]) / ((N - 1L) * T),
+			a,
+			m * lam0
+		))
+		0.5 * sum(v * (crossprod(X[te, ]) / T) %*% v) - sum(a * v)
+	}
+	loo <- vapply(
+		r$mult_grid,
+		function(m) mean(vapply(seq_len(N), held_out_loss, numeric(1), m = m)),
+		numeric(1)
+	)
+	expect_equal(r$cv_loss, loo)
+	expect_identical(r$lambda_c, r$mult_grid[which.min(loo)])
+})
+
+test_that(".cv_lambda_node() keeps 5 folds when there are more units (#667)", {
+	s <- .cv295_synth()
+	loss <- function(...) {
+		.cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T, ...)$cv_loss
+	}
+	default <- loss()
+	expect_equal(default, loss(nfolds = 5L))
+	expect_false(isTRUE(all.equal(default, loss(nfolds = s$N_units))))
+})
+
+test_that("simultaneousCIs(lambda_c = \"cv\") works with fewer than 5 units (#667)", {
+	co <- genCoefs(G = 1, T = 2, d = 5, density = 0.5, eff_size = 2, seed = 1)
+	for (N in 2:4) {
+		dat <- simulateData(
+			co,
+			N = N,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = 1
+		)
+		fit <- suppressWarnings(fetwfeWithSimulatedData(dat))
+		b <- simultaneousCIs(
+			fit,
+			family = "cohort",
+			method = "bootstrap",
+			lambda_c = "cv",
+			B = 100,
+			seed = 1
+		)
+		expect_false(b$lambda_cv$fallback)
+		expect_true(b$lambda_c %in% b$lambda_cv$mult_grid)
+		width <- b$ci$simultaneous_ci_high - b$ci$simultaneous_ci_low
+		expect_true(all(is.finite(width) & width > 0))
+	}
+})
+
+test_that(".cv_lambda_node() falls back without a usable fold (#667)", {
+	s <- .cv295_synth()
+	expect_warning(
+		r <- .cv_lambda_node(s$Sig, s$a, s$X[seq_len(s$T), ], 1L, s$T),
+		"at least 2 units"
+	)
+	expect_identical(r$fallback_reason, "too_few_units")
+	expect_identical(r$lambda_c, 1.0)
+
+	# An empty last fold has no held-out rows, so every loss is `NaN`.
+	local_mocked_bindings(
+		.cv_unit_folds = function(N_units, nfolds, ord) {
+			rep_len(seq_len(nfolds - 1L), N_units)
+		},
+		.package = "fetwfe"
+	)
+	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
+	expect_identical(r$fallback_reason, "nonfinite")
+	expect_identical(r$lambda_c, 1.0)
+})
+
+test_that(".cv_lambda_node()'s time budget covers the feasibility gate (#667)", {
+	s <- .cv295_synth()
+	solves <- 0
+	real_solver <- riesz_lasso
+	# The mocked clock advances 1 s per solve.
+	local_mocked_bindings(
+		.cv_elapsed = function() solves,
+		riesz_lasso = function(...) {
+			solves <<- solves + 1
+			real_solver(...)
+		},
+		.package = "fetwfe"
+	)
+	expect_warning(
+		r <- .cv_lambda_node(
+			s$Sig,
+			s$a,
+			s$X,
+			s$N_units,
+			s$T,
+			cv_time_budget = 7
+		),
+		"cv_time_budget"
+	)
+	expect_identical(r$fallback_reason, "time")
+	# The gate solves the 8 grid points, and no fold is solved after it.
+	expect_identical(solves, 8)
+})
+
+test_that("riesz_lasso() computes the feasibility from its result (#667)", {
+	# Badly scaled, so that running updates of `Sig %*% v` drift measurably.
+	R <- matrix(c(1, 0.6, 0.6, 0.6, 1, 0, 0.6, 0, 1), 3)
+	D <- diag(c(1e-4, 1, 1e4))
+	Sig <- D %*% R %*% D
+	a <- c(1, 1 / (0.6 * 1e-4), 1)
+	v <- riesz_lasso(Sig, a, 0.01)
+	expect_equal(
+		attr(v, "feasibility"),
+		max(abs(as.numeric(Sig %*% v) - a))
+	)
+})
