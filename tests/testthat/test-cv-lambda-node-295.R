@@ -414,11 +414,25 @@ test_that(".cv_lambda_node() uses at most one fold per unit (#667)", {
 	Sig <- crossprod(X) / nrow(X)
 	a <- c(1, 0, 0)
 	r <- .cv_lambda_node(Sig, a, X, N, T)
-	# With 4 units, 4 folds is leave-one-unit-out.
-	loo <- .cv_lambda_node(Sig, a, X, N, T, nfolds = 4L)
-	expect_length(r$lambda_c, 1L)
 	expect_false(r$fallback)
-	expect_identical(r, loo)
+	# With 4 units the folds are leave-one-unit-out; compute that loss by hand.
+	lam0 <- lambda_node_default(p = 3L, N = N, scale = max(abs(a)))
+	held_out_loss <- function(i, m) {
+		te <- ((i - 1L) * T + 1L):(i * T)
+		v <- as.numeric(riesz_lasso(
+			crossprod(X[-te, ]) / ((N - 1L) * T),
+			a,
+			m * lam0
+		))
+		0.5 * sum(v * (crossprod(X[te, ]) / T) %*% v) - sum(a * v)
+	}
+	loo <- vapply(
+		r$mult_grid,
+		function(m) mean(vapply(seq_len(N), held_out_loss, numeric(1), m = m)),
+		numeric(1)
+	)
+	expect_equal(r$cv_loss, loo)
+	expect_identical(r$lambda_c, r$mult_grid[which.min(loo)])
 })
 
 test_that(".cv_lambda_node() falls back without a usable fold (#667)", {
