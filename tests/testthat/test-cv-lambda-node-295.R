@@ -405,3 +405,77 @@ test_that(".cv_lambda_node's grid anchors on scale = max(abs(a)) (#366)", {
 	)
 	expect_identical(r$feasible, feasible_expected)
 })
+
+test_that(".cv_lambda_node() uses at most one fold per unit (#667)", {
+	set.seed(667)
+	N <- 4L
+	T <- 6L
+	X <- matrix(rnorm(N * T * 3), N * T, 3)
+	Sig <- crossprod(X) / nrow(X)
+	a <- c(1, 0, 0)
+	r <- .cv_lambda_node(Sig, a, X, N, T)
+	# With 4 units, 4 folds is leave-one-unit-out.
+	loo <- .cv_lambda_node(Sig, a, X, N, T, nfolds = 4L)
+	expect_length(r$lambda_c, 1L)
+	expect_false(r$fallback)
+	expect_identical(r, loo)
+})
+
+test_that(".cv_lambda_node() falls back without a usable fold (#667)", {
+	s <- .cv295_synth()
+	expect_warning(
+		r <- .cv_lambda_node(s$Sig, s$a, s$X[seq_len(s$T), ], 1L, s$T),
+		"at least 2 units"
+	)
+	expect_identical(r$fallback_reason, "too_few_units")
+	expect_identical(r$lambda_c, 1.0)
+
+	# An empty last fold has no held-out rows, so every loss is `NaN`.
+	local_mocked_bindings(
+		.cv_unit_folds = function(N_units, nfolds, ord) {
+			rep_len(seq_len(nfolds - 1L), N_units)
+		},
+		.package = "fetwfe"
+	)
+	r <- .cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T)
+	expect_identical(r$fallback_reason, "nonfinite")
+	expect_identical(r$lambda_c, 1.0)
+})
+
+test_that(".cv_lambda_node()'s time budget covers the feasibility gate (#667)", {
+	s <- .cv295_synth()
+	solves <- 0
+	real_solver <- riesz_lasso
+	# The mocked clock advances 1 s per solve.
+	local_mocked_bindings(
+		.cv_elapsed = function() solves,
+		riesz_lasso = function(...) {
+			solves <<- solves + 1
+			real_solver(...)
+		},
+		.package = "fetwfe"
+	)
+	expect_warning(
+		r <- .cv_lambda_node(
+			s$Sig,
+			s$a,
+			s$X,
+			s$N_units,
+			s$T,
+			cv_time_budget = 7
+		),
+		"cv_time_budget"
+	)
+	expect_identical(r$fallback_reason, "time")
+	# The gate solves the 8 grid points, and no fold is solved after it.
+	expect_identical(solves, 8)
+})
+
+test_that("riesz_lasso() computes the feasibility from its result (#667)", {
+	s <- .cv295_synth()
+	v <- riesz_lasso(s$Sig, s$a, 0.01)
+	expect_identical(
+		attr(v, "feasibility"),
+		max(abs(as.numeric(s$Sig %*% v) - s$a))
+	)
+})

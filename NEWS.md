@@ -76,6 +76,12 @@
   errors, instead of an error, when the Gram matrix turns out to be singular
   while the cluster-robust variance is being computed (#672).
 
+- `simultaneousCIs()` with `method = "bootstrap"` and `lambda_c = "cv"` no
+  longer stops with `replacement has length zero` on a high-dimensional
+  (`p >= NT`) fit with fewer than 5 units: the cross-validation now uses at most
+  one fold per unit. `cv_time_budget` now also counts the feasibility check that
+  runs before the folds (#667).
+
 - `simultaneousCIs()` now preserves bootstrap return fields (`method`, `B`,
   `seed`, `multiplier`, and `regime = "fixed-p"`) on degenerate
   all-zero-support fits (fixed-`p` fits and high-dimensional `betwfe()` fits)
