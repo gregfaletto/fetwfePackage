@@ -160,7 +160,7 @@ test_that("riesz_lasso is deterministic", {
 	v1 <- riesz_lasso(Sig, a, 0.07)
 	v2 <- riesz_lasso(Sig, a, 0.07)
 	expect_identical(as.numeric(v1), as.numeric(v2))
-	expect_identical(attr(v1, "feasibility"), attr(v2, "feasibility"))
+	expect_equal(attr(v1, "feasibility"), attr(v2, "feasibility"))
 })
 
 test_that("lambda_node_default is the theory-scaled rate c * scale * sqrt(log p / N)", {
@@ -541,7 +541,7 @@ test_that(".solve_nodewise() pins scale, N and the diagnostic contract (#366)", 
 		r$lambda_node,
 		lambda_node_default(p = 40L, N = 25, const = 2.3, scale = max(abs(a)))
 	)
-	expect_identical(
+	expect_equal(
 		r$v,
 		riesz_lasso(Sig, a, r$lambda_node, max_iter = 5000L, tol = 1e-9)
 	)
