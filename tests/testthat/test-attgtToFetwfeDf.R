@@ -82,9 +82,11 @@ test_that("inputs that would be silently recoded are rejected (#609)", {
 		expect_error(convert(bad), "must not be a factor")
 	}
 
-	bad <- df
-	bad$county[bad$county == 1] <- NaN
-	expect_error(convert(bad), "Missing values in `county`")
+	for (id in c(NA, NaN)) {
+		bad <- df
+		bad$county[bad$county == 1] <- id
+		expect_error(convert(bad), "Missing values in `county`")
+	}
 
 	for (g in c(-Inf, -3, -0.5)) {
 		bad <- df
