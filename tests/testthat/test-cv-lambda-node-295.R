@@ -435,6 +435,16 @@ test_that(".cv_lambda_node() uses at most one fold per unit (#667)", {
 	expect_identical(r$lambda_c, r$mult_grid[which.min(loo)])
 })
 
+test_that(".cv_lambda_node() keeps 5 folds when there are more units (#667)", {
+	s <- .cv295_synth()
+	loss <- function(...) {
+		.cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T, ...)$cv_loss
+	}
+	default <- loss()
+	expect_equal(default, loss(nfolds = 5L))
+	expect_false(isTRUE(all.equal(default, loss(nfolds = s$N_units))))
+})
+
 test_that(".cv_lambda_node() falls back without a usable fold (#667)", {
 	s <- .cv295_synth()
 	expect_warning(
