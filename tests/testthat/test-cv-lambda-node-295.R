@@ -445,6 +445,32 @@ test_that(".cv_lambda_node() keeps 5 folds when there are more units (#667)", {
 	expect_false(isTRUE(all.equal(default, loss(nfolds = s$N_units))))
 })
 
+test_that("simultaneousCIs(lambda_c = \"cv\") works with fewer than 5 units (#667)", {
+	co <- genCoefs(G = 1, T = 2, d = 5, density = 0.5, eff_size = 2, seed = 1)
+	for (N in 2:4) {
+		dat <- simulateData(
+			co,
+			N = N,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = 1
+		)
+		fit <- suppressWarnings(fetwfeWithSimulatedData(dat))
+		b <- simultaneousCIs(
+			fit,
+			family = "cohort",
+			method = "bootstrap",
+			lambda_c = "cv",
+			B = 100,
+			seed = 1
+		)
+		expect_false(b$lambda_cv$fallback)
+		expect_true(b$lambda_c %in% b$lambda_cv$mult_grid)
+		width <- b$ci$simultaneous_ci_high - b$ci$simultaneous_ci_low
+		expect_true(all(is.finite(width) & width > 0))
+	}
+})
+
 test_that(".cv_lambda_node() falls back without a usable fold (#667)", {
 	s <- .cv295_synth()
 	expect_warning(
