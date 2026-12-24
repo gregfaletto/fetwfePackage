@@ -96,6 +96,27 @@
   [`tidy.cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/tidy.cohortTimeATTs.md)
   silently swallowed any `conf.int` value via `...`.
 
+- [`tidy()`](https://generics.r-lib.org/reference/tidy.html) on
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  fits and on
+  [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
+  output now requires `conf.int` to be `TRUE` or `FALSE`, and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) on
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  fits requires the same of `conf_int`.
+  [`tidy()`](https://generics.r-lib.org/reference/tidy.html) used to
+  accept values such as `1` and `"TRUE"`, and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) used to leave
+  out the error bars without a message
+  ([\#669](https://github.com/gregfaletto/fetwfePackage/issues/669)).
+
 ### Bug fixes
 
 - [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
