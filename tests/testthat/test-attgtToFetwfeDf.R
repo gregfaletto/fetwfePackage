@@ -70,3 +70,53 @@ test_that("missing columns are caught", {
 		fixed = TRUE
 	)
 })
+
+test_that("inputs that would be silently recoded are rejected (#609)", {
+	df <- make_simple_df()
+	convert <- function(data, ...) {
+		attgtToFetwfeDf(data, "lemp", "year", "county", "first.treat", ...)
+	}
+	for (col in c("year", "first.treat", "lemp")) {
+		bad <- df
+		bad[[col]] <- factor(bad[[col]])
+		expect_error(convert(bad), "must not be a factor")
+	}
+
+	bad <- df
+	bad$county[bad$county == 1] <- NaN
+	expect_error(convert(bad), "Missing values in `county`")
+
+	bad <- df
+	bad$first.treat[bad$county == 1] <- -Inf
+	expect_error(convert(bad), "must not be `-Inf`")
+
+	bad <- df
+	bad$first.treat[bad$county == 1] <- -3
+	expect_error(
+		convert(bad, drop_first_period_treated = FALSE),
+		"negative values"
+	)
+	early <- df
+	early$first.treat[early$county == 1] <- 2000
+	kept <- convert(early, drop_first_period_treated = FALSE)
+	expect_equal(kept$treatment[kept$unit_var == "1"], c(1L, 1L, 1L))
+
+	# Dropped as treated in the first period, as before.
+	expect_setequal(convert(bad)$unit_var, c("2", "3"))
+
+	bad <- df
+	bad$response <- bad$lpop
+	expect_error(convert(bad, covars = "response"), "must be distinct")
+	expect_error(
+		convert(
+			df,
+			out_names = list(
+				time = "a",
+				unit = "a",
+				treatment = "treatment",
+				response = "response"
+			)
+		),
+		"must be distinct"
+	)
+})

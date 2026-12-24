@@ -252,7 +252,39 @@ etwfeToFetwfeDf <- function(
 		)
 	}
 
+	outputs <- c(unlist(out_names[out_names_required]), unique(covars))
+	if (anyDuplicated(outputs)) {
+		stop(
+			"`out_names` must be distinct and must not repeat a name in `covars`.",
+			call. = FALSE
+		)
+	}
+
 	df <- data[, unique(c(required, covars))]
+	# as.integer() and as.numeric() return the level codes of a factor.
+	for (col in c(vars$t, vars$g, vars$y)) {
+		if (is.factor(df[[col]])) {
+			stop(
+				"`",
+				col,
+				"` must not be a factor; convert it with ",
+				"`as.numeric(as.character())`.",
+				call. = FALSE
+			)
+		}
+	}
+	# Check before as.character(), which turns a `NaN` ID into the text "NaN".
+	if (anyNA(df[[vars$id]])) {
+		stop("Missing values in `", vars$id, "`.", call. = FALSE)
+	}
+	if (any(df[[vars$g]] == -Inf, na.rm = TRUE)) {
+		stop(
+			"`",
+			vars$g,
+			"` must not be `-Inf`; code never-treated units as 0 or `Inf`.",
+			call. = FALSE
+		)
+	}
 	df[[vars$t]] <- as.integer(df[[vars$t]])
 	# Map `g = Inf` (never-treated in other packages) to `0` before
 	# `as.integer()`, which would turn `Inf` into `NA`.
@@ -298,6 +330,17 @@ etwfeToFetwfeDf <- function(
 				)
 			}
 		}
+	}
+
+	# A negative `g` left at this point would be coded as never treated.
+	if (any(df[[vars$g]] < 0)) {
+		stop(
+			"`",
+			vars$g,
+			"` has negative values; code never-treated units as 0 or `Inf`, ",
+			"and shift the periods if cohorts start before period 1.",
+			call. = FALSE
+		)
 	}
 
 	treat_dummy <- ifelse(

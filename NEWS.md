@@ -21,6 +21,12 @@
   requires the same of `gen_ints`; values such as `1`, `0`, and `"TRUE"` used to
   be accepted (#672).
 
+- `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
+  to recode without a message: a factor time, cohort, or response column, a unit
+  ID that is `NA` or `NaN`, a cohort of `-Inf`, and a negative cohort that would
+  count as never treated. They also require distinct `out_names` that do not
+  repeat a name in `covars` (#609).
+
 - `genCoefs()`, `genCoefsCore()`, and `simulateData()` now reject non-finite or
   missing scalar arguments (`T`, `G`, `d`, `eff_size`, `assignment_strength`,
   `assignment_interaction_strength`, `N`, `sig_eps_sq`, and `sig_eps_c_sq`) and
