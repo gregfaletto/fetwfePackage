@@ -32,6 +32,7 @@ NULL
 	include_selected = inherits(x, c("fetwfe", "betwfe"))
 ) {
 	.check_for_tidy(x)
+	.assert_scalar_logical(conf.int, "conf.int")
 	.validate_conf_level(conf.level)
 
 	att_term <- "ATT"
@@ -823,6 +824,7 @@ tidy.cohortTimeATTs <- function(x, conf.int = TRUE, ...) {
 #' }
 #' @export
 tidy.FETWFE_tes <- function(x, conf.int = TRUE, conf.level = 0.95, ...) {
+	.assert_scalar_logical(conf.int, "conf.int")
 	.validate_conf_level(conf.level)
 	G <- length(x$actual_cohort_tes)
 	cohort_times <- .resolve_tes_cohort_times(x)

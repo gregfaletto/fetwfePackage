@@ -920,3 +920,16 @@ test_that("tidy.eventStudy errors clearly when a required column is missing (#18
 		fixed = TRUE
 	)
 })
+
+test_that("tidy() rejects a conf.int that is not TRUE or FALSE (#669)", {
+	res <- .etwfe_fixture()
+	tes <- getTes(.simulated_setup()$coefs)
+	for (bad in list(1, "TRUE", NA, c(TRUE, FALSE), NULL)) {
+		for (x in list(res, tes)) {
+			expect_error(
+				broom::tidy(x, conf.int = bad),
+				"`conf.int` must be a single logical"
+			)
+		}
+	}
+})
