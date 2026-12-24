@@ -147,6 +147,14 @@
   ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  with `method = "bootstrap"` and `lambda_c = "cv"` no longer stops with
+  `replacement has length zero` on a high-dimensional (`p >= NT`) fit
+  with fewer than 5 units: the cross-validation now uses at most one
+  fold per unit. `cv_time_budget` now also counts the feasibility check
+  that runs before the folds
+  ([\#667](https://github.com/gregfaletto/fetwfePackage/issues/667)).
+
+- [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   now preserves bootstrap return fields (`method`, `B`, `seed`,
   `multiplier`, and `regime = "fixed-p"`) on degenerate all-zero-support
   fits (fixed-`p` fits and high-dimensional
