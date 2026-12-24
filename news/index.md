@@ -119,6 +119,15 @@
 
 ### Bug fixes
 
+- [`attgtToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/attgtToFetwfeDf.md)
+  and
+  [`etwfeToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfeToFetwfeDf.md)
+  now stop on input that they used to accept: a factor time, cohort, or
+  response column, a unit ID that is `NA` or `NaN`, and a negative
+  cohort, `-Inf` included. They also require distinct `out_names` that
+  do not repeat a name in `covars`
+  ([\#609](https://github.com/gregfaletto/fetwfePackage/issues/609)).
+
 - [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
   now rejects a fractional index in `assignment_interactions`, where it
   used to read a pair such as `c(1, 2.5)` as `c(1, 2)`
