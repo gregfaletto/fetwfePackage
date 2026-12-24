@@ -70,3 +70,68 @@ test_that("missing columns are caught", {
 		fixed = TRUE
 	)
 })
+
+test_that("inputs that would be silently recoded are rejected (#609)", {
+	df <- make_simple_df()
+	convert <- function(data, ...) {
+		attgtToFetwfeDf(data, "lemp", "year", "county", "first.treat", ...)
+	}
+	for (col in c("year", "first.treat", "lemp")) {
+		bad <- df
+		bad[[col]] <- factor(bad[[col]])
+		expect_error(convert(bad), "must not be a factor")
+	}
+
+	for (id in c(NA, NaN)) {
+		bad <- df
+		bad$county[bad$county == 1] <- id
+		expect_error(convert(bad), "Missing values in `county`")
+	}
+
+	for (g in c(-Inf, -3, -0.5)) {
+		bad <- df
+		bad$first.treat[bad$county == 1] <- g
+		for (drop in c(TRUE, FALSE)) {
+			expect_error(
+				convert(bad, drop_first_period_treated = drop),
+				"negative values"
+			)
+		}
+	}
+
+	bad <- df
+	bad$first.treat[bad$county == 1] <- NA
+	expect_error(convert(bad), "Missing values in `first.treat`")
+
+	early <- df
+	early$first.treat[early$county == 1] <- 2000
+	kept <- convert(early, drop_first_period_treated = FALSE)
+	expect_equal(kept$treatment[kept$unit_var == "1"], c(1L, 1L, 1L))
+
+	bad <- df
+	bad$response <- bad$lpop
+	expect_error(convert(bad, covars = "response"), "must be distinct")
+	expect_error(
+		convert(
+			df,
+			out_names = list(
+				time = "a",
+				unit = "a",
+				treatment = "treatment",
+				response = "response"
+			)
+		),
+		"must be distinct"
+	)
+})
+
+test_that("a text cohort gives the same result as a numeric one (#609)", {
+	df <- make_simple_df()
+	text <- df
+	# As text, " 2001" can sort before "0" and look negative.
+	text$first.treat <- paste0(" ", text$first.treat)
+	expect_equal(
+		attgtToFetwfeDf(text, "lemp", "year", "county", "first.treat"),
+		attgtToFetwfeDf(df, "lemp", "year", "county", "first.treat")
+	)
+})

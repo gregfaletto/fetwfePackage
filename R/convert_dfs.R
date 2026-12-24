@@ -252,7 +252,44 @@ etwfeToFetwfeDf <- function(
 		)
 	}
 
+	outputs <- c(unlist(out_names[out_names_required]), unique(covars))
+	if (anyDuplicated(outputs)) {
+		stop(
+			"`out_names` must be distinct and must not repeat a name in `covars`.",
+			call. = FALSE
+		)
+	}
+
 	df <- data[, unique(c(required, covars))]
+	# as.integer() and as.numeric() return the level codes of a factor.
+	for (col in c(vars$t, vars$g, vars$y)) {
+		if (is.factor(df[[col]])) {
+			stop(
+				"`",
+				col,
+				"` must not be a factor; convert it with ",
+				"`as.numeric(as.character())`.",
+				call. = FALSE
+			)
+		}
+	}
+	# Check before as.character(), which turns a `NaN` ID into the text "NaN".
+	if (anyNA(df[[vars$id]])) {
+		stop("Missing values in `", vars$id, "`.", call. = FALSE)
+	}
+	# Check before as.integer() turns -0.5 into 0 and the first-period drop
+	# removes these units.
+	if (any(as.numeric(df[[vars$g]]) < 0, na.rm = TRUE)) {
+		stop(
+			"`",
+			vars$g,
+			"` has negative values; code never-treated units as 0 or `Inf`. ",
+			"If cohorts start before period 1, add the same number to the time ",
+			"column and to every treated unit's cohort, so that every cohort is ",
+			"at least 1.",
+			call. = FALSE
+		)
+	}
 	df[[vars$t]] <- as.integer(df[[vars$t]])
 	# Map `g = Inf` (never-treated in other packages) to `0` before
 	# `as.integer()`, which would turn `Inf` into `NA`.
@@ -324,7 +361,6 @@ etwfeToFetwfeDf <- function(
 		res[covars] <- df[covars]
 	}
 
-	# Guard against factors.
 	res[[out_names$time]] <- as.integer(res[[out_names$time]])
 	res[[out_names$unit]] <- as.character(res[[out_names$unit]])
 	res[[out_names$treatment]] <- as.integer(res[[out_names$treatment]])

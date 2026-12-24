@@ -100,3 +100,16 @@ test_that("custom out_names are respected", {
 	expect_named(tidy, unlist(custom_names, use.names = FALSE))
 	expect_identical(names(tidy)[1:4], unlist(custom_names, use.names = FALSE))
 })
+
+test_that("factor years and a -Inf cohort are rejected (#609)", {
+	convert <- function(data) {
+		etwfeToFetwfeDf(data, "lemp", "year", "county", "first.treat")
+	}
+	bad <- make_simple_df()
+	bad$year <- factor(bad$year)
+	expect_error(convert(bad), "`year` must not be a factor")
+
+	bad <- make_simple_df()
+	bad$first.treat[bad$county == 1] <- -Inf
+	expect_error(convert(bad), "negative values")
+})

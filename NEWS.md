@@ -58,6 +58,11 @@
 
 ### Bug fixes
 
+- `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
+  to accept: a factor time, cohort, or response column, a unit ID that is `NA`
+  or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
+  `out_names` that do not repeat a name in `covars` (#609).
+
 - `genCoefs()` now rejects a fractional index in `assignment_interactions`,
   where it used to read a pair such as `c(1, 2.5)` as `c(1, 2)` (#672).
 
