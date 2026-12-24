@@ -58,6 +58,11 @@
 
 ### Bug fixes
 
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop when `covs` names
+  the response, treatment, time, or unit column, or repeats a name. With the
+  response in `covs`, they used to overwrite it with its first-period value and
+  return a treatment effect of 0 or nearly 0 without a message (#601).
+
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
