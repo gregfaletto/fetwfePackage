@@ -522,10 +522,14 @@ test_that(".cv_lambda_node()'s time budget covers the feasibility gate (#667)", 
 })
 
 test_that("riesz_lasso() computes the feasibility from its result (#667)", {
-	s <- .cv295_synth()
-	v <- riesz_lasso(s$Sig, s$a, 0.01)
-	expect_identical(
+	# Badly scaled, so that running updates of `Sig %*% v` drift measurably.
+	R <- matrix(c(1, 0.6, 0.6, 0.6, 1, 0, 0.6, 0, 1), 3)
+	D <- diag(c(1e-4, 1, 1e4))
+	Sig <- D %*% R %*% D
+	a <- c(1, 1 / (0.6 * 1e-4), 1)
+	v <- riesz_lasso(Sig, a, 0.01)
+	expect_equal(
 		attr(v, "feasibility"),
-		max(abs(as.numeric(s$Sig %*% v) - s$a))
+		max(abs(as.numeric(Sig %*% v) - a))
 	)
 })
