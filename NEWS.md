@@ -58,6 +58,11 @@
 
 ### Bug fixes
 
+- `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop when cutting the time and
+  cohort columns to whole numbers would change which rows are treated. A cohort
+  of 2003.5 with yearly periods used to count as treated from 2003 without a
+  message (#682).
+
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct

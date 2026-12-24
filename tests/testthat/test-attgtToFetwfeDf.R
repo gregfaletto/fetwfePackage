@@ -135,3 +135,19 @@ test_that("a text cohort gives the same result as a numeric one (#609)", {
 		attgtToFetwfeDf(df, "lemp", "year", "county", "first.treat")
 	)
 })
+
+test_that("a fractional cohort may not change the treated periods (#682)", {
+	convert <- function(data) {
+		attgtToFetwfeDf(data, "lemp", "year", "county", "first.treat")
+	}
+	df <- make_simple_df()
+	bad <- df
+	bad$first.treat[bad$county == 3] <- 2001.5
+	expect_error(convert(bad), "`first.treat` has fractional values")
+
+	# Mid-year periods and cohorts keep the same indicator.
+	mid <- df
+	mid$year <- mid$year + 0.5
+	mid$first.treat[mid$county == 3] <- 2001.5
+	expect_equal(convert(mid), convert(df))
+})
