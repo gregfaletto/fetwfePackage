@@ -361,7 +361,6 @@ etwfeToFetwfeDf <- function(
 		res[covars] <- df[covars]
 	}
 
-	# Guard against factors.
 	res[[out_names$time]] <- as.integer(res[[out_names$time]])
 	res[[out_names$unit]] <- as.character(res[[out_names$unit]])
 	res[[out_names$treatment]] <- as.integer(res[[out_names$treatment]])
