@@ -19,6 +19,22 @@
   same way, because they compute the event study
   ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now reject with a named error a response that is constant in the data
+  or in the rows used for estimation, and stop when the estimated
+  `sig_eps_sq` is 0, for example because the response varies only by
+  period. Most such calls already failed with unrelated errors;
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  with supplied variances used to return estimates of zero for a
+  constant response
+  ([\#607](https://github.com/gregfaletto/fetwfePackage/issues/607)).
+
 ### Defensive improvements
 
 - [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md),
@@ -172,6 +188,29 @@
 - [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
   [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now stop when a dummy column generated from a factor covariate has the
+  name of the response, the time or unit column, a numeric covariate, or
+  another dummy (for example factor `f` with level `B` next to a numeric
+  covariate `f_B`), or when two levels give the same name (an explicit
+  `NA` level next to a level `"NA"`). When the other column was a
+  numeric covariate or another dummy,
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  used one of the two columns twice without a message, while
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  stopped with an error about a rank-deficient design matrix unless
+  `add_ridge = TRUE`. When it was the response, all four returned an
+  effect of about 0
+  ([\#599](https://github.com/gregfaletto/fetwfePackage/issues/599)).
+
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
   [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
   and the functions that read their fits now accept a positive
   never-treated share of `1e-6` or less, as with one never-treated unit
@@ -183,6 +222,18 @@
   standard error or one that was too small, or stop the call with an
   internal error
   ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
+
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now reject `sig_eps_sq = Inf` and `sig_eps_c_sq = Inf` with a named
+  error. All four used to accept an infinite `sig_eps_c_sq` and could
+  return a wrong estimate, with at most a warning about the standard
+  errors. An infinite `sig_eps_sq` could fail later with an unclear
+  error
+  ([\#492](https://github.com/gregfaletto/fetwfePackage/issues/492)).
 
 - With `se_type = "cluster"`,
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
