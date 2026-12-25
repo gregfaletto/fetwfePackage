@@ -153,7 +153,27 @@ test_that(".assemble_cluster_robust_sandwich integration parity: betwfe cluster-
 		res_helper$treat_block_mask,
 		sel_feat_inds_fit %in% fit$treat_inds
 	)
-	expect_true(is.finite(fit$att_se))
+
+	# Recompute the fit's cohort SEs from the helper's sandwich. Under betwfe,
+	# psi_g puts 1 / |cohort g cells| on each selected cell of cohort g.
+	first_inds <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
+		fit,
+		G = fit$G,
+		T = fit$T
+	)$first_inds
+	sizes <- diff(c(first_inds, length(fit$treat_inds) + 1L))
+	cohort_of_treat <- rep(seq_len(fit$G), times = sizes)
+	catt_ses_ref <- vapply(
+		seq_len(fit$G),
+		function(g) {
+			cells <- fit$treat_inds[cohort_of_treat == g]
+			psi <- (sel_feat_inds_fit %in% cells) / length(cells)
+			sqrt(sum(psi * (res_helper$sandwich_full %*% psi)))
+		},
+		numeric(1)
+	)
+	expect_true(all(catt_ses_ref > 0))
+	expect_equal(unname(fit$catt_ses), catt_ses_ref, tolerance = 1e-10)
 })
 
 test_that(".assemble_cluster_robust_sandwich: NULL default produces the same output as explicit NULL", {
