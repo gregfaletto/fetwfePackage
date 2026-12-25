@@ -136,7 +136,7 @@ test_that("simulateData errors when beta has wrong length", {
 	)
 })
 
-test_that("Output from simulateData can be piped into fetwfeWithSimulatedData", {
+test_that("Output from simulateData can be piped into fetwfeWithSimulatedData (with covariates)", {
 	coefs_obj <- genCoefs(
 		G = 5,
 		T = 6,
@@ -153,7 +153,7 @@ test_that("Output from simulateData can be piped into fetwfeWithSimulatedData", 
 })
 
 # d = 0 case.
-test_that("Output from simulateData can be piped into fetwfeWithSimulatedData", {
+test_that("Output from simulateData can be piped into fetwfeWithSimulatedData (no covariates)", {
 	coefs_obj <- genCoefs(
 		G = 5,
 		T = 6,
