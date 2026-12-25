@@ -148,8 +148,8 @@ getTeResultsOLS <- function(
 			G = G
 		)
 	} else {
-		att_var_1 <- NA
-		att_var_2 <- NA
+		att_var_1 <- NA_real_
+		att_var_2 <- NA_real_
 	}
 
 	return(.assemble_te_results(
@@ -780,8 +780,8 @@ getTeResults2 <- function(
 
 		stopifnot(!is.na(att_var_2))
 	} else {
-		att_var_1 <- NA
-		att_var_2 <- NA
+		att_var_1 <- NA_real_
+		att_var_2 <- NA_real_
 	}
 
 	return(.assemble_te_results(
@@ -908,10 +908,10 @@ getTeResults2 <- function(
 		out$indep_att_var_1 <- indep_te_results$att_var_1
 		out$indep_att_var_2 <- indep_te_results$att_var_2
 	} else {
-		out$indep_att_hat <- NA
-		out$indep_att_se <- NA
-		out$indep_att_var_1 <- NA
-		out$indep_att_var_2 <- NA
+		out$indep_att_hat <- NA_real_
+		out$indep_att_se <- NA_real_
+		out$indep_att_var_1 <- NA_real_
+		out$indep_att_var_2 <- NA_real_
 	}
 
 	out
@@ -1005,8 +1005,8 @@ getTeResults2 <- function(
 		)
 		att_te_se_no_prob <- sqrt(att_var_1)
 	} else {
-		att_te_se <- NA
-		att_te_se_no_prob <- NA
+		att_te_se <- NA_real_
+		att_te_se_no_prob <- NA_real_
 	}
 
 	return(list(
@@ -1578,8 +1578,7 @@ getSecondVarTermDataApp <- function(
 #'     pointing to the new name.}
 #'   \item{cohort_tes}{Named numeric vector of estimated ATTs for each cohort.}
 #'   \item{cohort_te_ses}{Numeric vector of standard errors for cohort ATTs
-#'     (named when standard errors are computed; an unnamed length-`G`
-#'     `NA_real_` vector otherwise).}
+#'     (named; `NA_real_` entries when standard errors are not computed).}
 #'   \item{psi_mat}{Matrix used in SE calculation for overall ATT.}
 #'   \item{gram_inv}{(Potentially NA) Inverse of the Gram matrix for selected
 #'     features, used in SE calculation.}
@@ -1848,8 +1847,6 @@ getCohortATTsFinal <- function(
 			bounds$ci_high,
 			.compute_p_values(cohort_tes, cohort_te_ses)
 		)
-
-		names(cohort_te_ses) <- c_names
 	} else {
 		# NA_real_, not NA: same column types as the SE branch above (#505).
 		cohort_te_df <- data.frame(
@@ -1863,6 +1860,7 @@ getCohortATTsFinal <- function(
 	}
 
 	names(cohort_tes) <- c_names
+	names(cohort_te_ses) <- c_names
 
 	colnames(cohort_te_df) <- c(
 		"cohort",
