@@ -749,6 +749,28 @@ check_etwfe_core_inputs <- function(
 		}
 	}
 
+	if (is.character(covs)) {
+		reused <- intersect(covs, c(response, treatment, time_var, unit_var))
+		if (length(reused) > 0) {
+			violations <- c(
+				violations,
+				sprintf(
+					"covs must not contain the response, treatment, time_var, or unit_var column; got: %s",
+					paste(reused, collapse = ", ")
+				)
+			)
+		}
+		if (anyDuplicated(covs)) {
+			violations <- c(
+				violations,
+				sprintf(
+					"covs must not repeat a name; repeated: %s",
+					paste(unique(covs[duplicated(covs)]), collapse = ", ")
+				)
+			)
+		}
+	}
+
 	if (!is.character(response) || length(response) != 1) {
 		violations <- c(
 			violations,
