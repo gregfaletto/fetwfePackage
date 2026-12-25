@@ -157,30 +157,51 @@ test_that("plot() stops with its method's message when ggplot2 is missing", {
 })
 
 # Call fetwfe() directly for gls = FALSE so simulator variances are not passed.
+.no_se_fit_505_cache <- new.env(parent = emptyenv())
 .no_se_fit_505 <- function(name) {
-	cf <- genCoefs(G = 3, T = 4, d = 2, density = 0.5, eff_size = 2, seed = 123)
-	sim <- simulateData(
-		cf,
-		N = 120,
-		sig_eps_sq = 0.5,
-		sig_eps_c_sq = 0.5,
-		seed = 456
-	)
-	switch(
-		name,
-		fetwfe_q1 = fetwfeWithSimulatedData(sim, q = 1),
-		betwfe_q1 = betwfeWithSimulatedData(sim, q = 1),
-		fetwfe_gls_false = fetwfe(
-			pdata = sim$pdata,
-			time_var = sim$time_var,
-			unit_var = sim$unit_var,
-			treatment = sim$treatment,
-			response = sim$response,
-			covs = sim$covs,
-			gls = FALSE
-		),
-		stop("unknown fixture: ", name)
-	)
+	if (!exists(name, envir = .no_se_fit_505_cache, inherits = FALSE)) {
+		cf <- genCoefs(
+			G = 3,
+			T = 4,
+			d = 2,
+			density = 0.5,
+			eff_size = 2,
+			seed = 123
+		)
+		sim <- simulateData(
+			cf,
+			N = 120,
+			sig_eps_sq = 0.5,
+			sig_eps_c_sq = 0.5,
+			seed = 456
+		)
+		fit <- switch(
+			name,
+			fetwfe_q1 = fetwfeWithSimulatedData(
+				sim,
+				q = 1,
+				lambda_selection = "bic"
+			),
+			betwfe_q1 = betwfeWithSimulatedData(
+				sim,
+				q = 1,
+				lambda_selection = "bic"
+			),
+			fetwfe_gls_false = fetwfe(
+				pdata = sim$pdata,
+				time_var = sim$time_var,
+				unit_var = sim$unit_var,
+				treatment = sim$treatment,
+				response = sim$response,
+				covs = sim$covs,
+				gls = FALSE,
+				lambda_selection = "bic"
+			),
+			stop("unknown fixture: ", name)
+		)
+		assign(name, fit, envir = .no_se_fit_505_cache)
+	}
+	get(name, envir = .no_se_fit_505_cache, inherits = FALSE)
 }
 
 test_that("a fit without standard errors stores numeric NA", {

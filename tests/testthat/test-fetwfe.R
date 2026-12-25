@@ -184,6 +184,7 @@ test_that("fetwfe warns when alpha > 0.5", {
 			covs = c("cov1", "cov2"),
 			response = "y",
 			alpha = 0.6,
+			lambda_selection = "bic",
 			verbose = FALSE
 		),
 		"Provided alpha > 0.5"
@@ -291,6 +292,7 @@ test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	expect_true(result1$internal$calc_ses)
@@ -304,6 +306,7 @@ test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 1,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	expect_false(result2$internal$calc_ses)
@@ -330,6 +333,7 @@ test_that("fetwfe warns when all covariates are removed due to constant values",
 			treatment = "treatment",
 			covs = c("cov1", "cov2"),
 			response = "y",
+			lambda_selection = "bic",
 			verbose = FALSE
 		),
 		regexp = "All remaining covariates were removed because they were constant across units",
@@ -402,6 +406,7 @@ test_that("fetwfe works on only two cohorts", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 
@@ -420,6 +425,7 @@ test_that("single treated cohort (G = 1) is supported", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	expect_s3_class(res, "fetwfe")
@@ -438,6 +444,7 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -458,6 +465,7 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 1,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -483,6 +491,7 @@ test_that("Cohort-specific standard errors are computed correctly", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -503,6 +512,7 @@ test_that("Estimator works with no covariates", {
 		treatment = "treatment",
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = TRUE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -545,6 +555,7 @@ test_that("Overall and cohort-specific treatment effects are valid", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -718,6 +729,7 @@ test_that("fetwfe handles factor covariates appropriately", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -743,6 +755,7 @@ test_that("tibbles work as input to fetwfe", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 
@@ -1025,16 +1038,30 @@ test_that("fetwfe runs end-to-end with REML estimation + cluster SE", {
 
 test_that("fetwfe q >= 1 returns NA SE under both se_type values", {
 	sim <- make_se_type_panel()
-	res_def <- fetwfeWithSimulatedData(sim, q = 1, se_type = "default")
-	res_cls <- fetwfeWithSimulatedData(sim, q = 1, se_type = "cluster")
+	res_def <- fetwfeWithSimulatedData(
+		sim,
+		q = 1,
+		se_type = "default",
+		lambda_selection = "bic"
+	)
+	res_cls <- fetwfeWithSimulatedData(
+		sim,
+		q = 1,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_true(is.na(res_def$att_se))
 	expect_true(is.na(res_cls$att_se))
 })
 
 test_that("fetwfe $se_type slot reflects the argument value", {
 	sim <- make_se_type_panel()
-	res_def <- fetwfeWithSimulatedData(sim)
-	res_cls <- fetwfeWithSimulatedData(sim, se_type = "cluster")
+	res_def <- fetwfeWithSimulatedData(sim, lambda_selection = "bic")
+	res_cls <- fetwfeWithSimulatedData(
+		sim,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_identical(res_def$se_type, "default")
 	expect_identical(res_cls$se_type, "cluster")
 })

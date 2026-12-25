@@ -135,6 +135,7 @@ test_that("simulateData and fetwfe work when d = 0", {
 
 	result <- sim_data |>
 		fetwfeWithSimulatedData(
+			lambda_selection = "bic",
 			verbose = FALSE
 		)
 

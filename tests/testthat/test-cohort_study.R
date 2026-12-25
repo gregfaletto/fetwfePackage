@@ -29,9 +29,9 @@ library(fetwfe)
 		sim <- .cs_setup()$sim
 		fit <- switch(
 			est,
-			fetwfe = fetwfeWithSimulatedData(sim),
+			fetwfe = fetwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			etwfe = etwfeWithSimulatedData(sim),
-			betwfe = betwfeWithSimulatedData(sim),
+			betwfe = betwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			twfeCovs = suppressWarnings(twfeCovsWithSimulatedData(sim))
 		)
 		assign(est, fit, envir = .cs_fit_cache)

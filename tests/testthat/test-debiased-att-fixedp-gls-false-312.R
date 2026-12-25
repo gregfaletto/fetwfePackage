@@ -1,39 +1,48 @@
 # Fixed-p (p < NT) Omega-free debiasedATT() on gls = FALSE fits: cluster-robust
 # var_reg, .plugin_v2() var_weight, q >= 1 acceptance, and REML-infeasible band.
 
+.mk_fixedp_fit_312_cache <- new.env(parent = emptyenv())
 .mk_fixedp_fit_312 <- function(gls, q = 0.5) {
-	coefs <- genCoefs(
-		G = 3,
-		T = 5,
-		d = 2,
-		density = 0.5,
-		eff_size = 2,
-		seed = 1
-	)
-	dat <- simulateData(
-		coefs,
-		N = 60,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = 1
-	)
-	dat$indep_counts <- NA
-	args <- list(
-		pdata = dat$pdata,
-		time_var = dat$time_var,
-		unit_var = dat$unit_var,
-		treatment = dat$treatment,
-		response = dat$response,
-		covs = dat$covs,
-		q = q,
-		verbose = FALSE,
-		gls = gls
-	)
-	if (gls) {
-		args$sig_eps_sq <- 1
-		args$sig_eps_c_sq <- 0.5
+	key <- paste(gls, q, sep = ":")
+	if (!exists(key, envir = .mk_fixedp_fit_312_cache, inherits = FALSE)) {
+		coefs <- genCoefs(
+			G = 3,
+			T = 5,
+			d = 2,
+			density = 0.5,
+			eff_size = 2,
+			seed = 1
+		)
+		dat <- simulateData(
+			coefs,
+			N = 60,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = 1
+		)
+		dat$indep_counts <- NA
+		args <- list(
+			pdata = dat$pdata,
+			time_var = dat$time_var,
+			unit_var = dat$unit_var,
+			treatment = dat$treatment,
+			response = dat$response,
+			covs = dat$covs,
+			q = q,
+			verbose = FALSE,
+			gls = gls
+		)
+		if (gls) {
+			args$sig_eps_sq <- 1
+			args$sig_eps_c_sq <- 0.5
+		}
+		assign(
+			key,
+			do.call(fetwfe, args),
+			envir = .mk_fixedp_fit_312_cache
+		)
 	}
-	do.call(fetwfe, args)
+	get(key, envir = .mk_fixedp_fit_312_cache, inherits = FALSE)
 }
 
 test_that("the fixed-p var_reg equals an independent unit-clustered sandwich reconstruction (#312)", {

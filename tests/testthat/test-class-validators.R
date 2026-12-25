@@ -1,21 +1,34 @@
 # Constructor validators (.validate_fetwfe/etwfe/betwfe/twfeCovs): valid fits,
 # contracts C1-C8 and C11, slot-set parity, and missing-slot checks.
 
+.validator_fixture_cache <- new.env(parent = emptyenv())
 .validator_fixture <- function(q = 0.5, seed = 17052026) {
-	sim <- simulateData(
-		genCoefs(G = 2, T = 3, d = 2, density = 0.5, eff_size = 1, seed = seed),
-		N = 80,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = seed
-	)
-	list(
-		sim = sim,
-		fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = q)),
-		etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
-		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = q)),
-		twfeCovs = suppressWarnings(twfeCovsWithSimulatedData(sim))
-	)
+	key <- paste(q, seed, sep = ":")
+	if (!exists(key, envir = .validator_fixture_cache, inherits = FALSE)) {
+		sim <- simulateData(
+			genCoefs(
+				G = 2,
+				T = 3,
+				d = 2,
+				density = 0.5,
+				eff_size = 1,
+				seed = seed
+			),
+			N = 80,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = seed
+		)
+		fx <- list(
+			sim = sim,
+			fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = q)),
+			etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
+			betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = q)),
+			twfeCovs = suppressWarnings(twfeCovsWithSimulatedData(sim))
+		)
+		assign(key, fx, envir = .validator_fixture_cache)
+	}
+	get(key, envir = .validator_fixture_cache, inherits = FALSE)
 }
 
 test_that("validators accept well-formed objects across q in {0.5, 1}", {

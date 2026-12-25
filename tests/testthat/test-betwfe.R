@@ -187,6 +187,7 @@ test_that("betwfe warns when alpha > 0.5", {
 			covs = c("cov1", "cov2"),
 			response = "y",
 			alpha = 0.6,
+			lambda_selection = "bic",
 			verbose = FALSE
 		),
 		"Provided alpha > 0.5"
@@ -328,6 +329,7 @@ test_that("betwfe warns when all covariates are removed due to constant values",
 			treatment = "treatment",
 			covs = c("cov1", "cov2"),
 			response = "y",
+			lambda_selection = "bic",
 			verbose = FALSE
 		),
 		regexp = "All remaining covariates were removed because they were constant across units",
@@ -400,6 +402,7 @@ test_that("betwfe works on only two cohorts", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 
@@ -418,6 +421,7 @@ test_that("single treated cohort (G = 1) is supported", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	expect_s3_class(res, "betwfe")
@@ -436,6 +440,7 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -456,6 +461,7 @@ test_that("Overall ATT standard error is NA for q >= 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 1,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -475,6 +481,7 @@ test_that("Cohort-specific standard errors are computed correctly", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -495,6 +502,7 @@ test_that("Estimator works with no covariates", {
 		treatment = "treatment",
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = TRUE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -537,6 +545,7 @@ test_that("Overall and cohort-specific treatment effects are valid", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -710,6 +719,7 @@ test_that("betwfe handles factor covariates appropriately", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -735,6 +745,7 @@ test_that("tibbles work as input to betwfe", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 
@@ -779,23 +790,27 @@ test_that("tibbles work as input to betwfe", {
 })
 
 # Shared simulated betwfe fixture for S3 method tests.
+.s3_betwfe_cache <- new.env(parent = emptyenv())
 .s3_betwfe_fixture <- function() {
-	coefs <- genCoefs(
-		G = 3,
-		T = 6,
-		d = 2,
-		density = 0.5,
-		eff_size = 2,
-		seed = 20260510
-	)
-	sim <- simulateData(
-		coefs,
-		N = 120,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 1,
-		seed = 20260510
-	)
-	betwfeWithSimulatedData(sim)
+	if (!exists("fit", envir = .s3_betwfe_cache, inherits = FALSE)) {
+		coefs <- genCoefs(
+			G = 3,
+			T = 6,
+			d = 2,
+			density = 0.5,
+			eff_size = 2,
+			seed = 20260510
+		)
+		sim <- simulateData(
+			coefs,
+			N = 120,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 1,
+			seed = 20260510
+		)
+		assign("fit", betwfeWithSimulatedData(sim), envir = .s3_betwfe_cache)
+	}
+	get("fit", envir = .s3_betwfe_cache, inherits = FALSE)
 }
 
 test_that("betwfe() returns an object of class 'betwfe'", {
@@ -1035,16 +1050,30 @@ test_that("betwfe cluster-robust SE exceeds default SE under AR(1) shocks", {
 
 test_that("betwfe q >= 1 returns NA SE under both se_type values", {
 	sim <- make_se_type_panel()
-	res_def <- betwfeWithSimulatedData(sim, q = 1, se_type = "default")
-	res_cls <- betwfeWithSimulatedData(sim, q = 1, se_type = "cluster")
+	res_def <- betwfeWithSimulatedData(
+		sim,
+		q = 1,
+		se_type = "default",
+		lambda_selection = "bic"
+	)
+	res_cls <- betwfeWithSimulatedData(
+		sim,
+		q = 1,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_true(is.na(res_def$att_se))
 	expect_true(is.na(res_cls$att_se))
 })
 
 test_that("betwfe $se_type slot reflects the argument value", {
 	sim <- make_se_type_panel()
-	res_def <- betwfeWithSimulatedData(sim)
-	res_cls <- betwfeWithSimulatedData(sim, se_type = "cluster")
+	res_def <- betwfeWithSimulatedData(sim, lambda_selection = "bic")
+	res_cls <- betwfeWithSimulatedData(
+		sim,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_identical(res_def$se_type, "default")
 	expect_identical(res_cls$se_type, "cluster")
 })

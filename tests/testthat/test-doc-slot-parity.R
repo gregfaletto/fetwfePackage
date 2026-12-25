@@ -94,24 +94,20 @@ test_that("public estimator @return blocks match live names()", {
 		seed = 20260517
 	)
 
+	fit_f <- fetwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
+	fit_e <- etwfeWithSimulatedData(sim)
+	fit_b <- betwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
+	fit_t <- twfeCovsWithSimulatedData(sim)
+
 	cases <- list(
-		list("fetwfe", function() fetwfeWithSimulatedData(sim, q = 0.5)),
-		list(
-			"fetwfeWithSimulatedData",
-			function() fetwfeWithSimulatedData(sim, q = 0.5)
-		),
-		list("etwfe", function() etwfeWithSimulatedData(sim)),
-		list("etwfeWithSimulatedData", function() etwfeWithSimulatedData(sim)),
-		list("betwfe", function() betwfeWithSimulatedData(sim, q = 0.5)),
-		list(
-			"betwfeWithSimulatedData",
-			function() betwfeWithSimulatedData(sim, q = 0.5)
-		),
-		list("twfeCovs", function() twfeCovsWithSimulatedData(sim)),
-		list(
-			"twfeCovsWithSimulatedData",
-			function() twfeCovsWithSimulatedData(sim)
-		),
+		list("fetwfe", function() fit_f),
+		list("fetwfeWithSimulatedData", function() fit_f),
+		list("etwfe", function() fit_e),
+		list("etwfeWithSimulatedData", function() fit_e),
+		list("betwfe", function() fit_b),
+		list("betwfeWithSimulatedData", function() fit_b),
+		list("twfeCovs", function() fit_t),
+		list("twfeCovsWithSimulatedData", function() fit_t),
 		list("genCoefs", function() coefs),
 		list("getTes", function() getTes(coefs)),
 		list("simulateData", function() sim)

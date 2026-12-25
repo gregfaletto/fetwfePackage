@@ -147,7 +147,7 @@ test_that("Output from simulateData can be piped into fetwfeWithSimulatedData", 
 	)
 	sim_data <- coefs_obj |>
 		simulateData(N = 30, sig_eps_sq = 5, sig_eps_c_sq = 5, seed = 123)
-	result <- sim_data |> fetwfeWithSimulatedData()
+	result <- sim_data |> fetwfeWithSimulatedData(lambda_selection = "bic")
 	expect_type(result, "list")
 	expect_true("att_hat" %in% names(result))
 })
@@ -164,7 +164,7 @@ test_that("Output from simulateData can be piped into fetwfeWithSimulatedData", 
 	)
 	sim_data <- coefs_obj |>
 		simulateData(N = 30, sig_eps_sq = 5, sig_eps_c_sq = 5, seed = 123)
-	result <- sim_data |> fetwfeWithSimulatedData()
+	result <- sim_data |> fetwfeWithSimulatedData(lambda_selection = "bic")
 	expect_type(result, "list")
 	expect_true("att_hat" %in% names(result))
 })

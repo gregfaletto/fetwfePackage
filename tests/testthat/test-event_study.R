@@ -224,6 +224,7 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
+		lambda_selection = "bic",
 		verbose = FALSE
 	))
 

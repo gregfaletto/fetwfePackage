@@ -325,6 +325,7 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 		response = sim_data$response,
 		sig_eps_sq = sig_eps_sq,
 		sig_eps_c_sq = sig_eps_c_sq,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 
@@ -366,6 +367,7 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 		response = sim_data$response,
 		sig_eps_sq = sig_eps_sq,
 		sig_eps_c_sq = sig_eps_c_sq,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 

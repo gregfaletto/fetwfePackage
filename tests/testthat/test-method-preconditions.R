@@ -21,9 +21,17 @@
 		)
 		fx <- list(
 			sim = sim,
-			fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = q)),
+			fetwfe = suppressWarnings(fetwfeWithSimulatedData(
+				sim,
+				q = q,
+				lambda_selection = "bic"
+			)),
 			etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
-			betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = q))
+			betwfe = suppressWarnings(betwfeWithSimulatedData(
+				sim,
+				q = q,
+				lambda_selection = "bic"
+			))
 		)
 		assign(key, fx, envir = .precond_fixture_cache)
 	}
@@ -127,7 +135,12 @@ test_that("eventStudy respects calc_ses under se_type='cluster' × q=1", {
 		seed = 1
 	)
 	res <- suppressWarnings(
-		fetwfeWithSimulatedData(sim, q = 1, se_type = "cluster")
+		fetwfeWithSimulatedData(
+			sim,
+			q = 1,
+			se_type = "cluster",
+			lambda_selection = "bic"
+		)
 	)
 	expect_true(is.na(res$att_se))
 	expect_false(isTRUE(res$internal$calc_ses))
