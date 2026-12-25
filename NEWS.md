@@ -63,6 +63,11 @@
   `conf_int`. `tidy()` used to accept values such as `1` and `"TRUE"`, and
   `plot()` used to leave out the error bars without a message (#669).
 
+- The documentation of `simulateDataCore()` now says that `beta` needs the
+  full-interaction length whether `gen_ints` is `TRUE` or `FALSE`; `gen_ints`
+  only changes the returned `X` and its number of columns `p`. The `beta` length
+  error no longer says `For gen_ints = TRUE` (#611).
+
 ### Bug fixes
 
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used

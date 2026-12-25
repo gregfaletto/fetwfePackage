@@ -537,7 +537,7 @@ testSimulateDataCoreInputs <- function(
 
 	if (length(beta) != p_expected) {
 		stop(sprintf(
-			"For gen_ints = TRUE, length(beta) must be %d",
+			"length(beta) must be %d",
 			p_expected
 		))
 	}
