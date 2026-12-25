@@ -60,7 +60,7 @@
 
 		rm(omega_res)
 
-		# REML returns 0 when the design fits the response exactly.
+		# REML can return 0 when the design fits the response exactly.
 		if (!is.na(sig_eps_sq) && sig_eps_sq <= 0) {
 			stop(
 				"The estimated noise variance `sig_eps_sq` is 0, so the GLS ",
