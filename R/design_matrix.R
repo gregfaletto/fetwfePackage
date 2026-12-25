@@ -15,7 +15,7 @@
 #'   remaining levels become `paste(v, level, sep = "_")`; 1 level yields a
 #'   single `paste(v, level, sep = "_")` column (`1` / `NA_real_`); 0 levels
 #'   (all `NA`) yields a single `NA_real_` column named `v`. Stops if a
-#'   generated name is already a column of `pdata`.
+#'   generated name repeats or is already a column of `pdata`.
 #' @keywords internal
 #' @noRd
 processFactors <- function(pdata, covs) {
@@ -53,11 +53,13 @@ processFactors <- function(pdata, covs) {
 			colnames(dummies) <- dummy_names
 			pdata[[v]] <- NULL
 			# A repeated name would make `pdata[, covs]` pick the first match.
-			taken <- intersect(dummy_names, colnames(pdata))
+			taken <- unique(dummy_names[
+				duplicated(dummy_names) | dummy_names %in% colnames(pdata)
+			])
 			if (length(taken) > 0) {
 				stop(
 					sprintf(
-						"Dummy column(s) generated from factor covariate '%s' already exist: %s. Rename the column or the factor level.",
+						"Dummy column name(s) generated from factor covariate '%s' are not unique: %s. Rename the other column or the factor level.",
 						v,
 						paste(taken, collapse = ", ")
 					),

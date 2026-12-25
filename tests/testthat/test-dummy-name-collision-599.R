@@ -24,7 +24,7 @@ test_that("a colliding factor dummy name is rejected (#599)", {
 				sig_eps_sq = 1,
 				sig_eps_c_sq = 1
 			),
-			"factor covariate 'f' already exist: f_B"
+			"factor covariate 'f' are not unique: f_B"
 		)
 	}
 
@@ -35,6 +35,15 @@ test_that("a colliding factor dummy name is rejected (#599)", {
 	)
 	expect_error(
 		processFactors(df, c("a", "a_b")),
-		"factor covariate 'a_b' already exist: a_b_c"
+		"factor covariate 'a_b' are not unique: a_b_c"
+	)
+
+	# So can two levels of one factor: an explicit NA level and a level "NA".
+	df <- data.frame(
+		f = factor(c("A", NA, "NA"), levels = c("A", NA, "NA"), exclude = NULL)
+	)
+	expect_error(
+		processFactors(df, "f"),
+		"factor covariate 'f' are not unique: f_NA"
 	)
 })
