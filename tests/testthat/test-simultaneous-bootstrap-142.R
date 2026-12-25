@@ -234,6 +234,9 @@ test_that("adjusted p-values are the dual of the simultaneous band (both sides)"
 	excludes_zero <- bo$ci$simultaneous_ci_low > 0 |
 		bo$ci$simultaneous_ci_high < 0
 	nd <- !is.na(bo$adjusted_p_values)
+	# Without cells on both sides of alpha, one direction is vacuous (#503).
+	expect_true(any(bo$adjusted_p_values[nd] < bo$alpha))
+	expect_true(any(bo$adjusted_p_values[nd] > bo$alpha))
 	expect_equal(excludes_zero[nd], (bo$adjusted_p_values < bo$alpha)[nd])
 })
 
