@@ -371,20 +371,20 @@ test_that("the p >= NT band's numbers are pinned", {
 	expect_identical(sc$K, 4L)
 	expect_equal(
 		sc$ci$estimate,
-		c(0, 2.01504378912832, 2.60928224986245, 5.22060778601756),
+		c(0, 2.01500871635, 2.60933589078, 5.22095655966),
 		tolerance = 1e-8
 	)
 	expect_equal(
 		sc$ci$simultaneous_ci_low,
-		c(0, 0.971260564215171, 1.48962599868838, 4.63888197373179),
+		c(0, 0.971242896101, 1.48965920209, 4.63923078707),
 		tolerance = 1e-8
 	)
 	expect_equal(
 		sc$ci$simultaneous_ci_high,
-		c(0, 3.05882701404148, 3.72893850103653, 5.80233359830333),
+		c(0, 3.05877453659, 3.72901257946, 5.80268233224),
 		tolerance = 1e-8
 	)
-	expect_equal(sc$critical_value, 2.34815924952609, tolerance = 1e-8)
+	expect_equal(sc$critical_value, 2.34815908927, tolerance = 1e-8)
 	# Non-vacuity: pin is a simultaneous quantity, not a disguised Wald interval.
 	expect_gt(sc$critical_value, sc$pointwise_critical_value)
 })

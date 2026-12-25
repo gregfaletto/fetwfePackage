@@ -2,11 +2,11 @@
 # iteration cap (#525; paper Eq. `opt.prob`).
 
 test_that("internal bridge solver constants match tightened tolerance and cap (#525)", {
-	expect_identical(fetwfe:::.BRIDGE_EPS, 1e-4)
-	expect_identical(fetwfe:::.BRIDGE_MAX_ITER, 100000L)
+	expect_identical(fetwfe:::.BRIDGE_EPS, 1e-5)
+	expect_identical(fetwfe:::.BRIDGE_MAX_ITER, 1000000L)
 })
 
-test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#525)", {
+test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (#525)", {
 	coefs <- genCoefs(
 		G = 2L,
 		T = 4L,
@@ -95,9 +95,9 @@ test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#
 	expect_identical(length(cv_calls), 3L)
 	for (cl in cv_calls) {
 		expect_true(cl$has_eps)
-		expect_identical(cl$eps, 1e-4)
+		expect_identical(cl$eps, 1e-5)
 		expect_true(cl$has_max_iter)
-		expect_identical(cl$max.iter, 100000L)
+		expect_identical(cl$max.iter, 1000000L)
 	}
 
 	# At least the two BIC routes (plus any nested CV gBridge calls intercepted
@@ -107,9 +107,9 @@ test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#
 	expect_identical(length(gb_calls) - n_gb_before_direct, 4L)
 	for (cl in gb_calls) {
 		expect_true(cl$has_eps)
-		expect_identical(cl$eps, 1e-4)
+		expect_identical(cl$eps, 1e-5)
 		expect_true(cl$has_max_iter)
-		expect_identical(cl$max.iter, 100000L)
+		expect_identical(cl$max.iter, 1000000L)
 	}
 
 	direct_rec <- gb_calls[(n_gb_before_direct + 1L):length(gb_calls)]
@@ -129,4 +129,60 @@ test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#
 	expect_identical(direct_rec[[4L]]$lambda.max, 1.5)
 	expect_true(direct_rec[[4L]]$has_lambda_min)
 	expect_identical(direct_rec[[4L]]$lambda.min, 0.05)
+})
+
+test_that("truncated grpreg bridge penalty paths warn on both BIC and CV routes (#525)", {
+	coefs <- genCoefs(
+		G = 2L,
+		T = 4L,
+		d = 0L,
+		density = 0.5,
+		eff_size = 1.5,
+		seed = 525L
+	)
+	sim <- simulateData(
+		coefs,
+		N = 40L,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		seed = 525L
+	)
+	fit_ref <- fetwfeWithSimulatedData(sim, lambda_selection = "bic")
+	X_s <- fetwfe:::my_scale(fit_ref$internal$X_final)
+	y_s <- fit_ref$internal$y_final
+
+	# Lower `.BRIDGE_MAX_ITER` so grpreg hits the cumulative path budget partway
+	# through the 100-penalty grid (after converging on the first penalty).
+	testthat::with_mocked_bindings(
+		.BRIDGE_MAX_ITER = 150L,
+		.package = "fetwfe",
+		{
+			expect_warning(
+				fetwfe:::.fit_bridge_with_lambda_path(
+					X_final_scaled = X_s,
+					y_final = y_s,
+					q = 0.5,
+					lambda.max = NA_real_,
+					lambda.min = NA_real_,
+					nlambda = 100L,
+					verbose = FALSE
+				),
+				"grpreg::gBridge() truncated the penalty path",
+				fixed = TRUE
+			)
+			expect_warning(
+				fetwfe:::.cv_grpreg_label_free(
+					X = X_s,
+					y = y_s,
+					N = fit_ref$N,
+					T = fit_ref$T,
+					gamma = 0.5,
+					cv_folds = 3L,
+					cv_seed = 1L
+				),
+				"grpreg::cv.grpreg() truncated the penalty path",
+				fixed = TRUE
+			)
+		}
+	)
 })

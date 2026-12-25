@@ -1,9 +1,9 @@
 # Bridge-regression coefficient selection and response-scaling helpers.
 
-# Convergence tolerance and iteration cap for `grpreg` bridge solves
-# (paper Eq. `opt.prob`; #525).
-.BRIDGE_EPS <- 1e-4
-.BRIDGE_MAX_ITER <- 100000L
+# Convergence tolerance and cumulative path iteration cap for `grpreg` bridge
+# solves (paper Eq. `opt.prob`; #525).
+.BRIDGE_EPS <- 1e-5
+.BRIDGE_MAX_ITER <- 1000000L
 
 #' @title Back-transform scaled bridge coefficients to the unscaled design
 #' @description Maps a length-`(p + 1)` coefficient vector (intercept first)
@@ -307,7 +307,7 @@ getBetaCV <- function(
 			K = cv_folds,
 			ord = ord
 		)
-		grpreg::cv.grpreg(
+		cv_fit <- grpreg::cv.grpreg(
 			X = X,
 			y = y,
 			penalty = "gBridge",
@@ -316,6 +316,18 @@ getBetaCV <- function(
 			eps = .BRIDGE_EPS,
 			max.iter = .BRIDGE_MAX_ITER
 		)
+		if (length(cv_fit$lambda) < 100L) {
+			warning(
+				"grpreg::cv.grpreg() truncated the penalty path to ",
+				length(cv_fit$lambda),
+				" of 100 penalties after reaching the iteration limit (",
+				.BRIDGE_MAX_ITER,
+				"); larger penalties were dropped and cross-validation ",
+				"may select an overly dense model.",
+				call. = FALSE
+			)
+		}
+		cv_fit
 	})
 }
 
@@ -397,6 +409,19 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		gargs$lambda.min <- lambda.min
 	}
 	fit <- do.call(grpreg::gBridge, gargs, quote = TRUE)
+	if (length(fit$lambda) < nlambda) {
+		warning(
+			"grpreg::gBridge() truncated the penalty path to ",
+			length(fit$lambda),
+			" of ",
+			nlambda,
+			" penalties after reaching the iteration limit (",
+			.BRIDGE_MAX_ITER,
+			"); larger penalties were dropped and BIC may select an ",
+			"overly dense model.",
+			call. = FALSE
+		)
+	}
 
 	if (verbose) {
 		message("Done! Time for estimation:")

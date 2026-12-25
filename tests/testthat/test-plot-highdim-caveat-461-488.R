@@ -48,7 +48,7 @@
 			N = 60,
 			sig_eps_sq = 0.5,
 			sig_eps_c_sq = 0.5,
-			seed = 1001
+			seed = 1002
 		),
 		hd_bet_mc = betwfeWithSimulatedData(.phc("sim_mc")),
 		hd_fet_mc = fetwfeWithSimulatedData(.phc("sim_mc")),

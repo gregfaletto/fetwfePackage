@@ -58,10 +58,6 @@
 
 ### Bug fixes
 
-- `fetwfe()`, `betwfe()`, and high-dimensional `simultaneousCIs()` nuisance fits
-  now pass a tighter convergence tolerance and higher iteration cap to `grpreg`
-  instead of using `grpreg::gBridge()`'s default tolerance (#525).
-
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
@@ -69,6 +65,11 @@
 
 - `genCoefs()` now rejects a fractional index in `assignment_interactions`,
   where it used to read a pair such as `c(1, 2.5)` as `c(1, 2)` (#672).
+
+- `fetwfe()` and `betwfe()` now solve the bridge problem to a tighter tolerance.
+  Existing estimates, standard errors, and selected features can change, and
+  fits take longer. High-dimensional bootstrap bands from `simultaneousCIs()`
+  can change too (#525).
 
 - `fetwfeWithSimulatedData(gls = FALSE)` no longer warns that `sig_eps_sq` and
   `sig_eps_c_sq` are ignored; they came from the simulated data, not from the

@@ -208,5 +208,5 @@ test_that("betwfe(add_ridge = TRUE) att_hat pin", {
 	expect_true(any(fit$beta_hat != 0))
 
 	# 1e-5 absorbs cross-platform grpreg/BLAS float drift.
-	expect_equal(fit$att_hat, 3.5389775984, tolerance = 1e-5)
+	expect_equal(fit$att_hat, 3.5410287510, tolerance = 1e-5)
 })
