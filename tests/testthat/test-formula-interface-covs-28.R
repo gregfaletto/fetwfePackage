@@ -97,7 +97,8 @@ test_that("fetwfe(): formula and character forms produce matching results", {
 		treatment = "treatment",
 		response = "y",
 		covs = covs_char,
-		q = 0.5
+		q = 0.5,
+		lambda_selection = "bic"
 	)
 	res_form <- fetwfe(
 		df,
@@ -106,7 +107,8 @@ test_that("fetwfe(): formula and character forms produce matching results", {
 		treatment = "treatment",
 		response = "y",
 		covs = covs_form,
-		q = 0.5
+		q = 0.5,
+		lambda_selection = "bic"
 	)
 	expect_equal(res_char$att_hat, res_form$att_hat)
 	expect_equal(res_char$att_se, res_form$att_se)
@@ -150,7 +152,8 @@ test_that("betwfe(): formula and character forms produce matching results", {
 		treatment = "treatment",
 		response = "y",
 		covs = c("cov1", "cov2"),
-		q = 0.5
+		q = 0.5,
+		lambda_selection = "bic"
 	)
 	res_form <- betwfe(
 		df,
@@ -159,7 +162,8 @@ test_that("betwfe(): formula and character forms produce matching results", {
 		treatment = "treatment",
 		response = "y",
 		covs = ~ cov1 + cov2,
-		q = 0.5
+		q = 0.5,
+		lambda_selection = "bic"
 	)
 	expect_equal(res_char$att_hat, res_form$att_hat)
 	expect_equal(res_char$att_se, res_form$att_se)

@@ -175,7 +175,11 @@ test_that("selected column equals (estimate != 0) for bridge estimators", {
 })
 
 test_that("no-SE fit (q >= 1) yields all-NA SE/CI/p but keeps estimates", {
-	res_q1 <- fetwfeWithSimulatedData(.cta_dat, q = 1)
+	res_q1 <- fetwfeWithSimulatedData(
+		.cta_dat,
+		q = 1,
+		lambda_selection = "bic"
+	)
 	expect_false(isTRUE(res_q1$internal$calc_ses))
 	cta <- cohortTimeATTs(res_q1)
 	expect_equal(cta$estimate, unname(res_q1$beta_hat[res_q1$treat_inds]))

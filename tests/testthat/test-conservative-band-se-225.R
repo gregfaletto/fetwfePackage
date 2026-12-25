@@ -22,6 +22,7 @@ library(fetwfe)
 		sig_eps_c_sq = .cs_sim_225$sig_eps_c_sq,
 		q = 0.5,
 		se_type = se_type,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 }

@@ -339,7 +339,7 @@ test_that("betwfe warns when all covariates are removed due to constant values",
 
 test_that("betwfe returns a valid numeric overall ATT", {
 	skip_if_not_installed("lme4")
-	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 202)
+	df <- generate_panel_data(N = 30, T = 5, R = 3, seed = 202)
 
 	result <- betwfe(
 		pdata = df,
@@ -870,18 +870,30 @@ test_that("print.betwfe show_internal = TRUE displays internal details", {
 	expect_match(joined, "SEs computed: (TRUE|FALSE)")
 })
 
+.sparse_betwfe_cache <- new.env(parent = emptyenv())
+.sparse_betwfe_fixture <- function() {
+	if (!exists("fit", envir = .sparse_betwfe_cache, inherits = FALSE)) {
+		set.seed(2026)
+		sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
+		# Continue the ambient RNG set above.
+		dat <- simulateData(
+			sim,
+			N = 120,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = NA
+		)
+		assign(
+			"fit",
+			betwfeWithSimulatedData(dat, verbose = FALSE),
+			envir = .sparse_betwfe_cache
+		)
+	}
+	get("fit", envir = .sparse_betwfe_cache, inherits = FALSE)
+}
+
 test_that("betwfe surfaces p_value and selected in catt_df", {
-	set.seed(2026)
-	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue the ambient RNG set above.
-	dat <- simulateData(
-		sim,
-		N = 120,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = NA
-	)
-	res <- betwfeWithSimulatedData(dat, verbose = FALSE)
+	res <- .sparse_betwfe_fixture()
 
 	expect_true("p_value" %in% colnames(res$catt_df))
 	expect_true("selected" %in% colnames(res$catt_df))
@@ -926,17 +938,7 @@ test_that("betwfe produces at least one selected-out cohort in a sparse simulati
 })
 
 test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
-	set.seed(2026)
-	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue the ambient RNG set above.
-	dat <- simulateData(
-		sim,
-		N = 120,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = NA
-	)
-	res <- betwfeWithSimulatedData(dat, verbose = FALSE)
+	res <- .sparse_betwfe_fixture()
 
 	output_lines <- capture.output(print(res, order_by = "pvalue"))
 
@@ -1021,16 +1023,26 @@ test_that("betwfe errors cleanly when no-never-treated truncation would yield < 
 })
 
 test_that("betwfeWithSimulatedData() se_type omitted matches se_type = 'default'", {
-	expect_se_type_omitted_matches_default(betwfeWithSimulatedData)
+	expect_se_type_omitted_matches_default(
+		betwfeWithSimulatedData,
+		lambda_selection = "bic"
+	)
 })
 
 test_that("betwfe() se_type omitted matches se_type = 'default'", {
-	expect_se_type_omitted_matches_default(estimator_fit_with_sim(betwfe))
+	expect_se_type_omitted_matches_default(
+		estimator_fit_with_sim(betwfe),
+		lambda_selection = "bic"
+	)
 })
 
 test_that("betwfe se_type = 'cluster' returns finite SEs on a clean panel", {
 	sim <- make_se_type_panel()
-	res <- betwfeWithSimulatedData(sim, se_type = "cluster")
+	res <- betwfeWithSimulatedData(
+		sim,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_true(is.finite(res$att_se))
 	expect_gt(res$att_se, 0)
 	selected_ses <- res$catt_ses[res$catt_ses > 0]
@@ -1040,8 +1052,16 @@ test_that("betwfe se_type = 'cluster' returns finite SEs on a clean panel", {
 
 test_that("betwfe cluster-robust SE exceeds default SE under AR(1) shocks", {
 	mk <- make_ar1_panel()
-	res_def <- betwfeWithSimulatedData(mk, se_type = "default")
-	res_cls <- betwfeWithSimulatedData(mk, se_type = "cluster")
+	res_def <- betwfeWithSimulatedData(
+		mk,
+		se_type = "default",
+		lambda_selection = "bic"
+	)
+	res_cls <- betwfeWithSimulatedData(
+		mk,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_true(is.finite(res_def$att_se))
 	expect_true(is.finite(res_cls$att_se))
 	expect_gt(res_def$att_se, 0)

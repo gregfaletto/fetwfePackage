@@ -203,7 +203,7 @@ test_that("simultaneousCIs is deterministic and does not perturb caller RNG", {
 
 test_that("simultaneousCIs handles custom contrasts and validates them", {
 	fixture <- make_simul_cis_panel(G = 3, T = 6, d = 2, N = 200)
-	fit <- fetwfeWithSimulatedData(fixture$sim)
+	fit <- fetwfeWithSimulatedData(fixture$sim, lambda_selection = "bic")
 	num_treats <- length(fit$treat_inds)
 
 	C <- matrix(0, nrow = 2, ncol = num_treats)
@@ -256,7 +256,7 @@ test_that("simultaneousCIs dispatches across all four estimator classes", {
 
 	for (fit in list(
 		etwfeWithSimulatedData(fixture$sim),
-		betwfeWithSimulatedData(fixture$sim)
+		betwfeWithSimulatedData(fixture$sim, lambda_selection = "bic")
 	)) {
 		es <- eventStudy(fit)
 		sci <- simultaneousCIs(fit, family = "event_study")

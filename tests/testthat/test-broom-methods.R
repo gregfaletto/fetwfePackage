@@ -289,6 +289,7 @@ test_that("augment works with factor covariates in the user's data", {
 		response = "y",
 		covs = c("cov1", "cov2", "group"),
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	expect_identical(res$covs, c("cov1", "cov2", "group"))
@@ -332,6 +333,7 @@ test_that("augment auto-trims first-period-treated units when present in data", 
 			response = "y",
 			covs = c("cov1", "cov2"),
 			q = 0.5,
+			lambda_selection = "bic",
 			verbose = FALSE
 		),
 		"treated in the first time period"
@@ -379,6 +381,7 @@ test_that("augment row order is invariant after auto-trim of first-period-treate
 		response = "y",
 		covs = c("cov1", "cov2"),
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	))
 
@@ -874,7 +877,11 @@ test_that("tidy.FETWFE_tes accepts conf.int and conf.level (#84 item 14)", {
 
 test_that("augment.fetwfe dispatches with se_type = 'cluster' fit", {
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim, se_type = "cluster")
+	res <- fetwfeWithSimulatedData(
+		setup$sim,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	aug <- broom::augment(res, data = setup$sim$pdata)
 	expect_s3_class(aug, "data.frame")
 	expect_equal(nrow(aug), nrow(setup$sim$pdata))

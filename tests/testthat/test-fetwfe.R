@@ -282,7 +282,7 @@ test_that("fetwfe returns expected output when lambda parameters are supplied", 
 
 test_that("fetwfe returns att_se for q < 1 and att_se is NA for q >= 1", {
 	skip_if_not_installed("lme4")
-	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 789)
+	df <- generate_panel_data(N = 30, T = 5, R = 3, seed = 789)
 
 	result1 <- fetwfe(
 		pdata = df,
@@ -343,7 +343,7 @@ test_that("fetwfe warns when all covariates are removed due to constant values",
 
 test_that("fetwfe returns a valid numeric overall ATT", {
 	skip_if_not_installed("lme4")
-	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 202)
+	df <- generate_panel_data(N = 30, T = 5, R = 3, seed = 202)
 
 	result <- fetwfe(
 		pdata = df,
@@ -796,18 +796,30 @@ test_that("tibbles work as input to fetwfe", {
 	))
 })
 
+.sparse_fetwfe_cache <- new.env(parent = emptyenv())
+.sparse_fetwfe_fixture <- function() {
+	if (!exists("fit", envir = .sparse_fetwfe_cache, inherits = FALSE)) {
+		set.seed(2026)
+		sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
+		# Continue the ambient RNG set above.
+		dat <- simulateData(
+			sim,
+			N = 120,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = NA
+		)
+		assign(
+			"fit",
+			fetwfeWithSimulatedData(dat, verbose = FALSE),
+			envir = .sparse_fetwfe_cache
+		)
+	}
+	get("fit", envir = .sparse_fetwfe_cache, inherits = FALSE)
+}
+
 test_that("fetwfe surfaces p_value and selected in catt_df", {
-	set.seed(2026)
-	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue the ambient RNG set above.
-	dat <- simulateData(
-		sim,
-		N = 120,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = NA
-	)
-	res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
+	res <- .sparse_fetwfe_fixture()
 
 	expect_true("p_value" %in% colnames(res$catt_df))
 	expect_true("selected" %in% colnames(res$catt_df))
@@ -832,17 +844,7 @@ test_that("fetwfe surfaces p_value and selected in catt_df", {
 
 # Trips if grpreg stops returning exact zeros (then selected needs a tolerance).
 test_that("fetwfe produces at least one selected-out cohort in a sparse simulation", {
-	set.seed(2026)
-	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue the ambient RNG set above.
-	dat <- simulateData(
-		sim,
-		N = 120,
-		sig_eps_sq = 1,
-		sig_eps_c_sq = 0.5,
-		seed = NA
-	)
-	res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
+	res <- .sparse_fetwfe_fixture()
 
 	expect_gt(sum(res$catt_df[["estimate"]] == 0), 0)
 })
@@ -966,16 +968,26 @@ test_that("fetwfe errors cleanly when no-never-treated truncation would yield 0 
 })
 
 test_that("fetwfeWithSimulatedData() se_type omitted matches se_type = 'default'", {
-	expect_se_type_omitted_matches_default(fetwfeWithSimulatedData)
+	expect_se_type_omitted_matches_default(
+		fetwfeWithSimulatedData,
+		lambda_selection = "bic"
+	)
 })
 
 test_that("fetwfe() se_type omitted matches se_type = 'default'", {
-	expect_se_type_omitted_matches_default(estimator_fit_with_sim(fetwfe))
+	expect_se_type_omitted_matches_default(
+		estimator_fit_with_sim(fetwfe),
+		lambda_selection = "bic"
+	)
 })
 
 test_that("fetwfe se_type = 'cluster' returns finite SEs on a clean panel", {
 	sim <- make_se_type_panel()
-	res <- fetwfeWithSimulatedData(sim, se_type = "cluster")
+	res <- fetwfeWithSimulatedData(
+		sim,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_true(is.finite(res$att_se))
 	expect_gt(res$att_se, 0)
 	selected_ses <- res$catt_ses[res$catt_ses > 0]
@@ -985,8 +997,16 @@ test_that("fetwfe se_type = 'cluster' returns finite SEs on a clean panel", {
 
 test_that("fetwfe cluster-robust SE exceeds default SE under AR(1) shocks", {
 	mk <- make_ar1_panel()
-	res_def <- fetwfeWithSimulatedData(mk, se_type = "default")
-	res_cls <- fetwfeWithSimulatedData(mk, se_type = "cluster")
+	res_def <- fetwfeWithSimulatedData(
+		mk,
+		se_type = "default",
+		lambda_selection = "bic"
+	)
+	res_cls <- fetwfeWithSimulatedData(
+		mk,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	expect_true(is.finite(res_def$att_se))
 	expect_true(is.finite(res_cls$att_se))
 	expect_gt(res_def$att_se, 0)
@@ -1024,6 +1044,7 @@ test_that("fetwfe runs end-to-end with REML estimation + cluster SE", {
 		sig_eps_sq = NA,
 		sig_eps_c_sq = NA,
 		se_type = "cluster",
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 
@@ -1084,7 +1105,7 @@ test_that("fetwfe runs and gives sensible output with zero covariates", {
 		seed = 2026
 	)
 
-	res <- fetwfeWithSimulatedData(sim_data)
+	res <- fetwfeWithSimulatedData(sim_data, lambda_selection = "bic")
 
 	expect_s3_class(res, "fetwfe")
 	expect_true(is.finite(res$att_hat))

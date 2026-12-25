@@ -44,12 +44,13 @@ make_ar1_panel <- function(seed = 7, N = 150, rho = 0.85, sd_e = 1) {
 
 expect_se_type_omitted_matches_default <- function(
 	fit_with_sim,
-	sim = make_se_type_panel()
+	sim = make_se_type_panel(),
+	...
 ) {
 	# Cohort probabilities from the same data; see .combine_att_variance().
 	sim$indep_counts <- NA
-	res_omit <- fit_with_sim(sim)
-	res_def <- fit_with_sim(sim, se_type = "default")
+	res_omit <- fit_with_sim(sim, ...)
+	res_def <- fit_with_sim(sim, se_type = "default", ...)
 	for (s in c("att_se", "catt_ses", "att_hat", "catt_hats")) {
 		expect_false(is.null(res_omit[[s]]))
 		expect_false(is.null(res_def[[s]]))
