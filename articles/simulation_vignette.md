@@ -134,16 +134,16 @@ summary(result)
 #> Selected: TRUE
 #> 
 #> CATT (preview) [simultaneous 95% CI]:
-#>  cohort   estimate        se     ci_low    ci_high      p_value selected
-#>       2 -1.4252442 0.1972001 -1.8662605 -0.9842278 9.845458e-13     TRUE
-#>       3  0.9672529 0.1264333  0.6844988  1.2500071 3.996803e-14     TRUE
-#>       4  0.0000000 0.0000000  0.0000000  0.0000000           NA    FALSE
+#>  cohort   estimate        se     ci_low   ci_high      p_value selected
+#>       2 -1.4252263 0.1972001 -1.8662427 -0.984210 9.853110e-13     TRUE
+#>       3  0.9672374 0.1264333  0.6844833  1.249992 3.996803e-14     TRUE
+#>       4  0.0000000 0.0000000  0.0000000  0.000000           NA    FALSE
 #> 
 #> Event Study (preview) [simultaneous 95% CI]:
 #>  event_time n_cohorts   estimate        se     ci_low   ci_high      p_value
 #>           0         3  0.0000000 0.0000000  0.0000000  0.000000           NA
-#>           1         2  0.5302396 0.4095273 -0.3832871  1.443766 3.459667e-01
-#>           2         1 -2.1378663 0.2958002 -2.7977036 -1.478029 9.845458e-13
+#>           1         2  0.5302285 0.4095228 -0.3832882  1.443745 3.459737e-01
+#>           2         1 -2.1378395 0.2958002 -2.7976768 -1.478002 9.853110e-13
 #> 
 #> Model Details:
 #>   Units (N)           : 60
@@ -183,7 +183,7 @@ From there, it’s easy to compute evaluation metrics like squared error:
 squared_error <- (result$att_hat - true_tes$att_true)^2
 
 cat("Squared error of ATT estimate:", squared_error, "\n")
-#> Squared error of ATT estimate: 0.03883114
+#> Squared error of ATT estimate: 0.03883019
 ```
 
 ### Combining the workflow in one pipeline
@@ -200,7 +200,7 @@ result_piped <- coefs |>
   fetwfeWithSimulatedData()
 
 cat("Estimated Overall ATT from piped workflow:", result_piped$att_hat, "\n")
-#> Estimated Overall ATT from piped workflow: -0.7094837
+#> Estimated Overall ATT from piped workflow: -0.7094745
 
 true_tes_piped <- coefs |> getTes()
 
@@ -212,7 +212,7 @@ cat("True Overall ATT:", true_tes_piped$att_true, "\n")
 squared_error_piped = (result_piped$att_hat - true_tes_piped$att_true)^2
 
 cat("Squared estimation error:", squared_error_piped, "\n")
-#> Squared estimation error: 0.001833302
+#> Squared estimation error: 0.001832508
 ```
 
 ## Covariate-dependent cohort assignment
@@ -330,7 +330,7 @@ Fitting FETWFE works the exact same way as before:
 
 fit_mn <- fetwfeWithSimulatedData(sim_mn, verbose = FALSE)
 cat("Estimated overall ATT:", fit_mn$att_hat, "\n")
-#> Estimated overall ATT: 0.1821797
+#> Estimated overall ATT: 0.1821616
 ```
 
 ### Ordered logit DGP

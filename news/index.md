@@ -133,6 +133,17 @@
   used to read a pair such as `c(1, 2.5)` as `c(1, 2)`
   ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  now solve the bridge problem to a tighter tolerance. Existing
+  estimates, standard errors, and selected features can change, and fits
+  take longer. Both functions now warn when the solver stops before it
+  has tried every penalty. High-dimensional bootstrap bands from
+  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  can change too
+  ([\#525](https://github.com/gregfaletto/fetwfePackage/issues/525)).
+
 - `fetwfeWithSimulatedData(gls = FALSE)` no longer warns that
   `sig_eps_sq` and `sig_eps_c_sq` are ignored; they came from the
   simulated data, not from the caller

@@ -176,10 +176,12 @@ Now let’s fit the same simulated panel under each fusion structure:
 
 ``` r
 
-fit_cohort <- fetwfeWithSimulatedData(sim)
+# Use 3-fold CV here to keep the vignette build fast (the default is 10).
+fit_cohort <- fetwfeWithSimulatedData(sim, cv_folds = 3)
 fit_event <- fetwfeWithSimulatedData(
   sim,
-  fusion_structure = "event_study"
+  fusion_structure = "event_study",
+  cv_folds = 3
 )
 
 # The positions we wrote the truth to are exactly the ones fetwfe() reports as
@@ -200,7 +202,7 @@ round(errs, 3)
 ```
 
 On this draw, the event-study penalty cuts cell-level recovery error by
-about 50%. Because the true effects follow an event-study pattern,
+about 49%. Because the true effects follow an event-study pattern,
 pooling cohorts at each event time aligns with the truth. The default
 penalty instead fuses initial effects across cohorts and smooths within
 each cohort over time. It doesn’t pool later event times across cohorts
@@ -376,12 +378,13 @@ for (k in seq_along(first_inds)) {
 
 fit_custom <- fetwfeWithSimulatedData(
   sim,
-  fusion_matrix = D_N
+  fusion_matrix = D_N,
+  cv_folds = 3
 )
 
 # A finite, well-formed fit; the custom block was used throughout.
 fit_custom$att_hat
-#> [1] -1.316049
+#> [1] -1.31716
 ```
 
 You can build any custom `D_N` the same way. Decide which differences

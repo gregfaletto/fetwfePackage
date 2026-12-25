@@ -82,16 +82,16 @@ print(sci)
 #> 
 #>  effect   estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low
 #>      e0  0.0000000           0.0000000            0.0000000        0.0000000
-#>      e1 -0.6708459          -0.9508810           -0.3908108       -0.9025086
-#>      e2 -0.6708459          -0.9508810           -0.3908108       -0.9025086
-#>      e3 -3.0008214          -3.4613567           -2.5402861       -3.3818053
-#>      e4  0.1683984          -0.4086661            0.7454629       -0.3089857
+#>      e1 -0.6696957          -0.9494571           -0.3899343       -0.9011348
+#>      e2 -0.6696957          -0.9494571           -0.3899343       -0.9011348
+#>      e3 -2.9968423          -3.4575670           -2.5361176       -3.3779875
+#>      e4  0.1712946          -0.4057629            0.7483521       -0.3060895
 #>  pointwise_ci_high
 #>          0.0000000
-#>         -0.4391832
-#>         -0.4391832
-#>         -2.6198375
-#>          0.6457825
+#>         -0.4382566
+#>         -0.4382566
+#>         -2.6156972
+#>          0.6486788
 ```
 
 The returned `simultaneous_cis` S3 object has four main slots:
@@ -261,7 +261,7 @@ c(pointwise  = es_boot$pointwise_critical_value,
   bootstrap  = es_boot$critical_value,
   bonferroni = es_boot$bonferroni_critical_value)
 #>  pointwise   analytic  bootstrap bonferroni 
-#>   1.959964   2.369215   2.355766   2.575829
+#>   1.959964   2.369186   2.355706   2.575829
 ```
 
 ### High-dimensional panels ($`p \geq NT`$)
@@ -429,8 +429,8 @@ cbind(
   pointwise_width = fit_pw$catt_df$ci_high - fit_pw$catt_df$ci_low
 )
 #>        estimate         se simul_width pointwise_width
-#> [1,] -0.4115949 0.07754859   0.3463267       0.3039849
-#> [2,] -1.6779650 0.12781952   0.5708332       0.5010433
+#> [1,] -0.4098883 0.07754859   0.3463267       0.3039849
+#> [2,] -1.6758998 0.12781952   0.5708332       0.5010433
 #> [3,]  0.0000000 0.00000000   0.0000000       0.0000000
 ```
 
@@ -550,9 +550,9 @@ res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 # The implicit test: the `selected` and `p_value` columns of catt_df.
 res$catt_df[, c("cohort", "estimate", "se", "p_value", "selected")]
 #>   cohort  estimate         se      p_value selected
-#> 1      2 -1.425100 0.12554417 7.299814e-30     TRUE
+#> 1      2 -1.425064 0.12554417 7.323819e-30     TRUE
 #> 2      3  0.000000 0.00000000           NA    FALSE
-#> 3      4  1.426826 0.09635078 1.287847e-49     TRUE
+#> 3      4  1.426836 0.09635078 1.285731e-49     TRUE
 ```
 
 The true effects are $`(-1.6, 0, 1.333)`$, meaning cohort 3’s true

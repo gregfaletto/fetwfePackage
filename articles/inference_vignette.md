@@ -380,7 +380,7 @@ c(
   cluster = res_cluster$att_se
 )
 #>   default   cluster 
-#> 0.1048660 0.1041626
+#> 0.1048014 0.1040976
 ```
 
 On this simulated panel, the two standard errors are close by
@@ -401,25 +401,25 @@ print(res_cluster)
 #> ===========================================
 #> 
 #> Overall Average Treatment Effect (ATT):
-#>   Estimate:   -0.8313
-#>   Std. Error (cluster-robust): 0.1042
-#>   P-value:    1.457e-15
+#>   Estimate:   -0.8299
+#>   Std. Error (cluster-robust): 0.1041
+#>   P-value:    1.557e-15
 #>   Selected:   TRUE
-#>   95% CI:    [-1.0354, -0.6271]
+#>   95% CI:    [-1.0339, -0.6259]
 #> 
 #> Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:
 #>  cohort   estimate         se     ci_low    ci_high      p_value selected
-#>       2 -0.4115949 0.06057451 -0.5468233 -0.2763665 2.168443e-11     TRUE
-#>       3 -1.6779650 0.13059071 -1.9694998 -1.3864302 8.708648e-38     TRUE
+#>       2 -0.4098883 0.06057451 -0.5451167 -0.2746598 2.635440e-11     TRUE
+#>       3 -1.6758998 0.13059071 -1.9674346 -1.3843650 1.068251e-37     TRUE
 #>       4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE
 #> 
 #> Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:
 #>  event_time n_cohorts   estimate        se     ci_low    ci_high      p_value
 #>           0         3  0.0000000 0.0000000  0.0000000  0.0000000           NA
-#>           1         3 -0.6708459 0.1163172 -0.9461998 -0.3954920 2.075644e-08
-#>           2         3 -0.6708459 0.1163172 -0.9461998 -0.3954920 2.075644e-08
-#>           3         2 -3.0008214 0.1907395 -3.4523527 -2.5492900 9.047143e-56
-#>           4         1  0.1683984 0.2513507 -0.4266159  0.7634127 8.572567e-01
+#>           1         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08
+#>           2         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08
+#>           3         2 -2.9968423 0.1908233 -3.4485646 -2.5451201 1.402198e-55
+#>           4         1  0.1712946 0.2513507 -0.4237097  0.7662990 8.511056e-01
 #> 
 #> Model Details:
 #>   Units (N)           : 120
@@ -455,7 +455,7 @@ On the
 [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
 dataset,
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
-with BIC selects 1 feature where CV selects 36, and
+with BIC selects 1 feature where CV selects 18, and
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
 selects 7 versus 16. So `"cv"` is the default and recommended choice.
 

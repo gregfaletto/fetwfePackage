@@ -494,19 +494,19 @@ simultaneous band by default, or pointwise Wald intervals when
   print(sci)
 #> Parametric simultaneous (1 - alpha) confidence intervals
 #> Family: event_study, K = 5, alpha = 0.05
-#> Simultaneous critical value: 2.4451 (pointwise 1.9600, Bonferroni 2.5758)
+#> Simultaneous critical value: 2.4450 (pointwise 1.9600, Bonferroni 2.5758)
 #> 
 #>  effect estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low
-#>      e0 0.000000           0.0000000             0.000000         0.000000
-#>      e1 1.359442           0.9980238             1.720860         1.069735
-#>      e2 3.241190           2.8536131             3.628768         2.930514
-#>      e3 3.701220           2.9973870             4.405053         3.137038
-#>      e4 5.754599           5.3142530             6.194944         5.401624
+#>      e0 0.000000            0.000000             0.000000         0.000000
+#>      e1 1.362552            1.000748             1.724356         1.072521
+#>      e2 3.242469            2.854816             3.630122         2.931716
+#>      e3 3.703624            2.999336             4.407911         3.139049
+#>      e4 5.758724            5.318400             6.199047         5.405749
 #>  pointwise_ci_high
 #>           0.000000
-#>           1.649149
-#>           3.551867
-#>           4.265403
-#>           6.107573
+#>           1.652583
+#>           3.553221
+#>           4.268198
+#>           6.111698
 # }
 ```

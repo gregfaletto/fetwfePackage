@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-24</h4>
+            <h4 data-toc-skip class="date">2026-12-25</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/fusion_structure_vignette.Rmd" class="external-link"><code>vignettes/fusion_structure_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>fusion_structure_vignette.Rmd</code></div>
@@ -249,10 +249,12 @@ coefficient vector, and <code><a href="../reference/fetwfe.html">fetwfe()</a></c
 <p>Now let’s fit the same simulated panel under each fusion
 structure:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_cohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">sim</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="co"># Use 3-fold CV here to keep the vignette build fast (the default is 10).</span></span>
+<span><span class="va">fit_cohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">sim</span>, cv_folds <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">fit_event</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span></span>
 <span>  <span class="va">sim</span>,</span>
-<span>  fusion_structure <span class="op">=</span> <span class="st">"event_study"</span></span>
+<span>  fusion_structure <span class="op">=</span> <span class="st">"event_study"</span>,</span>
+<span>  cv_folds <span class="op">=</span> <span class="fl">3</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># The positions we wrote the truth to are exactly the ones fetwfe() reports as</span></span>
@@ -267,7 +269,7 @@ Let’s compute the mean squared error against the known truth:</p>
 <span><span class="co">#&gt;      cohort event_study </span></span>
 <span><span class="co">#&gt;       0.141       0.071</span></span></code></pre></div>
 <p>On this draw, the event-study penalty cuts cell-level recovery error
-by about 50%. Because the true effects follow an event-study pattern,
+by about 49%. Because the true effects follow an event-study pattern,
 pooling cohorts at each event time aligns with the truth. The default
 penalty instead fuses initial effects across cohorts and smooths within
 each cohort over time. It doesn’t pool later event times across cohorts
@@ -442,12 +444,13 @@ a custom <code>D_N</code> to <code><a href="../reference/fetwfeWithSimulatedData
 <span></span>
 <span><span class="va">fit_custom</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span></span>
 <span>  <span class="va">sim</span>,</span>
-<span>  fusion_matrix <span class="op">=</span> <span class="va">D_N</span></span>
+<span>  fusion_matrix <span class="op">=</span> <span class="va">D_N</span>,</span>
+<span>  cv_folds <span class="op">=</span> <span class="fl">3</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># A finite, well-formed fit; the custom block was used throughout.</span></span>
 <span><span class="va">fit_custom</span><span class="op">$</span><span class="va">att_hat</span></span>
-<span><span class="co">#&gt; [1] -1.316049</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] -1.31716</span></span></code></pre></div>
 <p>You can build any custom <code>D_N</code> the same way. Decide which
 differences you want to penalize, assemble the forward-differences
 matrix in cohort-major order, and pass it as

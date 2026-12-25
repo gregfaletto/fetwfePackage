@@ -74,7 +74,7 @@ res <- fetwfe(
 
 round(c(ATT = res$att_hat, SE = res$att_se), 4)
 #>     ATT      SE 
-#> -0.0413  0.0131
+#> -0.0393  0.0123
 ```
 
 ## From `etwfe`

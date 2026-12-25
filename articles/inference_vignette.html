@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-24</h4>
+            <h4 data-toc-skip class="date">2026-12-25</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/inference_vignette.Rmd" class="external-link"><code>vignettes/inference_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>inference_vignette.Rmd</code></div>
@@ -528,7 +528,7 @@ default for your main results.</p>
 <span>  cluster <span class="op">=</span> <span class="va">res_cluster</span><span class="op">$</span><span class="va">att_se</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;   default   cluster </span></span>
-<span><span class="co">#&gt; 0.1048660 0.1041626</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.1048014 0.1040976</span></span></code></pre></div>
 <p>On this simulated panel, the two standard errors are close by
 construction. Because the data-generating process satisfies Assumptions
 F1 and F2, the model-based SE is already valid and the cluster-robust SE
@@ -543,25 +543,25 @@ standard error so you can tell which option produced it:</p>
 <span><span class="co">#&gt; ===========================================</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Overall Average Treatment Effect (ATT):</span></span>
-<span><span class="co">#&gt;   Estimate:   -0.8313</span></span>
-<span><span class="co">#&gt;   Std. Error (cluster-robust): 0.1042</span></span>
-<span><span class="co">#&gt;   P-value:    1.457e-15</span></span>
+<span><span class="co">#&gt;   Estimate:   -0.8299</span></span>
+<span><span class="co">#&gt;   Std. Error (cluster-robust): 0.1041</span></span>
+<span><span class="co">#&gt;   P-value:    1.557e-15</span></span>
 <span><span class="co">#&gt;   Selected:   TRUE</span></span>
-<span><span class="co">#&gt;   95% CI:    [-1.0354, -0.6271]</span></span>
+<span><span class="co">#&gt;   95% CI:    [-1.0339, -0.6259]</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:</span></span>
 <span><span class="co">#&gt;  cohort   estimate         se     ci_low    ci_high      p_value selected</span></span>
-<span><span class="co">#&gt;       2 -0.4115949 0.06057451 -0.5468233 -0.2763665 2.168443e-11     TRUE</span></span>
-<span><span class="co">#&gt;       3 -1.6779650 0.13059071 -1.9694998 -1.3864302 8.708648e-38     TRUE</span></span>
+<span><span class="co">#&gt;       2 -0.4098883 0.06057451 -0.5451167 -0.2746598 2.635440e-11     TRUE</span></span>
+<span><span class="co">#&gt;       3 -1.6758998 0.13059071 -1.9674346 -1.3843650 1.068251e-37     TRUE</span></span>
 <span><span class="co">#&gt;       4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:</span></span>
 <span><span class="co">#&gt;  event_time n_cohorts   estimate        se     ci_low    ci_high      p_value</span></span>
 <span><span class="co">#&gt;           0         3  0.0000000 0.0000000  0.0000000  0.0000000           NA</span></span>
-<span><span class="co">#&gt;           1         3 -0.6708459 0.1163172 -0.9461998 -0.3954920 2.075644e-08</span></span>
-<span><span class="co">#&gt;           2         3 -0.6708459 0.1163172 -0.9461998 -0.3954920 2.075644e-08</span></span>
-<span><span class="co">#&gt;           3         2 -3.0008214 0.1907395 -3.4523527 -2.5492900 9.047143e-56</span></span>
-<span><span class="co">#&gt;           4         1  0.1683984 0.2513507 -0.4266159  0.7634127 8.572567e-01</span></span>
+<span><span class="co">#&gt;           1         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08</span></span>
+<span><span class="co">#&gt;           2         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08</span></span>
+<span><span class="co">#&gt;           3         2 -2.9968423 0.1908233 -3.4485646 -2.5451201 1.402198e-55</span></span>
+<span><span class="co">#&gt;           4         1  0.1712946 0.2513507 -0.4237097  0.7662990 8.511056e-01</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Model Details:</span></span>
 <span><span class="co">#&gt;   Units (N)           : 120</span></span>
@@ -587,7 +587,7 @@ over the same <code>grpreg</code> grid by passing
 <p>In moderate dimensions, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> with BIC tracks CV
 closely, though CV still achieves higher CI coverage for
 <code><a href="../reference/betwfe.html">betwfe()</a></code>. On the <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> dataset,
-<code><a href="../reference/fetwfe.html">fetwfe()</a></code> with BIC selects 1 feature where CV selects 36,
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> with BIC selects 1 feature where CV selects 18,
 and <code><a href="../reference/betwfe.html">betwfe()</a></code> selects 7 versus 16. So <code>"cv"</code> is
 the default and recommended choice.</p>
 <p>Both selection paths populate <code>lambda_star</code> and

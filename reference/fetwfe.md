@@ -282,7 +282,7 @@ fetwfe(
   default for v1.12.0 and earlier). `"cv"` is the default and
   recommended choice; on the
   [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
-  application, BIC keeps 1 feature where CV keeps 36. The default
+  application, BIC keeps 1 feature where CV keeps 18. The default
   switched in v1.13.0 after simulation studies found severe
   finite-sample bias under the prior BIC default (#164), which in
   moderate dimensions was later traced to an intercept-scaling bug in
@@ -822,9 +822,8 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
   # The 9 states already treated by 1964 are auto-dropped as
   # first-period-treated, and `murderrate` is auto-dropped (missing in 1964
   # for one state); both are reported as (expected) warnings. The noise
-  # variances are supplied (precomputed by REML) to keep the example fast and
-  # reproducible; the default lambda_selection is "cv" (10-fold
-  # cross-validation).
+  # variances are supplied (precomputed by REML) and `cv_folds = 3` is used
+  # to keep the example fast (the default is 10-fold cross-validation).
   res <- fetwfe(
       pdata = divorce_f,
       time_var = "year",
@@ -834,7 +833,8 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
       response = "suiciderate_elast_jag",
       sig_eps_sq = 0.0344,
       sig_eps_c_sq = 0.1507,
-      q = 0.5)
+      q = 0.5,
+      cv_folds = 3)
 
   # FETWFE estimates a negative overall ATT on the elasticity-scaled female
   # suicide rate, with a 95% confidence interval that excludes zero.
@@ -848,50 +848,50 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 #> ===========================================
 #> 
 #> Overall Average Treatment Effect (ATT):
-#>   Estimate:   -0.0595
-#>   Std. Error: 0.0185
-#>   P-value:    0.001328
+#>   Estimate:   -0.0567
+#>   Std. Error: 0.0182
+#>   P-value:    0.001792
 #>   Selected:   TRUE
-#>   95% CI:    [-0.0958, -0.0232]
+#>   95% CI:    [-0.0923, -0.0211]
 #> 
 #> Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:
 #>  cohort    estimate          se       ci_low      ci_high      p_value selected
 #>    1969  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1970 -0.44162868 0.046410442 -0.568143877 -0.315113473 1.804624e-21     TRUE
-#>    1971 -0.03265198 0.019825706 -0.086696995  0.021393043 5.643796e-01     TRUE
-#>    1972 -0.01619101 0.009356613 -0.041697203  0.009315188 4.991679e-01     TRUE
-#>    1973 -0.06278454 0.013023946 -0.098287916 -0.027281172 1.144440e-05     TRUE
-#>    1974 -0.03046304 0.012975158 -0.065833419  0.004907331 1.407018e-01     TRUE
+#>    1970 -0.42881038 0.046109477 -0.554505266 -0.303115488 1.406682e-20     TRUE
+#>    1971 -0.02542304 0.019784920 -0.079356926  0.028510847 8.272240e-01     TRUE
+#>    1972 -0.01338821 0.009353596 -0.038886208  0.012109782 7.299130e-01     TRUE
+#>    1973 -0.06021773 0.013019753 -0.095709701 -0.024725749 2.995271e-05     TRUE
+#>    1974 -0.02710123 0.012968828 -0.062454379  0.008251928 2.565183e-01     TRUE
 #>    1975  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1976 -0.03583835 0.063582777 -0.209165460  0.137488764 9.988462e-01     TRUE
-#>    1977 -0.12329141 0.024169960 -0.189178893 -0.057403922 2.702646e-06     TRUE
+#>    1976 -0.06525143 0.063546142 -0.238478841  0.107975978 9.437875e-01     TRUE
+#>    1977 -0.11875293 0.024160053 -0.184613469 -0.052892382 7.093204e-06     TRUE
 #>    1980  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
 #>    1984  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1985  0.14726861 0.050861058  0.008620996  0.285916222 2.981221e-02     TRUE
+#>    1985  0.14381234 0.050853587  0.005184961  0.282439718 3.676481e-02     TRUE
 #> 
 #> Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:
 #>  event_time n_cohorts      estimate          se       ci_low    ci_high
 #>           0        12  0.0000000000 0.000000000  0.000000000 0.00000000
-#>           1        12  0.0112144001 0.012225052 -0.021826745 0.04425555
-#>           2        12  0.0039403837 0.004705448 -0.008777222 0.01665799
-#>           3        12 -0.0067050913 0.009699136 -0.032919342 0.01950916
-#>           4        12 -0.0007347423 0.011624330 -0.032152293 0.03068281
-#>           5        12 -0.0007347423 0.011624330 -0.032152293 0.03068281
-#>           6        12 -0.0007347423 0.011624330 -0.032152293 0.03068281
-#>           7        12 -0.0156163448 0.012497355 -0.049393457 0.01816077
-#>           8        12 -0.0484166643 0.022523351 -0.109291441 0.01245811
-#>           9        12 -0.0484166643 0.022523351 -0.109291441 0.01245811
+#>           1        12  0.0033610550 0.004142695 -0.007688979 0.01441109
+#>           2        12  0.0033610550 0.004142695 -0.007688979 0.01441109
+#>           3        12 -0.0063878668 0.008934971 -0.030220601 0.01744487
+#>           4        12 -0.0005576368 0.010913740 -0.029668449 0.02855318
+#>           5        12 -0.0005576368 0.010913740 -0.029668449 0.02855318
+#>           6        12 -0.0005576368 0.010913740 -0.029668449 0.02855318
+#>           7        12 -0.0145862548 0.012286319 -0.047358221 0.01818571
+#>           8        12 -0.0471257129 0.022197129 -0.106333321 0.01208189
+#>           9        12 -0.0471257129 0.022197129 -0.106333321 0.01208189
 #>    p_value
 #>         NA
-#>  0.9210682
-#>  0.9498973
-#>  0.9834196
+#>  0.9439705
+#>  0.9439705
+#>  0.9710297
 #>  1.0000000
 #>  1.0000000
 #>  1.0000000
-#>  0.7326957
-#>  0.1856341
-#>  0.1856341
+#>  0.7428506
+#>  0.1797356
+#>  0.1797356
 #>   ... and 18 more event times.
 #> 
 #> Model Details:
@@ -900,7 +900,7 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 #>   Treated cohorts (G) : 12
 #>   Covariates (d)      : 2
 #>   Features (p)        : 908
-#>   Selected size       : 36
-#>   Lambda*             : 0.0006
+#>   Selected size       : 26
+#>   Lambda*             : 0.0008
 # }
 ```
