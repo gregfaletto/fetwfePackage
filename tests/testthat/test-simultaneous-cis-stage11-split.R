@@ -358,12 +358,14 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 		sig_eps_c_sq = sim$sig_eps_c_sq,
 		indep_counts = NA,
 		se_type = "default",
-		ci_type = "pointwise"
+		ci_type = "pointwise",
+		lambda_selection = "bic"
 	)
 	fit_def_indep <- fetwfeWithSimulatedData(
 		sim,
 		se_type = "default",
-		ci_type = "pointwise"
+		ci_type = "pointwise",
+		lambda_selection = "bic"
 	)
 	fit_clu <- fetwfe(
 		pdata = sim$pdata,
@@ -376,12 +378,14 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 		sig_eps_c_sq = sim$sig_eps_c_sq,
 		indep_counts = NA,
 		se_type = "cluster",
-		ci_type = "pointwise"
+		ci_type = "pointwise",
+		lambda_selection = "bic"
 	)
 	fit_con_indep <- fetwfeWithSimulatedData(
 		sim,
 		se_type = "conservative",
-		ci_type = "pointwise"
+		ci_type = "pointwise",
+		lambda_selection = "bic"
 	)
 	fit_con_same <- fetwfe(
 		pdata = sim$pdata,
@@ -394,7 +398,8 @@ test_that(".simultaneous_cis_impl() dispatches all stage-11 (se_type, indep_coun
 		sig_eps_c_sq = sim$sig_eps_c_sq,
 		indep_counts = NA,
 		se_type = "conservative",
-		ci_type = "pointwise"
+		ci_type = "pointwise",
+		lambda_selection = "bic"
 	)
 
 	expect_false(isTRUE(fit_def$indep_counts_used))

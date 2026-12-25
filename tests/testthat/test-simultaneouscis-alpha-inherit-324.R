@@ -51,6 +51,9 @@ test_that("simultaneousCIs() inherits the fit's alpha when not supplied (#324)",
 		expect_true(all(w10 < w05), info = label)
 	}
 
-	check_inherits(fetwfeWithSimulatedData(sim, alpha = 0.10), "fetwfe")
+	check_inherits(
+		fetwfeWithSimulatedData(sim, alpha = 0.10, lambda_selection = "bic"),
+		"fetwfe"
+	)
 	check_inherits(twfeCovsWithSimulatedData(sim, alpha = 0.10), "twfeCovs")
 })

@@ -19,7 +19,11 @@
 		guarantee_rank_condition = TRUE,
 		seed = 577446
 	)
-	fit <- fetwfeWithSimulatedData(sim, ci_type = "pointwise")
+	fit <- fetwfeWithSimulatedData(
+		sim,
+		ci_type = "pointwise",
+		lambda_selection = "bic"
+	)
 	list(sim = sim, fit = fit)
 }
 
@@ -434,7 +438,11 @@ test_that("cohortTimeATTs, getCohortATTsFinal (via fetwfeWithSimulatedData), and
 		.wald_ci_bounds = function(estimates, ses, alpha) {
 			list(ci_low = estimates - 100, ci_high = estimates + 100)
 		},
-		fetwfeWithSimulatedData(fx$sim, ci_type = "pointwise"),
+		fetwfeWithSimulatedData(
+			fx$sim,
+			ci_type = "pointwise",
+			lambda_selection = "bic"
+		),
 		.package = "fetwfe"
 	)
 	expect_equal(

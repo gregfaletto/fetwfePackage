@@ -29,9 +29,22 @@ make_simul_cis_panel <- function(
 	)
 }
 
+.simul_cis_g5_cache <- new.env(parent = emptyenv())
+.simul_cis_g5_fixture <- function() {
+	if (!exists("fx", envir = .simul_cis_g5_cache, inherits = FALSE)) {
+		fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
+		fx <- list(
+			sim = fixture$sim,
+			fit = fetwfeWithSimulatedData(fixture$sim)
+		)
+		assign("fx", fx, envir = .simul_cis_g5_cache)
+	}
+	get("fx", envir = .simul_cis_g5_cache, inherits = FALSE)
+}
+
 test_that("simultaneousCIs resolves K correctly for each family", {
-	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
-	fit <- fetwfeWithSimulatedData(fixture$sim)
+	fx <- .simul_cis_g5_fixture()
+	fit <- fx$fit
 
 	expect_identical(simultaneousCIs(fit, family = "cohort")$K, 5L)
 	expect_identical(simultaneousCIs(fit, family = "event_study")$K, 5L)
@@ -56,7 +69,11 @@ test_that("simultaneousCIs resolves K correctly for each family", {
 		)
 	)
 
-	fit_q1 <- fetwfeWithSimulatedData(fixture$sim, q = 1)
+	fit_q1 <- fetwfeWithSimulatedData(
+		fx$sim,
+		q = 1,
+		lambda_selection = "bic"
+	)
 	expect_error(
 		simultaneousCIs(fit_q1, family = "event_study"),
 		"calc_ses = FALSE"
@@ -64,8 +81,7 @@ test_that("simultaneousCIs resolves K correctly for each family", {
 })
 
 test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni", {
-	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
-	fit <- fetwfeWithSimulatedData(fixture$sim)
+	fit <- .simul_cis_g5_fixture()$fit
 
 	sci <- simultaneousCIs(fit, family = "event_study", alpha = 0.05)
 	expect_gte(sci$K, 3L)
@@ -171,8 +187,7 @@ test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 })
 
 test_that("simultaneousCIs is deterministic and does not perturb caller RNG", {
-	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
-	fit <- fetwfeWithSimulatedData(fixture$sim)
+	fit <- .simul_cis_g5_fixture()$fit
 
 	sci1 <- simultaneousCIs(fit, family = "event_study", alpha = 0.05)
 	sci2 <- simultaneousCIs(fit, family = "event_study", alpha = 0.05)
@@ -188,7 +203,7 @@ test_that("simultaneousCIs is deterministic and does not perturb caller RNG", {
 
 test_that("simultaneousCIs handles custom contrasts and validates them", {
 	fixture <- make_simul_cis_panel(G = 3, T = 6, d = 2, N = 200)
-	fit <- fetwfeWithSimulatedData(fixture$sim)
+	fit <- fetwfeWithSimulatedData(fixture$sim, lambda_selection = "bic")
 	num_treats <- length(fit$treat_inds)
 
 	C <- matrix(0, nrow = 2, ncol = num_treats)
@@ -241,7 +256,7 @@ test_that("simultaneousCIs dispatches across all four estimator classes", {
 
 	for (fit in list(
 		etwfeWithSimulatedData(fixture$sim),
-		betwfeWithSimulatedData(fixture$sim)
+		betwfeWithSimulatedData(fixture$sim, lambda_selection = "bic")
 	)) {
 		es <- eventStudy(fit)
 		sci <- simultaneousCIs(fit, family = "event_study")
@@ -277,8 +292,7 @@ test_that("simultaneousCIs errors with a clear message when mvtnorm is absent", 
 		"with_mocked_bindings() requires testthat >= 3.2.0"
 	)
 
-	fixture <- make_simul_cis_panel(G = 5, T = 6, d = 2, N = 200)
-	fit <- fetwfeWithSimulatedData(fixture$sim)
+	fit <- .simul_cis_g5_fixture()$fit
 	expect_gt(length(fit$treat_inds), 1L)
 
 	testthat::with_mocked_bindings(

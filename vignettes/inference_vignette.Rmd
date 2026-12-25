@@ -246,7 +246,7 @@ The CATT standard errors and confidence intervals in `catt_df` come from the sam
 
 By default, `fetwfe()` and `betwfe()` choose the bridge penalty `lambda` using 10-fold cross-validation via `grpreg::cv.grpreg`. You can also opt into BIC selection over the same `grpreg` grid by passing `lambda_selection = "bic"`.
 
-In moderate dimensions, `fetwfe()` with BIC tracks CV closely, though CV still achieves higher CI coverage for `betwfe()`. On the `bacondecomp::divorce` dataset, `fetwfe()` with BIC selects 1 feature where CV selects 36, and `betwfe()` selects 7 versus 16. So `"cv"` is the default and recommended choice.
+In moderate dimensions, `fetwfe()` with BIC tracks CV closely, though CV still achieves higher CI coverage for `betwfe()`. On the `bacondecomp::divorce` dataset, `fetwfe()` with BIC selects 1 feature where CV selects 18, and `betwfe()` selects 7 versus 16. So `"cv"` is the default and recommended choice.
 
 Both selection paths populate `lambda_star` and `lambda_star_model_size` the same way, and only the selection criterion differs. The CV path also records `lambda_selection`, `cv_folds`, and `cv_seed` on the returned object. By default, `cv_seed` is `as.integer(N * T)`, which makes repeated calls on the same dataset reproducible without you having to pass a seed.
 

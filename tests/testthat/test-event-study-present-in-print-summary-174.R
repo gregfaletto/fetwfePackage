@@ -19,9 +19,9 @@ test_that("print(res) and summary(res) render an Event Study section on consecut
 		seed = NA
 	)
 	for (res in list(
-		fetwfeWithSimulatedData(sim, q = 0.5),
+		fetwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic"),
 		etwfeWithSimulatedData(sim),
-		betwfeWithSimulatedData(sim, q = 0.5)
+		betwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	)) {
 		out_print <- paste(capture.output(print(res)), collapse = "\n")
 		expect_match(out_print, .es_header_pattern)
@@ -120,6 +120,7 @@ test_that("print(res) and summary(res) render an Event Study section on a synthe
 		sig_eps_sq = 0.09,
 		sig_eps_c_sq = 0.25,
 		add_ridge = TRUE,
+		lambda_selection = "bic",
 		verbose = FALSE
 	))
 

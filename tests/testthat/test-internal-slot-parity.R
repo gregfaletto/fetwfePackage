@@ -20,9 +20,9 @@ library(fetwfe)
 
 test_that("all four estimators expose `$internal` with the canonical inner slots", {
 	sim <- .parity_setup()
-	res_fe <- fetwfeWithSimulatedData(sim)
+	res_fe <- fetwfeWithSimulatedData(sim, lambda_selection = "bic")
 	res_et <- etwfeWithSimulatedData(sim)
-	res_be <- betwfeWithSimulatedData(sim)
+	res_be <- betwfeWithSimulatedData(sim, lambda_selection = "bic")
 	res_tc <- twfeCovsWithSimulatedData(sim)
 
 	expected_ols <- c("X_ints", "y", "X_final", "y_final", "calc_ses")
@@ -41,7 +41,7 @@ test_that("OLS-family: $internal slots equal top-level slots (parity)", {
 	sim <- .parity_setup()
 	for (res in list(
 		etwfeWithSimulatedData(sim),
-		betwfeWithSimulatedData(sim),
+		betwfeWithSimulatedData(sim, lambda_selection = "bic"),
 		twfeCovsWithSimulatedData(sim)
 	)) {
 		expect_identical(res$internal$X_ints, res$X_ints)
@@ -54,7 +54,7 @@ test_that("OLS-family: $internal slots equal top-level slots (parity)", {
 
 test_that("fetwfe: $internal slots are NOT duplicated at top level (except calc_ses, #180)", {
 	sim <- .parity_setup()
-	res <- fetwfeWithSimulatedData(sim)
+	res <- fetwfeWithSimulatedData(sim, lambda_selection = "bic")
 	expect_true(!is.null(res$internal$X_ints))
 	# Use [[ (exact): $ partial-matches res$y against res$y_mean.
 	expect_null(res[["X_ints"]])
@@ -70,7 +70,7 @@ test_that("validators enforce `$internal` presence for OLS-family", {
 	for (entry in list(
 		list(res = etwfeWithSimulatedData(sim), fn = fetwfe:::.validate_etwfe),
 		list(
-			res = betwfeWithSimulatedData(sim),
+			res = betwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			fn = fetwfe:::.validate_betwfe
 		),
 		list(
@@ -92,7 +92,7 @@ test_that("validators enforce inner-slot presence for OLS-family", {
 	for (entry in list(
 		list(res = etwfeWithSimulatedData(sim), fn = fetwfe:::.validate_etwfe),
 		list(
-			res = betwfeWithSimulatedData(sim),
+			res = betwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			fn = fetwfe:::.validate_betwfe
 		),
 		list(
@@ -113,7 +113,7 @@ test_that("unvalidated consumers read $internal rather than top-level duplicates
 	sim <- .parity_setup()
 	fits <- list(
 		etwfe = etwfeWithSimulatedData(sim),
-		betwfe = betwfeWithSimulatedData(sim),
+		betwfe = betwfeWithSimulatedData(sim, lambda_selection = "bic"),
 		twfeCovs = twfeCovsWithSimulatedData(sim)
 	)
 

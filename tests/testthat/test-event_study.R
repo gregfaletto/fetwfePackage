@@ -106,7 +106,7 @@ test_that("eventStudy BETWFE: estimate is 0 when all cells at e are selected out
 		N = 200,
 		eff_size = 0.05
 	)
-	res <- betwfeWithSimulatedData(sim, q = 0.5)
+	res <- betwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	es <- eventStudy(res)
 
 	tes <- res$beta_hat[res$treat_inds]
@@ -131,7 +131,7 @@ test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates",
 		N = 200,
 		eff_size = 0.01
 	)
-	res <- fetwfeWithSimulatedData(sim, q = 0.5)
+	res <- fetwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	# Zero both bridge-space theta_hat and back-transformed beta_hat to test the
 	# all-zero path deterministically.
 	res$internal$theta_hat[2:(res$p + 1)][res$treat_inds] <- 0
@@ -147,8 +147,18 @@ test_that("eventStudy FETWFE: all-zero-theta-block produces all-zero estimates",
 
 test_that("eventStudy se_type = 'cluster' returns finite SEs", {
 	sim <- make_es_panel(R = 3, T = 6, d = 0, N = 200)
-	res_def <- fetwfeWithSimulatedData(sim, q = 0.5, se_type = "default")
-	res_cls <- fetwfeWithSimulatedData(sim, q = 0.5, se_type = "cluster")
+	res_def <- fetwfeWithSimulatedData(
+		sim,
+		q = 0.5,
+		se_type = "default",
+		lambda_selection = "bic"
+	)
+	res_cls <- fetwfeWithSimulatedData(
+		sim,
+		q = 0.5,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	es_def <- eventStudy(res_def)
 	es_cls <- eventStudy(res_cls)
 	finite_def <- is.finite(es_def$se) & es_def$se > 0
@@ -192,9 +202,9 @@ test_that(".compute_cluster_robust_sandwich matches hand-rolled Liang-Zeger on a
 test_that("plot.fetwfe / plot.fetwfe_etwfe / plot.betwfe return ggplot objects", {
 	skip_if_not_installed("ggplot2")
 	sim <- make_es_panel(R = 3, T = 6, d = 0, N = 200)
-	res_f <- fetwfeWithSimulatedData(sim, q = 0.5)
+	res_f <- fetwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	res_e <- etwfeWithSimulatedData(sim)
-	res_b <- betwfeWithSimulatedData(sim, q = 0.5)
+	res_b <- betwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	p_f <- plot(res_f)
 	p_e <- plot(res_e)
 	p_b <- plot(res_b)
@@ -224,6 +234,7 @@ test_that("eventStudy works on a fit from an auto-truncated panel", {
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
+		lambda_selection = "bic",
 		verbose = FALSE
 	))
 

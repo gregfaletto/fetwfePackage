@@ -180,7 +180,7 @@
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
 #'   `"cv"` is the default and recommended choice; on the
 #'   `bacondecomp::divorce` application, BIC keeps 1 feature where CV
-#'   keeps 36. The default switched in v1.13.0 after simulation studies
+#'   keeps 18. The default switched in v1.13.0 after simulation studies
 #'   found severe finite-sample bias under the prior BIC default (#164),
 #'   which in moderate dimensions was later traced to an intercept-scaling
 #'   bug in BIC scoring (fixed in #590). See the inference vignette
@@ -384,9 +384,8 @@
 #'   # The 9 states already treated by 1964 are auto-dropped as
 #'   # first-period-treated, and `murderrate` is auto-dropped (missing in 1964
 #'   # for one state); both are reported as (expected) warnings. The noise
-#'   # variances are supplied (precomputed by REML) to keep the example fast and
-#'   # reproducible; the default lambda_selection is "cv" (10-fold
-#'   # cross-validation).
+#'   # variances are supplied (precomputed by REML) and `cv_folds = 3` is used
+#'   # to keep the example fast (the default is 10-fold cross-validation).
 #'   res <- fetwfe(
 #'       pdata = divorce_f,
 #'       time_var = "year",
@@ -396,7 +395,8 @@
 #'       response = "suiciderate_elast_jag",
 #'       sig_eps_sq = 0.0344,
 #'       sig_eps_c_sq = 0.1507,
-#'       q = 0.5)
+#'       q = 0.5,
+#'       cv_folds = 3)
 #'
 #'   # FETWFE estimates a negative overall ATT on the elasticity-scaled female
 #'   # suicide rate, with a 95% confidence interval that excludes zero.

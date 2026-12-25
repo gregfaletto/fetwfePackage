@@ -29,9 +29,9 @@ library(fetwfe)
 		sim <- .cs_setup()$sim
 		fit <- switch(
 			est,
-			fetwfe = fetwfeWithSimulatedData(sim),
+			fetwfe = fetwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			etwfe = etwfeWithSimulatedData(sim),
-			betwfe = betwfeWithSimulatedData(sim),
+			betwfe = betwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			twfeCovs = suppressWarnings(twfeCovsWithSimulatedData(sim))
 		)
 		assign(est, fit, envir = .cs_fit_cache)
@@ -121,8 +121,8 @@ test_that("cohortStudy column types are well-formed", {
 test_that("zeroed-out cohorts carry se 0 on a fit with SEs; on a fit without SEs every se is NA, theirs included (#516)", {
 	setup <- .cs_setup(seed = 2026)
 	fits <- list(
-		fetwfe = fetwfeWithSimulatedData(setup$sim),
-		betwfe = betwfeWithSimulatedData(setup$sim)
+		fetwfe = fetwfeWithSimulatedData(setup$sim, lambda_selection = "bic"),
+		betwfe = betwfeWithSimulatedData(setup$sim, lambda_selection = "bic")
 	)
 	for (est in names(fits)) {
 		cs <- cohortStudy(fits[[est]])
@@ -161,7 +161,8 @@ test_that("zeroed-out cohorts carry se 0 on a fit with SEs; on a fit without SEs
 		treatment = setup$sim$treatment,
 		response = setup$sim$response,
 		covs = setup$sim$covs,
-		gls = FALSE
+		gls = FALSE,
+		lambda_selection = "bic"
 	)
 	expect_false(fit_no_se$calc_ses)
 	cs_no_se <- cohortStudy(fit_no_se)

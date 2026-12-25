@@ -32,7 +32,10 @@ if (!requireNamespace("broom", quietly = TRUE)) {
 
 .fetwfe_fixture <- function() {
 	.broom_cached("fetwfe", function() {
-		fetwfeWithSimulatedData(.simulated_setup()$sim)
+		fetwfeWithSimulatedData(
+			.simulated_setup()$sim,
+			lambda_selection = "bic"
+		)
 	})
 }
 
@@ -44,7 +47,10 @@ if (!requireNamespace("broom", quietly = TRUE)) {
 
 .betwfe_fixture <- function() {
 	.broom_cached("betwfe", function() {
-		betwfeWithSimulatedData(.simulated_setup()$sim)
+		betwfeWithSimulatedData(
+			.simulated_setup()$sim,
+			lambda_selection = "bic"
+		)
 	})
 }
 
@@ -289,6 +295,7 @@ test_that("augment works with factor covariates in the user's data", {
 		response = "y",
 		covs = c("cov1", "cov2", "group"),
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	expect_identical(res$covs, c("cov1", "cov2", "group"))
@@ -332,6 +339,7 @@ test_that("augment auto-trims first-period-treated units when present in data", 
 			response = "y",
 			covs = c("cov1", "cov2"),
 			q = 0.5,
+			lambda_selection = "bic",
 			verbose = FALSE
 		),
 		"treated in the first time period"
@@ -379,6 +387,7 @@ test_that("augment row order is invariant after auto-trim of first-period-treate
 		response = "y",
 		covs = c("cov1", "cov2"),
 		q = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	))
 
@@ -469,11 +478,14 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 		),
 		fetwfe_add_ridge = do.call(
 			fetwfe,
-			c(gls_args, list(add_ridge = TRUE))
+			c(gls_args, list(add_ridge = TRUE, lambda_selection = "bic"))
 		),
 		fetwfe_no_covs = do.call(
 			fetwfe,
-			modifyList(gls_args, list(covs = character(0)))
+			modifyList(
+				gls_args,
+				list(covs = character(0), lambda_selection = "bic")
+			)
 		),
 		etwfe_gls = do.call(etwfe, gls_args),
 		etwfe_ols = do.call(
@@ -874,7 +886,11 @@ test_that("tidy.FETWFE_tes accepts conf.int and conf.level (#84 item 14)", {
 
 test_that("augment.fetwfe dispatches with se_type = 'cluster' fit", {
 	setup <- .simulated_setup()
-	res <- fetwfeWithSimulatedData(setup$sim, se_type = "cluster")
+	res <- fetwfeWithSimulatedData(
+		setup$sim,
+		se_type = "cluster",
+		lambda_selection = "bic"
+	)
 	aug <- broom::augment(res, data = setup$sim$pdata)
 	expect_s3_class(aug, "data.frame")
 	expect_equal(nrow(aug), nrow(setup$sim$pdata))

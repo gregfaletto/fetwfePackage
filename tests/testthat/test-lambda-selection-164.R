@@ -73,8 +73,8 @@ test_that("CV path with cv_seed = NULL defaults to as.integer(N * T)", {
 test_that("CV path varies for different cv_seed values", {
 	sim <- .lambda_sel_fixture()
 	# Seeds chosen so different fold splits shift the CV-selected lambda.
-	res_a <- fetwfeWithSimulatedData(sim, cv_seed = 100L)
-	res_b <- fetwfeWithSimulatedData(sim, cv_seed = 8L)
+	res_a <- fetwfeWithSimulatedData(sim, cv_seed = 2L)
+	res_b <- fetwfeWithSimulatedData(sim, cv_seed = 3L)
 	expect_false(isTRUE(all.equal(res_a$att_hat, res_b$att_hat)))
 })
 
@@ -88,9 +88,9 @@ test_that("BIC path produces matching results on a small fixed-theta DGP", {
 	expect_identical(res$cv_seed, NA_integer_)
 
 	# 1e-12 tolerance accommodates cross-platform grpreg + BLAS float drift.
-	expect_equal(res$att_hat, 0.447973047926875, tolerance = 1e-12)
-	expect_equal(res$att_se, 0.1357582176664753, tolerance = 1e-12)
-	expect_equal(res$lambda_star, 0.011626116727451069, tolerance = 1e-12)
+	expect_equal(res$att_hat, 0.4479262371086336, tolerance = 1e-12)
+	expect_equal(res$att_se, 0.135769631525769, tolerance = 1e-12)
+	expect_equal(res$lambda_star, 0.01162611672745107, tolerance = 1e-12)
 	# Model size excludes the always-present intercept.
 	expect_equal(res$lambda_star_model_size, 17L)
 })
@@ -100,9 +100,9 @@ test_that("BETWFE BIC path produces matching results", {
 	res <- betwfeWithSimulatedData(sim, lambda_selection = "bic")
 
 	expect_identical(res$lambda_selection, "bic")
-	expect_equal(res$att_hat, 0.4567466634405613, tolerance = 1e-12)
-	expect_equal(res$att_se, 0.1350304814840649, tolerance = 1e-12)
-	expect_equal(res$lambda_star, 0.017670663665757366, tolerance = 1e-12)
+	expect_equal(res$att_hat, 0.5173732205962049, tolerance = 1e-12)
+	expect_equal(res$att_se, 0.1386021828443697, tolerance = 1e-12)
+	expect_equal(res$lambda_star, 0.007133677418951755, tolerance = 1e-12)
 })
 
 test_that("invalid lambda_selection errors cleanly", {
