@@ -284,50 +284,50 @@ test_that("fetwfe() with supplied variances rescaled with the response is equiva
 
 test_that("fetwfe(gls = FALSE) keeps the unstandardized grid: non-regression pin (#490)", {
 	fit <- .rse428_scaled_fit(fetwfe, 1, gls = FALSE)
-	expect_equal(fit$att_hat, -1.4074153663542037, tolerance = .RSE428_TOL)
-	expect_equal(fit$lambda_star, 0.00856392361211062, tolerance = .RSE428_TOL)
+	expect_equal(fit$att_hat, -1.402981208164588, tolerance = .RSE428_TOL)
+	expect_equal(fit$lambda_star, 0.008563923612110618, tolerance = .RSE428_TOL)
 	expect_identical(fit$lambda_star_model_size, 26L)
 	expect_equal(
 		fit$beta_hat,
 		c(
-			2.19738199869981,
-			2.19738199869981,
+			2.19424051792336,
+			2.19424051792336,
 			0,
-			3.83093031207179,
-			1.89902107502067,
+			3.82577179179446,
+			1.89528339693309,
 			0,
-			1.99566867761514,
-			1.92869099420085,
-			6.08153628089497,
-			2.70693474209042,
-			3.96897483225221,
-			1.72512715012011,
-			2.26199956052227,
-			1.72512715012011,
+			2.00379828319719,
+			1.9086511981711,
+			6.07573135704528,
+			2.73322684519646,
+			3.95528742667096,
+			1.73579469104615,
+			2.25293976986202,
+			1.73579469104615,
 			0,
-			4.20872133221088,
+			4.22049023718022,
 			0,
-			2.18647832840979,
+			2.19655794550437,
 			0,
-			1.88411134788724,
-			-1.70958108518398,
-			0.213884524537261,
-			2.03822763780577,
-			-3.89903658258506,
-			-2.24412830270245,
-			-2.05009194248826,
-			2.34987979105072,
-			0.541987471423121,
-			2.34987979105072,
-			0.541987471423121,
-			0.218190405086408,
-			-0.487771541857099,
-			4.28037573719389,
-			0.541987471423121,
-			3.89002497918783,
-			0.541987471423121,
-			5.95870889323214,
-			0.541987471423121
+			1.92188854576326,
+			-1.69520296619983,
+			0.218589625926916,
+			2.03954169748008,
+			-3.88924231505521,
+			-2.23597850037839,
+			-2.05143812661029,
+			2.34764194449381,
+			0.522497487038619,
+			2.34764194449381,
+			0.522497487038619,
+			0.216472976821585,
+			-0.532396195510812,
+			4.28101138689001,
+			0.522497487038619,
+			3.8995361597876,
+			0.522497487038619,
+			5.95986036853638,
+			0.522497487038619
 		),
 		tolerance = .RSE428_TOL
 	)
@@ -489,8 +489,8 @@ test_that("a supplied lambda.max keeps its meaning on the BIC route: non-regress
 		lambda_selection = "bic",
 		lambda.max = 2
 	)
-	expect_equal(fit$att_hat, -1.4169463430, tolerance = .RSE428_TOL)
-	expect_equal(fit$att_se, 0.1629624597, tolerance = .RSE428_TOL)
+	expect_equal(fit$att_hat, -1.417361451702941, tolerance = .RSE428_TOL)
+	expect_equal(fit$att_se, 0.1628089789554257, tolerance = .RSE428_TOL)
 	expect_identical(fit$lambda_star_model_size, 23L)
 	expect_equal(fit$lambda.max, 2, tolerance = 1e-12)
 	# gBridge default lambda.min = 0.001 * lambda.max when n > p.

@@ -1,0 +1,125 @@
+# Direct wiring checks for internal `grpreg` bridge solver tolerance and
+# iteration cap (#525; paper Eq. `opt.prob`).
+
+test_that("internal bridge solver constants match tightened tolerance and cap (#525)", {
+	expect_identical(fetwfe:::.BRIDGE_EPS, 1e-4)
+	expect_identical(fetwfe:::.BRIDGE_MAX_ITER, 100000L)
+})
+
+test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#525)", {
+	coefs <- genCoefs(
+		G = 2L,
+		T = 4L,
+		d = 0L,
+		density = 0.5,
+		eff_size = 1.5,
+		seed = 525L
+	)
+	sim <- simulateData(
+		coefs,
+		N = 40L,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		seed = 525L
+	)
+
+	real_cv <- grpreg::cv.grpreg
+	real_gb <- grpreg::gBridge
+	cv_calls <- list()
+	gb_calls <- list()
+
+	testthat::with_mocked_bindings(
+		cv.grpreg = function(...) {
+			a <- list(...)
+			cv_calls[[length(cv_calls) + 1L]] <<- list(
+				has_eps = "eps" %in% names(a),
+				eps = a[["eps"]],
+				has_max_iter = "max.iter" %in% names(a),
+				max.iter = a[["max.iter"]]
+			)
+			real_cv(...)
+		},
+		gBridge = function(...) {
+			a <- list(...)
+			gb_calls[[length(gb_calls) + 1L]] <<- list(
+				has_eps = "eps" %in% names(a),
+				eps = a[["eps"]],
+				has_max_iter = "max.iter" %in% names(a),
+				max.iter = a[["max.iter"]],
+				has_lambda_max = "lambda.max" %in% names(a),
+				lambda.max = a[["lambda.max"]],
+				has_lambda_min = "lambda.min" %in% names(a),
+				lambda.min = a[["lambda.min"]]
+			)
+			real_gb(...)
+		},
+		.package = "grpreg",
+		{
+			fit_f_cv <- fetwfeWithSimulatedData(sim, cv_folds = 3L)
+			invisible(fetwfeWithSimulatedData(sim, lambda_selection = "bic"))
+			invisible(betwfeWithSimulatedData(sim, cv_folds = 3L))
+			invisible(betwfeWithSimulatedData(sim, lambda_selection = "bic"))
+			invisible(fetwfe:::.fit_q1_nuisance(
+				X_final = fit_f_cv$internal$X_final,
+				y_final = fit_f_cv$internal$y_final,
+				N = fit_f_cv$N,
+				T = fit_f_cv$T,
+				cv_folds = 3L
+			))
+
+			n_gb_before_direct <- length(gb_calls)
+			X_s <- fetwfe:::my_scale(fit_f_cv$internal$X_final)
+			y_s <- fit_f_cv$internal$y_final
+			direct_cases <- list(
+				list(lmax = NA_real_, lmin = NA_real_),
+				list(lmax = 1.5, lmin = NA_real_),
+				list(lmax = NA_real_, lmin = 0.05),
+				list(lmax = 1.5, lmin = 0.05)
+			)
+			for (cs in direct_cases) {
+				invisible(fetwfe:::.fit_bridge_with_lambda_path(
+					X_final_scaled = X_s,
+					y_final = y_s,
+					q = 0.5,
+					lambda.max = cs$lmax,
+					lambda.min = cs$lmin,
+					nlambda = 5L,
+					verbose = FALSE
+				))
+			}
+		}
+	)
+
+	expect_identical(length(cv_calls), 3L)
+	for (cl in cv_calls) {
+		expect_true(cl$has_eps)
+		expect_identical(cl$eps, 1e-4)
+		expect_true(cl$has_max_iter)
+		expect_identical(cl$max.iter, 100000L)
+	}
+
+	# Three CV routes (each invoking 1 full + 3 fold gBridge fits) plus two BIC
+	# routes plus four direct `.fit_bridge_with_lambda_path()` combinations.
+	expect_identical(n_gb_before_direct, 14L)
+	expect_identical(length(gb_calls), 18L)
+	for (cl in gb_calls) {
+		expect_true(cl$has_eps)
+		expect_identical(cl$eps, 1e-4)
+		expect_true(cl$has_max_iter)
+		expect_identical(cl$max.iter, 100000L)
+	}
+
+	direct_rec <- gb_calls[(n_gb_before_direct + 1L):length(gb_calls)]
+	expect_false(direct_rec[[1L]]$has_lambda_max)
+	expect_false(direct_rec[[1L]]$has_lambda_min)
+	expect_true(direct_rec[[2L]]$has_lambda_max)
+	expect_identical(direct_rec[[2L]]$lambda.max, 1.5)
+	expect_false(direct_rec[[2L]]$has_lambda_min)
+	expect_false(direct_rec[[3L]]$has_lambda_max)
+	expect_true(direct_rec[[3L]]$has_lambda_min)
+	expect_identical(direct_rec[[3L]]$lambda.min, 0.05)
+	expect_true(direct_rec[[4L]]$has_lambda_max)
+	expect_identical(direct_rec[[4L]]$lambda.max, 1.5)
+	expect_true(direct_rec[[4L]]$has_lambda_min)
+	expect_identical(direct_rec[[4L]]$lambda.min, 0.05)
+})

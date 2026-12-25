@@ -1,5 +1,10 @@
 # Bridge-regression coefficient selection and response-scaling helpers.
 
+# Convergence tolerance and iteration cap for `grpreg` bridge solves
+# (paper Eq. `opt.prob`; #525).
+.BRIDGE_EPS <- 1e-4
+.BRIDGE_MAX_ITER <- 100000L
+
 #' @title Back-transform scaled bridge coefficients to the unscaled design
 #' @description Maps a length-`(p + 1)` coefficient vector (intercept first)
 #'   from the `my_scale()`-centered/scaled design back to the unscaled design.
@@ -307,7 +312,9 @@ getBetaCV <- function(
 			y = y,
 			penalty = "gBridge",
 			gamma = gamma,
-			fold = fold
+			fold = fold,
+			eps = .BRIDGE_EPS,
+			max.iter = .BRIDGE_MAX_ITER
 		)
 	})
 }
@@ -357,7 +364,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	return(ret)
 }
 
-#' 4-way `grpreg::gBridge()` dispatch over non-NA `lambda.max` / `lambda.min`.
+#' Dispatch `grpreg::gBridge()` with optional `lambda.max` / `lambda.min`.
 #' @keywords internal
 #' @noRd
 .fit_bridge_with_lambda_path <- function(
@@ -375,39 +382,21 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		t0 <- Sys.time()
 	}
 
-	if (!is.na(lambda.max) & !is.na(lambda.min)) {
-		fit <- grpreg::gBridge(
-			X = X_final_scaled,
-			y = y_final,
-			gamma = q,
-			lambda.max = lambda.max,
-			lambda.min = lambda.min,
-			nlambda = nlambda
-		)
-	} else if (!is.na(lambda.max)) {
-		fit <- grpreg::gBridge(
-			X = X_final_scaled,
-			y = y_final,
-			gamma = q,
-			lambda.max = lambda.max,
-			nlambda = nlambda
-		)
-	} else if (!is.na(lambda.min)) {
-		fit <- grpreg::gBridge(
-			X = X_final_scaled,
-			y = y_final,
-			gamma = q,
-			lambda.min = lambda.min,
-			nlambda = nlambda
-		)
-	} else {
-		fit <- grpreg::gBridge(
-			X = X_final_scaled,
-			y = y_final,
-			gamma = q,
-			nlambda = nlambda
-		)
+	gargs <- list(
+		X = X_final_scaled,
+		y = y_final,
+		gamma = q,
+		nlambda = nlambda,
+		eps = .BRIDGE_EPS,
+		max.iter = .BRIDGE_MAX_ITER
+	)
+	if (!is.na(lambda.max)) {
+		gargs$lambda.max <- lambda.max
 	}
+	if (!is.na(lambda.min)) {
+		gargs$lambda.min <- lambda.min
+	}
+	fit <- do.call(grpreg::gBridge, gargs)
 
 	if (verbose) {
 		message("Done! Time for estimation:")

@@ -597,7 +597,6 @@ test_that("etwfe() at G = 1, T = 2 matches did::att_gt() under default REML vari
 })
 
 test_that("algebraic no-fusion GLS on X_mod reproduces etwfe() and matches forward differences", {
-	# The gBridge(lambda -> 0) solver limit is tracked separately in #525.
 	G <- 3L
 	T_ <- 5L
 	N <- 120L
@@ -687,6 +686,63 @@ test_that("algebraic no-fusion GLS on X_mod reproduces etwfe() and matches forwa
 				as.numeric(beta_rec),
 				as.numeric(e_fit$beta_hat),
 				tolerance = 1e-10
+			)
+		}
+	}
+})
+
+test_that("no-fusion lambda -> 0 bridge fits reproduce etwfe() (#525)", {
+	# Paper Eq. `opt.prob` and Remark `opt.prob.rmk`: as lambda -> 0, FETWFE
+	# and BETWFE reduce to the unpenalized GLS ETWFE estimator
+	# (Eq. `wooldridge.6.33.model`).
+	for (d_val in c(0L, 2L)) {
+		coefs <- genCoefs(
+			G = 3L,
+			T = 6L,
+			d = d_val,
+			density = 0.5,
+			eff_size = 2,
+			seed = 5L
+		)
+		sim <- simulateData(
+			coefs,
+			N = 150L,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			guarantee_rank_condition = (d_val > 0L),
+			seed = 6L
+		)
+		e_fit <- etwfeWithSimulatedData(sim)
+		b_fit <- betwfeWithSimulatedData(
+			sim,
+			lambda_selection = "bic",
+			lambda.max = 1e-6,
+			nlambda = 2L
+		)
+
+		expect_lt(abs(b_fit$att_hat - e_fit$att_hat), 5e-3)
+		expect_lt(max(abs(b_fit$catt_hats - e_fit$catt_hats)), 6e-3)
+		expect_lt(
+			max(abs(as.numeric(b_fit$beta_hat) - as.numeric(e_fit$beta_hat))),
+			1e-2
+		)
+
+		for (fs in c("cohort", "event_study")) {
+			f_fit <- fetwfeWithSimulatedData(
+				sim,
+				lambda_selection = "bic",
+				lambda.max = 1e-6,
+				nlambda = 2L,
+				fusion_structure = fs
+			)
+			expect_lt(abs(f_fit$att_hat - e_fit$att_hat), 2e-3)
+			expect_lt(max(abs(f_fit$catt_hats - e_fit$catt_hats)), 5e-3)
+			expect_lt(abs(f_fit$att_se - e_fit$att_se), 1e-4)
+			expect_lt(
+				max(abs(
+					as.numeric(f_fit$beta_hat) - as.numeric(e_fit$beta_hat)
+				)),
+				1e-2
 			)
 		}
 	}

@@ -108,12 +108,12 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default f
 	fit <- .g400_fits[["fetwfe/default"]]
 	expect_equal(
 		eventStudy(fit)$se,
-		c(0.1443706, 0.2007806, 0.2349301, 0.2252420, 0.1723328),
+		c(0.1443031, 0.2002929, 0.2344337, 0.2254269, 0.1723328),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		cohortStudy(fit)$se,
-		c(0.1723328, 0.1421995, 0.1514819, 0.1387419),
+		c(0.1723328, 0.1421971, 0.1514706, 0.1387407),
 		tolerance = 1e-6
 	)
 	expect_equal(
@@ -124,15 +124,15 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default f
 			0.1723328,
 			0.1723328,
 			0.1723328,
-			0.1333324,
-			0.1800493,
-			0.1800493,
-			0.2360642,
-			0.1333324,
-			0.1968354,
-			0.1968354,
-			0.1333324,
-			0.2149183
+			0.1333289,
+			0.1800408,
+			0.1800408,
+			0.2360628,
+			0.1333289,
+			0.1968222,
+			0.1968222,
+			0.1333289,
+			0.2149182
 		),
 		tolerance = 1e-6
 	)
@@ -142,7 +142,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/default f
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
 		),
-		c(0.1723328, 0.1421995, 0.1514819, 0.1387419),
+		c(0.1723328, 0.1421971, 0.1514706, 0.1387407),
 		tolerance = 1e-6
 	)
 })
@@ -151,31 +151,31 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/cluster f
 	fit <- .g400_fits[["fetwfe/cluster"]]
 	expect_equal(
 		cohortStudy(fit)$se,
-		c(0.1863449, 0.1210557, 0.1398807, 0.1407523),
+		c(0.1864870, 0.1211533, 0.1397884, 0.1408400),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		eventStudy(fit)$se,
-		c(0.1486892, 0.1969994, 0.2319998, 0.2231560, 0.1863449),
+		c(0.1487087, 0.1964956, 0.2315175, 0.2233971, 0.1864870),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		cohortTimeATTs(fit)$se,
 		c(
-			0.1863449,
-			0.1863449,
-			0.1863449,
-			0.1863449,
-			0.1863449,
-			0.1381698,
-			0.1708239,
-			0.1708239,
-			0.2283287,
-			0.1381698,
-			0.1836161,
-			0.1836161,
-			0.1381698,
-			0.2232355
+			0.1864870,
+			0.1864870,
+			0.1864870,
+			0.1864870,
+			0.1864870,
+			0.1382920,
+			0.1709245,
+			0.1709245,
+			0.2283518,
+			0.1382920,
+			0.1834869,
+			0.1834869,
+			0.1382920,
+			0.2233725
 		),
 		tolerance = 1e-6
 	)
@@ -184,7 +184,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the fetwfe/cluster f
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
 		),
-		c(0.1863449, 0.1210557, 0.1398807, 0.1407523),
+		c(0.1864870, 0.1211533, 0.1397884, 0.1408400),
 		tolerance = 1e-6
 	)
 })
@@ -238,30 +238,30 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/default f
 	fit <- .g400_fits[["betwfe/default"]]
 	expect_equal(
 		eventStudy(fit)$se,
-		c(0.1591995, 0.2037659, 0.2572252, 0.3070540, 0.2826046),
+		c(0.1592673, 0.2038709, 0.2577311, 0.3099089, 0.2830892),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		cohortStudy(fit)$se,
-		c(0.1490514, 0.1604112, 0.1738290, 0.1978270),
+		c(0.1492228, 0.1609264, 0.1746010, 0.1981801),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		cohortTimeATTs(fit)$se,
 		c(
-			0.2515420,
-			0.2568852,
-			0.2661261,
+			0.2516308,
+			0.2569619,
+			0.2661991,
 			0.0000000,
-			0.2826046,
-			0.2407671,
-			0.2529209,
-			0.2566070,
-			0.2715172,
-			0.2542477,
-			0.2581047,
-			0.2749440,
-			0.2484576,
+			0.2830892,
+			0.2408036,
+			0.2529736,
+			0.2602667,
+			0.2715207,
+			0.2542597,
+			0.2634213,
+			0.2750078,
+			0.2495626,
 			0.2666360
 		),
 		tolerance = 1e-6
@@ -271,7 +271,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/default f
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
 		),
-		c(0.1490514, 0.1604112, 0.1738290, 0.1978270),
+		c(0.1492228, 0.1609264, 0.1746010, 0.1981801),
 		tolerance = 1e-6
 	)
 })
@@ -322,31 +322,31 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/cluster f
 	fit <- .g400_fits[["betwfe/cluster"]]
 	expect_equal(
 		eventStudy(fit)$se,
-		c(0.1570818, 0.1998555, 0.2497265, 0.3059113, 0.3083088),
+		c(0.1580307, 0.2005029, 0.2508146, 0.3086695, 0.3098001),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		cohortStudy(fit)$se,
-		c(0.1648825, 0.1514423, 0.1534372, 0.2044426),
+		c(0.1659700, 0.1524314, 0.1563510, 0.2050420),
 		tolerance = 1e-6
 	)
 	expect_equal(
 		cohortTimeATTs(fit)$se,
 		c(
-			0.2422136,
-			0.2893479,
-			0.2629059,
+			0.2427865,
+			0.2903668,
+			0.2638613,
 			0.0000000,
-			0.3083088,
-			0.2450568,
-			0.2540328,
-			0.2599244,
-			0.2661369,
-			0.2542525,
-			0.2623674,
-			0.2549319,
-			0.2640755,
-			0.2708483
+			0.3098001,
+			0.2452079,
+			0.2540988,
+			0.2618812,
+			0.2656256,
+			0.2546982,
+			0.2654381,
+			0.2538939,
+			0.2638008,
+			0.2704448
 		),
 		tolerance = 1e-6
 	)
@@ -355,7 +355,7 @@ test_that("scaffold SEs match pinned pre-refactor values on the betwfe/cluster f
 		.g400_se_of_sci(
 			simultaneousCIs(fit, family = "cohort", alpha = fit$alpha)
 		),
-		c(0.1648825, 0.1514423, 0.1534372, 0.2044426),
+		c(0.1659700, 0.1524314, 0.1563510, 0.2050420),
 		tolerance = 1e-6
 	)
 })
