@@ -32,8 +32,7 @@ valid high-dimensional event-study band on a \code{fetwfe()} fit, call
 (a desparsified multiplier bootstrap validated near-nominally in
 simulation; shown in a revision of Faletto (2025) in preparation, see
 \code{vignette("inference_vignette")}). No valid high-dimensional band exists for
-the other estimators.
-On such a design \code{eventStudy()} \strong{emits a warning}; see Details.}
+the other estimators.}
 }
 \value{
 A data frame with class \code{c("eventStudy", "data.frame")} and

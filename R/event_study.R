@@ -58,7 +58,6 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   simulation; shown in a revision of Faletto (2025) in preparation, see
 #'   `vignette("inference_vignette")`). No valid high-dimensional band exists for
 #'   the other estimators.
-#'   On such a design `eventStudy()` **emits a warning**; see Details.
 #' @details
 #' **High-dimensional (`p >= NT`) bands warn.** When the returned
 #' `"simultaneous"` bounds are the `p >= NT` post-selection fallback rather than

@@ -127,7 +127,7 @@ for (.cs429_case in .cs429_cases) {
 			)
 			expect_true(grepl("not invertible", emsg, fixed = TRUE))
 			expect_identical(
-				grepl('method = "bootstrap"', emsg, fixed = TRUE),
+				grepl("bootstrap", emsg, fixed = TRUE),
 				is_fetwfe
 			)
 		}
