@@ -467,12 +467,13 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 # Analytic-path singular-Gram stop message (shared with tests; wording is
 # pinned only by `grepl(..., fixed = TRUE)` in
 # `test-singular-gram-call-site-policy-429.R` — `expect_identical()` against
-# this symbol does not pin its wording). Not for the bootstrap path, which has
-# its own message in `R/simultaneous_bootstrap.R`.
+# this symbol does not pin its wording). The caller appends the
+# high-dimensional remedy, which depends on the estimator
+# (`.highdim_band_remedy()`). Not for the bootstrap path, which has its own
+# message in `R/simultaneous_bootstrap.R`.
 .SINGULAR_GRAM_ANALYTIC_STOP_MSG <- paste0(
 	"simultaneousCIs(): the Gram matrix on the selected support is not ",
-	"invertible; the analytic method's assumptions are not satisfied. ",
-	"For a high-dimensional (p >= NT) design, use method = 'bootstrap'."
+	"invertible; the analytic method's assumptions are not satisfied."
 )
 
 #' @title Text of the high-dimensional post-selection-fallback warning
@@ -815,7 +816,11 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		sel_treat_inds_shifted = sel_treat_inds_shifted,
 		se_type = se_type,
 		on_singular = "stop",
-		stop_message = .SINGULAR_GRAM_ANALYTIC_STOP_MSG
+		stop_message = paste0(
+			.SINGULAR_GRAM_ANALYTIC_STOP_MSG,
+			" For a high-dimensional (p >= NT) design: ",
+			.highdim_band_remedy(is_fetwfe)
+		)
 	)
 	gram_inv <- gs$gram_inv
 	sandwich_full <- gs$sandwich_full

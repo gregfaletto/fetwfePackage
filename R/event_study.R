@@ -52,12 +52,12 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   **High-dimensional (`p >= NT`):** the `"simultaneous"` band here is the
 #'   analytic post-selection band on the selected support (or `NA` bounds on a
 #'   `gls = FALSE` fit), *not* the uniformly-valid desparsified band. For the
-#'   valid high-dimensional event-study band call [simultaneousCIs()] with
-#'   `family = "event_study"`, `method = "bootstrap"` (a desparsified
-#'   multiplier bootstrap validated near-nominally in simulation; shown in a
-#'   revision of Faletto (2025) in preparation, see
-#'   `vignette("inference_vignette")`).
-#'   Such a call **emits a warning**; see Details.
+#'   valid high-dimensional event-study band on a `fetwfe()` fit, call
+#'   [simultaneousCIs()] with `family = "event_study"`, `method = "bootstrap"`
+#'   (a desparsified multiplier bootstrap validated near-nominally in
+#'   simulation; shown in a revision of Faletto (2025) in preparation, see
+#'   `vignette("inference_vignette")`). No valid high-dimensional band exists for
+#'   the other estimators.
 #' @details
 #' **High-dimensional (`p >= NT`) bands warn.** When the returned
 #' `"simultaneous"` bounds are the `p >= NT` post-selection fallback rather than

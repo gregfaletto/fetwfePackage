@@ -116,9 +116,22 @@ for (.cs429_case in .cs429_cases) {
 			} else {
 				NA_character_
 			}
-			expect_identical(emsg, fetwfe:::.SINGULAR_GRAM_ANALYTIC_STOP_MSG)
+			# The high-dimensional remedy depends on the estimator (#538).
+			is_fetwfe <- inherits(fit_mod, "fetwfe")
+			remedy <- fetwfe:::.highdim_band_remedy(is_fetwfe)
+			expect_identical(
+				emsg,
+				paste0(
+					fetwfe:::.SINGULAR_GRAM_ANALYTIC_STOP_MSG,
+					" For a high-dimensional (p >= NT) design: ",
+					remedy
+				)
+			)
 			expect_true(grepl("not invertible", emsg, fixed = TRUE))
-			expect_true(grepl("method = 'bootstrap'", emsg, fixed = TRUE))
+			expect_identical(
+				grepl("bootstrap", emsg, fixed = TRUE),
+				is_fetwfe
+			)
 		}
 	)
 }

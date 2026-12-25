@@ -151,6 +151,11 @@
   return 0-row plain data frames with `character(0)` `term` and `numeric(0)`
   `statistic` on zero-row inputs instead of failing in `data.frame()` (#614).
 
+- The high-dimensional advice in the `simultaneousCIs()` singular-Gram error and
+  in `?eventStudy`'s `ci_type` entry now recommends the bootstrap only for
+  `fetwfe()` fits; no valid high-dimensional band exists for the other
+  estimators (#538).
+
 - `simultaneousCIs(..., method = "bootstrap")` now centers per-unit regression
   influence functions before drawing multiplier-bootstrap sup-t replicates and
   computing their studentization scale (matching Theorem
