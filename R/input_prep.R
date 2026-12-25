@@ -787,6 +787,14 @@ check_etwfe_core_inputs <- function(
 				response
 			)
 		)
+	} else if (pdata_ok && length(unique(pdata[[response]])) == 1L) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the response column '%s' must not be constant",
+				response
+			)
+		)
 	}
 
 	indep_count_data_available <- FALSE
