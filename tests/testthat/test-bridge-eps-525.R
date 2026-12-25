@@ -79,7 +79,7 @@ test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (
 				list(lmax = 1.5, lmin = 0.05)
 			)
 			for (cs in direct_cases) {
-				invisible(fetwfe:::.fit_bridge_with_lambda_path(
+				expect_no_warning(fetwfe:::.fit_bridge_with_lambda_path(
 					X_final_scaled = X_s,
 					y_final = y_s,
 					q = 0.5,
@@ -152,25 +152,50 @@ test_that("truncated grpreg bridge penalty paths warn on both BIC and CV routes 
 	y_s <- fit_ref$internal$y_final
 
 	# Lower `.BRIDGE_MAX_ITER` so grpreg hits the cumulative path budget partway
-	# through the 100-penalty grid (after converging on the first penalty).
+	# through the penalty grid (after converging on the first penalty).
+	capture_warn <- function(expr) {
+		msgs <- character()
+		val <- withCallingHandlers(
+			expr,
+			warning = function(w) {
+				msgs <<- c(msgs, conditionMessage(w))
+				invokeRestart("muffleWarning")
+			}
+		)
+		list(value = val, warnings = msgs)
+	}
+
 	testthat::with_mocked_bindings(
 		.BRIDGE_MAX_ITER = 150L,
 		.package = "fetwfe",
 		{
-			expect_warning(
+			out_bic <- capture_warn(
 				fetwfe:::.fit_bridge_with_lambda_path(
 					X_final_scaled = X_s,
 					y_final = y_s,
 					q = 0.5,
 					lambda.max = NA_real_,
 					lambda.min = NA_real_,
-					nlambda = 100L,
+					nlambda = 50L,
 					verbose = FALSE
+				)
+			)
+			n_bic <- length(out_bic$value$fit$lambda)
+			expect_gt(n_bic, 0L)
+			expect_lt(n_bic, 50L)
+			expect_length(out_bic$warnings, 1L)
+			expect_match(
+				out_bic$warnings,
+				sprintf(
+					"grpreg::gBridge() truncated the penalty path to %d of %d penalties after reaching the iteration limit (%d)",
+					n_bic,
+					50L,
+					150L
 				),
-				"grpreg::gBridge() truncated the penalty path",
 				fixed = TRUE
 			)
-			expect_warning(
+
+			out_cv <- capture_warn(
 				fetwfe:::.cv_grpreg_label_free(
 					X = X_s,
 					y = y_s,
@@ -179,8 +204,19 @@ test_that("truncated grpreg bridge penalty paths warn on both BIC and CV routes 
 					gamma = 0.5,
 					cv_folds = 3L,
 					cv_seed = 1L
+				)
+			)
+			n_cv <- length(out_cv$value$lambda)
+			expect_gt(n_cv, 0L)
+			expect_lt(n_cv, 100L)
+			expect_length(out_cv$warnings, 1L)
+			expect_match(
+				out_cv$warnings,
+				sprintf(
+					"grpreg::cv.grpreg() truncated the penalty path to %d of 100 penalties after reaching the iteration limit (%d)",
+					n_cv,
+					150L
 				),
-				"grpreg::cv.grpreg() truncated the penalty path",
 				fixed = TRUE
 			)
 		}
