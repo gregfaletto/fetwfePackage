@@ -101,6 +101,12 @@
   it is below `-1e-10`. It could previously give a `NaN` standard error or one
   that was too small, or stop the call with an internal error (#672).
 
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now reject
+  `sig_eps_sq = Inf` and `sig_eps_c_sq = Inf` with a named error. All four used
+  to accept an infinite `sig_eps_c_sq` and could return a wrong estimate, with
+  at most a warning about the standard errors. An infinite `sig_eps_sq` could
+  fail later with an unclear error (#492).
+
 - With `se_type = "cluster"`, `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`,
   `eventStudy()`, and `cohortTimeATTs()` now give a warning and `NA` standard
   errors, instead of an error, when the Gram matrix turns out to be singular

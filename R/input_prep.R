@@ -471,13 +471,13 @@ check_etwfe_core_inputs <- function(
 		# `> 0` (not `>= 0`): `sig_eps_sq = 0` makes GLS `1 / sqrt(sig_eps_sq)`
 		# non-finite (matches `.collect_etwfe_input_violations()`; `sig_eps_c_sq`
 		# correctly still allows `0`, i.e., no unit-level effects).
-		stopifnot(sig_eps_sq > 0)
+		stopifnot(is.finite(sig_eps_sq), sig_eps_sq > 0)
 	}
 
 	if (any(!is.na(sig_eps_c_sq))) {
 		stopifnot(is.numeric(sig_eps_c_sq) | is.integer(sig_eps_c_sq))
 		stopifnot(length(sig_eps_c_sq) == 1)
-		stopifnot(sig_eps_c_sq >= 0)
+		stopifnot(is.finite(sig_eps_c_sq), sig_eps_c_sq >= 0)
 	}
 
 	stopifnot(sum(in_sample_counts) == N)
@@ -851,6 +851,11 @@ check_etwfe_core_inputs <- function(
 					format(sig_eps_sq)
 				)
 			)
+		} else if (!is.finite(sig_eps_sq)) {
+			violations <- c(
+				violations,
+				"sig_eps_sq must be finite; got Inf"
+			)
 		}
 	}
 
@@ -878,6 +883,11 @@ check_etwfe_core_inputs <- function(
 					"sig_eps_c_sq must be non-negative; got %s",
 					format(sig_eps_c_sq)
 				)
+			)
+		} else if (!is.finite(sig_eps_c_sq)) {
+			violations <- c(
+				violations,
+				"sig_eps_c_sq must be finite; got Inf"
 			)
 		}
 	}

@@ -64,3 +64,20 @@ test_that("input validator rejects sig_eps_sq = 0 with a positive-only message (
 	)
 	expect_false(any(grepl("sig_eps_sq", v1)))
 })
+
+test_that("input validator rejects infinite variance components (#492)", {
+	pd <- .fm185_panel()
+	for (arg in c("sig_eps_sq", "sig_eps_c_sq")) {
+		args <- list(
+			pdata = pd,
+			time_var = "year",
+			unit_var = "unit",
+			treatment = "treated",
+			response = "y",
+			covs = "x1"
+		)
+		args[[arg]] <- Inf
+		v <- do.call(fetwfe:::.collect_etwfe_input_violations, args)
+		expect_true(any(grepl(paste(arg, "must be finite"), v)))
+	}
+})
