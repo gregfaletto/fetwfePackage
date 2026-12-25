@@ -27,12 +27,13 @@ the band, under \code{"pointwise"} the per-effect Wald p-value; #200).
 \strong{High-dimensional (\code{p >= NT}):} the \code{"simultaneous"} band here is the
 analytic post-selection band on the selected support (or \code{NA} bounds on a
 \code{gls = FALSE} fit), \emph{not} the uniformly-valid desparsified band. For the
-valid high-dimensional event-study band call \code{\link[=simultaneousCIs]{simultaneousCIs()}} with
-\code{family = "event_study"}, \code{method = "bootstrap"} (a desparsified
-multiplier bootstrap validated near-nominally in simulation; shown in a
-revision of Faletto (2025) in preparation, see
-\code{vignette("inference_vignette")}).
-Such a call \strong{emits a warning}; see Details.}
+valid high-dimensional event-study band on a \code{fetwfe()} fit, call
+\code{\link[=simultaneousCIs]{simultaneousCIs()}} with \code{family = "event_study"}, \code{method = "bootstrap"}
+(a desparsified multiplier bootstrap validated near-nominally in
+simulation; shown in a revision of Faletto (2025) in preparation, see
+\code{vignette("inference_vignette")}). No valid high-dimensional band exists for
+the other estimators.
+On such a design \code{eventStudy()} \strong{emits a warning}; see Details.}
 }
 \value{
 A data frame with class \code{c("eventStudy", "data.frame")} and

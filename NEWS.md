@@ -142,6 +142,11 @@
   high-dimensional (`p >= NT`) fits while keeping fixed-`p` results and
   per-effect standard errors unchanged (#670).
 
+- The high-dimensional advice in the `simultaneousCIs()` singular-Gram error and
+  in `?eventStudy`'s `ci_type` entry now recommends the bootstrap only for
+  `fetwfe()` fits; no valid high-dimensional band exists for the other
+  estimators (#538).
+
 ## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes

@@ -189,9 +189,10 @@
 }
 
 #' Shared remedy sentence for the `p >= NT` post-selection fallback band
-#' (warning, print/summary notice, plot() caption, and `calc_ses = FALSE` stop).
-#' Prose copies also live in `simultaneousCIs()` / `eventStudy()` `@details`
-#' and `vignettes/simultaneous_cis_vignette.Rmd`; keep them in sync.
+#' (warning, print/summary notice, plot() caption, `calc_ses = FALSE` stop, and
+#' analytic singular-Gram stop). Prose copies also live in `simultaneousCIs()` /
+#' `eventStudy()` `@details`, `eventStudy()`'s `@param ci_type`, and
+#' `vignettes/simultaneous_cis_vignette.Rmd`; keep them in sync.
 #' @keywords internal
 #' @noRd
 .highdim_band_remedy <- function(is_fetwfe) {
