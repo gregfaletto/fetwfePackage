@@ -843,6 +843,11 @@ check_etwfe_core_inputs <- function(
 					format(sig_eps_sq)
 				)
 			)
+		} else if (!is.finite(sig_eps_sq)) {
+			violations <- c(
+				violations,
+				"sig_eps_sq must be finite; got Inf"
+			)
 		}
 	}
 
@@ -870,6 +875,11 @@ check_etwfe_core_inputs <- function(
 					"sig_eps_c_sq must be non-negative; got %s",
 					format(sig_eps_c_sq)
 				)
+			)
+		} else if (!is.finite(sig_eps_c_sq)) {
+			violations <- c(
+				violations,
+				"sig_eps_c_sq must be finite; got Inf"
 			)
 		}
 	}
