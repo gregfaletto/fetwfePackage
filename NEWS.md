@@ -58,14 +58,6 @@
 
 ### Bug fixes
 
-- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop when a dummy
-  column generated from a factor covariate has the name of another column in
-  use (for example factor `f` with level `B` next to a covariate `f_B`), or when
-  two levels give the same name (an explicit `NA` level next to a level `"NA"`).
-  In `fetwfe()` and `betwfe()` one of the two columns used to replace the other
-  silently; `etwfe()` and `twfeCovs()` stopped with a rank-deficiency error
-  (#599).
-
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
@@ -81,6 +73,17 @@
 - `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now accept a balanced
   panel with a unit named `""` or `"NaN"`, where they used to stop and report
   that the unit did not cover all time periods (#672).
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop when a dummy
+  column generated from a factor covariate has the name of the response, the
+  time or unit column, a numeric covariate, or another dummy (for example factor
+  `f` with level `B` next to a numeric covariate `f_B`), or when two levels give
+  the same name (an explicit `NA` level next to a level `"NA"`). When the other
+  column was a numeric covariate or another dummy, `fetwfe()` and `betwfe()`
+  used one of the two columns twice without a message, while `etwfe()` and
+  `twfeCovs()` stopped with an error about a rank-deficient design matrix unless
+  `add_ridge = TRUE`. When it was the response, all four returned an effect of
+  about 0 (#599).
 
 - `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, and the functions that read
   their fits now accept a positive never-treated share of `1e-6` or less, as

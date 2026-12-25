@@ -1,5 +1,3 @@
-# #599: a generated factor dummy must not share its name with another column.
-
 test_that("a colliding factor dummy name is rejected (#599)", {
 	pd <- simulateData(
 		genCoefs(G = 2, T = 4, d = 1, density = 0.5, eff_size = 1, seed = 599),
