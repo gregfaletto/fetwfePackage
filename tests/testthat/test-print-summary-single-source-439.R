@@ -73,6 +73,10 @@ skip_if_not_installed("lme4")
 test_that(".se_qualifier() returns the parenthetical, not a finished label", {
 	expect_identical(fetwfe:::.se_qualifier("cluster"), " (cluster-robust)")
 	expect_identical(fetwfe:::.se_qualifier("conservative"), " (conservative)")
+	expect_identical(
+		fetwfe:::.se_qualifier("conservative", NULL),
+		" (conservative)"
+	)
 	expect_identical(fetwfe:::.se_qualifier("default"), "")
 	# Unrecognized `se_type` falls through to `""` (validation runs at fit time).
 	expect_identical(fetwfe:::.se_qualifier("nonsense"), "")
@@ -230,6 +234,19 @@ test_that("se_type = 'conservative' is rendered on both paths", {
 		"[pointwise 95% CI]",
 		fixed = TRUE
 	)
+})
+
+test_that("se_type = 'conservative' with indep_counts is not labeled conservative (#565)", {
+	fit <- .fit_439(se_type = "conservative", indep_counts = c(10L, 10L, 10L))
+	expect_true(fit$indep_counts_used)
+
+	out_print <- .render_print(fit)
+	expect_match(out_print, "  Std. Error: ", fixed = TRUE)
+	.expect_absent(out_print, " (conservative)")
+
+	out_summary <- .render_summary(fit)
+	expect_match(out_summary, "(SE = ", fixed = TRUE)
+	.expect_absent(out_summary, " (conservative)")
 })
 
 test_that("the default se_type renders an unqualified Std. Error on both paths", {

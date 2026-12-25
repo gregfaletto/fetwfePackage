@@ -158,6 +158,10 @@
   high-dimensional (`p >= NT`) fits while keeping fixed-`p` results and
   per-effect standard errors unchanged (#670).
 
+- `print()` and `summary()` no longer label the ATT standard error
+  "(conservative)" on a fit that used `indep_counts`. With `indep_counts`,
+  `se_type = "conservative"` gives the default standard error (#565).
+
 ## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes

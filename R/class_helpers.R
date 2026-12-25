@@ -721,7 +721,9 @@
 #' @description
 #' Returns the qualifier the print and summary paths append after the words
 #' "Std. Error" / "SE" -- `" (cluster-robust)"`, `" (conservative)"`, or `""`
-#' for the default. The helper deliberately stops at the qualifier rather than
+#' for the default. `"conservative"` also gives `""` when `indep_counts_used`
+#' is `TRUE`, because the fit then reports the default standard error (#565).
+#' The helper deliberately stops at the qualifier rather than
 #' returning a finished label, because **the two callers' literals differ**:
 #' `.print_estimator_output()` renders `"  Std. Error (cluster-robust): %.4f\n"`
 #' while `.print_summary_estimator_output()` renders `"SE (cluster-robust)"`.
@@ -730,14 +732,19 @@
 #'
 #' @param se_type Character scalar; the fit's `se_type` slot, one of
 #'   `"default"`, `"conservative"`, `"cluster"`.
+#' @param indep_counts_used Logical scalar; the fit's `indep_counts_used` slot.
+#'   `NULL` is treated as `FALSE`.
 #' @return A length-1 character: the parenthetical including its leading space,
-#'   or `""` for anything other than `"cluster"` / `"conservative"`.
+#'   or `""` for anything other than `"cluster"`, or `"conservative"` without
+#'   `indep_counts`.
 #' @keywords internal
 #' @noRd
-.se_qualifier <- function(se_type) {
+.se_qualifier <- function(se_type, indep_counts_used = FALSE) {
 	if (identical(se_type, "cluster")) {
 		" (cluster-robust)"
-	} else if (identical(se_type, "conservative")) {
+	} else if (
+		identical(se_type, "conservative") && !isTRUE(indep_counts_used)
+	) {
 		" (conservative)"
 	} else {
 		""
@@ -1102,7 +1109,7 @@
 	))
 	cat(sprintf(
 		"  Std. Error%s: %.4f\n",
-		.se_qualifier(x$se_type),
+		.se_qualifier(x$se_type, x$indep_counts_used),
 		x$att_se
 	))
 	if (!is.null(x$att_p_value) && !is.na(x$att_p_value)) {
@@ -1268,6 +1275,7 @@
 		),
 		alpha = object$alpha,
 		se_type = object$se_type,
+		indep_counts_used = object$indep_counts_used,
 		ci_type = object$ci_type,
 		# Normalized via `isTRUE()` so missing slot -> FALSE (not NULL);
 		# event-study carries `attr(., "band_applied")` on `event_study`.
@@ -1285,6 +1293,7 @@
 		"model_info",
 		"alpha",
 		"se_type",
+		"indep_counts_used",
 		"ci_type",
 		"catt_band_applied",
 		# Whitelist (`out[keep]` silently drops any field not listed here).
@@ -1349,7 +1358,7 @@
 	ci_high <- att_ci[2]
 	p_val <- x$att["p_value"]
 	p_str <- if (is.na(p_val)) "NA" else sprintf("%.4g", p_val)
-	se_label <- paste0("SE", .se_qualifier(x$se_type))
+	se_label <- paste0("SE", .se_qualifier(x$se_type, x$indep_counts_used))
 	cat(sprintf(
 		"Overall ATT: %.4f  (%s = %.4f, p = %s, %.0f%% CI = [%.4f, %.4f])\n",
 		x$att["estimate"],
