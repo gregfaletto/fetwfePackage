@@ -35,7 +35,7 @@ test_that("summary(res) propagates eventStudy() error for ETWFE (no silent swall
 
 test_that("print(res) propagates eventStudy() error for FETWFE (no silent swallow)", {
 	sim <- .no_swallow_setup()
-	res <- fetwfeWithSimulatedData(sim, q = 0.5)
+	res <- fetwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	res$internal$theta_hat <- NULL
 	expect_error(
 		print(res),
@@ -45,7 +45,7 @@ test_that("print(res) propagates eventStudy() error for FETWFE (no silent swallo
 
 test_that("summary(res) propagates eventStudy() error for FETWFE (no silent swallow)", {
 	sim <- .no_swallow_setup()
-	res <- fetwfeWithSimulatedData(sim, q = 0.5)
+	res <- fetwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	res$internal$theta_hat <- NULL
 	expect_error(
 		summary(res),
@@ -55,7 +55,7 @@ test_that("summary(res) propagates eventStudy() error for FETWFE (no silent swal
 
 test_that("print(res) propagates eventStudy() error for BETWFE (no silent swallow)", {
 	sim <- .no_swallow_setup()
-	res <- betwfeWithSimulatedData(sim, q = 0.5)
+	res <- betwfeWithSimulatedData(sim, q = 0.5, lambda_selection = "bic")
 	res$cohort_probs_overall <- NULL
 	expect_error(
 		print(res),

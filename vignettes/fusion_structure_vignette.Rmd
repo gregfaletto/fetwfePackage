@@ -108,10 +108,12 @@ sim <- simulateData(coefs, N = N, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 23)
 Now let's fit the same simulated panel under each fusion structure:
 
 ```{r, message = FALSE, warning = FALSE}
-fit_cohort <- fetwfeWithSimulatedData(sim)
+# Use 3-fold CV here to keep the vignette build fast (the default is 10).
+fit_cohort <- fetwfeWithSimulatedData(sim, cv_folds = 3)
 fit_event <- fetwfeWithSimulatedData(
   sim,
-  fusion_structure = "event_study"
+  fusion_structure = "event_study",
+  cv_folds = 3
 )
 
 # The positions we wrote the truth to are exactly the ones fetwfe() reports as
@@ -226,7 +228,8 @@ for (k in seq_along(first_inds)) {
 
 fit_custom <- fetwfeWithSimulatedData(
   sim,
-  fusion_matrix = D_N
+  fusion_matrix = D_N,
+  cv_folds = 3
 )
 
 # A finite, well-formed fit; the custom block was used throughout.

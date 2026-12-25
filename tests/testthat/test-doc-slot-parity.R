@@ -345,9 +345,17 @@ test_that("eventStudy() @return matches live names() across estimator classes (#
 	)
 
 	fits <- list(
-		fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = 0.5)),
+		fetwfe = suppressWarnings(fetwfeWithSimulatedData(
+			sim,
+			q = 0.5,
+			lambda_selection = "bic"
+		)),
 		etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
-		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = 0.5))
+		betwfe = suppressWarnings(betwfeWithSimulatedData(
+			sim,
+			q = 0.5,
+			lambda_selection = "bic"
+		))
 	)
 
 	db <- .get_rd_db()
@@ -400,9 +408,17 @@ test_that("tidy.eventStudy() schema is locked across conf.int branches (#84 item
 	)
 
 	fits <- list(
-		fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = 0.5)),
+		fetwfe = suppressWarnings(fetwfeWithSimulatedData(
+			sim,
+			q = 0.5,
+			lambda_selection = "bic"
+		)),
 		etwfe = suppressWarnings(etwfeWithSimulatedData(sim)),
-		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = 0.5))
+		betwfe = suppressWarnings(betwfeWithSimulatedData(
+			sim,
+			q = 0.5,
+			lambda_selection = "bic"
+		))
 	)
 
 	# Hard-coded because tidy.eventStudy() @return is prose, not \describe{}.

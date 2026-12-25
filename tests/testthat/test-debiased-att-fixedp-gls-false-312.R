@@ -172,7 +172,8 @@ test_that("the boundary band N(T-1) <= p < NT gets a finite SE (gls = TRUE infea
 		response = "y",
 		q = 0.5,
 		verbose = FALSE,
-		gls = FALSE
+		gls = FALSE,
+		lambda_selection = "bic"
 	)
 	p <- ncol(fb$internal$X_final)
 	n <- nrow(fb$internal$X_final)
@@ -190,7 +191,8 @@ test_that("the boundary band N(T-1) <= p < NT gets a finite SE (gls = TRUE infea
 			response = "y",
 			q = 0.5,
 			verbose = FALSE,
-			gls = TRUE
+			gls = TRUE,
+			lambda_selection = "bic"
 		)
 	)
 	db <- debiasedATT(fb)

@@ -32,7 +32,10 @@ if (!requireNamespace("broom", quietly = TRUE)) {
 
 .fetwfe_fixture <- function() {
 	.broom_cached("fetwfe", function() {
-		fetwfeWithSimulatedData(.simulated_setup()$sim)
+		fetwfeWithSimulatedData(
+			.simulated_setup()$sim,
+			lambda_selection = "bic"
+		)
 	})
 }
 
@@ -44,7 +47,10 @@ if (!requireNamespace("broom", quietly = TRUE)) {
 
 .betwfe_fixture <- function() {
 	.broom_cached("betwfe", function() {
-		betwfeWithSimulatedData(.simulated_setup()$sim)
+		betwfeWithSimulatedData(
+			.simulated_setup()$sim,
+			lambda_selection = "bic"
+		)
 	})
 }
 
@@ -472,11 +478,14 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 		),
 		fetwfe_add_ridge = do.call(
 			fetwfe,
-			c(gls_args, list(add_ridge = TRUE))
+			c(gls_args, list(add_ridge = TRUE, lambda_selection = "bic"))
 		),
 		fetwfe_no_covs = do.call(
 			fetwfe,
-			modifyList(gls_args, list(covs = character(0)))
+			modifyList(
+				gls_args,
+				list(covs = character(0), lambda_selection = "bic")
+			)
 		),
 		etwfe_gls = do.call(etwfe, gls_args),
 		etwfe_ols = do.call(

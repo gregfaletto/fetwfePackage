@@ -39,6 +39,7 @@ test_that("analytic and bootstrap simultaneous_cis share the same core schema (#
 		covs = sim$covs,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	an <- simultaneousCIs(fit, family = "cohort", method = "analytic")

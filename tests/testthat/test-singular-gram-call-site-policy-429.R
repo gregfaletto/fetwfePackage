@@ -17,6 +17,7 @@
 				.cs429_dat,
 				q = 0.5,
 				se_type = "default",
+				lambda_selection = "bic",
 				verbose = FALSE
 			)
 		}
@@ -28,6 +29,7 @@
 				.cs429_dat,
 				q = 0.5,
 				se_type = "cluster",
+				lambda_selection = "bic",
 				verbose = FALSE
 			)
 		}

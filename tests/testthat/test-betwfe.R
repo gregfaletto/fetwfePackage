@@ -873,7 +873,11 @@ test_that("print.betwfe show_internal = TRUE displays internal details", {
 	if (!exists("fit", envir = .sparse_betwfe_cache, inherits = FALSE)) {
 		assign(
 			"fit",
-			betwfeWithSimulatedData(make_se_type_panel(), verbose = FALSE),
+			betwfeWithSimulatedData(
+				make_se_type_panel(),
+				verbose = FALSE,
+				lambda_selection = "bic"
+			),
 			envir = .sparse_betwfe_cache
 		)
 	}
@@ -927,6 +931,8 @@ test_that("betwfe produces at least one selected-out cohort in a sparse simulati
 
 test_that("order_by = 'pvalue' sorts CATT by ascending p_value with NAs last", {
 	res <- .sparse_betwfe_fixture()
+	expect_true(any(is.na(res$catt_df$p_value)))
+	expect_true(any(!is.na(res$catt_df$p_value)))
 
 	output_lines <- capture.output(print(res, order_by = "pvalue"))
 

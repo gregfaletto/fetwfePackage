@@ -17,9 +17,9 @@ library(fetwfe)
 		sim <- .plot_setup()
 		fit <- switch(
 			est,
-			fetwfe = fetwfeWithSimulatedData(sim),
+			fetwfe = fetwfeWithSimulatedData(sim, lambda_selection = "bic"),
 			etwfe = etwfeWithSimulatedData(sim),
-			betwfe = betwfeWithSimulatedData(sim)
+			betwfe = betwfeWithSimulatedData(sim, lambda_selection = "bic")
 		)
 		assign(est, fit, envir = .plot_fit_cache)
 	}
