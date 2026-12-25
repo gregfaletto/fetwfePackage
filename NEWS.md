@@ -58,6 +58,11 @@
 
 ### Bug fixes
 
+- The documentation of `simulateDataCore()` now says that `beta` needs the
+  full-interaction length whether `gen_ints` is `TRUE` or `FALSE`; `gen_ints`
+  only changes the returned `X`. The `beta` length error no longer says
+  `For gen_ints = TRUE` (#611).
+
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct

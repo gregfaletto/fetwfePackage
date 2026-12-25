@@ -41,23 +41,23 @@ the error says so.}
 Must be non-negative; \code{0} is allowed (yields a panel with no unit-level
 random effects).}
 
-\item{beta}{Numeric vector. Coefficient vector for data generation. Its required length depends
-on the value of \code{gen_ints}:
+\item{beta}{Numeric vector. Coefficient vector for data generation. The
+response is always generated from the design matrix with interactions, so
+the required length does not depend on \code{gen_ints}:
 \itemize{
-\item If \code{gen_ints = TRUE} and \code{d > 0}, the expected length is
+\item If \code{d > 0}, the expected length is
 \eqn{p = G + (T-1) + d + dG + d(T-1) + \mathit{num\_treats} + \mathit{num\_treats} \times d}{p = G + (T-1) + d + dG + d(T-1) + num_treats + num_treats * d}, where
 \eqn{\mathit{num\_treats} = T \times G - \frac{G(G+1)}{2}}{num_treats = T * G - G(G+1)/2}.
-\item If \code{gen_ints = TRUE} and \code{d = 0}, the expected length is
+\item If \code{d = 0}, the expected length is
 \eqn{p = G + (T-1) + \mathit{num\_treats}}{p = G + (T-1) + num_treats}.
-\item If \code{gen_ints = FALSE}, the expected length is
-\eqn{p = G + (T-1) + d + \mathit{num\_treats}}{p = G + (T-1) + d + num_treats}.
 }}
 
 \item{seed}{(Optional) Integer. Seed for reproducibility. If supplied, must
 be within \code{+/- .Machine$integer.max}.}
 
-\item{gen_ints}{Logical. If \code{TRUE}, generate the full design matrix with interactions;
-if \code{FALSE} (the default), generate a design matrix without any interaction terms.}
+\item{gen_ints}{Logical. Controls only the returned design matrix \code{X}:
+if \code{TRUE}, it includes the interaction terms; if \code{FALSE} (the
+default), it omits them. It does not change \code{beta} or the response.}
 
 \item{distribution}{Character. Distribution to generate covariates.
 Defaults to \code{"gaussian"}. If set to \code{"uniform"}, covariates are drawn uniformly
@@ -125,8 +125,8 @@ time periods, assigns treatment status across \eqn{G} treated cohorts (with equa
 probabilities for treatment and non-treatment), and constructs a design matrix along with the
 corresponding outcome. When \code{gen_ints = TRUE} the full design matrix is returned (including
 interactions between covariates and fixed effects and treatment indicators). When
-\code{gen_ints = FALSE} the design matrix is generated in a simpler format (with no interactions)
-as expected by \code{fetwfe()}. Moreover, the covariates are generated according to the
+\code{gen_ints = FALSE} the returned design matrix has no interactions; the response is the
+same in both cases. Moreover, the covariates are generated according to the
 specified \code{distribution}: by default, covariates are drawn from a normal distribution;
 if \code{distribution = "uniform"}, they are drawn uniformly from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}.
 
@@ -136,13 +136,14 @@ generated.
 See the simulation studies section of Faletto (2025) for details.
 }
 \details{
-When \code{gen_ints = TRUE}, the function constructs the design matrix by first generating
+The function constructs the design matrix by first generating
 base fixed effects and a long-format covariate matrix (via \code{generateBaseEffects()}), then
 appending interactions between the covariates and cohort/time fixed effects (via
 \code{generateFEInts()}) and finally treatment indicator columns and treatment-covariate
-interactions (via \code{genTreatVarsSim()} and \code{genTreatInts()}). When
-\code{gen_ints = FALSE}, the design matrix consists only of the base fixed effects, covariates,
-and treatment indicators.
+interactions (via \code{genTreatVarsSim()} and \code{genTreatInts()}). The
+response is generated from this matrix. When \code{gen_ints = FALSE}, the
+returned \code{X} keeps only the base fixed effects, covariates, and treatment
+indicators.
 
 The argument \code{distribution} controls the generation of covariates. For
 \code{"gaussian"}, covariates are drawn from \code{rnorm}; for \code{"uniform"},
