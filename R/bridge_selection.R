@@ -396,7 +396,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	if (!is.na(lambda.min)) {
 		gargs$lambda.min <- lambda.min
 	}
-	fit <- do.call(grpreg::gBridge, gargs)
+	fit <- do.call(grpreg::gBridge, gargs, quote = TRUE)
 
 	if (verbose) {
 		message("Done! Time for estimation:")

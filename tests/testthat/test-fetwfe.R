@@ -799,6 +799,34 @@ test_that("tibbles work as input to fetwfe", {
 .sparse_fetwfe_cache <- new.env(parent = emptyenv())
 .sparse_fetwfe_fixture <- function() {
 	if (!exists("fit", envir = .sparse_fetwfe_cache, inherits = FALSE)) {
+		had_seed <- exists(
+			".Random.seed",
+			envir = globalenv(),
+			inherits = FALSE
+		)
+		if (had_seed) {
+			old_seed <- get(
+				".Random.seed",
+				envir = globalenv(),
+				inherits = FALSE
+			)
+		}
+		on.exit(
+			{
+				if (had_seed) {
+					assign(".Random.seed", old_seed, envir = globalenv())
+				} else if (
+					exists(
+						".Random.seed",
+						envir = globalenv(),
+						inherits = FALSE
+					)
+				) {
+					rm(".Random.seed", envir = globalenv())
+				}
+			},
+			add = TRUE
+		)
 		set.seed(2026)
 		sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
 		# Continue the ambient RNG set above.

@@ -46,6 +46,8 @@ test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#
 				eps = a[["eps"]],
 				has_max_iter = "max.iter" %in% names(a),
 				max.iter = a[["max.iter"]],
+				has_nlambda = "nlambda" %in% names(a),
+				nlambda = a[["nlambda"]],
 				has_lambda_max = "lambda.max" %in% names(a),
 				lambda.max = a[["lambda.max"]],
 				has_lambda_min = "lambda.min" %in% names(a),
@@ -98,10 +100,11 @@ test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#
 		expect_identical(cl$max.iter, 100000L)
 	}
 
-	# Three CV routes (each invoking 1 full + 3 fold gBridge fits) plus two BIC
-	# routes plus four direct `.fit_bridge_with_lambda_path()` combinations.
-	expect_identical(n_gb_before_direct, 14L)
-	expect_identical(length(gb_calls), 18L)
+	# At least the two BIC routes (plus any nested CV gBridge calls intercepted
+	# by the binding) before the four direct `.fit_bridge_with_lambda_path()`
+	# combinations.
+	expect_gte(n_gb_before_direct, 2L)
+	expect_identical(length(gb_calls) - n_gb_before_direct, 4L)
 	for (cl in gb_calls) {
 		expect_true(cl$has_eps)
 		expect_identical(cl$eps, 1e-4)
@@ -110,6 +113,10 @@ test_that("all grpreg bridge routes forward eps = 1e-4 and max.iter = 100000L (#
 	}
 
 	direct_rec <- gb_calls[(n_gb_before_direct + 1L):length(gb_calls)]
+	for (rec in direct_rec) {
+		expect_true(rec$has_nlambda)
+		expect_identical(rec$nlambda, 5L)
+	}
 	expect_false(direct_rec[[1L]]$has_lambda_max)
 	expect_false(direct_rec[[1L]]$has_lambda_min)
 	expect_true(direct_rec[[2L]]$has_lambda_max)

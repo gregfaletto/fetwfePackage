@@ -440,7 +440,6 @@ test_that("Overall ATT standard error is non-negative for q < 1", {
 		covs = c("cov1", "cov2"),
 		response = "y",
 		q = 0.5,
-		lambda_selection = "bic",
 		verbose = FALSE,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1
@@ -873,6 +872,34 @@ test_that("print.betwfe show_internal = TRUE displays internal details", {
 .sparse_betwfe_cache <- new.env(parent = emptyenv())
 .sparse_betwfe_fixture <- function() {
 	if (!exists("fit", envir = .sparse_betwfe_cache, inherits = FALSE)) {
+		had_seed <- exists(
+			".Random.seed",
+			envir = globalenv(),
+			inherits = FALSE
+		)
+		if (had_seed) {
+			old_seed <- get(
+				".Random.seed",
+				envir = globalenv(),
+				inherits = FALSE
+			)
+		}
+		on.exit(
+			{
+				if (had_seed) {
+					assign(".Random.seed", old_seed, envir = globalenv())
+				} else if (
+					exists(
+						".Random.seed",
+						envir = globalenv(),
+						inherits = FALSE
+					)
+				) {
+					rm(".Random.seed", envir = globalenv())
+				}
+			},
+			add = TRUE
+		)
 		set.seed(2026)
 		sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
 		# Continue the ambient RNG set above.
