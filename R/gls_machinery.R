@@ -60,6 +60,18 @@
 
 		rm(omega_res)
 
+		# REML returns 0 when the design fits the response exactly.
+		if (!is.na(sig_eps_sq) && sig_eps_sq <= 0) {
+			stop(
+				"The estimated noise variance `sig_eps_sq` is 0, so the GLS ",
+				"weights are undefined. The design matrix fits the response ",
+				"exactly, for example because the response varies only by ",
+				"period. Supply both `sig_eps_sq` and `sig_eps_c_sq` to fit it ",
+				"anyway.",
+				call. = FALSE
+			)
+		}
+
 		if (verbose) {
 			message("Done! Time to estimate noise variances:")
 			message(Sys.time() - t0)

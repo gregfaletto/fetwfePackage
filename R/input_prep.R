@@ -1140,6 +1140,17 @@ check_etwfe_core_inputs <- function(
 		indep_counts = indep_counts
 	)
 
+	# The input check sees rows that are dropped above.
+	if (length(unique(res1$y)) == 1L) {
+		stop(
+			sprintf(
+				"The response column '%s' is constant in the rows used for estimation (units treated in the first period and truncated time periods are dropped).",
+				response
+			),
+			call. = FALSE
+		)
+	}
+
 	list(
 		pdata = res1$pdata,
 		covs = res1$covs,
