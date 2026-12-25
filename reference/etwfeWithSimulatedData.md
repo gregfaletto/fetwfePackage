@@ -130,8 +130,7 @@ An object of class `fetwfe_etwfe` containing the following elements:
 
   A vector containing the (asymptotically exact) standard errors for the
   estimated average treatment effects within each cohort, named by
-  cohort when they were computed. If the Gram matrix is not invertible,
-  the entries are NA.
+  cohort. If the Gram matrix is not invertible, the entries are NA.
 
 - cohort_probs:
 

@@ -125,8 +125,8 @@ An object of class `twfeCovs` containing the following elements:
 
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
-  each cohort, named by cohort when they were computed. If the Gram
-  matrix is not invertible, the entries are NA.
+  each cohort, named by cohort. If the Gram matrix is not invertible,
+  the entries are NA.
 
 - cohort_probs:
 

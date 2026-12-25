@@ -225,8 +225,8 @@ An object of class `betwfe` containing the following elements:
 
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
-  each cohort, named by cohort when they were computed. `NA` when
-  `calc_ses` is `FALSE`, for example when `q = 1`.
+  each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for
+  example when `q = 1`.
 
 - cohort_probs:
 

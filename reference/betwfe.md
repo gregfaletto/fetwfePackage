@@ -361,8 +361,8 @@ An object of class `betwfe` containing the following elements:
 
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
-  each cohort, named by cohort when they were computed. `NA` when
-  `calc_ses` is `FALSE`, for example when `q = 1`.
+  each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for
+  example when `q = 1`.
 
 - cohort_probs:
 
@@ -717,12 +717,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0434284210205078
+#> 0.0318238735198975
 #> Time to get sqrt inverse matrix:
-#> 0.000214815139770508
+#> 0.000136852264404297
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.192466259002686
+#> 0.132409572601318
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

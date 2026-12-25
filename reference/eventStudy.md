@@ -69,13 +69,15 @@ eventStudy(x, alpha = NULL, ci_type = NULL)
   **High-dimensional (`p >= NT`):** the `"simultaneous"` band here is
   the analytic post-selection band on the selected support (or `NA`
   bounds on a `gls = FALSE` fit), *not* the uniformly-valid desparsified
-  band. For the valid high-dimensional event-study band call
+  band. For the valid high-dimensional event-study band on a
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fit, call
   [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   with `family = "event_study"`, `method = "bootstrap"` (a desparsified
   multiplier bootstrap validated near-nominally in simulation; shown in
   a revision of Faletto (2025) in preparation, see
   [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
-  Such a call **emits a warning**; see Details.
+  No valid high-dimensional band exists for the other estimators.
 
 ## Value
 

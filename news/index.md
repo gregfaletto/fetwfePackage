@@ -197,6 +197,11 @@
   variance is being computed
   ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
+- With `calc_ses = FALSE` (for example `q = 1` or `gls = FALSE`),
+  `catt_ses` is now named by cohort, and the missing standard errors are
+  `NA_real_` instead of logical `NA`
+  ([\#610](https://github.com/gregfaletto/fetwfePackage/issues/610)).
+
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   with `method = "bootstrap"` and `lambda_c = "cv"` no longer stops with
   `replacement has length zero` on a high-dimensional (`p >= NT`) fit
@@ -278,6 +283,15 @@
   [`data.frame()`](https://rdrr.io/r/base/data.frame.html)
   ([\#614](https://github.com/gregfaletto/fetwfePackage/issues/614)).
 
+- The high-dimensional advice in the
+  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  singular-Gram error and in
+  [`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)’s
+  `ci_type` entry now recommends the bootstrap only for
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fits; no valid high-dimensional band exists for the other estimators
+  ([\#538](https://github.com/gregfaletto/fetwfePackage/issues/538)).
+
 - `simultaneousCIs(..., method = "bootstrap")` now centers per-unit
   regression influence functions before drawing multiplier-bootstrap
   sup-t replicates and computing their studentization scale (matching
@@ -285,6 +299,13 @@
   distortion on high-dimensional (`p >= NT`) fits while keeping
   fixed-`p` results and per-effect standard errors unchanged
   ([\#670](https://github.com/gregfaletto/fetwfePackage/issues/670)).
+
+- [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) no longer label the
+  ATT standard error “(conservative)” on a fit that used `indep_counts`.
+  With `indep_counts`, `se_type = "conservative"` gives the default
+  standard error
+  ([\#565](https://github.com/gregfaletto/fetwfePackage/issues/565)).
 
 ## Version 1.57.0 (2026-12-08)
 
