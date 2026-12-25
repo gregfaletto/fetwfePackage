@@ -1578,8 +1578,7 @@ getSecondVarTermDataApp <- function(
 #'     pointing to the new name.}
 #'   \item{cohort_tes}{Named numeric vector of estimated ATTs for each cohort.}
 #'   \item{cohort_te_ses}{Numeric vector of standard errors for cohort ATTs
-#'     (named when standard errors are computed; an unnamed length-`G`
-#'     `NA_real_` vector otherwise).}
+#'     (named; `NA_real_` entries when standard errors are not computed).}
 #'   \item{psi_mat}{Matrix used in SE calculation for overall ATT.}
 #'   \item{gram_inv}{(Potentially NA) Inverse of the Gram matrix for selected
 #'     features, used in SE calculation.}

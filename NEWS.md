@@ -58,9 +58,9 @@
 
 ### Bug fixes
 
-- With `calc_ses = FALSE` (for example `q >= 1` or `gls = FALSE`), `catt_ses`
-  is now named by cohort, and the missing standard errors and variances are
-  `NA_real_` instead of logical `NA` (#610).
+- With `calc_ses = FALSE` (for example `q = 1` or `gls = FALSE`), `catt_ses` is
+  now named by cohort, and the missing standard errors are `NA_real_` instead of
+  logical `NA` (#610).
 
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
