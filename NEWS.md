@@ -188,6 +188,10 @@
   return 0-row plain data frames with `character(0)` `term` and `numeric(0)`
   `statistic` on zero-row inputs instead of failing in `data.frame()` (#614).
 
+- `?cohortTimeATTs` now says that a `se_type = "cluster"` fit computes cell
+  standard errors with the cluster-robust sandwich, not the model-based formula.
+  The plain-text help shows the formula in place of its LaTeX source (#564).
+
 - The high-dimensional advice in the `simultaneousCIs()` singular-Gram error and
   in `?eventStudy`'s `ci_type` entry now recommends the bootstrap only for
   `fetwfe()` fits; no valid high-dimensional band exists for the other

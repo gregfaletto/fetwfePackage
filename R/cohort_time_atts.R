@@ -14,14 +14,16 @@
 #' per-time disaggregation), so its finest granularity is already
 #' [cohortStudy()].
 #'
-#' Standard errors are the per-cell regression standard errors
-#' \eqn{\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}}, recomputed at
+#' Standard errors are the per-cell regression standard errors, recomputed at
 #' call time from the fit's stored design (the same Gram-matrix machinery
-#' [eventStudy()] uses; nothing is added to the fitted object). Because each
-#' cell is a single cohort-time parameter, the cohort-probability sampling
-#' variance that contributes to [eventStudy()]'s pooled standard errors
-#' is identically zero here, so a cell's SE is a single coefficient's
-#' regression SE.
+#' [eventStudy()] uses; nothing is added to the fitted object). Under
+#' `se_type = "default"` or `"conservative"` they are
+#' \eqn{\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}}{sqrt(sigma_eps^2 * psi' G^(-1) psi / (N T))};
+#' on a fit made with `se_type = "cluster"` the cluster-robust sandwich is used
+#' instead, as in [eventStudy()]. Because each cell is a single cohort-time
+#' parameter, the cohort-probability sampling variance that contributes to
+#' [eventStudy()]'s pooled standard errors is identically zero here, so a
+#' cell's SE is a single coefficient's regression SE.
 #'
 #' Confidence intervals and p-values are \emph{pointwise} \eqn{1 - \alpha} Wald
 #' quantities (`estimate +/- z * se`). For simultaneous (family-wise) bands
