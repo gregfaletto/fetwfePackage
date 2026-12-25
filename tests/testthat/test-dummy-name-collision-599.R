@@ -46,4 +46,26 @@ test_that("a colliding factor dummy name is rejected (#599)", {
 		processFactors(df, "f"),
 		"factor covariate 'f' are not unique: f_NA"
 	)
+
+	# The response counts as another column.
+	pd$f_B <- pd$y
+	expect_error(
+		fetwfe(pd, "time", "unit", "treatment", "f_B", covs = "f"),
+		"factor covariate 'f' are not unique: f_B"
+	)
+})
+
+test_that("a dummy may have the name of another factor covariate (#599)", {
+	# `region_south` is replaced by its own dummy, so the name is free.
+	df <- data.frame(
+		region = factor(c("north", "south", "south", "north")),
+		region_south = factor(c("no", "no", "yes", "yes"))
+	)
+	for (covs in list(names(df), rev(names(df)))) {
+		res <- processFactors(df, covs)
+		expect_setequal(res$covs, c("region_south", "region_south_yes"))
+		expect_setequal(colnames(res$pdata), res$covs)
+		expect_equal(res$pdata$region_south, c(0, 1, 1, 0))
+		expect_equal(res$pdata$region_south_yes, c(0, 0, 1, 1))
+	}
 })

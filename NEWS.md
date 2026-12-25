@@ -62,7 +62,9 @@
   column generated from a factor covariate has the name of another column in
   use (for example factor `f` with level `B` next to a covariate `f_B`), or when
   two levels give the same name (an explicit `NA` level next to a level `"NA"`).
-  One of the two columns used to replace the other silently (#599).
+  In `fetwfe()` and `betwfe()` one of the two columns used to replace the other
+  silently; `etwfe()` and `twfeCovs()` stopped with a rank-deficiency error
+  (#599).
 
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`

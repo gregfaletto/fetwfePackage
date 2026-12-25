@@ -15,12 +15,16 @@
 #'   remaining levels become `paste(v, level, sep = "_")`; 1 level yields a
 #'   single `paste(v, level, sep = "_")` column (`1` / `NA_real_`); 0 levels
 #'   (all `NA`) yields a single `NA_real_` column named `v`. Stops if a
-#'   generated name repeats or is already a column of `pdata`.
+#'   generated name repeats, is a column of `pdata` that is not a factor
+#'   covariate, or is already in the new `covs`.
 #' @keywords internal
 #' @noRd
 processFactors <- function(pdata, covs) {
 	new_covs <- character(0)
 	n_rows <- nrow(pdata)
+	# Columns that stay; a factor covariate is replaced by its own dummies.
+	is_factor <- vapply(covs, function(v) is.factor(pdata[[v]]), logical(1))
+	kept_cols <- setdiff(colnames(pdata), covs[is_factor])
 	for (v in covs) {
 		if (is.factor(pdata[[v]])) {
 			f <- droplevels(pdata[[v]])
@@ -54,7 +58,8 @@ processFactors <- function(pdata, covs) {
 			pdata[[v]] <- NULL
 			# A repeated name would make `pdata[, covs]` pick the first match.
 			taken <- unique(dummy_names[
-				duplicated(dummy_names) | dummy_names %in% colnames(pdata)
+				duplicated(dummy_names) |
+					dummy_names %in% c(kept_cols, new_covs)
 			])
 			if (length(taken) > 0) {
 				stop(
