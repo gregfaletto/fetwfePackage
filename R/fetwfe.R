@@ -180,7 +180,7 @@
 #'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
 #'   `"cv"` is the default and recommended choice; on the
 #'   `bacondecomp::divorce` application, BIC keeps 1 feature where CV
-#'   keeps 36. The default switched in v1.13.0 after simulation studies
+#'   keeps 18. The default switched in v1.13.0 after simulation studies
 #'   found severe finite-sample bias under the prior BIC default (#164),
 #'   which in moderate dimensions was later traced to an intercept-scaling
 #'   bug in BIC scoring (fixed in #590). See the inference vignette

@@ -58,6 +58,10 @@
 
 ### Bug fixes
 
+- `fetwfe()`, `betwfe()`, and high-dimensional `simultaneousCIs()` nuisance fits
+  now pass a tighter convergence tolerance and higher iteration cap to `grpreg`
+  instead of using `grpreg::gBridge()`'s default tolerance (#525).
+
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
