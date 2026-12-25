@@ -58,10 +58,6 @@
 
 ### Bug fixes
 
-- With `calc_ses = FALSE` (for example `q = 1` or `gls = FALSE`), `catt_ses` is
-  now named by cohort, and the missing standard errors are `NA_real_` instead of
-  logical `NA` (#610).
-
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
@@ -90,6 +86,10 @@
   `eventStudy()`, and `cohortTimeATTs()` now give a warning and `NA` standard
   errors, instead of an error, when the Gram matrix turns out to be singular
   while the cluster-robust variance is being computed (#672).
+
+- With `calc_ses = FALSE` (for example `q = 1` or `gls = FALSE`), `catt_ses` is
+  now named by cohort, and the missing standard errors are `NA_real_` instead of
+  logical `NA` (#610).
 
 - `simultaneousCIs()` with `method = "bootstrap"` and `lambda_c = "cv"` no
   longer stops with `replacement has length zero` on a high-dimensional
