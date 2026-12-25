@@ -225,7 +225,7 @@ test_that("FETWFE no-treatment block (Block 4) shape: caller passes untransforme
 	expect_identical(res$beta_hat, args$beta_hat)
 })
 
-test_that("q gating: q >= 1 -> ret_se = NA, calc_ses = FALSE; q < 1 -> ret_se = 0, calc_ses = TRUE", {
+test_that("q gating: q >= 1 -> ret_se = NA_real_, calc_ses = FALSE; q < 1 -> ret_se = 0, calc_ses = TRUE", {
 	args_low <- .make_helper_args()
 	args_low$q <- 0.5
 	res_low <- do.call(fetwfe:::.build_selected_out_result, args_low)
@@ -242,8 +242,8 @@ test_that("q gating: q >= 1 -> ret_se = NA, calc_ses = FALSE; q < 1 -> ret_se = 
 	args_high$q <- 1
 	res_high <- do.call(fetwfe:::.build_selected_out_result, args_high)
 
-	expect_identical(res_high$in_sample_att_se, NA)
-	expect_identical(res_high$indep_att_se, NA)
+	expect_identical(res_high$in_sample_att_se, NA_real_)
+	expect_identical(res_high$indep_att_se, NA_real_)
 	expect_true(all(is.na(res_high$catt_ses)))
 	expect_true(all(is.na(res_high$catt_df$se)))
 	# Double NA, not logical.
@@ -257,15 +257,15 @@ test_that("q gating: q >= 1 -> ret_se = NA, calc_ses = FALSE; q < 1 -> ret_se = 
 	expect_false(res_high$calc_ses)
 })
 
-test_that("gls gating (#304): q < 1 but gls = FALSE -> ret_se = NA, calc_ses = FALSE", {
+test_that("gls gating (#304): q < 1 but gls = FALSE -> ret_se = NA_real_, calc_ses = FALSE", {
 	# gls = FALSE has no oracle SE, matching the normal path's (q < 1) && gls.
 	args <- .make_helper_args()
 	args$q <- 0.5
 	args$gls <- FALSE
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 	expect_false(res$calc_ses)
-	expect_identical(res$in_sample_att_se, NA)
-	expect_identical(res$indep_att_se, NA)
+	expect_identical(res$in_sample_att_se, NA_real_)
+	expect_identical(res$indep_att_se, NA_real_)
 	expect_true(all(is.na(res$catt_ses)))
 	expect_true(all(is.na(res$catt_df$se)))
 	for (col in c("se", "ci_low", "ci_high")) {

@@ -86,15 +86,15 @@
 	# `calc_ses`, `ret_se`, and `ret_var` must agree or the C1 SE-consistency
 	# validator trips at fit construction.
 	ses_valid <- (q < 1) && gls
-	ret_se <- if (ses_valid) 0 else NA
+	ret_se <- if (ses_valid) 0 else NA_real_
 
 	# Double se / ci_low / ci_high, as in getCohortATTsFinal().
 	catt_df_to_ret <- data.frame(
 		cohort = c_names,
 		estimate = rep(0, G),
-		se = rep(as.numeric(ret_se), G),
-		ci_low = rep(as.numeric(ret_se), G),
-		ci_high = rep(as.numeric(ret_se), G),
+		se = rep(ret_se, G),
+		ci_low = rep(ret_se, G),
+		ci_high = rep(ret_se, G),
 		p_value = rep(NA_real_, G),
 		selected = rep(FALSE, G),
 		stringsAsFactors = FALSE
@@ -105,7 +105,7 @@
 
 	# `keep` encodes the contractual field ordering (`theta_hat` slots between
 	# `catt_df` and `beta_hat` for FETWFE and is omitted for BETWFE).
-	ret_var <- if (ses_valid) 0 else NA
+	ret_var <- if (ses_valid) 0 else NA_real_
 
 	out <- list(
 		in_sample_att_hat = 0,
