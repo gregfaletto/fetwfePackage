@@ -526,6 +526,31 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @param contrasts `K x num_treats` contrast matrix for `family = "custom"`,
 #'   else `NULL`.
 #' @param has_valid_ses Logical; from `.check_for_simultaneous_cis()`.
+#' @param method `"analytic"` (default) or `"bootstrap"`.
+#' @param B Number of multiplier-bootstrap replicates. Validated only when
+#'   `method = "bootstrap"`.
+#' @param seed `NULL` or an integer seed for the bootstrap draws. Validated only
+#'   when `method = "bootstrap"`.
+#' @param multiplier `"rademacher"` (default), `"mammen"`, or `"webb"`.
+#'   Validated only when `method = "bootstrap"`.
+#' @param lambda_c,riesz_max_iter,riesz_tol Nodewise-solver controls, as in
+#'   [simultaneousCIs()]. Always validated; used only by the bootstrap on a
+#'   `p >= NT` `fetwfe` fit.
+#' @param cv_time_budget Seconds allowed for the `lambda_c = "cv"`
+#'   cross-validation, or `Inf`. Always validated; used only by the bootstrap on a
+#'   `p >= NT` `fetwfe` fit with `lambda_c = "cv"`.
+#' @param warn_degenerate_highdim Logical. When the selected treatment support is
+#'   empty and `p >= NT`, `TRUE` warns and `FALSE` only sends a message. The
+#'   bootstrap on a `fetwfe` fit does not take this path. Defaults to `TRUE` so
+#'   new callers inherit the warning; `.fit_band_for_family()` passes `FALSE`.
+#' @param warn_highdim_postselection Logical; whether to raise the
+#'   `fetwfe_highdim_postselection_band` warning when a `p >= NT` call returns
+#'   the post-selection fixed-`p` band. Defaults to `TRUE` so new callers
+#'   inherit the warning; internal callers choose through
+#'   `.fit_band_for_family()`.
+#' @param warn_caller Public function name that prefixes the
+#'   `fetwfe_highdim_postselection_band` warning. Other messages and errors in
+#'   this function do not use it.
 #' @return A `"simultaneous_cis"` object.
 #' @keywords internal
 #' @noRd
@@ -543,8 +568,6 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	riesz_max_iter = 5000L,
 	riesz_tol = 1e-9,
 	cv_time_budget = Inf,
-	# Loud defaults on the worker so new callers inherit warnings; internal
-	# callers control severity via `.fit_band_for_family()`.
 	warn_degenerate_highdim = TRUE,
 	warn_highdim_postselection = TRUE,
 	warn_caller = "simultaneousCIs()"

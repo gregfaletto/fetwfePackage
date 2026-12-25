@@ -142,6 +142,11 @@
   high-dimensional (`p >= NT`) fits while keeping fixed-`p` results and
   per-effect standard errors unchanged (#670).
 
+### Internal
+
+- The internal worker `.simultaneous_cis_impl()` now documents all of its
+  arguments (#462).
+
 ## Version 1.57.0 (2026-12-08)
 
 ### Breaking changes
