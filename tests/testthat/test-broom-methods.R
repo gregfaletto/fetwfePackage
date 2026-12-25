@@ -355,6 +355,41 @@ test_that("augment auto-trims first-period-treated units when present in data", 
 	expect_equal(mean(aug$.resid), 0, tolerance = 1e-8)
 })
 
+test_that("augment repeats the no-never-treated truncation on the original panel (#593)", {
+	skip_if_not_installed("lme4")
+	setup <- .simulated_setup()
+	pdata <- setup$sim$pdata
+	ever_treated <- unique(pdata$unit[pdata$treatment == 1L])
+	pdata <- pdata[pdata$unit %in% ever_treated, ]
+	# Also mark one unit as treated in every period, so both trims apply.
+	pdata$treatment[pdata$unit == ever_treated[1]] <- 1L
+
+	res <- suppressWarnings(fetwfe(
+		pdata = pdata,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treatment",
+		response = "y",
+		covs = c("cov1", "cov2"),
+		q = 0.5,
+		verbose = FALSE
+	))
+
+	warnings <- testthat::capture_warnings(
+		aug <- broom::augment(res, data = pdata)
+	)
+	expect_match(warnings, "auto-truncated panel", all = FALSE)
+	expect_match(warnings, "treated in the first time period", all = FALSE)
+	expect_lt(res$T, length(unique(pdata$time)))
+	expect_equal(nrow(aug), res$N * res$T)
+	expect_equal(aug$.fitted + aug$.resid, aug$y, tolerance = 1e-8)
+
+	# Same result as for the panel truncated by hand.
+	pre_trimmed <- pdata[pdata$time %in% aug$time, ]
+	aug_pre <- suppressWarnings(broom::augment(res, data = pre_trimmed))
+	expect_equal(aug, aug_pre)
+})
+
 # Permutation-invariance lock on the auto-trim path (`.fitted + .resid == y`
 # and `mean(.resid) == 0` are order-invariant and do not detect misalignment).
 test_that("augment row order is invariant after auto-trim of first-period-treated units", {

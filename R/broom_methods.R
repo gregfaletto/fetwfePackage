@@ -258,7 +258,7 @@ NULL
 		)
 	}
 
-	# Auto-trim first-period-treated units unless `data` is already pre-trimmed.
+	# Repeat the fit-time trimming unless `data` is already pre-trimmed.
 	if (nrow(data) != nrow(X)) {
 		if (!(treatment %in% names(data))) {
 			stop(
@@ -285,6 +285,15 @@ NULL
 				"' must contain only 0L and 1L values (no NAs or other values)."
 			)
 		}
+
+		# As at fit time, this comes before idCohorts() and leaves a panel
+		# with never-treated units unchanged.
+		data <- .truncate_if_no_never_treated(
+			data,
+			time_var = time_var,
+			unit_var = unit_var,
+			treat_var = treatment
+		)
 
 		ret <- idCohorts(
 			df = data,
@@ -944,7 +953,9 @@ glance.betwfe <- function(x, ...) {
 #'
 #' `data` is auto-handled to match the fitted design: `data.frame` subclasses
 #' (such as a `tibble` / `tbl_df`) are coerced via [as.data.frame()] so a plain
-#' `data.frame` is returned, any first-period-treated units (whose treatment
+#' `data.frame` is returned, a panel with no never-treated units is truncated as
+#' at fit time (periods at or after the latest cohort's start are dropped, with a
+#' warning; see `allow_no_never_treated` in [fetwfe()]), any first-period-treated units (whose treatment
 #' effect cannot be identified by the estimator) are auto-trimmed via
 #' `idCohorts()`, rows are sorted ascending by `(unit, time)`, and the
 #' resulting panel is verified to be balanced with `x$N` unique units, `x$T`
@@ -955,12 +966,12 @@ glance.betwfe <- function(x, ...) {
 #'   via [as.data.frame()]) in any row order, containing the numeric response
 #'   column (`x$response_col_name`), character `x$unit_var` (no `NA`), integer
 #'   `x$time_var` (no `NA`), and --- when `nrow(data)` exceeds the fitted
-#'   design so first-period-treated units must be auto-trimmed --- 0/1 integer
+#'   design so periods or first-period-treated units must be auto-trimmed --- 0/1 integer
 #'   `x$treatment`. After any auto-trimming, `data` must form a balanced
 #'   `x$N` by `x$T` panel with unique `(unit, time)` rows.
 #' @param ... Unused.
 #' @return A plain `data.frame` containing the aligned panel (sorted ascending
-#'   by `(unit, time)`, first-period-treated units dropped) with two extra
+#'   by `(unit, time)`, auto-trimmed rows dropped) with two extra
 #'   numeric columns: `.fitted` and `.resid`.
 #' @examples
 #' \dontrun{

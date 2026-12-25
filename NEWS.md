@@ -172,6 +172,10 @@
   verify a balanced panel with unique `(unit, time)` rows before aligning
   `.fitted` and `.resid` (#608).
 
+- `augment()` no longer errors with a row-count mismatch when given the original
+  panel of a fit that had no never-treated units. It now drops the same periods
+  the estimator dropped, with the same warning (#593).
+
 - `simultaneousCIs()` now rejects `lambda_c = Inf` instead of silently
   computing identically zero high-dimensional nodewise directions (which
   omitted the debiasing correction, dropped the regression variance term, and

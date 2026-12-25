@@ -13,7 +13,7 @@
 via \code{\link[=as.data.frame]{as.data.frame()}}) in any row order, containing the numeric response
 column (\code{x$response_col_name}), character \code{x$unit_var} (no \code{NA}), integer
 \code{x$time_var} (no \code{NA}), and --- when \code{nrow(data)} exceeds the fitted
-design so first-period-treated units must be auto-trimmed --- 0/1 integer
+design so periods or first-period-treated units must be auto-trimmed --- 0/1 integer
 \code{x$treatment}. After any auto-trimming, \code{data} must form a balanced
 \code{x$N} by \code{x$T} panel with unique \verb{(unit, time)} rows.}
 
