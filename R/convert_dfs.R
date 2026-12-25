@@ -290,10 +290,13 @@ etwfeToFetwfeDf <- function(
 			call. = FALSE
 		)
 	}
+	# Kept to check that as.integer() leaves the treatment indicator unchanged.
+	raw_t <- as.numeric(df[[vars$t]])
 	df[[vars$t]] <- as.integer(df[[vars$t]])
 	# Map `g = Inf` (never-treated in other packages) to `0` before
 	# `as.integer()`, which would turn `Inf` into `NA`.
 	df[[vars$g]][is.infinite(df[[vars$g]])] <- 0
+	raw_g <- as.numeric(df[[vars$g]])
 	df[[vars$g]] <- as.integer(df[[vars$g]])
 	df[[vars$id]] <- as.character(df[[vars$id]])
 
@@ -308,6 +311,31 @@ etwfeToFetwfeDf <- function(
 	if (any(dup_rows)) {
 		stop(
 			"Each (id, time) pair must appear at most once; found duplicates.",
+			call. = FALSE
+		)
+	}
+
+	# as.integer() cuts a cohort of 2003.5 to 2003, which adds a treated period.
+	# On some platforms it also turns the text "NaN" into 0.
+	if (anyNA(raw_t) || anyNA(raw_g)) {
+		stop(
+			"Missing values in `",
+			vars$t,
+			"` or `",
+			vars$g,
+			"`.",
+			call. = FALSE
+		)
+	}
+	raw_treated <- raw_g > 0 & raw_t >= raw_g
+	if (any(raw_treated != (df[[vars$g]] > 0 & df[[vars$t]] >= df[[vars$g]]))) {
+		stop(
+			"`",
+			vars$g,
+			"` has fractional values that change which periods count as treated ",
+			"once cut to whole numbers. Give each cohort as the first treated ",
+			"period, and `round()` values that miss a whole number only by ",
+			"rounding error.",
 			call. = FALSE
 		)
 	}

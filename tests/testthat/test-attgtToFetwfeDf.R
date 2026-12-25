@@ -135,3 +135,37 @@ test_that("a text cohort gives the same result as a numeric one (#609)", {
 		attgtToFetwfeDf(df, "lemp", "year", "county", "first.treat")
 	)
 })
+
+test_that("a fractional cohort may not change the treated periods (#682)", {
+	convert <- function(data) {
+		attgtToFetwfeDf(data, "lemp", "year", "county", "first.treat")
+	}
+	df <- make_simple_df()
+	bad <- df
+	bad$first.treat[bad$county == 3] <- 2001.5
+	expect_error(convert(bad), "`first.treat` has fractional values")
+
+	# Mid-year periods and cohorts keep the same indicator.
+	mid <- df
+	mid$year <- mid$year + 0.5
+	mid$first.treat[mid$county == 3] <- 2001.5
+	expect_equal(convert(mid), convert(df))
+
+	# Quarterly periods: the time column is the problem, not the cohort.
+	quarterly <- data.frame(
+		county = rep(1:4, each = 8),
+		year = rep(2001 + 0:7 / 4, 4),
+		first.treat = rep(c(2001.5, 2002, 0, 0), each = 8),
+		lemp = seq_len(32)
+	)
+	expect_error(convert(quarterly), "found duplicates")
+
+	# as.integer("NaN") is 0 on some platforms, where the older check for
+	# missing values does not find it.
+	for (col in c("year", "first.treat")) {
+		nan <- df
+		nan[[col]] <- as.character(nan[[col]])
+		nan[[col]][nan$county == nan$county[1]][1] <- "NaN"
+		expect_error(suppressWarnings(convert(nan)), "Missing values in")
+	}
+})

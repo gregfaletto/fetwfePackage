@@ -63,6 +63,12 @@
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
   `out_names` that do not repeat a name in `covars` (#609).
 
+- `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop when cutting the time and
+  cohort columns to whole numbers would change which rows are treated. A cohort
+  of 2003.5 with yearly periods used to count as treated from 2003 without a
+  message. They also stop on a text `"NaN"` time or cohort, which some platforms
+  used to read as 0 (#682).
+
 - `genCoefs()` now rejects a fractional index in `assignment_interactions`,
   where it used to read a pair such as `c(1, 2.5)` as `c(1, 2)` (#672).
 
