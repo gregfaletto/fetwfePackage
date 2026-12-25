@@ -10,11 +10,6 @@
 
 ### Defensive improvements
 
-- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now reject
-  `sig_eps_sq = Inf` and `sig_eps_c_sq = Inf` with a named error. An infinite
-  `sig_eps_sq` used to fail later with an unclear one, and `fetwfe()` and
-  `betwfe()` used to accept an infinite `sig_eps_c_sq` (#492).
-
 - `genCoefs()`, `genCoefsCore()`, `simulateData()`, and `simulateDataCore()` now
   reject fractional `T`, `G`, `d`, and `N` with a clear error instead of failing
   later with an unclear one. `simulateDataCore()` now also gives a clear error
@@ -62,6 +57,12 @@
   `plot()` used to leave out the error bars without a message (#669).
 
 ### Bug fixes
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now reject
+  `sig_eps_sq = Inf` and `sig_eps_c_sq = Inf` with a named error. All four used
+  to accept an infinite `sig_eps_c_sq` and could return a wrong estimate, with a
+  warning only about the standard errors. An infinite `sig_eps_sq` used to fail
+  later with an unclear error (#492).
 
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
