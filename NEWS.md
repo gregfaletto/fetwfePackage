@@ -58,12 +58,6 @@
 
 ### Bug fixes
 
-- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now reject
-  `sig_eps_sq = Inf` and `sig_eps_c_sq = Inf` with a named error. All four used
-  to accept an infinite `sig_eps_c_sq` and could return a wrong estimate, with a
-  warning only about the standard errors. An infinite `sig_eps_sq` used to fail
-  later with an unclear error (#492).
-
 - `attgtToFetwfeDf()` and `etwfeToFetwfeDf()` now stop on input that they used
   to accept: a factor time, cohort, or response column, a unit ID that is `NA`
   or `NaN`, and a negative cohort, `-Inf` included. They also require distinct
@@ -87,6 +81,12 @@
 - A model-based variance between `-1` and 0 now counts as 0, with a warning when
   it is below `-1e-10`. It could previously give a `NaN` standard error or one
   that was too small, or stop the call with an internal error (#672).
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now reject
+  `sig_eps_sq = Inf` and `sig_eps_c_sq = Inf` with a named error. All four used
+  to accept an infinite `sig_eps_c_sq` and could return a wrong estimate, with
+  at most a warning about the standard errors. An infinite `sig_eps_sq` could
+  fail later with an unclear error (#492).
 
 - With `se_type = "cluster"`, `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`,
   `eventStudy()`, and `cohortTimeATTs()` now give a warning and `NA` standard
