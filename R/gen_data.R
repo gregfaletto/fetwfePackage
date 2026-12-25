@@ -295,9 +295,10 @@ simulateData <- function(
 #'   }
 #' @param seed (Optional) Integer. Seed for reproducibility. If supplied, must
 #'   be within \code{+/- .Machine$integer.max}.
-#' @param gen_ints Logical. Controls only the returned design matrix \code{X}:
-#'   if \code{TRUE}, it includes the interaction terms; if \code{FALSE} (the
-#'   default), it omits them. It does not change \code{beta} or the response.
+#' @param gen_ints Logical. Controls only the returned design matrix \code{X}
+#'   and its number of columns \code{p}: if \code{TRUE}, \code{X} includes the
+#'   interaction terms; if \code{FALSE} (the default), it omits them. It does not
+#'   change \code{beta} or the response.
 #' @param distribution Character. Distribution to generate covariates.
 #'   Defaults to \code{"gaussian"}. If set to \code{"uniform"}, covariates are drawn uniformly
 #'   from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. To obtain a matching ground truth from
@@ -389,8 +390,8 @@ simulateData <- function(
 #'   # (Here, density controls sparsity and eff_size scales nonzero entries)
 #'   coefs_core <- genCoefsCore(G = G, T = T, d = d, density = 0.2, eff_size = 2, seed = 123)
 #'
-#'   # Now simulate the data. Setting gen_ints = TRUE generates the full design
-#'   # matrix with interactions.
+#'   # Now simulate the data. The full design matrix with interactions is always
+#'   # generated; gen_ints = TRUE also returns it.
 #'   sim_data <- simulateDataCore(
 #'     N = N,
 #'     T = T,
