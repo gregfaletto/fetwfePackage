@@ -133,6 +133,14 @@
   out the error bars without a message
   ([\#669](https://github.com/gregfaletto/fetwfePackage/issues/669)).
 
+- The documentation of
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md)
+  now says that `beta` needs the full-interaction length whether
+  `gen_ints` is `TRUE` or `FALSE`; `gen_ints` only changes the returned
+  `X` and its number of columns `p`. The `beta` length error no longer
+  says `For gen_ints = TRUE`
+  ([\#611](https://github.com/gregfaletto/fetwfePackage/issues/611)).
+
 ### Bug fixes
 
 - [`attgtToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/attgtToFetwfeDf.md)

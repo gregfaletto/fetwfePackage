@@ -8,13 +8,12 @@ probabilities for treatment and non-treatment), and constructs a design
 matrix along with the corresponding outcome. When `gen_ints = TRUE` the
 full design matrix is returned (including interactions between
 covariates and fixed effects and treatment indicators). When
-`gen_ints = FALSE` the design matrix is generated in a simpler format
-(with no interactions) as expected by
-[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md).
-Moreover, the covariates are generated according to the specified
-`distribution`: by default, covariates are drawn from a normal
-distribution; if `distribution = "uniform"`, they are drawn uniformly
-from \\\[-\sqrt{3}, \sqrt{3}\]\\.
+`gen_ints = FALSE` the returned design matrix has no interactions; the
+response is the same in both cases. Moreover, the covariates are
+generated according to the specified `distribution`: by default,
+covariates are drawn from a normal distribution; if
+`distribution = "uniform"`, they are drawn uniformly from \\\[-\sqrt{3},
+\sqrt{3}\]\\.
 
 When \\d = 0\\ (i.e. no covariates), no covariate-related columns or
 interactions are generated.
@@ -78,18 +77,15 @@ simulateDataCore(
 
 - beta:
 
-  Numeric vector. Coefficient vector for data generation. Its required
-  length depends on the value of `gen_ints`:
+  Numeric vector. Coefficient vector for data generation. The response
+  is always generated from the design matrix with interactions, so the
+  required length does not depend on `gen_ints`:
 
-  - If `gen_ints = TRUE` and `d > 0`, the expected length is \\p = G +
-    (T-1) + d + dG + d(T-1) + \mathit{num\\treats} +
-    \mathit{num\\treats} \times d\\, where \\\mathit{num\\treats} = T
-    \times G - \frac{G(G+1)}{2}\\.
+  - If `d > 0`, the expected length is \\p = G + (T-1) + d + dG +
+    d(T-1) + \mathit{num\\treats} + \mathit{num\\treats} \times d\\,
+    where \\\mathit{num\\treats} = T \times G - \frac{G(G+1)}{2}\\.
 
-  - If `gen_ints = TRUE` and `d = 0`, the expected length is \\p = G +
-    (T-1) + \mathit{num\\treats}\\.
-
-  - If `gen_ints = FALSE`, the expected length is \\p = G + (T-1) + d +
+  - If `d = 0`, the expected length is \\p = G + (T-1) +
     \mathit{num\\treats}\\.
 
 - seed:
@@ -99,9 +95,10 @@ simulateDataCore(
 
 - gen_ints:
 
-  Logical. If `TRUE`, generate the full design matrix with interactions;
-  if `FALSE` (the default), generate a design matrix without any
-  interaction terms.
+  Logical. Controls only the returned design matrix `X` and its number
+  of columns `p`: if `TRUE`, `X` includes the interaction terms; if
+  `FALSE` (the default), it omits them. It does not change `beta` or the
+  response.
 
 - distribution:
 
@@ -238,14 +235,14 @@ An object of class `"FETWFE_simulated"`, which is a list containing:
 
 ## Details
 
-When `gen_ints = TRUE`, the function constructs the design matrix by
-first generating base fixed effects and a long-format covariate matrix
-(via `generateBaseEffects()`), then appending interactions between the
+The function constructs the design matrix by first generating base fixed
+effects and a long-format covariate matrix (via
+`generateBaseEffects()`), then appending interactions between the
 covariates and cohort/time fixed effects (via `generateFEInts()`) and
 finally treatment indicator columns and treatment-covariate interactions
-(via `genTreatVarsSim()` and `genTreatInts()`). When `gen_ints = FALSE`,
-the design matrix consists only of the base fixed effects, covariates,
-and treatment indicators.
+(via `genTreatVarsSim()` and `genTreatInts()`). The response is
+generated from this matrix. When `gen_ints = FALSE`, the returned `X`
+keeps only the base fixed effects, covariates, and treatment indicators.
 
 The argument `distribution` controls the generation of covariates. For
 `"gaussian"`, covariates are drawn from `rnorm`; for `"uniform"`, they
@@ -276,8 +273,8 @@ if (FALSE) { # \dontrun{
   # (Here, density controls sparsity and eff_size scales nonzero entries)
   coefs_core <- genCoefsCore(G = G, T = T, d = d, density = 0.2, eff_size = 2, seed = 123)
 
-  # Now simulate the data. Setting gen_ints = TRUE generates the full design
-  # matrix with interactions.
+  # Now simulate the data. The full design matrix with interactions is always
+  # generated; gen_ints = TRUE also returns it.
   sim_data <- simulateDataCore(
     N = N,
     T = T,

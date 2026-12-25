@@ -5,8 +5,8 @@ time periods, assigns treatment status across \(G\) treated cohorts (with equal 
 probabilities for treatment and non-treatment), and constructs a design matrix along with the
 corresponding outcome. When gen_ints = TRUE the full design matrix is returned (including
 interactions between covariates and fixed effects and treatment indicators). When
-gen_ints = FALSE the design matrix is generated in a simpler format (with no interactions)
-as expected by fetwfe(). Moreover, the covariates are generated according to the
+gen_ints = FALSE the returned design matrix has no interactions; the response is the
+same in both cases. Moreover, the covariates are generated according to the
 specified distribution: by default, covariates are drawn from a normal distribution;
 if distribution = &quot;uniform&quot;, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).
 When \(d = 0\) (i.e. no covariates), no covariate-related columns or interactions are
@@ -17,8 +17,8 @@ time periods, assigns treatment status across \(G\) treated cohorts (with equal 
 probabilities for treatment and non-treatment), and constructs a design matrix along with the
 corresponding outcome. When gen_ints = TRUE the full design matrix is returned (including
 interactions between covariates and fixed effects and treatment indicators). When
-gen_ints = FALSE the design matrix is generated in a simpler format (with no interactions)
-as expected by fetwfe(). Moreover, the covariates are generated according to the
+gen_ints = FALSE the returned design matrix has no interactions; the response is the
+same in both cases. Moreover, the covariates are generated according to the
 specified distribution: by default, covariates are drawn from a normal distribution;
 if distribution = &quot;uniform&quot;, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).
 When \(d = 0\) (i.e. no covariates), no covariate-related columns or interactions are
@@ -67,8 +67,8 @@ time periods, assigns treatment status across \(G\) treated cohorts (with equal 
 probabilities for treatment and non-treatment), and constructs a design matrix along with the
 corresponding outcome. When <code>gen_ints = TRUE</code> the full design matrix is returned (including
 interactions between covariates and fixed effects and treatment indicators). When
-<code>gen_ints = FALSE</code> the design matrix is generated in a simpler format (with no interactions)
-as expected by <code><a href="fetwfe.html">fetwfe()</a></code>. Moreover, the covariates are generated according to the
+<code>gen_ints = FALSE</code> the returned design matrix has no interactions; the response is the
+same in both cases. Moreover, the covariates are generated according to the
 specified <code>distribution</code>: by default, covariates are drawn from a normal distribution;
 if <code>distribution = "uniform"</code>, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).</p>
 <p>When \(d = 0\) (i.e. no covariates), no covariate-related columns or interactions are
@@ -132,14 +132,13 @@ random effects).</p></dd>
 
 
 <dt id="arg-beta">beta<a class="anchor" aria-label="anchor" href="#arg-beta"></a></dt>
-<dd><p>Numeric vector. Coefficient vector for data generation. Its required length depends
-on the value of <code>gen_ints</code>:</p><ul><li><p>If <code>gen_ints = TRUE</code> and <code>d &gt; 0</code>, the expected length is
+<dd><p>Numeric vector. Coefficient vector for data generation. The
+response is always generated from the design matrix with interactions, so
+the required length does not depend on <code>gen_ints</code>:</p><ul><li><p>If <code>d &gt; 0</code>, the expected length is
 \(p = G + (T-1) + d + dG + d(T-1) + \mathit{num\_treats} + \mathit{num\_treats} \times d\), where
 \(\mathit{num\_treats} = T \times G - \frac{G(G+1)}{2}\).</p></li>
-<li><p>If <code>gen_ints = TRUE</code> and <code>d = 0</code>, the expected length is
+<li><p>If <code>d = 0</code>, the expected length is
 \(p = G + (T-1) + \mathit{num\_treats}\).</p></li>
-<li><p>If <code>gen_ints = FALSE</code>, the expected length is
-\(p = G + (T-1) + d + \mathit{num\_treats}\).</p></li>
 </ul></dd>
 
 
@@ -149,8 +148,10 @@ be within <code>+/- .Machine$integer.max</code>.</p></dd>
 
 
 <dt id="arg-gen-ints">gen_ints<a class="anchor" aria-label="anchor" href="#arg-gen-ints"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, generate the full design matrix with interactions;
-if <code>FALSE</code> (the default), generate a design matrix without any interaction terms.</p></dd>
+<dd><p>Logical. Controls only the returned design matrix <code>X</code>
+and its number of columns <code>p</code>: if <code>TRUE</code>, <code>X</code> includes the
+interaction terms; if <code>FALSE</code> (the default), it omits them. It does not
+change <code>beta</code> or the response.</p></dd>
 
 
 <dt id="arg-distribution">distribution<a class="anchor" aria-label="anchor" href="#arg-distribution"></a></dt>
@@ -265,13 +266,14 @@ removed in a future release.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>When <code>gen_ints = TRUE</code>, the function constructs the design matrix by first generating
+    <p>The function constructs the design matrix by first generating
 base fixed effects and a long-format covariate matrix (via <code>generateBaseEffects()</code>), then
 appending interactions between the covariates and cohort/time fixed effects (via
 <code>generateFEInts()</code>) and finally treatment indicator columns and treatment-covariate
-interactions (via <code>genTreatVarsSim()</code> and <code>genTreatInts()</code>). When
-<code>gen_ints = FALSE</code>, the design matrix consists only of the base fixed effects, covariates,
-and treatment indicators.</p>
+interactions (via <code>genTreatVarsSim()</code> and <code>genTreatInts()</code>). The
+response is generated from this matrix. When <code>gen_ints = FALSE</code>, the
+returned <code>X</code> keeps only the base fixed effects, covariates, and treatment
+indicators.</p>
 <p>The argument <code>distribution</code> controls the generation of covariates. For
 <code>"gaussian"</code>, covariates are drawn from <code>rnorm</code>; for <code>"uniform"</code>,
 they are drawn from <code>runif</code> on the interval \([-\sqrt{3}, \sqrt{3}]\).</p>
@@ -301,8 +303,8 @@ Difference-in-Differences with Staggered Adoptions.
 <span class="r-in"><span>  <span class="co"># (Here, density controls sparsity and eff_size scales nonzero entries)</span></span></span>
 <span class="r-in"><span>  <span class="va">coefs_core</span> <span class="op">&lt;-</span> <span class="fu"><a href="genCoefsCore.html">genCoefsCore</a></span><span class="op">(</span>G <span class="op">=</span> <span class="va">G</span>, T <span class="op">=</span> <span class="cn">T</span>, d <span class="op">=</span> <span class="va">d</span>, density <span class="op">=</span> <span class="fl">0.2</span>, eff_size <span class="op">=</span> <span class="fl">2</span>, seed <span class="op">=</span> <span class="fl">123</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span>  <span class="co"># Now simulate the data. Setting gen_ints = TRUE generates the full design</span></span></span>
-<span class="r-in"><span>  <span class="co"># matrix with interactions.</span></span></span>
+<span class="r-in"><span>  <span class="co"># Now simulate the data. The full design matrix with interactions is always</span></span></span>
+<span class="r-in"><span>  <span class="co"># generated; gen_ints = TRUE also returns it.</span></span></span>
 <span class="r-in"><span>  <span class="va">sim_data</span> <span class="op">&lt;-</span> <span class="fu">simulateDataCore</span><span class="op">(</span></span></span>
 <span class="r-in"><span>    N <span class="op">=</span> <span class="va">N</span>,</span></span>
 <span class="r-in"><span>    T <span class="op">=</span> <span class="cn">T</span>,</span></span>
