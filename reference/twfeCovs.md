@@ -86,7 +86,8 @@ twfeCovs(
   variables, compute them in the data frame first and pass via the
   character-vector form. All of these columns are expected to contain
   integer, numeric, or factor values, and any categorical values will be
-  automatically encoded as binary indicators.
+  automatically encoded as binary indicators. `covs` must not name the
+  response, treatment, time, or unit column, and must not repeat a name.
 
   After units treated in the first period are dropped, each covariate is
   replaced by each retained unit's value in the first time period

@@ -87,7 +87,8 @@ betwfe(
   variables, compute them in the data frame first and pass via the
   character-vector form. All of these columns are expected to contain
   integer, numeric, or factor values, and any categorical values will be
-  automatically encoded as binary indicators.
+  automatically encoded as binary indicators. `covs` must not name the
+  response, treatment, time, or unit column, and must not repeat a name.
 
   After units treated in the first period are dropped, each covariate is
   replaced by each retained unit's value in the first time period
@@ -717,12 +718,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0342223644256592
+#> 0.0535805225372314
 #> Time to get sqrt inverse matrix:
-#> 0.000148296356201172
+#> 0.000311613082885742
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.140621423721313
+#> 0.222696542739868
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

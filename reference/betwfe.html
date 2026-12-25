@@ -127,7 +127,8 @@ variable names are supported in the formula form; for derived variables,
 compute them in the data frame first and pass via the character-vector
 form. All of these columns are expected to contain integer, numeric, or
 factor values, and any categorical values will be automatically encoded
-as binary indicators.</p>
+as binary indicators. <code>covs</code> must not name the response, treatment, time,
+or unit column, and must not repeat a name.</p>
 <p>After units treated in the first period are dropped, each covariate is
 replaced by each retained unit's value in the first time period (later-period
 values are ignored). A covariate is dropped with a warning if any retained
@@ -659,12 +660,12 @@ S and S-PLUS</em>. Springer.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No covariates provided; skipping covariate processing.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Getting omega sqrt inverse estimate...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time to estimate noise variances:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0342223644256592</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.0535805225372314</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Time to get sqrt inverse matrix:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000148296356201172</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.000311613082885742</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Estimating bridge regression with 10-fold CV...</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Done! Time for estimation:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.140621423721313</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 0.222696542739868</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> No treatment features selected; all treatment effects estimated to be 0.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0 0</span>

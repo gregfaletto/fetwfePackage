@@ -143,6 +143,23 @@
 
 ### Bug fixes
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now stop when `covs` names the response, treatment, time, or unit
+  column, or repeats a name. With the response in `covs`, they used to
+  overwrite it with its first-period value and return a treatment effect
+  of 0 or nearly 0 without a message. Some calls that used to work now
+  stop too, and neither change altered their estimates: all four used to
+  drop the time column from `covs` with a warning, and
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  accepted a numeric covariate listed twice
+  ([\#601](https://github.com/gregfaletto/fetwfePackage/issues/601)).
+
 - [`attgtToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/attgtToFetwfeDf.md)
   and
   [`etwfeToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfeToFetwfeDf.md)
