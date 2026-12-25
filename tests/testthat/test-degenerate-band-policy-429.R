@@ -22,8 +22,16 @@
 
 # No suppressWarnings(): these calls must remain warning-free.
 .dbp429_fits <- list(
-	fetwfe = fetwfeWithSimulatedData(.dbp429_sim, q = 0.5),
-	betwfe = betwfeWithSimulatedData(.dbp429_sim, q = 0.5)
+	fetwfe = fetwfeWithSimulatedData(
+		.dbp429_sim,
+		q = 0.5,
+		lambda_selection = "bic"
+	),
+	betwfe = betwfeWithSimulatedData(
+		.dbp429_sim,
+		q = 0.5,
+		lambda_selection = "bic"
+	)
 )
 
 .dbp429_ci_names <- c(
@@ -48,8 +56,16 @@ test_that("the degenerate high-dim fixture really is degenerate and high-dim (#4
 
 test_that("the #304 policy keeps the fit silent while simultaneousCIs() warns (#429 item 6)", {
 	# Re-run fits inside expect_no_warning() to assert fit-time silence directly.
-	expect_no_warning(fetwfeWithSimulatedData(.dbp429_sim, q = 0.5))
-	expect_no_warning(betwfeWithSimulatedData(.dbp429_sim, q = 0.5))
+	expect_no_warning(fetwfeWithSimulatedData(
+		.dbp429_sim,
+		q = 0.5,
+		lambda_selection = "bic"
+	))
+	expect_no_warning(betwfeWithSimulatedData(
+		.dbp429_sim,
+		q = 0.5,
+		lambda_selection = "bic"
+	))
 
 	for (nm in names(.dbp429_fits)) {
 		fit <- .dbp429_fits[[nm]]

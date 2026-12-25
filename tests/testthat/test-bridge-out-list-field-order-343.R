@@ -21,6 +21,7 @@ test_that("betwfe()/fetwfe() top-level and internal field order is stable (#343)
 		covs = sim$covs,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
+		lambda_selection = "bic",
 		verbose = FALSE
 	)
 	b <- do.call(betwfe, base)

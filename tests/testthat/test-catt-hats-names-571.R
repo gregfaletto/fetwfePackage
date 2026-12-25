@@ -19,7 +19,11 @@ test_that("catt_hats is named and rownames(catt_df) are default integers under c
 		seed = 42
 	)
 
-	fit_fetwfe_q1 <- fetwfeWithSimulatedData(sim, q = 1)
+	fit_fetwfe_q1 <- fetwfeWithSimulatedData(
+		sim,
+		q = 1,
+		lambda_selection = "bic"
+	)
 	expect_false(fit_fetwfe_q1$calc_ses)
 	expect_true(fit_fetwfe_q1$att_selected)
 	expect_identical(names(fit_fetwfe_q1$catt_hats), c("2", "3"))
@@ -32,7 +36,11 @@ test_that("catt_hats is named and rownames(catt_df) are default integers under c
 		as.character(seq_len(nrow(fit_fetwfe_q1$catt_df)))
 	)
 
-	fit_betwfe_q1 <- betwfeWithSimulatedData(sim, q = 1)
+	fit_betwfe_q1 <- betwfeWithSimulatedData(
+		sim,
+		q = 1,
+		lambda_selection = "bic"
+	)
 	expect_false(fit_betwfe_q1$calc_ses)
 	expect_true(fit_betwfe_q1$att_selected)
 	expect_identical(
@@ -45,7 +53,7 @@ test_that("catt_hats is named and rownames(catt_df) are default integers under c
 	)
 
 	fit_fetwfe_nogls <- suppressWarnings(
-		fetwfeWithSimulatedData(sim, gls = FALSE)
+		fetwfeWithSimulatedData(sim, gls = FALSE, lambda_selection = "bic")
 	)
 	expect_false(fit_fetwfe_nogls$calc_ses)
 	expect_true(fit_fetwfe_nogls$att_selected)

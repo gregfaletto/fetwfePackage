@@ -17,9 +17,9 @@
 	seed = 101
 )
 .cta_fits <- list(
-	fetwfe = fetwfeWithSimulatedData(.cta_dat),
+	fetwfe = fetwfeWithSimulatedData(.cta_dat, lambda_selection = "bic"),
 	etwfe = etwfeWithSimulatedData(.cta_dat),
-	betwfe = betwfeWithSimulatedData(.cta_dat)
+	betwfe = betwfeWithSimulatedData(.cta_dat, lambda_selection = "bic")
 )
 
 # Low-density fit that partially fuses cells to zero.
@@ -205,7 +205,8 @@ test_that("fully fused fit (no cells selected) yields all-NA SEs", {
 			sig_eps_sq = 1,
 			sig_eps_c_sq = 0.5,
 			seed = 1
-		)
+		),
+		lambda_selection = "bic"
 	)
 	expect_false(isTRUE(all_fused$att_selected)) # fixture genuinely fuses all
 	cta <- cohortTimeATTs(all_fused)

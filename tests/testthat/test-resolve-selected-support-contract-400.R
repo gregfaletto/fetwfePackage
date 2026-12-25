@@ -41,8 +41,8 @@ library(fetwfe)
 		verbose = FALSE
 	)
 	list(
-		fetwfe = do.call(fetwfe, base),
-		betwfe = do.call(betwfe, base),
+		fetwfe = do.call(fetwfe, c(base, list(lambda_selection = "bic"))),
+		betwfe = do.call(betwfe, c(base, list(lambda_selection = "bic"))),
 		etwfe = do.call(etwfe, base),
 		twfeCovs = do.call(twfeCovs, base)
 	)

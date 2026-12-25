@@ -14,9 +14,9 @@ library(fetwfe)
 test_that("summary() output carries event_study field with eventStudy() shape", {
 	sim <- .es_display_setup()
 	for (res in list(
-		fetwfeWithSimulatedData(sim),
+		fetwfeWithSimulatedData(sim, lambda_selection = "bic"),
 		etwfeWithSimulatedData(sim),
-		betwfeWithSimulatedData(sim)
+		betwfeWithSimulatedData(sim, lambda_selection = "bic")
 	)) {
 		s <- summary(res)
 		expect_true("event_study" %in% names(s))
@@ -43,7 +43,7 @@ test_that("summary() output carries event_study field with eventStudy() shape", 
 
 test_that("max_event_times truncates the event-study preview", {
 	sim <- .es_display_setup()
-	res <- fetwfeWithSimulatedData(sim)
+	res <- fetwfeWithSimulatedData(sim, lambda_selection = "bic")
 	n_event_times <- nrow(eventStudy(res))
 	# Precondition: > 2 event times so max_event_times = 2L truncates.
 	expect_gt(n_event_times, 2L)
