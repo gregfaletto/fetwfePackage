@@ -73,6 +73,10 @@ skip_if_not_installed("lme4")
 test_that(".se_qualifier() returns the parenthetical, not a finished label", {
 	expect_identical(fetwfe:::.se_qualifier("cluster"), " (cluster-robust)")
 	expect_identical(fetwfe:::.se_qualifier("conservative"), " (conservative)")
+	expect_identical(
+		fetwfe:::.se_qualifier("conservative", NULL),
+		" (conservative)"
+	)
 	expect_identical(fetwfe:::.se_qualifier("default"), "")
 	# Unrecognized `se_type` falls through to `""` (validation runs at fit time).
 	expect_identical(fetwfe:::.se_qualifier("nonsense"), "")
