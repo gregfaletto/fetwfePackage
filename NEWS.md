@@ -8,6 +8,13 @@
   `print()`, `summary()`, and `plot()` can stop the same way, because they
   compute the event study (#672).
 
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now reject with a named
+  error a response that is constant in the data or in the rows used for
+  estimation, and stop when the estimated `sig_eps_sq` is 0, for example because
+  the response varies only by period. Most such calls already failed with
+  unrelated errors; `etwfe()` and `twfeCovs()` with supplied variances used to
+  return estimates of zero for a constant response (#607).
+
 ### Defensive improvements
 
 - `genCoefs()`, `genCoefsCore()`, `simulateData()`, and `simulateDataCore()` now
