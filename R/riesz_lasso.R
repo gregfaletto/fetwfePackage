@@ -277,15 +277,23 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 	# Loop fold-outer / grid-inner so each fold's train/test Gram is built once
 	# while only one fold's two p x p Grams stay live in memory.
 	loss_sum <- rep(0, length(mult_grid))
-	timed_out <- FALSE
 	over_budget <- function() {
 		is.finite(cv_time_budget) &&
 			(.cv_elapsed() - t0) > cv_time_budget
 	}
+	# The only way out on timeout: an incomplete sweep is never scored.
+	time_out <- function() {
+		warning(
+			"The lambda_c cross-validation reached `cv_time_budget` (",
+			signif(cv_time_budget, 3),
+			"s) and stopped early; fell back to the theory scale (lambda_c = 1.0).",
+			call. = FALSE
+		)
+		.fallback("time")
+	}
 	for (f in seq_len(nfolds)) {
 		if (over_budget()) {
-			timed_out <- TRUE
-			break
+			return(time_out())
 		}
 		test_rows <- unit_of_row %in% which(fold == f)
 		X_tr <- X[!test_rows, , drop = FALSE]
@@ -297,8 +305,7 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 				next
 			}
 			if (over_budget()) {
-				timed_out <- TRUE
-				break
+				return(time_out())
 			}
 			v_tr <- riesz_lasso(
 				Sig_tr,
@@ -318,23 +325,10 @@ lambda_node_default <- function(p, N, const = 1.0, scale = 1.0) {
 				0.5 * as.numeric(crossprod(v_tr, Sig_te %*% v_tr)) -
 				sum(a * v_tr)
 		}
-		if (timed_out) {
-			break
-		}
 	}
 
-	# Score only grid points that converged in every fold; an incomplete sweep
-	# on timeout falls back to lambda_c = 1.0.
+	# Score only grid points that converged in every fold.
 	cv_loss <- rep(NA_real_, length(mult_grid))
-	if (timed_out) {
-		warning(
-			"The lambda_c cross-validation reached `cv_time_budget` (",
-			signif(cv_time_budget, 3),
-			"s) and stopped early; fell back to the theory scale (lambda_c = 1.0).",
-			call. = FALSE
-		)
-		return(.fallback("time"))
-	}
 	fully_scored <- feas_idx[!bailed[feas_idx]]
 	cv_loss[fully_scored] <- loss_sum[fully_scored] / nfolds
 	if (length(fully_scored) == 0L) {
