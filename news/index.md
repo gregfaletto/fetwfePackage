@@ -128,6 +128,16 @@
   do not repeat a name in `covars`
   ([\#609](https://github.com/gregfaletto/fetwfePackage/issues/609)).
 
+- [`attgtToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/attgtToFetwfeDf.md)
+  and
+  [`etwfeToFetwfeDf()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfeToFetwfeDf.md)
+  now stop when cutting the time and cohort columns to whole numbers
+  would change which rows are treated. A cohort of 2003.5 with yearly
+  periods used to count as treated from 2003 without a message. They
+  also stop on a text `"NaN"` time or cohort, which some platforms used
+  to read as 0
+  ([\#682](https://github.com/gregfaletto/fetwfePackage/issues/682)).
+
 - [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
   now rejects a fractional index in `assignment_interactions`, where it
   used to read a pair such as `c(1, 2.5)` as `c(1, 2)`
