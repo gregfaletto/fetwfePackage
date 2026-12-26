@@ -917,6 +917,7 @@ test_that("add_ridge = TRUE keeps real-row lambda.max and close CV/BIC fits for 
 })
 
 test_that("divorce CV with add_ridge = TRUE stays close to add_ridge = FALSE (#618)", {
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	env <- new.env(parent = emptyenv())
 	data("divorce", package = "bacondecomp", envir = env)
@@ -1117,6 +1118,35 @@ test_that("standardized-beta ridge basis preserves covariate-unit invariance acr
 		fusion_matrix = D_user
 	)
 	expect_equal(fu2$att_hat, fu1$att_hat, tolerance = 1e-8)
+
+	# Rescaling a custom fusion_matrix leaves add_ridge = TRUE fits unchanged
+	# because the standardized-beta ridge basis cancels the D scaling (#671).
+	cc_fm <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 1,
+		density = 0.5,
+		eff_size = 1.5,
+		seed = 41
+	)
+	sm_fm <- simulateData(
+		cc_fm,
+		N = 60,
+		sig_eps_sq = 0.5,
+		sig_eps_c_sq = 0.5,
+		seed = 41
+	)
+	D_fm <- diag(fetwfe:::getNumTreats(3L, 5L))
+	D_fm[cbind(2:nrow(D_fm), seq_len(nrow(D_fm) - 1L))] <- -0.5
+	fit_fm_att <- function(k) {
+		fetwfeWithSimulatedData(
+			sm_fm,
+			lambda_selection = "bic",
+			add_ridge = TRUE,
+			fusion_matrix = k * D_fm
+		)$att_hat
+	}
+	expect_equal(fit_fm_att(1e-3), fit_fm_att(1), tolerance = 1e-6)
 
 	# 1-unit-cohort panel with covariates: zero-variance X_beta_gls columns must
 	# receive scale_beta = 0 (not my_scale()'s 1 fallback), preserving
