@@ -292,7 +292,7 @@ test_that("Covariates are constant over time within each unit", {
 	}
 })
 
-test_that("Output from simulateDataCore can be passed to fetwfe()", {
+test_that("Output from simulateDataCore can be passed to fetwfe() (gaussian covariates, no interactions)", {
 	N <- 30
 	T_val <- 10
 	R_val <- 2
@@ -334,7 +334,7 @@ test_that("Output from simulateDataCore can be passed to fetwfe()", {
 })
 
 # d = 0 case.
-test_that("Output from simulateDataCore can be passed to fetwfe()", {
+test_that("Output from simulateDataCore can be passed to fetwfe() (no covariates)", {
 	N <- 30
 	T_val <- 10
 	R_val <- 2
