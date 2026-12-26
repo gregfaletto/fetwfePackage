@@ -961,9 +961,9 @@ getFirstIndsFromOffsets <- function(cohort_offsets_int, T) {
 }
 
 #' Assign CV row fold IDs (`1..K`) in the unit-major order `ord` (followed by
-#' ridge pseudo-rows past `N * T`), matching `grpreg::cv.grpreg()`'s draw and
-#' shared with `glmnet::cv.glmnet()` via `.cv_lasso_glmnet_label_free()`. Call
-#' with named arguments (`n` vs `N`) inside a seeded block.
+#' any optional tail rows past `N * T`), matching `grpreg::cv.grpreg()`'s draw
+#' and shared with `glmnet::cv.glmnet()` via `.cv_lasso_glmnet_label_free()`.
+#' Call with named arguments (`n` vs `N`) inside a seeded block.
 #' @keywords internal
 #' @noRd
 .cv_row_folds <- function(n, N, T, K, ord) {

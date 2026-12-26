@@ -1,6 +1,50 @@
 # Variance-component estimation, GLS whitening, ridge-row augmentation, and
 # Gram inversion.
 
+#' @title Block-apply equicorrelated GLS whitening to a matrix
+#' @description Computes `A = sqrt(sig_eps_sq) * Omega^(-1/2)` for
+#'   equicorrelated `Omega = sig_eps_sq * I_T + sig_eps_c_sq * J_T` and
+#'   applies `(I_N kron A)` to an `(N * T) x ncol(M)` matrix in canonical
+#'   `(unit, time)` row order, preserving 2D matrix shape even for 1 column.
+#' @param M Numeric matrix with `N * T` rows.
+#' @param sig_eps_sq,sig_eps_c_sq Positive / non-negative variance components.
+#' @param N,T Integers; units and time periods.
+#' @return Numeric `(N * T) x ncol(M)` matrix.
+#' @keywords internal
+#' @noRd
+.gls_whiten_matrix <- function(M, sig_eps_sq, sig_eps_c_sq, N, T) {
+	stopifnot(is.matrix(M), nrow(M) == N * T)
+	J_over_T <- matrix(1 / T, nrow = T, ncol = T)
+	Omega_sqrt_inv <- (1 / sqrt(sig_eps_sq)) *
+		(diag(T) - J_over_T) +
+		(1 / sqrt(sig_eps_sq + T * sig_eps_c_sq)) * J_over_T
+	A <- sqrt(sig_eps_sq) * Omega_sqrt_inv
+	matrix(
+		A %*% matrix(M, nrow = T),
+		nrow = N * T,
+		ncol = ncol(M)
+	)
+}
+
+#' @title Post-fit Zou-Hastie ridge un-shrink factor
+#' @description Returns the multiplicative un-shrink factor matching
+#'   `my_scale()`'s unit-variance (`||x_j||_2^2 = N * T - 1`) scaling when
+#'   `add_ridge = TRUE` (`1 + lambda_ridge / (N * T - 1)`), or `1` otherwise.
+#' @param add_ridge Logical; whether ridge rows were appended.
+#' @param lambda_ridge Numeric scalar or `NA`; ridge penalty weight.
+#' @param N,T Integers; units and time periods.
+#' @return Positive numeric scalar.
+#' @keywords internal
+#' @noRd
+.ridge_unshrink_factor <- function(add_ridge, lambda_ridge, N, T) {
+	if (!isTRUE(add_ridge) || is.na(lambda_ridge)) {
+		return(1)
+	}
+	denom <- as.numeric(N) * as.numeric(T) - 1
+	stopifnot(is.finite(denom), denom > 0)
+	1 + as.numeric(lambda_ridge) / denom
+}
+
 #' @title Estimate variance components and apply GLS whitening
 #' @description If `sig_eps_sq` or `sig_eps_c_sq` is NA, estimate both jointly
 #'   via `estOmegaSqrtInv()` (warning when only one was supplied), build
@@ -81,34 +125,28 @@
 
 	stopifnot(!is.na(sig_eps_sq) & !is.na(sig_eps_c_sq))
 
-	# Closed-form Omega^(-1/2) for equicorrelated Omega = sig_eps_sq * I_T +
-	# sig_eps_c_sq * J_T (where J_T is the all-ones matrix): eigenvalue
-	# (sig_eps_sq + T * sig_eps_c_sq) on span(1_T) and sig_eps_sq on its
-	# orthogonal complement (collapses to (1 / sqrt(sig_eps_sq)) * I_T when
-	# sig_eps_c_sq = 0).
-	J_over_T <- matrix(1 / T, nrow = T, ncol = T)
-	Omega_sqrt_inv <- (1 / sqrt(sig_eps_sq)) *
-		(diag(T) - J_over_T) +
-		(1 / sqrt(sig_eps_sq + T * sig_eps_c_sq)) * J_over_T
-
+	# Block-apply (I_N kron A) via `.gls_whiten_matrix()` without forming the
+	# (N*T) x (N*T) Kronecker matrix. Keep `y_gls` as an (N*T) x 1 matrix so
+	# reference fixtures built against the explicit-Kronecker shape stay valid.
+	stopifnot(length(y) == N * T)
+	stopifnot(nrow(X_mod) == N * T)
+	y_gls <- .gls_whiten_matrix(
+		matrix(y, nrow = N * T, ncol = 1L),
+		sig_eps_sq = sig_eps_sq,
+		sig_eps_c_sq = sig_eps_c_sq,
+		N = N,
+		T = T
+	)
 	if (verbose) {
 		message("Time to get sqrt inverse matrix:")
 		message(Sys.time() - t0)
 	}
-
-	# Block-apply (I_N kron A) %*% vec_{T,N}(M) = vec_{T,N}(A %*% M) without
-	# forming the (N*T) x (N*T) Kronecker matrix. Relies on canonical
-	# (unit, time) row order (enforced by `idCohorts()` / `processCovs()`).
-	stopifnot(length(y) == N * T)
-	stopifnot(nrow(X_mod) == N * T)
-	A <- sqrt(sig_eps_sq) * Omega_sqrt_inv
-	# Keep `y_gls` as an (N*T) x 1 matrix so reference fixtures built against
-	# the explicit-Kronecker return shape stay valid.
-	y_gls <- matrix(A %*% matrix(y, nrow = T), nrow = N * T, ncol = 1L)
-	X_gls <- matrix(
-		A %*% matrix(X_mod, nrow = T),
-		nrow = N * T,
-		ncol = ncol(X_mod)
+	X_gls <- .gls_whiten_matrix(
+		X_mod,
+		sig_eps_sq = sig_eps_sq,
+		sig_eps_c_sq = sig_eps_c_sq,
+		N = N,
+		T = T
 	)
 
 	stopifnot(ncol(X_gls) == p)
@@ -123,20 +161,26 @@
 
 #' @title Append ridge-augmentation rows to the scaled design
 #' @description When `add_ridge = TRUE`, appends `sqrt(lambda_ridge) * mat` rows
-#'   (`D_inverse` for FETWFE, `diag(p)` otherwise) to `X_scaled` and zeros to
-#'   `y_gls`. When `add_ridge = FALSE`, returns inputs unchanged with
-#'   `lambda_ridge = NA`.
+#'   to `X_scaled` and zeros to `y_gls`, penalizing
+#'   `lambda_ridge * ||S_beta %*% beta||_2^2` on the standardized `Z` basis
+#'   (paper Section `sec:ridge_extension`, Eq. `elastic.net.1`; #671):
+#'   `diag(scale_beta) %*% D_inverse %*% diag(1 / scale_theta)` for FETWFE and
+#'   `diag(p)` for un-fused estimators. When `add_ridge = FALSE`, returns inputs
+#'   unchanged with `lambda_ridge = NA`.
 #' @param X_scaled Numeric matrix; scaled, GLS-transformed design.
 #' @param y_gls Numeric vector; GLS-transformed response.
 #' @param p Integer; column count of `X_scaled`.
 #' @param add_ridge Logical.
-#' @param is_fetwfe Logical; selects fusion-inverse vs identity.
+#' @param is_fetwfe Logical; selects standardized-beta fusion inverse vs identity.
 #' @param first_inds,T,G,d,num_treats Forwarded to
 #'   `genFullInvFusionTransformMat()` when `add_ridge && is_fetwfe`.
 #' @param N Integer; number of units.
 #' @param fusion_structure Character; `"cohort"` or `"event_study"`.
 #' @param d_inv_treat Optional `num_treats x num_treats` user-supplied inverted
 #'   treatment-effect fusion block. Default `NULL`.
+#' @param scale_beta,scale_theta Optional length-`p` positive finite numeric
+#'   vectors of column SDs (`my_scale()` `"scaled:scale"`) for un-fused and
+#'   fused GLS designs; required when `add_ridge && is_fetwfe`.
 #' @return List with `X_scaled`, `y_final`, and `lambda_ridge`.
 #' @keywords internal
 #' @noRd
@@ -153,7 +197,9 @@
 	num_treats,
 	N,
 	fusion_structure = "cohort",
-	d_inv_treat = NULL
+	d_inv_treat = NULL,
+	scale_beta = NULL,
+	scale_theta = NULL
 ) {
 	if (!add_ridge) {
 		return(list(
@@ -166,6 +212,16 @@
 	mat_to_multiply <- diag(p)
 
 	if (is_fetwfe) {
+		stopifnot(
+			!is.null(scale_beta),
+			!is.null(scale_theta),
+			length(scale_beta) == p,
+			length(scale_theta) == p,
+			all(is.finite(scale_beta)),
+			all(scale_beta > 0),
+			all(is.finite(scale_theta)),
+			all(scale_theta > 0)
+		)
 		D_inverse <- genFullInvFusionTransformMat(
 			first_inds = first_inds,
 			T = T,
@@ -179,12 +235,20 @@
 		stopifnot(ncol(D_inverse) == p)
 		stopifnot(nrow(D_inverse) == p)
 
-		mat_to_multiply <- D_inverse
+		# Standardized-beta ridge penalty `lambda_ridge * ||S_beta beta||_2^2`
+		# expressed in `theta_scaled = S_theta theta` coordinates (paper
+		# Section `sec:ridge_extension`, Eq. `elastic.net.1`; #671).
+		mat_to_multiply <- sweep(
+			sweep(D_inverse, 1L, scale_beta, "*"),
+			2L,
+			scale_theta,
+			"/"
+		)
 	}
 
-	# Unit-free (#428): `my_scale()` gives the design unit-variance columns, so the
-	# penalty lambda_ridge * ||mat_to_multiply %*% beta||^2 is in the loss's
-	# squared-response units only if lambda_ridge carries no units of its own.
+	# Unit-free (#428): `my_scale()` gives unit-variance columns, so
+	# `lambda_ridge * ||S_beta beta||_2^2` is in squared-response units when
+	# `lambda_ridge` carries no units of its own.
 	lambda_ridge <- 1e-5 * sqrt(p / (N * T))
 	stopifnot(is.finite(lambda_ridge), lambda_ridge > 0)
 

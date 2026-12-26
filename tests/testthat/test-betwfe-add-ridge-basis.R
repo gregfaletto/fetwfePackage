@@ -68,14 +68,23 @@ test_that("prep_for_etwfe_regression(is_fetwfe = FALSE) augments with identity b
 	expect_equal(aug_rows, expected, tolerance = 1e-12)
 })
 
-test_that("prep_for_etwfe_regression(is_fetwfe = TRUE) augments with D_inverse basis", {
+test_that("prep_for_etwfe_regression(is_fetwfe = TRUE) augments with standardized-beta D_inverse basis", {
+	X_mod <- fetwfe:::transformXintImproved(
+		X_int = fit_baseline$X_ints,
+		N = fit_baseline$N,
+		T = fit_baseline$T,
+		G = fit_baseline$G,
+		d = fit_baseline$d,
+		num_treats = num_treats,
+		first_inds = first_inds
+	)
 	res_true <- fetwfe:::prep_for_etwfe_regression(
 		verbose = FALSE,
 		sig_eps_sq = fit_baseline$sig_eps_sq,
 		sig_eps_c_sq = fit_baseline$sig_eps_c_sq,
 		y = fit_baseline$y,
 		X_ints = fit_baseline$X_ints,
-		X_mod = fit_baseline$X_ints,
+		X_mod = X_mod,
 		N = fit_baseline$N,
 		T = fit_baseline$T,
 		G = fit_baseline$G,
@@ -97,18 +106,31 @@ test_that("prep_for_etwfe_regression(is_fetwfe = TRUE) augments with D_inverse b
 		d = fit_baseline$d,
 		num_treats = num_treats
 	)
+	X_beta_gls <- fetwfe:::.gls_whiten_matrix(
+		fit_baseline$X_ints,
+		sig_eps_sq = fit_baseline$sig_eps_sq,
+		sig_eps_c_sq = fit_baseline$sig_eps_c_sq,
+		N = fit_baseline$N,
+		T = fit_baseline$T
+	)
+	scale_beta <- attr(fetwfe:::my_scale(X_beta_gls), "scaled:scale")
+	scale_theta <- res_true$scale_scale
+	expect_false(isTRUE(all.equal(scale_beta, scale_theta)))
 
 	n_data_rows <- fit_baseline$N * fit_baseline$T
 	aug_rows <- res_true$X_final_scaled[
 		(n_data_rows + 1):(n_data_rows + fit_baseline$p),
 	]
-	expected <- sqrt(res_true$lambda_ridge) * D_inverse
+	expected <- sqrt(res_true$lambda_ridge) *
+		sweep(sweep(D_inverse, 1L, scale_beta, "*"), 2L, scale_theta, "/")
 	dimnames(aug_rows) <- NULL
 	expect_equal(aug_rows, expected, tolerance = 1e-12)
 
 	identity_expected <- sqrt(res_true$lambda_ridge) *
 		diag(fit_baseline$p)
 	expect_false(isTRUE(all.equal(aug_rows, identity_expected)))
+	unscaled_expected <- sqrt(res_true$lambda_ridge) * D_inverse
+	expect_false(isTRUE(all.equal(aug_rows, unscaled_expected)))
 })
 
 test_that("betwfe(add_ridge = TRUE) integration: smoke check + augmentation reconstruction", {
@@ -208,5 +230,5 @@ test_that("betwfe(add_ridge = TRUE) att_hat pin", {
 	expect_true(any(fit$beta_hat != 0))
 
 	# 1e-5 absorbs cross-platform grpreg/BLAS float drift.
-	expect_equal(fit$att_hat, 3.5410287510, tolerance = 1e-5)
+	expect_equal(fit$att_hat, 3.5145747947, tolerance = 1e-5)
 })

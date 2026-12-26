@@ -138,6 +138,22 @@ prep_for_etwfe_regression <- function(
 	scale_center <- attr(X_final_scaled, "scaled:center")
 	scale_scale <- attr(X_final_scaled, "scaled:scale")
 
+	scale_beta <- NULL
+	if (isTRUE(add_ridge) && isTRUE(is_fetwfe)) {
+		X_beta_gls <- if (gls) {
+			.gls_whiten_matrix(
+				X_ints,
+				sig_eps_sq = sig_eps_sq,
+				sig_eps_c_sq = sig_eps_c_sq,
+				N = N,
+				T = T
+			)
+		} else {
+			X_ints
+		}
+		scale_beta <- attr(my_scale(X_beta_gls), "scaled:scale")
+	}
+
 	ridge <- .append_ridge_rows(
 		X_scaled = X_final_scaled,
 		y_gls = y_final,
@@ -151,7 +167,9 @@ prep_for_etwfe_regression <- function(
 		num_treats = num_treats,
 		N = N,
 		fusion_structure = fusion_structure,
-		d_inv_treat = d_inv_treat
+		d_inv_treat = d_inv_treat,
+		scale_beta = scale_beta,
+		scale_theta = scale_scale
 	)
 	X_final_scaled <- ridge$X_scaled
 	y_final <- ridge$y_final

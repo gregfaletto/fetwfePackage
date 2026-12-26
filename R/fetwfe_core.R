@@ -498,6 +498,13 @@ fetwfe_core <- function(
 	}
 
 	theta_hat_slopes <- theta_hat[2:(p + 1)]
+	unshrink <- .ridge_unshrink_factor(add_ridge, lambda_ridge, N, T)
+	if (unshrink != 1) {
+		theta_hat[1L] <- theta_hat[1L] -
+			(unshrink - 1) * sum(scale_center * theta_hat_slopes)
+		theta_hat_slopes <- theta_hat_slopes * unshrink
+		theta_hat[2:(p + 1)] <- theta_hat_slopes
+	}
 	sel_feat_inds <- which(theta_hat_slopes != 0)
 	sel_treat_inds <- sel_feat_inds[sel_feat_inds %in% treat_inds]
 
@@ -527,10 +534,6 @@ fetwfe_core <- function(
 			fusion_structure = fusion_structure,
 			d_inv_treat = d_inv_treat
 		)
-		if (add_ridge) {
-			lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
-			beta_hat_early_exit <- beta_hat_early_exit * (1 + lambda_ridge)
-		}
 
 		return(.build_selected_out_result(
 			message_text = "No treatment features selected; all treatment effects estimated to be 0.",
@@ -579,12 +582,6 @@ fetwfe_core <- function(
 		fusion_structure = fusion_structure,
 		d_inv_treat = d_inv_treat
 	)
-
-	# Elastic-net rescaling for ridge regularization.
-	if (add_ridge) {
-		lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
-		beta_hat <- beta_hat * (1 + lambda_ridge)
-	}
 
 	tes <- beta_hat[treat_inds]
 

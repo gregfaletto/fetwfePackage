@@ -70,6 +70,18 @@
 
 ### Bug fixes
 
+- `fetwfe()` and `betwfe()` with `add_ridge = TRUE` now draw cross-validation
+  folds and score out-of-fold MSE strictly on the real panel rows (keeping all
+  ridge rows in every centered training fold) and build the penalty grid on the
+  real-row scale for both cross-validation and BIC, preventing the appended
+  ridge rows from shifting `lambda.max` or the selected penalty (#618).
+
+- `fetwfe()`, `betwfe()`, `etwfe()`, and `twfeCovs()` with `add_ridge = TRUE`
+  now align post-fit ridge un-shrinking to `1 + lambda_ridge / (N * T - 1)` to
+  match unit-variance column scaling, and `fetwfe()` now constructs its ridge
+  rows in the standardized-`beta` basis of Eq. `elastic.net.1` and applies the
+  same un-shrink factor to `theta_hat` and `beta_hat` (#671, #612).
+
 - `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop when `covs` names
   the response, treatment, time, or unit column, or repeats a name. With the
   response in `covs`, they used to overwrite it with its first-period value and
