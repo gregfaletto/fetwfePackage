@@ -380,14 +380,24 @@ test_that("augment repeats the no-never-treated truncation on the original panel
 	)
 	expect_match(warnings, "auto-truncated panel", all = FALSE)
 	expect_match(warnings, "treated in the first time period", all = FALSE)
-	expect_lt(res$T, length(unique(pdata$time)))
 	expect_equal(nrow(aug), res$N * res$T)
 	expect_equal(aug$.fitted + aug$.resid, aug$y, tolerance = 1e-8)
 
-	# Same result as for the panel truncated by hand.
-	pre_trimmed <- pdata[pdata$time %in% aug$time, ]
-	aug_pre <- suppressWarnings(broom::augment(res, data = pre_trimmed))
-	expect_equal(aug, aug_pre)
+	# Same result as for the panel truncated by hand: the latest cohort starts
+	# at time 4.
+	pre_trimmed <- pdata[pdata$time < 4L, ]
+	expect_equal(
+		aug,
+		suppressWarnings(broom::augment(res, data = pre_trimmed))
+	)
+
+	# A row missing in a dropped period does not matter.
+	last <- pdata$time == max(pdata$time)
+	missing_row <- pdata[-which(last)[2], ]
+	expect_equal(
+		aug,
+		suppressWarnings(broom::augment(res, data = missing_row))
+	)
 })
 
 # Permutation-invariance lock on the auto-trim path (`.fitted + .resid == y`

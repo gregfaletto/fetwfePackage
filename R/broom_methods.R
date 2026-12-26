@@ -265,8 +265,8 @@ NULL
 				"augment(): the treatment column '",
 				treatment,
 				"' (from `x$treatment`) is not in `data`, and is required to ",
-				"auto-trim first-period-treated units when `nrow(data)` ",
-				"exceeds the fitted design."
+				"drop the periods and the first-period-treated units that the ",
+				"fit dropped when `nrow(data)` exceeds the fitted design."
 			)
 		}
 		if (
@@ -312,8 +312,8 @@ NULL
 		]
 		if (nrow(data) != nrow(X)) {
 			stop(
-				"augment(): even after auto-trimming first-period-treated ",
-				"units via idCohorts(), `data` has ",
+				"augment(): even after dropping the periods and the ",
+				"first-period-treated units that the fit dropped, `data` has ",
 				nrow(data),
 				" rows but the fitted design has ",
 				nrow(X),
