@@ -1193,3 +1193,26 @@ test_that(".fit_q1_nuisance and high-dim simultaneousCIs(method = 'bootstrap') r
 	expect_identical(cv_gr_calls, 0L)
 	expect_true(is.finite(deb_hd$att))
 })
+
+test_that("q = 1 fits end the default penalty grid at 0.01 when p == NT (#617)", {
+	coefs <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 2,
+		density = 0.2,
+		eff_size = 1.5,
+		seed = 69
+	)
+	sim <- simulateData(
+		coefs,
+		N = 10,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = 69
+	)
+	for (sel in c("bic", "cv")) {
+		fit <- fetwfeWithSimulatedData(sim, q = 1, lambda_selection = sel)
+		expect_equal(fit$p, fit$N * fit$T)
+		expect_equal(fit$lambda.min / fit$lambda.max, 0.01, tolerance = 1e-10)
+	}
+})

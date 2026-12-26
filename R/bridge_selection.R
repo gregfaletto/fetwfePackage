@@ -348,7 +348,7 @@ getBetaCV <- function(
 #' @param lmax Positive numeric scalar; largest penalty.
 #' @param ratio Numeric scalar in `[0, 1)`; `lambda.min / lambda.max`.
 #' @param nlambda Positive integer; grid length.
-#' @param high_dim Logical scalar; `nrow(X) < ncol(X)`.
+#' @param high_dim Logical scalar; `nrow(X) <= ncol(X)`.
 #' @return Numeric vector of length `nlambda`.
 #' @keywords internal
 #' @noRd
@@ -444,7 +444,7 @@ getBetaCV <- function(
 	nlambda <- as.integer(nlambda)
 	pad <- .glmnet_pad_x(X_final_scaled)
 	lmax_auto <- .lasso_lambda_max(X_final_scaled, y_final)
-	high_dim <- nrow(X_final_scaled) < ncol(X_final_scaled)
+	high_dim <- nrow(X_final_scaled) <= ncol(X_final_scaled)
 	is_null <- .is_lasso_null_problem(X_final_scaled, y_final, lmax_auto)
 
 	# Always supply an explicit lambda grid so glmnet() does not cut the path
@@ -504,7 +504,7 @@ getBetaCV <- function(
 #' @param cv_seed Integer; seed for the fold draw.
 #' @param lambda_min_ratio Optional positive numeric scalar in `(0, 1)`
 #'   overriding the default `lambda.min / lambda.max` ratio (`0.01` when
-#'   `nrow(X) < ncol(X)`, `0.0001` otherwise).
+#'   `nrow(X) <= ncol(X)`, `0.0001` otherwise).
 #' @return List with `fit` (dense path-fit list), `lambda`, and `lambda.min`,
 #'   matching `.cv_grpreg_at_min()`'s contract.
 #' @keywords internal
@@ -522,7 +522,7 @@ getBetaCV <- function(
 	X_use <- pad$X
 	p_orig <- pad$p_orig
 	lmax_auto <- .lasso_lambda_max(X, y)
-	high_dim <- nrow(X) < ncol(X)
+	high_dim <- nrow(X) <= ncol(X)
 	is_null <- .is_lasso_null_problem(X, y, lmax_auto)
 	ratio <- if (!is.null(lambda_min_ratio)) {
 		as.numeric(lambda_min_ratio)
