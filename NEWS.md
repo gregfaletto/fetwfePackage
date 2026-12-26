@@ -157,8 +157,8 @@
 - `?simultaneousCIs` now says that fixed-`p` bootstrap bands center on the fit's
   own effect estimates, which are OLS estimates on `etwfe()` and `twfeCovs()`
   fits, not a bridge estimate. The 1.38.0 entry for #309 calls the fixed-`p`
-  estimate unbiased by selection consistency; that property is asymptotic and is
-  shown only for `fetwfe()` fits with `q` in (0, 1) (#637).
+  estimate unbiased by selection consistency; that property is asymptotic and
+  applies to `fetwfe()` and `betwfe()` fits with `q` in (0, 1) (#637).
 
 - `plot.fetwfe()`, `plot.fetwfe_etwfe()`, and `plot.betwfe()` now display the
   two-line high-dimensional (`p >= NT`) post-selection under-coverage caveat as
