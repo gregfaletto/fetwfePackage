@@ -246,8 +246,8 @@ The two regimes use different nuisances. The \strong{fixed-\code{p}} branch uses
 fit's bridge (\code{q < 1}) \code{theta_hat}: Theorem \code{debiased.att.thm} needs only
 \emph{consistency} of the nuisance, and with the exact inverse this is the OLS
 identity. The \strong{high-dimensional} branch instead fits an internal \code{q = 1}
-fused lasso (\code{grpreg::cv.grpreg(penalty = "gBridge", gamma = 1)}, CV-selected
-\code{lambda}) as the nuisance, because the high-dimensional FETWFE theory controls the
+fused lasso (\code{glmnet::cv.glmnet(..., alpha = 1)}, CV-selected \code{lambda}; #617)
+as the nuisance, because the high-dimensional FETWFE theory controls the
 orthogonalization remainder through the nuisance's \code{l1} \emph{rate}
 (\verb{||theta_hat - theta*||_1 = O_p(s_N lambda_theta)}) --- the rate the \code{q = 1}
 fused lasso enjoys under a restricted-eigenvalue condition (the standard

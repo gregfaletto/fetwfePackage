@@ -11,8 +11,8 @@
 #' @param covs Character vector of covariate names (default `c()`).
 #' @param indep_counts Integer vector or `NA`.
 #' @param sig_eps_sq,sig_eps_c_sq Numeric variance components or `NA`.
-#' @param lambda.max,lambda.min Numeric `gBridge` penalty bounds or `NA`.
-#' @param q Numeric `gBridge` exponent in `(0, 1]` (default `0.5`).
+#' @param lambda.max,lambda.min Numeric penalty grid bounds or `NA`.
+#' @param q Numeric `L_q` penalty exponent in `(0, 1]` (default `0.5`).
 #' @param verbose,add_ridge Logical flags (default `FALSE`).
 #' @param alpha Numeric CI significance level (default `0.05`).
 #' @param lambda_selection Character; `"cv"` (default) or `"bic"`.
@@ -89,6 +89,7 @@ checkFetwfeInputs <- function(
 	}
 
 	# --- lambda.min ------------------------------------------------------
+	is_q1 <- is.numeric(q) && length(q) == 1L && is.finite(q) && q == 1
 	if (any(!is.na(lambda.min))) {
 		if (!(is.numeric(lambda.min) || is.integer(lambda.min))) {
 			violations <- c(
@@ -114,6 +115,18 @@ checkFetwfeInputs <- function(
 					format(lambda.min)
 				)
 			)
+		} else if (is_q1) {
+			# For q = 1 (glmnet), lambda.min is the dimensionless ratio
+			# lambda.min / lambda.max in [0, 1), not in lambda.max's units (#617).
+			if (lambda.min >= 1) {
+				violations <- c(
+					violations,
+					sprintf(
+						"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got %s",
+						format(lambda.min)
+					)
+				)
+			}
 		} else if (
 			# Both well-formed; check ordering only when lambda.max also
 			# survived its own checks (i.e., is a valid positive scalar).
@@ -267,7 +280,7 @@ checkFetwfeInputs <- function(
 #'   block.
 #' @param indep_counts Optional independent-sample cohort counts (`NA` default).
 #' @param sig_eps_sq,sig_eps_c_sq Optional known variances (default `NA`).
-#' @param lambda.max,lambda.min Optional bridge grid bounds (`NA` = `grpreg`
+#' @param lambda.max,lambda.min Optional penalty grid bounds (`NA` = solver
 #'   default).
 #' @param nlambda Integer grid length (default `100`).
 #' @param q Numeric `L_q` penalty exponent (see [fetwfe()]).
@@ -716,7 +729,7 @@ fetwfe_core <- function(
 		d = d,
 		p = p,
 		calc_ses = calc_ses,
-		# Seed passed to set.seed() before cv.grpreg (NA_integer_ under BIC).
+		# Seed passed to set.seed() before CV fold draw (NA_integer_ under BIC).
 		cv_seed_used = cv_seed_used
 	))
 }

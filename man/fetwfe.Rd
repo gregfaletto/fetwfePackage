@@ -134,10 +134,9 @@ Patterson & Thompson 1971). Default is NA.}
 (\code{lambda_selection = "bic"}), which selects \code{lambda} by BIC over a grid. The
 largest \code{lambda} in the grid will be \code{lambda.max}. If no \code{lambda.max} is
 provided, one will be selected automatically. The model
-will be sparse, and ideally all of the following are true at once: the
-smallest model (the one corresponding to \code{lambda.max}) selects close to 0
-features, the largest model (the one corresponding to \code{lambda.min}) selects
-close to \code{p} features, \code{nlambda} is large enough so that models are
+will be sparse, and ideally all of the following are true at once: the model
+at \code{lambda.max} selects close to 0 features, the model at \code{lambda.min}
+selects close to \code{p} features, \code{nlambda} is large enough so that models are
 considered at every feasible model size, and \code{nlambda} is small enough so
 that the computation doesn't become infeasible. You may
 want to manually tweak \code{lambda.max}, \code{lambda.min}, and \code{nlambda} to try
@@ -148,8 +147,9 @@ use the function outputs \code{lambda.max_model_size}, \code{lambda.min_model_si
 \code{lambda_star_model_size} to try to assess this. Default is NA.}
 
 \item{lambda.min}{(Optional.) Numeric. Used only on the BIC route: the
-smallest \code{lambda} penalty parameter considered. See the description of
-\code{lambda.max} for details. Default is NA.}
+smallest penalty considered, as a fraction of \code{lambda.max}; with \code{q = 1} it
+must be in \verb{[0, 1)}. See the description of \code{lambda.max} for details. Default
+is NA.}
 
 \item{nlambda}{(Optional.) Integer. Used only on the BIC route: the total
 number of \code{lambda} penalty parameters considered. See the description of
@@ -211,10 +211,11 @@ Cauchy-Schwarz formula as the default. To recover the prior
 conservative default behavior, pass \code{se_type = "conservative"} without
 \code{indep_counts}.}
 
-\item{lambda_selection}{Character; method for selecting the bridge
-penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation
-on \code{cv.grpreg}; the v1.13.0+ default) or \code{"bic"} (BIC over the
-\code{grpreg} lambda grid; the prior default for v1.12.0 and earlier).
+\item{lambda_selection}{Character; method for selecting the
+penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation via
+\code{grpreg::cv.grpreg} for \verb{0 < q < 1}, or \code{glmnet::cv.glmnet} for the
+\code{q = 1} lasso; the v1.13.0+ default) or \code{"bic"} (BIC over the solver's
+lambda grid; the prior default for v1.12.0 and earlier).
 \code{"cv"} is the default and recommended choice; on the
 \code{bacondecomp::divorce} application, BIC keeps 1 feature where CV
 keeps 18. The default switched in v1.13.0 after simulation studies
@@ -331,12 +332,12 @@ An object of class \code{fetwfe} containing the following elements:
 \item{sig_eps_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
 \item{sig_eps_c_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_c_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
 \item{lambda.max}{The largest \code{lambda} of the grid used, which is a supplied \code{lambda.max} only on the BIC route. (This is returned to help with getting a reasonable range of \code{lambda} values for grid search.)}
-\item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max} (the smallest model size). As mentioned above, ideally this value is close to 0.}
-\item{lambda.min}{Either the provided \code{lambda.min} or the one that was used, if a value wasn't provided.}
-\item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min} (the largest model size). As mentioned above, ideally this value is close to \code{p}.}
+\item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max}. As mentioned above, ideally this value is close to 0.}
+\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), which reflects a supplied \code{lambda.min} only on the BIC route (scaled by \code{lambda.max}).}
+\item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under \code{q = 1}, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than \code{lambda.min}).}
 \item{lambda_star}{The value of \code{lambda} chosen by the selection method recorded in \code{lambda_selection}. If this value is close to \code{lambda.min} or \code{lambda.max}, that could suggest that the range of \code{lambda} values should be expanded.}
 \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to \code{lambda.max_model_size} or \code{lambda.min_model_size}, that could suggest that the range of \code{lambda} values should be expanded.}
-\item{lambda_selection}{Character scalar; either \code{"cv"} (10-fold cross-validation on \code{cv.grpreg}; v1.13.0+ default) or \code{"bic"} (BIC over the \code{grpreg} lambda grid; the prior default). Mirrors the \code{lambda_selection} argument the user passed.}
+\item{lambda_selection}{Character scalar; either \code{"cv"} (cross-validation via \code{grpreg::cv.grpreg} for \verb{0 < q < 1} or \code{glmnet::cv.glmnet} for \code{q = 1}; v1.13.0+ default) or \code{"bic"} (BIC over the solver's lambda grid; the prior default). Mirrors the \code{lambda_selection} argument the user passed.}
 \item{cv_folds}{Integer scalar; the \code{cv_folds} value used when \code{lambda_selection = "cv"}, \code{NA_integer_} when \code{lambda_selection = "bic"}.}
 \item{cv_seed}{Integer scalar; the seed actually fed to \code{set.seed()} to draw the cross-validation folds. Defaults to \code{as.integer(N * T)} when the user did not pass a seed. \code{NA_integer_} when \code{lambda_selection = "bic"}.}
 \item{fusion_structure}{Character scalar; the \code{fusion_structure} argument the user passed (\code{"cohort"} or \code{"event_study"}), recording which fusion-penalty differences matrix was used for the treatment effects.}

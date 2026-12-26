@@ -26,7 +26,7 @@ test_that("calc_ses = FALSE fits return named catt_ses and double NA SEs (#610)"
 			sim,
 			q = 1,
 			lambda_selection = "bic",
-			lambda.min = 999,
+			lambda.min = 0.5,
 			lambda.max = 1000
 		)
 	)

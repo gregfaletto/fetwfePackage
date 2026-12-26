@@ -244,7 +244,7 @@ The CATT standard errors and confidence intervals in `catt_df` come from the sam
 
 # Choosing the bridge penalty parameter `lambda`
 
-By default, `fetwfe()` and `betwfe()` choose the bridge penalty `lambda` using 10-fold cross-validation via `grpreg::cv.grpreg`. You can also opt into BIC selection over the same `grpreg` grid by passing `lambda_selection = "bic"`.
+By default, `fetwfe()` and `betwfe()` choose the penalty `lambda` using 10-fold cross-validation (via `grpreg::cv.grpreg` for `0 < q < 1`, and `glmnet::cv.glmnet` for the `q = 1` lasso). You can also opt into BIC selection over the same solver's lambda grid by passing `lambda_selection = "bic"`.
 
 In moderate dimensions, `fetwfe()` with BIC tracks CV closely, though CV still achieves higher CI coverage for `betwfe()`. On the `bacondecomp::divorce` dataset, `fetwfe()` with BIC selects 1 feature where CV selects 18, and `betwfe()` selects 7 versus 16. So `"cv"` is the default and recommended choice.
 
