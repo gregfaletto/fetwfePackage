@@ -163,17 +163,25 @@ test_that(".assemble_cluster_robust_sandwich integration parity: betwfe cluster-
 	)$first_inds
 	sizes <- diff(c(first_inds, length(fit$treat_inds) + 1L))
 	cohort_of_treat <- rep(seq_len(fit$G), times = sizes)
-	catt_ses_ref <- vapply(
+	psi_mat <- vapply(
 		seq_len(fit$G),
 		function(g) {
 			cells <- fit$treat_inds[cohort_of_treat == g]
-			psi <- (sel_feat_inds_fit %in% cells) / length(cells)
-			sqrt(sum(psi * (res_helper$sandwich_full %*% psi)))
+			(sel_feat_inds_fit %in% cells) / length(cells)
 		},
-		numeric(1)
+		numeric(length(sel_feat_inds_fit))
 	)
+	var_of <- function(psi) sum(psi * (res_helper$sandwich_full %*% psi))
+	catt_ses_ref <- sqrt(apply(psi_mat, 2, var_of))
 	expect_true(all(catt_ses_ref > 0))
 	expect_equal(unname(fit$catt_ses), catt_ses_ref, tolerance = 1e-10)
+
+	# The regression part of the overall ATT's variance uses the same sandwich.
+	expect_equal(
+		fit$internal$variance_components$att_var_1,
+		var_of(as.numeric(psi_mat %*% fit$cohort_probs)),
+		tolerance = 1e-10
+	)
 })
 
 test_that(".assemble_cluster_robust_sandwich: NULL default produces the same output as explicit NULL", {
