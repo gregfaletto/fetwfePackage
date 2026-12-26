@@ -298,6 +298,22 @@
   intervals
   ([\#668](https://github.com/gregfaletto/fetwfePackage/issues/668)).
 
+- [`?simultaneousCIs`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  now says that fixed-`p` bootstrap bands center on the fit’s own effect
+  estimates, which are OLS estimates on
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  fits, not a bridge estimate. The 1.38.0 entry for
+  [\#309](https://github.com/gregfaletto/fetwfePackage/issues/309) calls
+  the fixed-`p` estimate unbiased by selection consistency; that
+  property is asymptotic and applies to
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  fits with `q` in (0, 1)
+  ([\#637](https://github.com/gregfaletto/fetwfePackage/issues/637)).
+
 - [`plot.fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe.md),
   [`plot.fetwfe_etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/plot.fetwfe_etwfe.md),
   and

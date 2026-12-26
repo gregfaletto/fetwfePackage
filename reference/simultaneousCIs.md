@@ -128,16 +128,15 @@ simultaneousCIs(
   channel `F_pi`). In the high-dimensional regime the band is centered
   on the **debiased** estimate (the high-dimensional FETWFE theory
   correction), not the post-selection bridge estimate; fixed-p bands
-  center on the (unbiased) bridge estimate as before. Because this
-  desparsified bootstrap band is built from the empirical per-unit
-  influence function – needing neither GLS whitening nor `sig_eps_sq` –
-  it also accepts a high-dimensional **`gls = FALSE`** fetwfe fit
-  (`calc_ses = FALSE`). `method = "analytic"` still requires valid
-  analytic SEs (a `q < 1`, `gls = TRUE`, rank-satisfied fit). **Which
-  method is valid at `p >= NT` is a property of the function rather than
-  of this argument alone; see the "High-dimensional (`p >= NT`) bands"
-  paragraph of Details, which also documents the warning such a call
-  emits.**
+  center on the fit's own effect estimates. Because this desparsified
+  bootstrap band is built from the empirical per-unit influence function
+  – needing neither GLS whitening nor `sig_eps_sq` – it also accepts a
+  high-dimensional **`gls = FALSE`** fetwfe fit (`calc_ses = FALSE`).
+  `method = "analytic"` still requires valid analytic SEs (a `q < 1`,
+  `gls = TRUE`, rank-satisfied fit). **Which method is valid at
+  `p >= NT` is a property of the function rather than of this argument
+  alone; see the "High-dimensional (`p >= NT`) bands" paragraph of
+  Details, which also documents the warning such a call emits.**
 
 - B:
 
