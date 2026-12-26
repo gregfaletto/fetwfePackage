@@ -143,6 +143,37 @@
 
 ### Bug fixes
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  with `add_ridge = TRUE` now draw cross-validation folds and score
+  out-of-fold MSE strictly on the real panel rows (keeping all ridge
+  rows in every centered training fold) and build the penalty grid on
+  the real-row scale for both cross-validation and BIC, preventing the
+  appended ridge rows from shifting `lambda.max` or the selected
+  penalty; a user-supplied `lambda.max` now represents the same penalty
+  scale with and without `add_ridge = TRUE`, and existing
+  `add_ridge = TRUE` estimates can change
+  ([\#618](https://github.com/gregfaletto/fetwfePackage/issues/618)).
+
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  with `add_ridge = TRUE` now align post-fit ridge un-shrinking to
+  `1 + lambda_ridge / (N * T - 1)` to match unit-variance column
+  scaling, and
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  now constructs its ridge rows on the standardized un-fused `beta`
+  basis described in “Incorporating Direct Ridge Regularization into
+  FETWFE” (so rescaling a custom `fusion_matrix` no longer changes
+  `add_ridge = TRUE` fits) and applies the same un-shrink factor to
+  `theta_hat` and `beta_hat`; existing `add_ridge = TRUE` estimates can
+  change
+  ([\#671](https://github.com/gregfaletto/fetwfePackage/issues/671),
+  [\#612](https://github.com/gregfaletto/fetwfePackage/issues/612)).
+
 - [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
   [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
