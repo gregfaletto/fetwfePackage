@@ -168,6 +168,32 @@ test_that(".bridge_lambda_grid() and .ridge_penalty_scale() match grpreg convent
 		),
 		rep(0, 5L)
 	)
+	# All columns with sd <= 1e-6 hit `!any(keep)` and return rep(0, nlambda).
+	expect_identical(
+		fetwfe:::.bridge_lambda_grid(
+			1e-7 * X1,
+			y1,
+			gamma = 0.5,
+			nlambda = 5L
+		),
+		rep(0, 5L)
+	)
+	# Active 1e-4-SD column (above 1e-6, below 1e-2) is retained just like grpreg.
+	set.seed(61822)
+	X_mid <- cbind(rnorm(30L), 1e-4 * rnorm(30L))
+	y_mid <- X_mid[, 2L] * 1e4 + rnorm(30L, sd = 0.05)
+	g_mid <- grpreg::gBridge(X_mid, y_mid, gamma = 0.5, nlambda = 10L)
+	ours_mid <- fetwfe:::.bridge_lambda_grid(
+		X_mid,
+		y_mid,
+		gamma = 0.5,
+		nlambda = 10L
+	)
+	expect_equal(
+		ours_mid[seq_len(length(g_mid$lambda))],
+		g_mid$lambda,
+		tolerance = 1e-12
+	)
 })
 
 test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-offset, degenerate, 1-col, and intercept restoration (#618)", {
@@ -290,9 +316,10 @@ test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-
 	expect_gt(max(abs(fit_tiny$beta[2L, ])), 0)
 	expect_gt(max(abs(fit_tiny$beta[3L, ])), 0)
 
-	# Degenerate inputs (all columns constant-plus-dust, constant y, or q < 1
-	# all-sub-1e-6 SDs) return an exact intercept-only null path without error.
+	# Degenerate inputs (all columns constant-plus-dust, constant/dust y, or
+	# q < 1 all-sub-1e-6 SDs) return an exact (p + 1) x L intercept-only null path.
 	X_all_const <- cbind(1 + 1e-14 * x1, 2 + 1e-14 * x2)
+	y_dust <- 1e6 + 1e-8 * x1
 	for (qval in c(0.5, 1)) {
 		f_ac <- fetwfe:::.fit_augmented_path_centered(
 			X_real = X_all_const,
@@ -301,6 +328,8 @@ test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-
 			q = qval,
 			lam_real = c(0.5, 0.1)
 		)
+		expect_identical(dim(f_ac$beta), c(3L, 2L))
+		expect_identical(length(f_ac$lambda), 2L)
 		expect_identical(max(abs(f_ac$beta[-1L, ])), 0)
 		expect_equal(unname(f_ac$beta[1L, 1L]), mean(y_real), tolerance = 1e-12)
 
@@ -311,9 +340,43 @@ test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-
 			q = qval,
 			lam_real = c(0.5, 0.1)
 		)
+		expect_identical(dim(f_cy$beta), c(3L, 2L))
+		expect_identical(length(f_cy$lambda), 2L)
 		expect_identical(max(abs(f_cy$beta[-1L, ])), 0)
 		expect_equal(unname(f_cy$beta[1L, 1L]), 7.5, tolerance = 1e-12)
+
+		# Constant-plus-1e-14-relative-dust y triggers relative y_sd <= 1e-13 * y_mag.
+		f_yd <- fetwfe:::.fit_augmented_path_centered(
+			X_real = X_shift,
+			y_real = y_dust,
+			X_ridge = sqrt(1e-5) * diag(2L),
+			q = qval,
+			lam_real = c(0.5, 0.1)
+		)
+		expect_identical(dim(f_yd$beta), c(3L, 2L))
+		expect_identical(length(f_yd$lambda), 2L)
+		expect_identical(max(abs(f_yd$beta[-1L, ])), 0)
+		expect_equal(unname(f_yd$beta[1L, 1L]), mean(y_dust), tolerance = 1e-8)
 	}
+	# Tiny genuinely varying y (1e-14 * x1) is NOT treated as constant.
+	y_small <- 1e-14 * x1
+	lam_small <- fetwfe:::.lasso_lambda_grid(
+		fetwfe:::.lasso_lambda_max(X_shift, y_small) * (1 + 1e-12),
+		0.001,
+		10L,
+		FALSE
+	)
+	f_ysm <- fetwfe:::.fit_augmented_path_centered(
+		X_real = X_shift,
+		y_real = y_small,
+		X_ridge = sqrt(1e-5) * diag(2L),
+		q = 1,
+		lam_real = lam_small
+	)
+	expect_gt(max(abs(f_ysm$beta[2L, ])), 0)
+
+	# Sub-1e-6 aug_sds null guard for q < 1, including centering and row-count
+	# dilution boundary cases, plus non-degenerate 1e-4-SD q = 0.5 retention.
 	f_sub_sd <- fetwfe:::.fit_augmented_path_centered(
 		X_real = 1e-7 * X_shift,
 		y_real = y_real,
@@ -321,8 +384,53 @@ test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-
 		q = 0.5,
 		lam_real = c(0.5, 0.1)
 	)
+	expect_identical(dim(f_sub_sd$beta), c(3L, 2L))
+	expect_identical(length(f_sub_sd$lambda), 2L)
 	expect_identical(max(abs(f_sub_sd$beta[-1L, ])), 0)
 	expect_equal(unname(f_sub_sd$beta[1L, 1L]), mean(y_real), tolerance = 1e-12)
+
+	# Centering X_aug matters: 4 real rows ~ 0 + 20 ridge rows = 2e-6 has
+	# uncentered RMS = 1.83e-6 (> 1e-6) but centered aug_sds = 7.45e-7 (<= 1e-6).
+	f_sub_ctr <- fetwfe:::.fit_augmented_path_centered(
+		X_real = 1e-7 * X_shift[seq_len(4L), , drop = FALSE],
+		y_real = y_real[seq_len(4L)],
+		X_ridge = matrix(2e-6, nrow = 20L, ncol = 2L),
+		q = 0.5,
+		lam_real = c(0.5, 0.1)
+	)
+	expect_identical(dim(f_sub_ctr$beta), c(3L, 2L))
+	expect_identical(max(abs(f_sub_ctr$beta[-1L, ])), 0)
+
+	# Row-count dilution matters: real sd = 1.2e-6 (> 1e-6) diluted by 24 zero
+	# ridge rows drops aug_sds to 1.2e-6 / sqrt(2) = 8.49e-7 (<= 1e-6).
+	X_dil <- sweep(X_shift, 2L, colMeans(X_shift), "-")
+	X_dil <- sweep(X_dil, 2L, sqrt(colSums(X_dil^2) / n), "/") * 1.2e-6
+	f_sub_dil <- fetwfe:::.fit_augmented_path_centered(
+		X_real = X_dil,
+		y_real = y_real,
+		X_ridge = matrix(0, nrow = n, ncol = 2L),
+		q = 0.5,
+		lam_real = c(0.5, 0.1)
+	)
+	expect_identical(dim(f_sub_dil$beta), c(3L, 2L))
+	expect_identical(max(abs(f_sub_dil$beta[-1L, ])), 0)
+
+	# Non-degenerate 1e-4-SD q = 0.5 design fits nonzero slopes (not null-guarded).
+	X_1e4 <- 1e-4 * X_shift
+	lam_1e4 <- fetwfe:::.bridge_lambda_grid(
+		X_1e4,
+		y_real,
+		gamma = 0.5,
+		nlambda = 15L
+	)
+	f_1e4 <- fetwfe:::.fit_augmented_path_centered(
+		X_real = X_1e4,
+		y_real = y_real,
+		X_ridge = 1e-5 * diag(2L),
+		q = 0.5,
+		lam_real = lam_1e4
+	)
+	expect_gt(max(abs(f_1e4$beta[-1L, ])), 0)
 
 	# 1-column matrix works cleanly for both q = 0.5 and q = 1.
 	X1 <- matrix(rnorm(n), ncol = 1L)
@@ -461,22 +569,93 @@ test_that(".cv_augmented_label_free() handles q = 0.5/1, 2-fold CV, lambda_min_r
 	}
 
 	# One constant training fold while full y_real is non-constant (2-fold CV):
-	# fold fits stay finite without crashing for both gamma = 1 and gamma = 0.5.
+	# a single non-10 entry guarantees exactly one training fold is identically 10.
 	y_one_const <- rep(10, N * T_)
-	y_one_const[seq_len(T_)] <- c(10, 12, 14)
+	y_one_const[1L] <- 14
+	orig_fit_oc <- fetwfe:::.fit_augmented_path_centered
 	for (qval in c(0.5, 1)) {
-		r_oc <- fetwfe:::.cv_augmented_label_free(
-			X_real = X_real,
-			y_real = y_one_const,
-			X_ridge = X_ridge,
-			N = N,
-			T = T_,
-			gamma = qval,
-			cv_folds = 2L,
-			cv_seed = 42L
+		fold_y_sds <- numeric(0)
+		fold_outs <- list()
+		oc_idx <- 0L
+		r_oc <- testthat::with_mocked_bindings(
+			.fit_augmented_path_centered = function(
+				X_real,
+				y_real,
+				X_ridge,
+				q,
+				lam_real,
+				warn = TRUE
+			) {
+				oc_idx <<- oc_idx + 1L
+				out <- orig_fit_oc(
+					X_real = X_real,
+					y_real = y_real,
+					X_ridge = X_ridge,
+					q = q,
+					lam_real = lam_real,
+					warn = warn
+				)
+				if (oc_idx > 1L) {
+					fold_y_sds <<- c(fold_y_sds, stats::sd(y_real))
+					fold_outs[[length(fold_outs) + 1L]] <<- out
+				}
+				out
+			},
+			.package = "fetwfe",
+			fetwfe:::.cv_augmented_label_free(
+				X_real = X_real,
+				y_real = y_one_const,
+				X_ridge = X_ridge,
+				N = N,
+				T = T_,
+				gamma = qval,
+				cv_folds = 2L,
+				cv_seed = 42L
+			)
 		)
-		expect_true(is.finite(r_oc$lambda.min))
-		expect_true(all(is.finite(r_oc$fit$beta)))
+		# Verify exactly one training fold was truly constant and returned exact
+		# intercept 10 with zero slopes across the entire grid.
+		const_k <- which(fold_y_sds == 0)
+		expect_identical(length(const_k), 1L)
+		fk_const <- fold_outs[[const_k]]
+		expect_identical(max(abs(fk_const$beta[-1L, ])), 0)
+		expect_equal(
+			as.numeric(fk_const$beta[1L, ]),
+			rep(10, ncol(fk_const$beta)),
+			tolerance = 1e-12
+		)
+		# Verify lambda.min equals manual OOF MSE argmin over the same 2 folds.
+		ord_oc <- fetwfe:::.cv_unit_order(X_real, N, T_, y_one_const)
+		fold_oc <- fetwfe:::.with_preserved_rng(42L, {
+			fetwfe:::.cv_row_folds(
+				n = nrow(X_real),
+				N = N,
+				T = T_,
+				K = 2L,
+				ord = ord_oc
+			)
+		})
+		min_l <- length(r_oc$lambda)
+		sq_ref <- matrix(NA_real_, nrow = nrow(X_real), ncol = min_l)
+		for (k in seq_len(2L)) {
+			te <- fold_oc == k
+			fk <- fold_outs[[k]]
+			preds <- sweep(
+				as.matrix(
+					X_real[te, , drop = FALSE] %*%
+						fk$beta[-1L, seq_len(min_l), drop = FALSE]
+				),
+				2L,
+				as.numeric(fk$beta[1L, seq_len(min_l)]),
+				"+"
+			)
+			sq_ref[te, ] <- (y_one_const[te] - preds)^2
+		}
+		expect_equal(
+			r_oc$lambda.min,
+			r_oc$lambda[which.min(colMeans(sq_ref))],
+			tolerance = 1e-12
+		)
 	}
 
 	# Path truncation alignment, fold warn = FALSE forwarding, and single

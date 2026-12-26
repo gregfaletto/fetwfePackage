@@ -182,6 +182,84 @@ test_that("prep_for_etwfe_regression(is_fetwfe = TRUE) augments with standardize
 	expect_false(isTRUE(all.equal(aug_rows, identity_expected)))
 	unscaled_expected <- sqrt(res_true$lambda_ridge) * D_inverse
 	expect_false(isTRUE(all.equal(aug_rows, unscaled_expected)))
+
+	# Edge-case scale_beta clamping in prep_for_etwfe_regression(gls = TRUE):
+	# (a) constant 1/3 column produces GLS centering dust clamped to exact 0,
+	# (b) 1e-13-scaled varying column retains its nonzero scale_beta row,
+	# (c) 1e4-offset varying column retains its nonzero scale_beta row.
+	X_ints_edge <- fit_baseline$X_ints
+	X_ints_edge[, 1L] <- 1 / 3
+	X_ints_edge[, 2L] <- X_ints_edge[, 2L] * 1e-13
+	X_ints_edge[, 3L] <- 1e4 + X_ints_edge[, 3L]
+	X_mod_edge <- fetwfe:::transformXintImproved(
+		X_int = X_ints_edge,
+		N = fit_baseline$N,
+		T = fit_baseline$T,
+		G = fit_baseline$G,
+		d = fit_baseline$d,
+		num_treats = num_treats,
+		first_inds = first_inds
+	)
+	res_edge <- fetwfe:::prep_for_etwfe_regression(
+		verbose = FALSE,
+		sig_eps_sq = sig_eps_sq_pos,
+		sig_eps_c_sq = sig_eps_c_sq_pos,
+		y = fit_baseline$y,
+		X_ints = X_ints_edge,
+		X_mod = X_mod_edge,
+		N = fit_baseline$N,
+		T = fit_baseline$T,
+		G = fit_baseline$G,
+		d = fit_baseline$d,
+		p = fit_baseline$p,
+		num_treats = num_treats,
+		add_ridge = TRUE,
+		first_inds = first_inds,
+		in_sample_counts = in_sample_counts,
+		indep_count_data_available = FALSE,
+		indep_counts = NA,
+		is_fetwfe = TRUE,
+		gls = TRUE
+	)
+	aug_edge <- res_edge$X_final_scaled[
+		(n_data_rows + 1):(n_data_rows + fit_baseline$p),
+	]
+	dimnames(aug_edge) <- NULL
+	expect_identical(max(abs(aug_edge[1L, ])), 0)
+	expect_gt(max(abs(aug_edge[2L, ])), 0)
+	expect_gt(max(abs(aug_edge[3L, ])), 0)
+	X_beta_edge_gls <- fetwfe:::.gls_whiten_matrix(
+		X_ints_edge,
+		sig_eps_sq = sig_eps_sq_pos,
+		sig_eps_c_sq = sig_eps_c_sq_pos,
+		N = fit_baseline$N,
+		T = fit_baseline$T
+	)
+	expected_edge <- sqrt(res_edge$lambda_ridge) *
+		sweep(
+			sweep(D_inverse, 1L, true_col_sds(X_beta_edge_gls), "*"),
+			2L,
+			res_edge$scale_scale,
+			"/"
+		)
+	expect_equal(aug_edge, expected_edge, tolerance = 1e-12)
+
+	# .append_ridge_rows() rejects negative scale_beta entries.
+	expect_error(fetwfe:::.append_ridge_rows(
+		X_scaled = res_true$X_final_scaled[seq_len(n_data_rows), ],
+		y_gls = res_true$y_final[seq_len(n_data_rows)],
+		p = fit_baseline$p,
+		add_ridge = TRUE,
+		is_fetwfe = TRUE,
+		first_inds = first_inds,
+		T = fit_baseline$T,
+		G = fit_baseline$G,
+		d = fit_baseline$d,
+		num_treats = num_treats,
+		N = fit_baseline$N,
+		scale_beta = rep(-1, fit_baseline$p),
+		scale_theta = res_true$scale_scale
+	))
 })
 
 test_that("betwfe(add_ridge = TRUE) integration: smoke check + augmentation reconstruction", {
