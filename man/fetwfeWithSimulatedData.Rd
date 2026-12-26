@@ -45,9 +45,9 @@ function outputs \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
 \code{lambda_star_model_size} to try to assess this. Default is NA.}
 
 \item{lambda.min}{(Optional.) Numeric. Used only on the BIC route: the
-smallest \code{lambda} penalty parameter considered (when \code{q = 1}, interpreted as
-the ratio \code{lambda.min / lambda.max} in \verb{[0, 1)} passed to \code{glmnet}). See the
-description of \code{lambda.max} for details. Default is NA.}
+smallest penalty considered, as a fraction of \code{lambda.max}; with \code{q = 1} it
+must be in \verb{[0, 1)}. See the description of \code{lambda.max} for details. Default
+is NA.}
 
 \item{nlambda}{(Optional.) Integer. Used only on the BIC route: the total
 number of \code{lambda} penalty parameters considered. See the description of
@@ -205,8 +205,8 @@ An object of class \code{fetwfe} containing the following elements:
 \item{sig_eps_c_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_c_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
 \item{lambda.max}{The largest \code{lambda} of the grid used, which is a supplied \code{lambda.max} only on the BIC route. (This is returned to help with getting a reasonable range of \code{lambda} values for grid search.)}
 \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max}. As mentioned above, ideally this value is close to 0.}
-\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), which reflects a supplied \code{lambda.min} only on the BIC route (for \code{q = 1}, scaled by \code{lambda.max}).}
-\item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under \code{q = 1}, exact lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than \code{lambda.min}).}
+\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), which reflects a supplied \code{lambda.min} only on the BIC route (scaled by \code{lambda.max}).}
+\item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under \code{q = 1}, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than \code{lambda.min}).}
 \item{lambda_star}{The value of \code{lambda} chosen by the selection method recorded in \code{lambda_selection}. If this value is close to \code{lambda.min} or \code{lambda.max}, that could suggest that the range of \code{lambda} values should be expanded.}
 \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to \code{lambda.max_model_size} or \code{lambda.min_model_size}, that could suggest that the range of \code{lambda} values should be expanded.}
 \item{lambda_selection}{Character scalar; either \code{"cv"} (cross-validation via \code{grpreg::cv.grpreg} for \verb{0 < q < 1} or \code{glmnet::cv.glmnet} for \code{q = 1}; v1.13.0+ default) or \code{"bic"} (BIC over the solver's lambda grid; the prior default). Mirrors the \code{lambda_selection} argument the user passed.}

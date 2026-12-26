@@ -79,9 +79,9 @@
 #' use the function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
 #' `lambda_star_model_size` to try to assess this. Default is NA.
 #' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest `lambda` penalty parameter considered (when `q = 1`, interpreted as
-#' the ratio `lambda.min / lambda.max` in `[0, 1)` passed to `glmnet`). See the
-#' description of `lambda.max` for details. Default is NA.
+#' smallest penalty considered, as a fraction of `lambda.max`; with `q = 1` it
+#' must be in `[0, 1)`. See the description of `lambda.max` for details. Default
+#' is NA.
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
@@ -224,11 +224,11 @@
 #' always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{The smallest `lambda` of the grid used (in response units),
-#' which reflects a supplied `lambda.min` only on the BIC route (for `q = 1`,
-#' scaled by `lambda.max`).} \item{lambda.min_model_size}{The
+#' which reflects a supplied `lambda.min` only on the BIC route (scaled by
+#' `lambda.max`).} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
 #' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
-#' `q = 1`, exact lasso paths allow coefficient dropout and re-entry, so
+#' `q = 1`, lasso paths allow coefficient dropout and re-entry, so
 #' intermediate penalties can select more features than `lambda.min`).}\item{lambda_star}{The value of `lambda` chosen
 #' by the method recorded in `lambda_selection`. If this value is close to
 #' `lambda.min` or `lambda.max`, that could suggest that the range of
@@ -536,9 +536,9 @@ betwfe <- function(
 #' function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
 #' `lambda_star_model_size` to try to assess this. Default is NA.
 #' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest `lambda` penalty parameter considered (when `q = 1`, interpreted as
-#' the ratio `lambda.min / lambda.max` in `[0, 1)` passed to `glmnet`). See the
-#' description of `lambda.max` for details. Default is NA.
+#' smallest penalty considered, as a fraction of `lambda.max`; with `q = 1` it
+#' must be in `[0, 1)`. See the description of `lambda.max` for details. Default
+#' is NA.
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
@@ -635,11 +635,11 @@ betwfe <- function(
 #' always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{The smallest `lambda` of the grid used (in response units),
-#' which reflects a supplied `lambda.min` only on the BIC route (for `q = 1`,
-#' scaled by `lambda.max`).} \item{lambda.min_model_size}{The
+#' which reflects a supplied `lambda.min` only on the BIC route (scaled by
+#' `lambda.max`).} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
 #' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
-#' `q = 1`, exact lasso paths allow coefficient dropout and re-entry, so
+#' `q = 1`, lasso paths allow coefficient dropout and re-entry, so
 #' intermediate penalties can select more features than `lambda.min`).}\item{lambda_star}{The value of `lambda` chosen
 #' by the method recorded in `lambda_selection`. If this value is close to
 #' `lambda.min` or `lambda.max`, that could suggest that the range of

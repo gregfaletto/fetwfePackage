@@ -389,43 +389,34 @@ getBetaCV <- function(
 #'   `(p_orig + 1) x L` `beta` + numeric `lambda` list consumed by
 #'   `getBetaBIC()`, `getBetaCV()`, `.fit_q1_nuisance()`, and
 #'   `.lambda_path_diagnostics()`. Strips any column padded by
-#'   `.glmnet_pad_x()` and replaces `glmnet:::fix.lam()`'s `9.9e35` sentinel
-#'   (or non-finite `lambda[1]`) when `lam_max_fallback` is supplied and
-#'   `length(lambda) <= 2`.
+#'   `.glmnet_pad_x()`.
 #' @param gn_fit A fitted `glmnet` object.
 #' @param p_orig Integer; original predictor count before any 1-column padding.
-#' @param lam_max_fallback Optional numeric scalar to replace a `> 1e30` or
-#'   non-finite `fix.lam` sentinel on auto-generated grids with `<= 2` lambdas.
 #' @return List with `beta` (`(p_orig + 1) x L` numeric matrix) and `lambda`
 #'   (numeric vector of length `L`).
 #' @keywords internal
 #' @noRd
-.glmnet_to_path_fit <- function(gn_fit, p_orig, lam_max_fallback = NULL) {
+.glmnet_to_path_fit <- function(gn_fit, p_orig) {
 	lam <- as.numeric(gn_fit$lambda)
-	if (
-		!is.null(lam_max_fallback) &&
-			length(lam) >= 1L &&
-			length(lam) <= 2L &&
-			(!is.finite(lam[1L]) || lam[1L] > 1e30)
-	) {
-		lam[1L] <- as.numeric(lam_max_fallback)
-	}
 	a0 <- as.numeric(gn_fit$a0)
 	beta_slopes <- as.matrix(gn_fit$beta)[seq_len(p_orig), , drop = FALSE]
 	beta_mat <- rbind("(Intercept)" = a0, beta_slopes)
 	list(beta = beta_mat, lambda = lam)
 }
 
-#' @title Fit an exact `q = 1` lasso path via `glmnet`
+#' @title Fit a `q = 1` lasso path via `glmnet`
 #' @description Solves the convex `q = 1` lasso path (paper `\eqref{opt.prob}`;
 #'   #617) via `glmnet::glmnet(..., alpha = 1, standardize = TRUE)` on the
-#'   `my_scale()`-standardized design. Uses direct calls (no `do.call()`).
+#'   `my_scale()`-standardized design using an explicit penalty grid so
+#'   `glmnet()` runs to the end of the grid rather than stopping early on
+#'   `fdev` / `devmax` when a strong common trend dominates the response. Uses
+#'   direct calls (no `do.call()`).
 #' @param X_final_scaled Numeric matrix; scaled design matrix.
 #' @param y_final Numeric vector; scaled response vector.
 #' @param lambda.max Numeric scalar or `NA`; optional largest penalty on the
 #'   scaled problem.
 #' @param lambda.min Numeric scalar in `[0, 1)` or `NA`; ratio of smallest to
-#'   largest penalty (`lambda.min.ratio`).
+#'   largest penalty (`lambda.min / lambda.max`).
 #' @param nlambda Integer; number of penalties requested.
 #' @return List with `fit` (from `.glmnet_to_path_fit()`).
 #' @keywords internal
@@ -450,98 +441,58 @@ getBetaCV <- function(
 	pad <- .glmnet_pad_x(X_final_scaled)
 	lmax_auto <- .lasso_lambda_max(X_final_scaled, y_final)
 	high_dim <- nrow(X_final_scaled) < ncol(X_final_scaled)
+	is_null <- .is_lasso_null_problem(X_final_scaled, y_final, lmax_auto)
 
-	if (.is_lasso_null_problem(X_final_scaled, y_final, lmax_auto)) {
-		lmax <- if (!is.na(lambda.max)) as.numeric(lambda.max) else 1
-		ratio <- if (!is.na(lambda.min)) {
-			as.numeric(lambda.min)
-		} else if (high_dim) {
-			0.01
-		} else {
-			0.0001
-		}
-		lam_grid <- .lasso_lambda_grid(
-			lmax = lmax,
-			ratio = ratio,
-			nlambda = nlambda,
-			high_dim = high_dim
-		)
+	# Always supply an explicit lambda grid so glmnet() does not cut the path
+	# short via fdev/devmax (e.g., when a strong common time trend explains
+	# >99.9% of variance before treatment effects enter).
+	lmax <- if (!is.na(lambda.max)) {
+		as.numeric(lambda.max)
+	} else if (is_null) {
+		1
+	} else {
+		# Nudge analytical lambda_max by 1e-12 so 1-ULP rounding does not leave
+		# a dust nonzero slope at lambda[1].
+		lmax_auto * (1 + 1e-12)
+	}
+	ratio <- if (!is.na(lambda.min)) {
+		as.numeric(lambda.min)
+	} else if (high_dim) {
+		0.01
+	} else {
+		0.0001
+	}
+	lam_grid <- .lasso_lambda_grid(
+		lmax = lmax,
+		ratio = ratio,
+		nlambda = nlambda,
+		high_dim = high_dim
+	)
+
+	if (is_null) {
 		return(list(fit = .glmnet_null_path_fit(pad$p_orig, y_final, lam_grid)))
 	}
 
-	if (!is.na(lambda.max) || nlambda <= 2L || isTRUE(lambda.min == 0)) {
-		# Nudge analytical lambda_max by 1e-12 so 1-ULP rounding does not leave
-		# a dust nonzero slope at lambda[1] when lambda.max was not supplied.
-		lmax <- if (!is.na(lambda.max)) {
-			as.numeric(lambda.max)
-		} else {
-			lmax_auto * (1 + 1e-12)
-		}
-		ratio <- if (!is.na(lambda.min)) {
-			as.numeric(lambda.min)
-		} else if (high_dim) {
-			0.01
-		} else {
-			0.0001
-		}
-		lam_grid <- .lasso_lambda_grid(
-			lmax = lmax,
-			ratio = ratio,
-			nlambda = nlambda,
-			high_dim = high_dim
-		)
-		gn_fit <- glmnet::glmnet(
-			x = pad$X,
-			y = y_final,
-			alpha = 1,
-			standardize = TRUE,
-			lambda = lam_grid
-		)
-		return(list(
-			fit = .glmnet_to_path_fit(
-				gn_fit,
-				p_orig = pad$p_orig,
-				lam_max_fallback = NULL
-			)
-		))
-	}
-
-	gn_fit <- if (!is.na(lambda.min)) {
-		glmnet::glmnet(
-			x = pad$X,
-			y = y_final,
-			alpha = 1,
-			standardize = TRUE,
-			nlambda = nlambda,
-			lambda.min.ratio = as.numeric(lambda.min)
-		)
-	} else {
-		glmnet::glmnet(
-			x = pad$X,
-			y = y_final,
-			alpha = 1,
-			standardize = TRUE,
-			nlambda = nlambda
-		)
-	}
-	list(
-		fit = .glmnet_to_path_fit(
-			gn_fit,
-			p_orig = pad$p_orig,
-			lam_max_fallback = lmax_auto
-		)
+	gn_fit <- glmnet::glmnet(
+		x = pad$X,
+		y = y_final,
+		alpha = 1,
+		standardize = TRUE,
+		lambda = lam_grid
 	)
+	list(fit = .glmnet_to_path_fit(gn_fit, p_orig = pad$p_orig))
 }
 
-#' @title Exact `q = 1` lasso CV with folds drawn over a label-free unit order
-#' @description Runs `glmnet::cv.glmnet(..., alpha = 1, foldid = fold)` for
-#'   `>= 3` non-degenerate folds, or an explicit K-fold `glmnet::glmnet()` loop
-#'   when `length(unique(fold)) < 3L` (since `cv.glmnet()` requires
-#'   `nfolds >= 3` while `fetwfe()`/`betwfe()` allow `cv_folds = 2L`) or when
-#'   any training fold is constant / orthogonal to `X` (where the exact lasso
-#'   fold prediction is the intercept-only mean `mean(y[tr])`). Uses direct
-#'   calls (no `do.call()`) to preserve A12 static-analysis reachability from
-#'   `.fit_band_for_family()`.
+#' @title `q = 1` lasso CV with folds drawn over a label-free unit order
+#' @description Runs `glmnet::cv.glmnet(..., alpha = 1, lambda = lam_grid,
+#'   foldid = fold)` for `>= 3` non-degenerate folds, or an explicit K-fold
+#'   `glmnet::glmnet()` loop when `length(unique(fold)) < 3L` (since
+#'   `cv.glmnet()` requires `nfolds >= 3` while `fetwfe()`/`betwfe()` allow
+#'   `cv_folds = 2L`) or when any training fold is constant / orthogonal to `X`
+#'   (where the lasso fold prediction is the intercept-only mean `mean(y[tr])`).
+#'   Supplies an explicit `lambda` grid so `glmnet()` does not terminate early
+#'   on `fdev`/`devmax`. Uses direct calls (no `do.call()`) to preserve A12
+#'   static-analysis reachability from `.fit_band_for_family()`.
 #' @param X Numeric matrix; `N * T` unit-major rows, then any ridge pseudo-rows.
 #' @param y Numeric vector; one entry per row of `X`.
 #' @param N,T Integer; number of units and periods.
@@ -556,15 +507,16 @@ getBetaCV <- function(
 	X_use <- pad$X
 	p_orig <- pad$p_orig
 	lmax_auto <- .lasso_lambda_max(X, y)
+	high_dim <- nrow(X) < ncol(X)
+	is_null <- .is_lasso_null_problem(X, y, lmax_auto)
+	lam_grid <- .lasso_lambda_grid(
+		lmax = if (is_null) 1 else lmax_auto * (1 + 1e-12),
+		ratio = if (high_dim) 0.01 else 0.0001,
+		nlambda = 100L,
+		high_dim = high_dim
+	)
 
-	if (.is_lasso_null_problem(X, y, lmax_auto)) {
-		high_dim <- nrow(X) < ncol(X)
-		lam_grid <- .lasso_lambda_grid(
-			lmax = 1,
-			ratio = if (high_dim) 0.01 else 0.0001,
-			nlambda = 100L,
-			high_dim = high_dim
-		)
+	if (is_null) {
 		null_fit <- .glmnet_null_path_fit(p_orig, y, lam_grid)
 		return(list(
 			fit = null_fit,
@@ -600,15 +552,12 @@ getBetaCV <- function(
 				x = X_use,
 				y = y,
 				alpha = 1,
+				lambda = lam_grid,
 				foldid = fold,
 				standardize = TRUE,
 				grouped = length(y) >= 3L * length(uniq_folds)
 			)
-			fit <- .glmnet_to_path_fit(
-				cv_gn$glmnet.fit,
-				p_orig = p_orig,
-				lam_max_fallback = lmax_auto
-			)
+			fit <- .glmnet_to_path_fit(cv_gn$glmnet.fit, p_orig = p_orig)
 			min_idx <- which.min(
 				abs(as.numeric(cv_gn$lambda) - as.numeric(cv_gn$lambda.min))
 			)
@@ -626,13 +575,10 @@ getBetaCV <- function(
 			x = X_use,
 			y = y,
 			alpha = 1,
+			lambda = lam_grid,
 			standardize = TRUE
 		)
-		full_fit <- .glmnet_to_path_fit(
-			full_gn,
-			p_orig = p_orig,
-			lam_max_fallback = lmax_auto
-		)
+		full_fit <- .glmnet_to_path_fit(full_gn, p_orig = p_orig)
 		lam <- full_fit$lambda
 		fold_fits <- lapply(seq_along(uniq_folds), function(i) {
 			if (fold_is_null[i]) {
@@ -664,7 +610,7 @@ getBetaCV <- function(
 			te <- fold == uniq_folds[i]
 			fk <- fold_fits[[i]]
 			if (is.null(fk)) {
-				# Constant / orthogonal training fold: exact lasso prediction is
+				# Constant / orthogonal training fold: lasso prediction is
 				# mean(y[tr]) for every lambda.
 				sq_err[te, ] <- (y[te] - mean(y[!te]))^2
 				next

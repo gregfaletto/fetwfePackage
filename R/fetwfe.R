@@ -118,9 +118,9 @@
 #' use the function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
 #' `lambda_star_model_size` to try to assess this. Default is NA.
 #' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest `lambda` penalty parameter considered (when `q = 1`, interpreted as
-#' the ratio `lambda.min / lambda.max` in `[0, 1)` passed to `glmnet`). See the
-#' description of `lambda.max` for details. Default is NA.
+#' smallest penalty considered, as a fraction of `lambda.max`; with `q = 1` it
+#' must be in `[0, 1)`. See the description of `lambda.max` for details. Default
+#' is NA.
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
@@ -288,8 +288,8 @@
 #' \item{sig_eps_c_sq}{When `gls` is `TRUE`, the provided `sig_eps_c_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{lambda.max}{The largest `lambda` of the grid used, which is a supplied `lambda.max` only on the BIC route. (This is returned to help with getting a reasonable range of `lambda` values for grid search.)}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`. As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), which reflects a supplied `lambda.min` only on the BIC route (for `q = 1`, scaled by `lambda.max`).}
-#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min`. As mentioned above, ideally this value is close to `p` (under `q = 1`, exact lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than `lambda.min`).}
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), which reflects a supplied `lambda.min` only on the BIC route (scaled by `lambda.max`).}
+#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min`. As mentioned above, ideally this value is close to `p` (under `q = 1`, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than `lambda.min`).}
 #' \item{lambda_star}{The value of `lambda` chosen by the selection method recorded in `lambda_selection`. If this value is close to `lambda.min` or `lambda.max`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to `lambda.max_model_size` or `lambda.min_model_size`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_selection}{Character scalar; either `"cv"` (cross-validation via `grpreg::cv.grpreg` for `0 < q < 1` or `glmnet::cv.glmnet` for `q = 1`; v1.13.0+ default) or `"bic"` (BIC over the solver's lambda grid; the prior default). Mirrors the `lambda_selection` argument the user passed.}
@@ -608,9 +608,9 @@ fetwfe <- function(
 #' function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
 #' `lambda_star_model_size` to try to assess this. Default is NA.
 #' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest `lambda` penalty parameter considered (when `q = 1`, interpreted as
-#' the ratio `lambda.min / lambda.max` in `[0, 1)` passed to `glmnet`). See the
-#' description of `lambda.max` for details. Default is NA.
+#' smallest penalty considered, as a fraction of `lambda.max`; with `q = 1` it
+#' must be in `[0, 1)`. See the description of `lambda.max` for details. Default
+#' is NA.
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
@@ -722,8 +722,8 @@ fetwfe <- function(
 #' \item{sig_eps_c_sq}{When `gls` is `TRUE`, the provided `sig_eps_c_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{lambda.max}{The largest `lambda` of the grid used, which is a supplied `lambda.max` only on the BIC route. (This is returned to help with getting a reasonable range of `lambda` values for grid search.)}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`. As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), which reflects a supplied `lambda.min` only on the BIC route (for `q = 1`, scaled by `lambda.max`).}
-#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min`. As mentioned above, ideally this value is close to `p` (under `q = 1`, exact lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than `lambda.min`).}
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), which reflects a supplied `lambda.min` only on the BIC route (scaled by `lambda.max`).}
+#' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min`. As mentioned above, ideally this value is close to `p` (under `q = 1`, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than `lambda.min`).}
 #' \item{lambda_star}{The value of `lambda` chosen by the selection method recorded in `lambda_selection`. If this value is close to `lambda.min` or `lambda.max`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to `lambda.max_model_size` or `lambda.min_model_size`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_selection}{Character scalar; either `"cv"` (cross-validation via `grpreg::cv.grpreg` for `0 < q < 1` or `glmnet::cv.glmnet` for `q = 1`; v1.13.0+ default) or `"bic"` (BIC over the solver's lambda grid; the prior default). Mirrors the `lambda_selection` argument the user passed.}
