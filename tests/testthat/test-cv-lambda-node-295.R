@@ -521,6 +521,31 @@ test_that(".cv_lambda_node()'s time budget covers the feasibility gate (#667)", 
 	expect_identical(solves, 8)
 })
 
+test_that(".cv_lambda_node()'s time budget stops a sweep inside its last fold (#573)", {
+	s <- .cv295_synth()
+	solves <- 0
+	real_solver <- riesz_lasso
+	# The mocked clock advances 1 s per solve.
+	local_mocked_bindings(
+		.cv_elapsed = function() solves,
+		riesz_lasso = function(...) {
+			solves <<- solves + 1
+			real_solver(...)
+		},
+		.package = "fetwfe"
+	)
+	node <- function(...) {
+		solves <<- 0
+		.cv_lambda_node(s$Sig, s$a, s$X, s$N_units, s$T, ...)
+	}
+	expect_false(node()$fallback)
+	full <- solves
+	expect_warning(r <- node(cv_time_budget = full - 2), "cv_time_budget")
+	expect_identical(r$fallback_reason, "time")
+	# The last grid point of the last fold is not solved.
+	expect_identical(solves, full - 1)
+})
+
 test_that("riesz_lasso() computes the feasibility from its result (#667)", {
 	# Badly scaled, so that running updates of `Sig %*% v` drift measurably.
 	R <- matrix(c(1, 0.6, 0.6, 0.6, 1, 0, 0.6, 0, 1), 3)
