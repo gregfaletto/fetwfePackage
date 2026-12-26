@@ -168,9 +168,8 @@ betwfe(
   grid. The largest `lambda` in the grid will be `lambda.max`. If no
   `lambda.max` is provided, one will be selected automatically. The
   model will be sparse, and ideally all of the following are true at
-  once: the smallest model (the one corresponding to `lambda.max`)
-  selects close to 0 features, the largest model (the one corresponding
-  to `lambda.min`) selects close to `p` features, `nlambda` is large
+  once: the model at `lambda.max` selects close to 0 features, the model
+  at `lambda.min` selects close to `p` features, `nlambda` is large
   enough so that models are considered at every feasible model size, and
   `nlambda` is small enough so that the computation doesn't become
   infeasible. You may want to manually tweak `lambda.max`, `lambda.min`,
@@ -183,9 +182,10 @@ betwfe(
 
 - lambda.min:
 
-  (Optional.) Numeric. Used only on the BIC route: the smallest `lambda`
-  penalty parameter considered. See the description of `lambda.max` for
-  details. Default is NA.
+  (Optional.) Numeric. Used only on the BIC route: the smallest penalty
+  considered, as a fraction of `lambda.max`; with `q = 1` it must be in
+  `[0, 1)`. See the description of `lambda.max` for details. Default is
+  NA.
 
 - nlambda:
 
@@ -259,12 +259,15 @@ betwfe(
 
 - lambda_selection:
 
-  Character; method for selecting the bridge penalty parameter `lambda`.
-  Either `"cv"` (10-fold cross-validation on `cv.grpreg`; the v1.13.0+
-  default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior
-  default for v1.12.0 and earlier). `"cv"` is the default and
-  recommended choice (on `betwfe()`, CV achieves higher CI coverage than
-  BIC in moderate dimensions, and on
+  Character; method for selecting the penalty parameter `lambda`. Either
+  `"cv"` (10-fold cross-validation via
+  [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
+  for `0 < q < 1`, or
+  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
+  for the `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the
+  solver's lambda grid; the prior default for v1.12.0 and earlier).
+  `"cv"` is the default and recommended choice (on `betwfe()`, CV
+  achieves higher CI coverage than BIC in moderate dimensions, and on
   [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
   BIC keeps 7 features where CV keeps 16). The default switched in
   v1.13.0 after severe bias under the prior BIC default (#164), traced
@@ -420,19 +423,22 @@ An object of class `betwfe` containing the following elements:
 - lambda.max_model_size:
 
   The number of selected features (excluding the always-present
-  intercept) at `lambda.max` (the smallest model). As mentioned above,
-  ideally this value is close to 0.
+  intercept) at `lambda.max`. As mentioned above, ideally this value is
+  close to 0.
 
 - lambda.min:
 
-  Either the provided `lambda.min` or the one that was used, if a value
-  wasn't provided.
+  The smallest `lambda` of the grid used (in response units), which
+  reflects a supplied `lambda.min` only on the BIC route (scaled by
+  `lambda.max`).
 
 - lambda.min_model_size:
 
   The number of selected features (excluding the always-present
-  intercept) at `lambda.min` (the largest model). As mentioned above,
-  ideally this value is close to `p`.
+  intercept) at `lambda.min`. As mentioned above, ideally this value is
+  close to `p` (under `q = 1`, lasso paths allow coefficient dropout and
+  re-entry, so intermediate penalties can select more features than
+  `lambda.min`).
 
 - lambda_star:
 
@@ -718,12 +724,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0629785060882568
+#> 0.036501407623291
 #> Time to get sqrt inverse matrix:
-#> 0.000352859497070312
+#> 0.000148773193359375
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.251417636871338
+#> 0.134223461151123
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

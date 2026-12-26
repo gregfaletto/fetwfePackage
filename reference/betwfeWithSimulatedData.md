@@ -49,9 +49,8 @@ betwfeWithSimulatedData(
   grid. The largest `lambda` in the grid will be `lambda.max`. If no
   `lambda.max` is provided, one will be selected automatically. The
   model will be sparse, and ideally all of the following are true at
-  once: the smallest model (the one corresponding to `lambda.max`)
-  selects close to 0 features, the largest model (the one corresponding
-  to `lambda.min`) selects close to `p` features, `nlambda` is large
+  once: the model at `lambda.max` selects close to 0 features, the model
+  at `lambda.min` selects close to `p` features, `nlambda` is large
   enough so that models are considered at every feasible model size, and
   `nlambda` is small enough so that the computation doesn't become
   infeasible. You may want to manually tweak `lambda.max`, `lambda.min`,
@@ -64,9 +63,10 @@ betwfeWithSimulatedData(
 
 - lambda.min:
 
-  (Optional.) Numeric. Used only on the BIC route: the smallest `lambda`
-  penalty parameter considered. See the description of `lambda.max` for
-  details. Default is NA.
+  (Optional.) Numeric. Used only on the BIC route: the smallest penalty
+  considered, as a fraction of `lambda.max`; with `q = 1` it must be in
+  `[0, 1)`. See the description of `lambda.max` for details. Default is
+  NA.
 
 - nlambda:
 
@@ -121,11 +121,14 @@ betwfeWithSimulatedData(
 
 - lambda_selection:
 
-  Character; method for selecting the bridge penalty parameter `lambda`.
-  Either `"cv"` (10-fold cross-validation on `cv.grpreg`; the v1.13.0+
-  default) or `"bic"` (BIC over the `grpreg` lambda grid; the prior
-  default for v1.12.0 and earlier). `"cv"` is the default and
-  recommended choice (on
+  Character; method for selecting the penalty parameter `lambda`. Either
+  `"cv"` (10-fold cross-validation via
+  [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
+  for `0 < q < 1`, or
+  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
+  for the `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the
+  solver's lambda grid; the prior default for v1.12.0 and earlier).
+  `"cv"` is the default and recommended choice (on
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
   CV achieves higher CI coverage than BIC in moderate dimensions, and on
   [`bacondecomp::divorce`](https://rdrr.io/pkg/bacondecomp/man/divorce.html)
@@ -283,19 +286,22 @@ An object of class `betwfe` containing the following elements:
 - lambda.max_model_size:
 
   The number of selected features (excluding the always-present
-  intercept) at `lambda.max` (the smallest model). As mentioned above,
-  ideally this value is close to 0.
+  intercept) at `lambda.max`. As mentioned above, ideally this value is
+  close to 0.
 
 - lambda.min:
 
-  Either the provided `lambda.min` or the one that was used, if a value
-  wasn't provided.
+  The smallest `lambda` of the grid used (in response units), which
+  reflects a supplied `lambda.min` only on the BIC route (scaled by
+  `lambda.max`).
 
 - lambda.min_model_size:
 
   The number of selected features (excluding the always-present
-  intercept) at `lambda.min` (the largest model). As mentioned above,
-  ideally this value is close to `p`.
+  intercept) at `lambda.min`. As mentioned above, ideally this value is
+  close to `p` (under `q = 1`, lasso paths allow coefficient dropout and
+  re-entry, so intermediate penalties can select more features than
+  `lambda.min`).
 
 - lambda_star:
 

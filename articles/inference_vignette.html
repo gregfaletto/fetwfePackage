@@ -580,10 +580,11 @@ CATT p-values update along with them.</p>
 <h2 id="choosing-the-bridge-penalty-parameter-lambda">Choosing the bridge penalty parameter <code>lambda</code><a class="anchor" aria-label="anchor" href="#choosing-the-bridge-penalty-parameter-lambda"></a>
 </h2>
 <p>By default, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> choose
-the bridge penalty <code>lambda</code> using 10-fold cross-validation
-via <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code>. You can also opt into BIC selection
-over the same <code>grpreg</code> grid by passing
-<code>lambda_selection = "bic"</code>.</p>
+the penalty <code>lambda</code> using 10-fold cross-validation (via
+<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, and
+<code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the <code>q = 1</code> lasso). You
+can also opt into BIC selection over the same solver’s lambda grid by
+passing <code>lambda_selection = "bic"</code>.</p>
 <p>In moderate dimensions, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> with BIC tracks CV
 closely, though CV still achieves higher CI coverage for
 <code><a href="../reference/betwfe.html">betwfe()</a></code>. On the <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> dataset,

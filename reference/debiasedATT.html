@@ -354,8 +354,8 @@ well-behaved.</p></li>
 fit's bridge (<code>q &lt; 1</code>) <code>theta_hat</code>: Theorem <code>debiased.att.thm</code> needs only
 <em>consistency</em> of the nuisance, and with the exact inverse this is the OLS
 identity. The <strong>high-dimensional</strong> branch instead fits an internal <code>q = 1</code>
-fused lasso (<code>grpreg::cv.grpreg(penalty = "gBridge", gamma = 1)</code>, CV-selected
-<code>lambda</code>) as the nuisance, because the high-dimensional FETWFE theory controls the
+fused lasso (<code>glmnet::cv.glmnet(..., alpha = 1)</code>, CV-selected <code>lambda</code>; #617)
+as the nuisance, because the high-dimensional FETWFE theory controls the
 orthogonalization remainder through the nuisance's <code>l1</code> <em>rate</em>
 (<code>||theta_hat - theta*||_1 = O_p(s_N lambda_theta)</code>) — the rate the <code>q = 1</code>
 fused lasso enjoys under a restricted-eigenvalue condition (the standard

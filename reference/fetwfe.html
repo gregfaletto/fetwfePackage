@@ -220,10 +220,9 @@ Patterson &amp; Thompson 1971). Default is NA.</p></dd>
 (<code>lambda_selection = "bic"</code>), which selects <code>lambda</code> by BIC over a grid. The
 largest <code>lambda</code> in the grid will be <code>lambda.max</code>. If no <code>lambda.max</code> is
 provided, one will be selected automatically. The model
-will be sparse, and ideally all of the following are true at once: the
-smallest model (the one corresponding to <code>lambda.max</code>) selects close to 0
-features, the largest model (the one corresponding to <code>lambda.min</code>) selects
-close to <code>p</code> features, <code>nlambda</code> is large enough so that models are
+will be sparse, and ideally all of the following are true at once: the model
+at <code>lambda.max</code> selects close to 0 features, the model at <code>lambda.min</code>
+selects close to <code>p</code> features, <code>nlambda</code> is large enough so that models are
 considered at every feasible model size, and <code>nlambda</code> is small enough so
 that the computation doesn't become infeasible. You may
 want to manually tweak <code>lambda.max</code>, <code>lambda.min</code>, and <code>nlambda</code> to try
@@ -236,8 +235,9 @@ use the function outputs <code>lambda.max_model_size</code>, <code>lambda.min_mo
 
 <dt id="arg-lambda-min">lambda.min<a class="anchor" aria-label="anchor" href="#arg-lambda-min"></a></dt>
 <dd><p>(Optional.) Numeric. Used only on the BIC route: the
-smallest <code>lambda</code> penalty parameter considered. See the description of
-<code>lambda.max</code> for details. Default is NA.</p></dd>
+smallest penalty considered, as a fraction of <code>lambda.max</code>; with <code>q = 1</code> it
+must be in <code>[0, 1)</code>. See the description of <code>lambda.max</code> for details. Default
+is NA.</p></dd>
 
 
 <dt id="arg-nlambda">nlambda<a class="anchor" aria-label="anchor" href="#arg-nlambda"></a></dt>
@@ -315,10 +315,11 @@ conservative default behavior, pass <code>se_type = "conservative"</code> withou
 
 
 <dt id="arg-lambda-selection">lambda_selection<a class="anchor" aria-label="anchor" href="#arg-lambda-selection"></a></dt>
-<dd><p>Character; method for selecting the bridge
-penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation
-on <code>cv.grpreg</code>; the v1.13.0+ default) or <code>"bic"</code> (BIC over the
-<code>grpreg</code> lambda grid; the prior default for v1.12.0 and earlier).
+<dd><p>Character; method for selecting the
+penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation via
+<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
+<code>q = 1</code> lasso; the v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's
+lambda grid; the prior default for v1.12.0 and earlier).
 <code>"cv"</code> is the default and recommended choice; on the
 <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" class="external-link">bacondecomp::divorce</a></code> application, BIC keeps 1 feature where CV
 keeps 18. The default switched in v1.13.0 after simulation studies
@@ -478,13 +479,13 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The largest <code>lambda</code> of the grid used, which is a supplied <code>lambda.max</code> only on the BIC route. (This is returned to help with getting a reasonable range of <code>lambda</code> values for grid search.)</p></dd>
 
 <dt>lambda.max_model_size</dt>
-<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.max</code> (the smallest model size). As mentioned above, ideally this value is close to 0.</p></dd>
+<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.max</code>. As mentioned above, ideally this value is close to 0.</p></dd>
 
 <dt>lambda.min</dt>
-<dd><p>Either the provided <code>lambda.min</code> or the one that was used, if a value wasn't provided.</p></dd>
+<dd><p>The smallest <code>lambda</code> of the grid used (in response units), which reflects a supplied <code>lambda.min</code> only on the BIC route (scaled by <code>lambda.max</code>).</p></dd>
 
 <dt>lambda.min_model_size</dt>
-<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.min</code> (the largest model size). As mentioned above, ideally this value is close to <code>p</code>.</p></dd>
+<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.min</code>. As mentioned above, ideally this value is close to <code>p</code> (under <code>q = 1</code>, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than <code>lambda.min</code>).</p></dd>
 
 <dt>lambda_star</dt>
 <dd><p>The value of <code>lambda</code> chosen by the selection method recorded in <code>lambda_selection</code>. If this value is close to <code>lambda.min</code> or <code>lambda.max</code>, that could suggest that the range of <code>lambda</code> values should be expanded.</p></dd>
@@ -493,7 +494,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to <code>lambda.max_model_size</code> or <code>lambda.min_model_size</code>, that could suggest that the range of <code>lambda</code> values should be expanded.</p></dd>
 
 <dt>lambda_selection</dt>
-<dd><p>Character scalar; either <code>"cv"</code> (10-fold cross-validation on <code>cv.grpreg</code>; v1.13.0+ default) or <code>"bic"</code> (BIC over the <code>grpreg</code> lambda grid; the prior default). Mirrors the <code>lambda_selection</code> argument the user passed.</p></dd>
+<dd><p>Character scalar; either <code>"cv"</code> (cross-validation via <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code> or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for <code>q = 1</code>; v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's lambda grid; the prior default). Mirrors the <code>lambda_selection</code> argument the user passed.</p></dd>
 
 <dt>cv_folds</dt>
 <dd><p>Integer scalar; the <code>cv_folds</code> value used when <code>lambda_selection = "cv"</code>, <code>NA_integer_</code> when <code>lambda_selection = "bic"</code>.</p></dd>

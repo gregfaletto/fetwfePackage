@@ -300,13 +300,13 @@ The two regimes use different nuisances. The **fixed-`p`** branch uses
 the fit's bridge (`q < 1`) `theta_hat`: Theorem `debiased.att.thm` needs
 only *consistency* of the nuisance, and with the exact inverse this is
 the OLS identity. The **high-dimensional** branch instead fits an
-internal `q = 1` fused lasso
-(`grpreg::cv.grpreg(penalty = "gBridge", gamma = 1)`, CV-selected
-`lambda`) as the nuisance, because the high-dimensional FETWFE theory
-controls the orthogonalization remainder through the nuisance's `l1`
-*rate* (`||theta_hat - theta*||_1 = O_p(s_N lambda_theta)`) — the rate
-the `q = 1` fused lasso enjoys under a restricted-eigenvalue condition
-(the standard desparsified-lasso rate; cf. Negahban et al. 2012), the
+internal `q = 1` fused lasso (`glmnet::cv.glmnet(..., alpha = 1)`,
+CV-selected `lambda`; \#617) as the nuisance, because the
+high-dimensional FETWFE theory controls the orthogonalization remainder
+through the nuisance's `l1` *rate*
+(`||theta_hat - theta*||_1 = O_p(s_N lambda_theta)`) — the rate the
+`q = 1` fused lasso enjoys under a restricted-eigenvalue condition (the
+standard desparsified-lasso rate; cf. Negahban et al. 2012), the
 `p >= NT` extension the paper points to; the `q < 1` bridge is
 super-efficient / non-uniform — the wrong nuisance for a uniformly-valid
 CI (#303). The *input* fit must still be `q < 1` (it supplies the

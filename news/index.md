@@ -184,15 +184,27 @@
   used to read a pair such as `c(1, 2.5)` as `c(1, 2)`
   ([\#672](https://github.com/gregfaletto/fetwfePackage/issues/672)).
 
+- `fetwfe(q = 1)`, `betwfe(q = 1)` (on both the `"cv"` and `"bic"`
+  routes), and the internal `q = 1` lasso nuisance used by
+  high-dimensional `simultaneousCIs(method = "bootstrap")` now solve the
+  lasso via `glmnet` instead of `grpreg::gBridge(gamma = 1)`, which
+  could hold zeroed coefficients at zero along the path and violate the
+  lasso optimality conditions. Existing `q = 1` estimates and
+  high-dimensional bootstrap bands can change, and `q = 1` fits are
+  faster. When `q = 1`, `lambda.min` (a fraction of `lambda.max`) must
+  now be in `[0, 1)`, and valid BIC pairs with
+  `lambda.max <= lambda.min < 1` are accepted. Because lasso paths allow
+  coefficients to drop out and re-enter, `lambda_star_model_size` is no
+  longer required to be at most `lambda.min_model_size`
+  ([\#617](https://github.com/gregfaletto/fetwfePackage/issues/617)).
+
 - [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   and
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
-  now solve the bridge problem to a tighter tolerance. Existing
-  estimates, standard errors, and selected features can change, and fits
-  take longer. Both functions now warn when the solver stops before it
-  has tried every penalty. High-dimensional bootstrap bands from
-  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
-  can change too
+  with `q < 1` now solve the bridge problem to a tighter tolerance.
+  Existing estimates, standard errors, and selected features can change,
+  and fits take longer. Both functions now warn when the solver stops
+  before it has tried every penalty
   ([\#525](https://github.com/gregfaletto/fetwfePackage/issues/525)).
 
 - `fetwfeWithSimulatedData(gls = FALSE)` no longer warns that
