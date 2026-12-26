@@ -89,6 +89,7 @@ checkFetwfeInputs <- function(
 	}
 
 	# --- lambda.min ------------------------------------------------------
+	is_q1 <- is.numeric(q) && length(q) == 1L && is.finite(q) && q == 1
 	if (any(!is.na(lambda.min))) {
 		if (!(is.numeric(lambda.min) || is.integer(lambda.min))) {
 			violations <- c(
@@ -114,6 +115,18 @@ checkFetwfeInputs <- function(
 					format(lambda.min)
 				)
 			)
+		} else if (is_q1) {
+			# For q = 1 (glmnet), lambda.min is the dimensionless ratio
+			# lambda.min / lambda.max in [0, 1), not in lambda.max's units (#617).
+			if (lambda.min >= 1) {
+				violations <- c(
+					violations,
+					sprintf(
+						"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got %s",
+						format(lambda.min)
+					)
+				)
+			}
 		} else if (
 			# Both well-formed; check ordering only when lambda.max also
 			# survived its own checks (i.e., is a valid positive scalar).

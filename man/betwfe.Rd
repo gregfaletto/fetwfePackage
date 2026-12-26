@@ -299,8 +299,9 @@ with getting a reasonable range of \code{lambda} values for grid search.)}
 \item{lambda.max_model_size}{The number of selected features (excluding the
 always-present intercept) at \code{lambda.max}.
 As mentioned above, ideally this value is close to 0.}
-\item{lambda.min}{Either the provided \code{lambda.min} or the one
-that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
+\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units),
+which reflects a supplied \code{lambda.min} only on the BIC route (for \code{q = 1},
+scaled by \code{lambda.max}).} \item{lambda.min_model_size}{The
 number of selected features (excluding the always-present intercept) at
 \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under
 \code{q = 1}, exact lasso paths allow coefficient dropout and re-entry, so

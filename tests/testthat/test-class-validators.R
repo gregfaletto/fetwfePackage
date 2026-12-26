@@ -216,10 +216,25 @@ test_that("C7 lambda ordering and model-size bounds: validator checks lambdas an
 		"lambda_star_model_size",
 		"lambda.min_model_size"
 	)) {
-		expected_msg <- paste0("C7 ", slot, " integer in [0, p]")
-		for (bad_val in list(-1L, base_res$p + 1L, 1.5, NA_real_, Inf)) {
+		expected_msg <- paste0(
+			".validate_fetwfe(): contract violation `C7 ",
+			slot,
+			" integer in [0, p]`"
+		)
+		for (bad_val in list(
+			-1L,
+			base_res$p + 1L,
+			1.5,
+			NA_real_,
+			Inf,
+			"1",
+			TRUE,
+			NULL,
+			integer(0),
+			c(1L, 2L)
+		)) {
 			bad <- base_res
-			bad[[slot]] <- bad_val
+			bad[slot] <- list(bad_val)
 			expect_error(
 				fetwfe:::.validate_fetwfe(bad),
 				expected_msg,
@@ -227,6 +242,15 @@ test_that("C7 lambda ordering and model-size bounds: validator checks lambdas an
 			)
 		}
 	}
+
+	# Verify class tag forwarding on .validate_betwfe() as well.
+	bad_betwfe <- fx$betwfe
+	bad_betwfe$lambda_star_model_size <- -1L
+	expect_error(
+		fetwfe:::.validate_betwfe(bad_betwfe),
+		".validate_betwfe(): contract violation `C7 lambda_star_model_size integer in [0, p]`",
+		fixed = TRUE
+	)
 })
 
 test_that("C8 type sanity: validator catches malformed se_type", {

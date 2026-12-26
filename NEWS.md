@@ -93,14 +93,17 @@
   where it used to read a pair such as `c(1, 2.5)` as `c(1, 2)` (#672).
 
 - `fetwfe(q = 1)`, `betwfe(q = 1)` (on both the `"cv"` and `"bic"` routes), and
-  the internal `q = 1` lasso nuisance used by high-dimensional
-  `simultaneousCIs(method = "bootstrap")` now solve the exact lasso via `glmnet`
-  instead of `grpreg::gBridge(gamma = 1)`, which could hold zeroed coefficients
-  at zero along the path and violate the lasso optimality conditions. Existing
-  `q = 1` estimates and high-dimensional bootstrap bands can change, and `q = 1`
-  fits are faster. Because exact lasso paths allow coefficients to drop out and
-  re-enter, `lambda_star_model_size` is no longer required to be at most
-  `lambda.min_model_size` (#617).
+  the internal `q = 1` lasso nuisance used by high-dimensional `debiasedATT()`
+  and `simultaneousCIs(method = "bootstrap")` now solve the exact lasso via
+  `glmnet` instead of `grpreg::gBridge(gamma = 1)`, which could hold zeroed
+  coefficients at zero along the path and violate the lasso optimality
+  conditions. Existing `q = 1` estimates, high-dimensional debiased estimates,
+  and high-dimensional bootstrap bands can change, and `q = 1` fits are faster.
+  When `q = 1`, `lambda.min` is now interpreted as the penalty ratio
+  `lambda.min / lambda.max` in `[0, 1)` (values `>= 1` are rejected instead of
+  being passed as an absolute penalty). Because exact lasso paths allow
+  coefficients to drop out and re-enter, `lambda_star_model_size` is no longer
+  required to be at most `lambda.min_model_size` (#617).
 
 - `fetwfe()` and `betwfe()` now solve the bridge problem to a tighter tolerance.
   Existing estimates, standard errors, and selected features can change, and

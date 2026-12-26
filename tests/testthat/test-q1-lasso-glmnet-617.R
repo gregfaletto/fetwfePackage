@@ -213,25 +213,51 @@ test_that("direct unit tests for .glmnet_pad_x, .lasso_lambda_max, and .glmnet_t
 	expect_identical(ncol(adapted$beta), length(gn_pad$lambda))
 	expect_equal(unname(adapted$beta[1L, ]), as.numeric(gn_pad$a0))
 
-	# Sentinel replacement when length(lambda) <= 2 and lambda[1] > 1e30.
-	fake_gn <- list(
+	# Sentinel replacement when length(lambda) <= 2 and lambda[1] > 1e30 or NaN.
+	for (bad_l1 in c(9.9e35, NaN)) {
+		fake_gn <- list(
+			a0 = c(0, 0),
+			beta = Matrix::Matrix(0, nrow = 2L, ncol = 2L, sparse = TRUE),
+			lambda = c(bad_l1, 0.01)
+		)
+		fixed_fit <- fetwfe:::.glmnet_to_path_fit(
+			fake_gn,
+			p_orig = 2L,
+			lam_max_fallback = 0.42
+		)
+		expect_equal(fixed_fit$lambda, c(0.42, 0.01))
+	}
+	# NULL fallback preserves an explicit user-supplied large lambda[1].
+	fake_gn_big <- list(
 		a0 = c(0, 0),
 		beta = Matrix::Matrix(0, nrow = 2L, ncol = 2L, sparse = TRUE),
 		lambda = c(9.9e35, 0.01)
 	)
-	fixed_fit <- fetwfe:::.glmnet_to_path_fit(
-		fake_gn,
-		p_orig = 2L,
-		lam_max_fallback = 0.42
-	)
-	expect_equal(fixed_fit$lambda, c(0.42, 0.01))
-	# NULL fallback preserves an explicit user-supplied large lambda[1].
 	kept_fit <- fetwfe:::.glmnet_to_path_fit(
-		fake_gn,
+		fake_gn_big,
 		p_orig = 2L,
 		lam_max_fallback = NULL
 	)
 	expect_equal(kept_fit$lambda, c(9.9e35, 0.01))
+
+	# .is_lasso_null_problem() detects constant, roundoff-constant, and
+	# orthogonal problems while keeping tiny-scaled genuine signals non-null.
+	expect_true(fetwfe:::.is_lasso_null_problem(X3, rep(5, 30)))
+	expect_true(fetwfe:::.is_lasso_null_problem(X3, rep(0, 30)))
+	expect_true(fetwfe:::.is_lasso_null_problem(X3, rep(-1 / 30, 30)))
+	expect_false(fetwfe:::.is_lasso_null_problem(X3, y))
+	expect_false(fetwfe:::.is_lasso_null_problem(X3, 1e-15 * X3[, 1L]))
+
+	# .lasso_lambda_grid() respects nlambda = 1, high_dim penultimate ratio, and ratio > 0.
+	expect_equal(fetwfe:::.lasso_lambda_grid(2, 0.1, 1L, FALSE), 2)
+	g_lo <- fetwfe:::.lasso_lambda_grid(2, 0, 10L, FALSE)
+	g_hi <- fetwfe:::.lasso_lambda_grid(2, 0, 10L, TRUE)
+	expect_equal(g_lo[10L], 0)
+	expect_equal(g_lo[9L] / g_lo[1L], 0.0001, tolerance = 1e-12)
+	expect_equal(g_hi[10L], 0)
+	expect_equal(g_hi[9L] / g_hi[1L], 0.01, tolerance = 1e-12)
+	g_pos <- fetwfe:::.lasso_lambda_grid(2, 0.2, 5L, FALSE)
+	expect_equal(min(g_pos) / max(g_pos), 0.2, tolerance = 1e-12)
 })
 
 test_that(".fit_lasso_glmnet_path handles nlambda <= 2, lambda.min = 0, lambda.min >= 1, and 1-col X", {
@@ -292,19 +318,113 @@ test_that(".fit_lasso_glmnet_path handles nlambda <= 2, lambda.min = 0, lambda.m
 	expect_equal(min(f_zero_exp$lambda), 0)
 	expect_equal(max(f_zero_exp$lambda), 0.5)
 
-	# lambda.min >= 1 emits the same clear error with or without lambda.max.
-	for (lmax_val in c(NA_real_, 2.0)) {
-		expect_error(
-			fetwfe:::.fit_lasso_glmnet_path(
+	# Auto-grid lambda.min ratio and nlambda forwarding (kills R31, R32).
+	f_auto_ratio <- fetwfe:::.fit_lasso_glmnet_path(
+		X,
+		y,
+		lambda.max = NA_real_,
+		lambda.min = 0.05,
+		nlambda = 20L
+	)$fit
+	expect_gt(length(f_auto_ratio$lambda), 10L)
+	expect_lt(min(f_auto_ratio$lambda) / max(f_auto_ratio$lambda), 0.1)
+
+	f_auto_nlam <- fetwfe:::.fit_lasso_glmnet_path(
+		X,
+		y,
+		lambda.max = NA_real_,
+		lambda.min = NA_real_,
+		nlambda = 25L
+	)$fit
+	expect_gt(length(f_auto_nlam$lambda), 10L)
+
+	# High-dim (n < p) explicit-grid default ratio is 0.01 (not 0.0001),
+	# including for lambda.min = 0 penultimate penalty (kills R26, Review A 2.4).
+	X_hi <- matrix(rnorm(12L * 20L), nrow = 12L, ncol = 20L)
+	y_hi <- drop(X_hi[, 1:2] %*% c(1.5, -1)) + rnorm(12L, sd = 0.2)
+	f_hi_exp <- fetwfe:::.fit_lasso_glmnet_path(
+		X_hi,
+		y_hi,
+		lambda.max = 1.0,
+		lambda.min = NA_real_,
+		nlambda = 10L
+	)$fit
+	expect_equal(
+		min(f_hi_exp$lambda) / max(f_hi_exp$lambda),
+		0.01,
+		tolerance = 1e-12
+	)
+	f_hi_zero <- fetwfe:::.fit_lasso_glmnet_path(
+		X_hi,
+		y_hi,
+		lambda.max = 1.0,
+		lambda.min = 0,
+		nlambda = 10L
+	)$fit
+	expect_equal(f_hi_zero$lambda[10L], 0)
+	expect_equal(
+		f_hi_zero$lambda[9L] / f_hi_zero$lambda[1L],
+		0.01,
+		tolerance = 1e-12
+	)
+
+	# Explicit huge lambda.max (> 1e30) with nlambda = 2L is preserved (kills R30).
+	f_huge <- fetwfe:::.fit_lasso_glmnet_path(
+		X,
+		y,
+		lambda.max = 1e31,
+		lambda.min = 0.1,
+		nlambda = 2L
+	)$fit
+	expect_equal(f_huge$lambda[1L], 1e31)
+
+	# Mocked 2-lambda 9.9e35 stub on auto-grid triggers lam_max_fallback (kills R33).
+	with_mocked_bindings(
+		glmnet = function(x, y, ...) {
+			list(
+				a0 = c(mean(y), mean(y)),
+				beta = Matrix::Matrix(
+					0,
+					nrow = ncol(x),
+					ncol = 2L,
+					sparse = TRUE
+				),
+				lambda = c(9.9e35, 0.01)
+			)
+		},
+		.package = "glmnet",
+		{
+			f_stub <- fetwfe:::.fit_lasso_glmnet_path(
 				X,
 				y,
-				lambda.max = lmax_val,
-				lambda.min = 1.5,
+				lambda.max = NA_real_,
+				lambda.min = NA_real_,
 				nlambda = 10L
-			),
-			"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1)",
-			fixed = TRUE
-		)
+			)$fit
+			expect_equal(f_stub$lambda[1L], lmax_ref, tolerance = 1e-12)
+		}
+	)
+
+	# lambda.min >= 1 (including boundary 1) emits clear error naming the value
+	# with or without lambda.max (kills M7, R19).
+	for (bad_lmin in c(1, 1.5)) {
+		for (lmax_val in c(NA_real_, 2.0)) {
+			expect_error(
+				fetwfe:::.fit_lasso_glmnet_path(
+					X,
+					y,
+					lambda.max = lmax_val,
+					lambda.min = bad_lmin,
+					nlambda = 10L
+				),
+				paste0(
+					"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
+					format(bad_lmin),
+					"."
+				),
+				fixed = TRUE
+			)
+		}
 	}
 
 	# 1-column matrix works directly on .fit_lasso_glmnet_path().
@@ -318,6 +438,236 @@ test_that(".fit_lasso_glmnet_path handles nlambda <= 2, lambda.min = 0, lambda.m
 	)$fit
 	expect_identical(nrow(f1$beta), 2L)
 	expect_true(all(is.finite(f1$beta)))
+})
+
+test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and rejects lambda.min >= 1", {
+	sim <- .q617_reproducer_sim()
+
+	# Valid q = 1 BIC call where response-scale lambda.max <= ratio lambda.min < 1.
+	for (fn in list(fetwfeWithSimulatedData, betwfeWithSimulatedData)) {
+		fit <- expect_no_error(fn(
+			sim,
+			q = 1,
+			lambda_selection = "bic",
+			lambda.max = 0.05,
+			lambda.min = 0.1
+		))
+		expect_equal(fit$lambda.max, 0.05, tolerance = 1e-12)
+		expect_equal(fit$lambda.min, 0.005, tolerance = 1e-12)
+	}
+
+	# Invalid lambda.min >= 1 (including boundary 1) is caught at checkFetwfeInputs()
+	# on both BIC and CV routes, with or without lambda.max.
+	for (sel in c("bic", "cv")) {
+		for (bad_lmin in c(1, 1.5)) {
+			for (lmax_val in c(NA_real_, 10)) {
+				err <- expect_error(
+					fetwfeWithSimulatedData(
+						sim,
+						q = 1,
+						lambda_selection = sel,
+						lambda.max = lmax_val,
+						lambda.min = bad_lmin
+					),
+					"Invalid inputs:",
+					fixed = TRUE
+				)
+				expect_match(
+					conditionMessage(err),
+					paste0(
+						"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
+						format(bad_lmin)
+					),
+					fixed = TRUE
+				)
+			}
+		}
+	}
+
+	# Non-regression: q < 1 still enforces lambda.max > lambda.min.
+	expect_error(
+		fetwfeWithSimulatedData(
+			sim,
+			q = 0.5,
+			lambda_selection = "bic",
+			lambda.max = 0.05,
+			lambda.min = 0.1
+		),
+		"lambda.max must be > lambda.min",
+		fixed = TRUE
+	)
+
+	# Malformed q paired with lambda.min still collects violations cleanly.
+	for (bad_q in list("bad", NA_real_, c(1, 1))) {
+		expect_error(
+			fetwfeWithSimulatedData(
+				sim,
+				q = bad_q,
+				lambda_selection = "bic",
+				lambda.min = 0.5
+			),
+			"Invalid inputs:",
+			fixed = TRUE
+		)
+	}
+})
+
+test_that("q = 1 handles orthogonal response (lmax == 0) and sparse constant CV folds without crashing", {
+	# Orthogonal panel: pure unit-level variation, X^T (y - mean(y)) == 0.
+	pdata_orth <- data.frame(
+		unit = as.character(rep(1:6, each = 2)),
+		time = rep(1:2, times = 6),
+		treat = as.integer(c(0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1)),
+		y = c(1, 1, -1, -1, 0, 0, 1, 1, -1, -1, 0, 0)
+	)
+	for (g in c(FALSE, TRUE)) {
+		var_args <- if (g) {
+			list(sig_eps_sq = 1, sig_eps_c_sq = 0.5)
+		} else {
+			list()
+		}
+		for (kf in c(2L, 3L)) {
+			fit_f <- suppressWarnings(expect_no_error(do.call(
+				fetwfe,
+				c(
+					list(
+						pdata = pdata_orth,
+						time_var = "time",
+						unit_var = "unit",
+						treatment = "treat",
+						response = "y",
+						q = 1,
+						gls = g,
+						lambda_selection = "cv",
+						cv_folds = kf
+					),
+					var_args
+				)
+			)))
+			expect_equal(fit_f$att_hat, 0)
+			expect_identical(as.integer(fit_f$lambda_star_model_size), 0L)
+			expect_gt(fit_f$lambda.max, 0)
+		}
+		for (nl in c(1L, 2L, 100L)) {
+			fit_b <- suppressWarnings(expect_no_error(do.call(
+				fetwfe,
+				c(
+					list(
+						pdata = pdata_orth,
+						time_var = "time",
+						unit_var = "unit",
+						treatment = "treat",
+						response = "y",
+						q = 1,
+						gls = g,
+						lambda_selection = "bic",
+						nlambda = nl
+					),
+					var_args
+				)
+			)))
+			expect_equal(fit_b$att_hat, 0)
+			expect_identical(as.integer(fit_b$lambda_star_model_size), 0L)
+			expect_gt(fit_b$lambda.max, 0)
+		}
+	}
+	fit_zero <- suppressWarnings(expect_no_error(betwfe(
+		pdata = pdata_orth,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treat",
+		response = "y",
+		q = 1,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 0.5,
+		lambda_selection = "bic",
+		lambda.min = 0
+	)))
+	expect_equal(fit_zero$att_hat, 0)
+	expect_equal(fit_zero$lambda.min, 0)
+
+	# Shifted null problem preserves mean(y) intercept and high-dim ratio = 0.01.
+	X_null_lo <- matrix(c(-1, 1, -1, 1, -1, 1, 1, -1, -1, 1, 0, 0), ncol = 2L)
+	y_null_shift <- c(1, 1, -1, -1, 0, 0) + 10
+	f_null_bic <- fetwfe:::.fit_lasso_glmnet_path(
+		X_null_lo,
+		y_null_shift,
+		lambda.max = 0.5,
+		lambda.min = 0.1,
+		nlambda = 5L
+	)$fit
+	expect_equal(unname(f_null_bic$beta[1L, ]), rep(10, 5L))
+	expect_equal(max(abs(f_null_bic$beta[-1L, ])), 0)
+	expect_equal(f_null_bic$lambda[1L], 0.5)
+	expect_equal(f_null_bic$lambda[5L], 0.05)
+
+	X_null_hi <- matrix(0, nrow = 6L, ncol = 10L)
+	cv_null_hi <- fetwfe:::.cv_lasso_glmnet_label_free(
+		X_null_hi,
+		y_null_shift,
+		N = 3L,
+		T = 2L,
+		cv_folds = 3L,
+		cv_seed = 1L
+	)
+	expect_equal(unname(cv_null_hi$fit$beta[1L, 1L]), 10)
+	expect_equal(
+		min(cv_null_hi$lambda) / max(cv_null_hi$lambda),
+		0.01,
+		tolerance = 1e-12
+	)
+
+	# Sparse-variation panel: one training fold is constant (exact or up to
+	# centering roundoff).
+	pdata_bin <- data.frame(
+		unit = as.character(rep(1:10, each = 3)),
+		time = rep(1:3, times = 10),
+		treat = as.integer(c(rep(c(0, 0, 0), 5), rep(c(0, 1, 1), 5))),
+		y = c(rep(0, 29), 1)
+	)
+	for (g in c(FALSE, TRUE)) {
+		var_args <- if (g) {
+			list(sig_eps_sq = 1, sig_eps_c_sq = 0.5)
+		} else {
+			list()
+		}
+		for (kf in c(2L, 3L, 10L)) {
+			fit_bin <- expect_no_error(do.call(
+				fetwfe,
+				c(
+					list(
+						pdata = pdata_bin,
+						time_var = "time",
+						unit_var = "unit",
+						treatment = "treat",
+						response = "y",
+						q = 1,
+						gls = g,
+						lambda_selection = "cv",
+						cv_folds = kf
+					),
+					var_args
+				)
+			))
+			expect_true(is.finite(fit_bin$att_hat))
+		}
+	}
+
+	# Direct 2-fold constant training fold with nonzero baseline mean (kills
+	# a0_const -> 0 in manual fold fallback).
+	set.seed(6172L)
+	X_sp <- matrix(rnorm(30L), nrow = 10L, ncol = 3L)
+	y_sp <- 10 + c(5, 5, rep(0, 8L))
+	cv_sp <- expect_no_error(fetwfe:::.cv_lasso_glmnet_label_free(
+		X_sp,
+		y_sp,
+		N = 5L,
+		T = 2L,
+		cv_folds = 2L,
+		cv_seed = 1L
+	))
+	expect_true(is.finite(cv_sp$lambda.min))
+	expect_true(cv_sp$lambda.min %in% cv_sp$lambda)
 })
 
 test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG preservation, and unit relabeling", {
@@ -382,6 +732,118 @@ test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG 
 		expect_equal(cv_perm$lambda.min, cv_orig$lambda.min, tolerance = 1e-10)
 	}
 
+	# Independent hand-computed 2-fold CV MSE verification with large nonzero
+	# intercept (kills R42_cv_2fold_tr, R43_cv_2fold_minlen, R44_cv_2fold_a0,
+	# R45_cv_2fold_lam_min, and Sentinel Check 3.1).
+	y3_shift <- 10 + drop(X3 %*% c(2.0, -1.5, 0)) + rnorm(N * T_, sd = 0.3)
+	cv2_hand <- fetwfe:::.cv_lasso_glmnet_label_free(
+		X3,
+		y3_shift,
+		N = N,
+		T = T_,
+		cv_folds = 2L,
+		cv_seed = 91L
+	)
+	ord_ref <- fetwfe:::.cv_unit_order(X3, N, T_, y3_shift)
+	fold_ref <- fetwfe:::.with_preserved_rng(
+		91L,
+		fetwfe:::.cv_row_folds(length(y3_shift), N, T_, 2L, ord_ref)
+	)
+	full_ref <- glmnet::glmnet(X3, y3_shift, alpha = 1, standardize = TRUE)
+	lam_ref <- as.numeric(full_ref$lambda)
+	f1_ref <- glmnet::glmnet(
+		X3[fold_ref != 1L, , drop = FALSE],
+		y3_shift[fold_ref != 1L],
+		alpha = 1,
+		lambda = lam_ref,
+		standardize = TRUE
+	)
+	f2_ref <- glmnet::glmnet(
+		X3[fold_ref != 2L, , drop = FALSE],
+		y3_shift[fold_ref != 2L],
+		alpha = 1,
+		lambda = lam_ref,
+		standardize = TRUE
+	)
+	ml_ref <- min(length(lam_ref), length(f1_ref$lambda), length(f2_ref$lambda))
+	se_ref <- matrix(NA_real_, nrow = length(y3_shift), ncol = ml_ref)
+	se_ref[fold_ref == 1L, ] <- (y3_shift[fold_ref == 1L] -
+		stats::predict(f1_ref, newx = X3[fold_ref == 1L, , drop = FALSE])[,
+			seq_len(ml_ref),
+			drop = FALSE
+		])^2
+	se_ref[fold_ref == 2L, ] <- (y3_shift[fold_ref == 2L] -
+		stats::predict(f2_ref, newx = X3[fold_ref == 2L, , drop = FALSE])[,
+			seq_len(ml_ref),
+			drop = FALSE
+		])^2
+	expected_lam_min <- lam_ref[which.min(colMeans(se_ref))]
+	expect_gt(length(cv2_hand$lambda), 1L)
+	expect_lt(cv2_hand$lambda.min, cv2_hand$fit$lambda[1L])
+	expect_equal(cv2_hand$lambda.min, expected_lam_min, tolerance = 1e-12)
+
+	# Mocked 2-lambda 9.9e35 stubs on 3-fold and 2-fold CV trigger
+	# lam_max_fallback (kills R39, R41).
+	lmax_x3 <- fetwfe:::.lasso_lambda_max(X3, y3_shift)
+	with_mocked_bindings(
+		cv.glmnet = function(x, y, ...) {
+			gn_stub <- list(
+				a0 = c(mean(y), mean(y)),
+				beta = Matrix::Matrix(
+					0,
+					nrow = ncol(x),
+					ncol = 2L,
+					sparse = TRUE
+				),
+				lambda = c(9.9e35, 0.01)
+			)
+			list(
+				glmnet.fit = gn_stub,
+				lambda = gn_stub$lambda,
+				lambda.min = 0.01
+			)
+		},
+		.package = "glmnet",
+		{
+			cv3_stub <- fetwfe:::.cv_lasso_glmnet_label_free(
+				X3,
+				y3_shift,
+				N = N,
+				T = T_,
+				cv_folds = 3L,
+				cv_seed = 91L
+			)
+			expect_equal(cv3_stub$fit$lambda[1L], lmax_x3, tolerance = 1e-12)
+		}
+	)
+	with_mocked_bindings(
+		glmnet = function(x, y, lambda = NULL, ...) {
+			lam_out <- if (is.null(lambda)) c(9.9e35, 0.01) else lambda
+			list(
+				a0 = rep(mean(y), length(lam_out)),
+				beta = Matrix::Matrix(
+					0,
+					nrow = ncol(x),
+					ncol = length(lam_out),
+					sparse = TRUE
+				),
+				lambda = lam_out
+			)
+		},
+		.package = "glmnet",
+		{
+			cv2_stub <- fetwfe:::.cv_lasso_glmnet_label_free(
+				X3,
+				y3_shift,
+				N = N,
+				T = T_,
+				cv_folds = 2L,
+				cv_seed = 91L
+			)
+			expect_equal(cv2_stub$fit$lambda[1L], lmax_x3, tolerance = 1e-12)
+		}
+	)
+
 	# Small panel (< 3 observations per fold): must not emit cv.glmnet()'s
 	# "Option grouped=FALSE enforced" warning.
 	X_tiny <- matrix(rnorm(12L * 3L), nrow = 12L, ncol = 3L)
@@ -397,7 +859,7 @@ test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG 
 	expect_true(is.finite(cv_tiny$lambda.min))
 })
 
-test_that("mocked dispatch confirms q = 1 uses glmnet (incl. cv_folds = 2 & high-dim bootstrap) and q = 0.5 uses grpreg", {
+test_that("mocked dispatch confirms q = 1 uses glmnet (incl. cv_folds = 2) and q = 0.5 uses grpreg", {
 	sim <- .q617_reproducer_sim()
 	real_gn <- glmnet::glmnet
 	real_cv_gn <- glmnet::cv.glmnet
@@ -433,6 +895,8 @@ test_that("mocked dispatch confirms q = 1 uses glmnet (incl. cv_folds = 2 & high
 				b2 <- betwfeWithSimulatedData(sim, q = 1, cv_folds = 2L)
 				expect_true(is.finite(f2$att_hat))
 				expect_true(is.finite(b2$att_hat))
+				expect_gt(f2$lambda_star_model_size, 0L)
+				expect_gt(abs(f2$att_hat), 0)
 				expect_gt(counts$gn, 0L)
 				expect_identical(counts$cv_gr, 0L)
 				expect_identical(counts$gb, 0L)
@@ -442,12 +906,23 @@ test_that("mocked dispatch confirms q = 1 uses glmnet (incl. cv_folds = 2 & high
 				expect_identical(counts$cv_gn, 2L)
 				expect_identical(counts$cv_gr, 0L)
 
-				fb <- fetwfeWithSimulatedData(
-					sim,
-					q = 1,
-					lambda_selection = "bic"
-				)
+				gn_before_bic <- counts$gn
+				fb <- NULL
+				msgs <- testthat::capture_messages({
+					fb <- fetwfeWithSimulatedData(
+						sim,
+						q = 1,
+						lambda_selection = "bic",
+						verbose = TRUE
+					)
+				})
+				expect_true(any(grepl(
+					"Done! Time for estimation:",
+					msgs,
+					fixed = TRUE
+				)))
 				expect_true(is.finite(fb$att_hat))
+				expect_gt(counts$gn, gn_before_bic)
 				expect_identical(counts$gb, 0L)
 
 				# q = 0.5 must still route exclusively to grpreg.
@@ -618,4 +1093,26 @@ test_that(".fit_q1_nuisance and high-dim simultaneousCIs(method = 'bootstrap') r
 	expect_identical(cv_gr_calls, 0L)
 	expect_s3_class(ci_hd, "simultaneous_cis")
 	expect_true(all(is.finite(ci_hd$table$estimate)))
+
+	# Internal high-dim debiasedATT() routes through the same glmnet nuisance.
+	cv_gn_calls <- 0L
+	cv_gr_calls <- 0L
+	deb_hd <- with_mocked_bindings(
+		cv.glmnet = function(...) {
+			cv_gn_calls <<- cv_gn_calls + 1L
+			real_cv_gn(...)
+		},
+		.package = "glmnet",
+		with_mocked_bindings(
+			cv.grpreg = function(...) {
+				cv_gr_calls <<- cv_gr_calls + 1L
+				real_cv_gr(...)
+			},
+			.package = "grpreg",
+			fetwfe:::debiasedATT(fit_hd, lambda_c = 0.5)
+		)
+	)
+	expect_identical(cv_gn_calls, 1L)
+	expect_identical(cv_gr_calls, 0L)
+	expect_true(is.finite(deb_hd$att))
 })
