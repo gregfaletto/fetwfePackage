@@ -2,11 +2,8 @@
 # equivalence against expm::sqrtm(solve(Omega)).
 # Direct fetwfe() calls (not fetwfeWithSimulatedData()) keep REML in the path.
 
-if (!requireNamespace("lme4", quietly = TRUE)) {
-	testthat::skip("lme4 not installed")
-}
-
 test_that("estOmegaSqrtInv recovers sig_eps_sq and sig_eps_c_sq via REML", {
+	testthat::skip_if_not_installed("lme4")
 	set.seed(20260515)
 	coefs <- genCoefs(
 		G = 3,
@@ -38,6 +35,7 @@ test_that("estOmegaSqrtInv recovers sig_eps_sq and sig_eps_c_sq via REML", {
 })
 
 test_that("fetwfe() invokes the REML estimator when sig values are NA", {
+	testthat::skip_if_not_installed("lme4")
 	set.seed(20260516)
 	coefs <- genCoefs(
 		G = 3,
@@ -69,8 +67,21 @@ test_that("fetwfe() invokes the REML estimator when sig values are NA", {
 })
 
 test_that("fetwfe() names lme4 and the alternative when lme4 is missing", {
-	coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2, seed = 1)
-	sim <- simulateData(coefs, N = 60, sig_eps_sq = 1, sig_eps_c_sq = 2, seed = 1)
+	coefs <- genCoefs(
+		G = 3,
+		T = 6,
+		d = 2,
+		density = 0.5,
+		eff_size = 2,
+		seed = 1
+	)
+	sim <- simulateData(
+		coefs,
+		N = 60,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 2,
+		seed = 1
+	)
 
 	with_missing_package(
 		"lme4",
