@@ -123,6 +123,15 @@ test_that("getBetaBIC() floor survives a degenerate var(y) (#403)", {
 	expect_warning(res_const <- call_bic(fit_const, y_const), "interpolates")
 	expect_true(all(is.finite(res_const$theta_hat)))
 	expect_identical(res_const$lambda_star_ind, 1L)
+	# Column 1 has MSE exactly 0; column 2 has 0 < MSE < .Machine$double.xmin
+	# and fewer features. The floor ties them, so column 2 wins; without it,
+	# log(0) = -Inf makes column 1 win (#596). y = 0, so that residuals of
+	# order 1e-160 are not lost to rounding.
+	fit_tiny <- list(
+		beta = cbind(c(0, 1e-300, 1e-300), c(0, 1e-160, 0))
+	)
+	expect_warning(res_tiny <- call_bic(fit_tiny, 0 * y_const), "interpolates")
+	expect_identical(res_tiny$lambda_star_ind, 2L)
 
 	# (b) var(y) == Inf must not floor distinct finite MSEs alike.
 	y_huge <- 1e155 * X_mod[, 1]
