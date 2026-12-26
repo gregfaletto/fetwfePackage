@@ -169,12 +169,24 @@ test_that("a strong common trend does not cut the q = 1 penalty path short (#617
 	sim$pdata[[y]] <- sim$pdata[[y]] + 50 * sim$pdata[[sim$time_var]]
 
 	# Without an explicit lambda grid, glmnet stops early on fdev/devmax here
-	# before treatment effects enter.
+	# before treatment effects enter (on BIC, default CV, and 2-fold CV).
 	for (sel in c("bic", "cv")) {
 		fit <- betwfeWithSimulatedData(sim, q = 1, lambda_selection = sel)
 		expect_equal(fit$lambda.min / fit$lambda.max, 1e-4, tolerance = 1e-10)
 		expect_gt(fit$att_hat, 1)
 	}
+	fit_cv2 <- betwfeWithSimulatedData(
+		sim,
+		q = 1,
+		lambda_selection = "cv",
+		cv_folds = 2L
+	)
+	expect_equal(
+		fit_cv2$lambda.min / fit_cv2$lambda.max,
+		1e-4,
+		tolerance = 1e-10
+	)
+	expect_gt(fit_cv2$att_hat, 1)
 	fit <- betwfeWithSimulatedData(
 		sim,
 		q = 1,
