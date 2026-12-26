@@ -1069,8 +1069,8 @@ check_etwfe_core_inputs <- function(
 		"). The units that started treatment at ",
 		r_max,
 		" serve as the never-treated comparison group in the truncated ",
-		"panel. Set `allow_no_never_treated = FALSE` to disable this ",
-		"behavior."
+		"panel. Set `allow_no_never_treated = FALSE` in the estimator call ",
+		"to disable this behavior."
 	)
 	truncated
 }
