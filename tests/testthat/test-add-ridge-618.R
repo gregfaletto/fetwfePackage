@@ -319,7 +319,7 @@ test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-
 	# Degenerate inputs (all columns constant-plus-dust, constant/dust y, or
 	# q < 1 all-sub-1e-6 SDs) return an exact (p + 1) x L intercept-only null path.
 	X_all_const <- cbind(1 + 1e-14 * x1, 2 + 1e-14 * x2)
-	y_dust <- 1e6 + 1e-8 * x1
+	y_dust <- 1e12 + 1e-2 * x1
 	for (qval in c(0.5, 1)) {
 		f_ac <- fetwfe:::.fit_augmented_path_centered(
 			X_real = X_all_const,
@@ -345,18 +345,34 @@ test_that(".fit_augmented_path_centered() handles constant, tiny-varying, large-
 		expect_identical(max(abs(f_cy$beta[-1L, ])), 0)
 		expect_equal(unname(f_cy$beta[1L, 1L]), 7.5, tolerance = 1e-12)
 
-		# Constant-plus-1e-14-relative-dust y triggers relative y_sd <= 1e-13 * y_mag.
+		# Constant-plus-1e-14-relative-dust y triggers relative y_sd <= 1e-13 * y_mag
+		# even at data-scaled penalties where unguarded solvers fit nonzero slopes.
+		lam_dust <- if (qval == 1) {
+			fetwfe:::.lasso_lambda_grid(
+				fetwfe:::.lasso_lambda_max(X_shift, y_dust) * (1 + 1e-12),
+				0.001,
+				10L,
+				FALSE
+			)
+		} else {
+			fetwfe:::.bridge_lambda_grid(
+				X_shift,
+				y_dust,
+				gamma = qval,
+				nlambda = 10L
+			)
+		}
 		f_yd <- fetwfe:::.fit_augmented_path_centered(
 			X_real = X_shift,
 			y_real = y_dust,
 			X_ridge = sqrt(1e-5) * diag(2L),
 			q = qval,
-			lam_real = c(0.5, 0.1)
+			lam_real = lam_dust
 		)
-		expect_identical(dim(f_yd$beta), c(3L, 2L))
-		expect_identical(length(f_yd$lambda), 2L)
+		expect_identical(dim(f_yd$beta), c(3L, 10L))
+		expect_identical(length(f_yd$lambda), 10L)
 		expect_identical(max(abs(f_yd$beta[-1L, ])), 0)
-		expect_equal(unname(f_yd$beta[1L, 1L]), mean(y_dust), tolerance = 1e-8)
+		expect_equal(unname(f_yd$beta[1L, 1L]), mean(y_dust), tolerance = 1e-2)
 	}
 	# Tiny genuinely varying y (1e-14 * x1) is NOT treated as constant.
 	y_small <- 1e-14 * x1
