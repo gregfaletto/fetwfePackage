@@ -2,11 +2,8 @@
 # equivalence against expm::sqrtm(solve(Omega)).
 # Direct fetwfe() calls (not fetwfeWithSimulatedData()) keep REML in the path.
 
-if (!requireNamespace("lme4", quietly = TRUE)) {
-	testthat::skip("lme4 not installed")
-}
-
 test_that("estOmegaSqrtInv recovers sig_eps_sq and sig_eps_c_sq via REML", {
+	testthat::skip_if_not_installed("lme4")
 	set.seed(20260515)
 	coefs <- genCoefs(
 		G = 3,
@@ -38,6 +35,7 @@ test_that("estOmegaSqrtInv recovers sig_eps_sq and sig_eps_c_sq via REML", {
 })
 
 test_that("fetwfe() invokes the REML estimator when sig values are NA", {
+	testthat::skip_if_not_installed("lme4")
 	set.seed(20260516)
 	coefs <- genCoefs(
 		G = 3,
@@ -68,14 +66,42 @@ test_that("fetwfe() invokes the REML estimator when sig values are NA", {
 	expect_lt(res$sig_eps_c_sq, 10)
 })
 
-test_that("estOmegaSqrtInv error path mentions lme4 in the message body", {
-	src <- paste(
-		deparse(body(fetwfe:::estOmegaSqrtInv)),
-		collapse = "\n"
+test_that("fetwfe() names lme4 and the alternative when lme4 is missing", {
+	coefs <- genCoefs(
+		G = 3,
+		T = 6,
+		d = 2,
+		density = 0.5,
+		eff_size = 2,
+		seed = 1
 	)
-	expect_match(src, "requireNamespace")
-	expect_match(src, "lme4")
-	expect_match(src, "install\\.packages")
+	sim <- simulateData(
+		coefs,
+		N = 60,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 2,
+		seed = 1
+	)
+
+	with_missing_package(
+		"lme4",
+		err <- expect_error(fetwfe(
+			pdata = sim$pdata,
+			time_var = sim$time_var,
+			unit_var = sim$unit_var,
+			treatment = sim$treatment,
+			response = sim$response,
+			covs = sim$covs
+		))
+	)
+	expect_identical(
+		conditionMessage(err),
+		paste0(
+			"Variance-component estimation requires the 'lme4' package. ",
+			"Install it via install.packages('lme4'), or supply ",
+			"`sig_eps_sq` and `sig_eps_c_sq` directly to the estimator."
+		)
+	)
 })
 
 test_that("closed-form Omega^(-1/2) matches expm::sqrtm(solve(Omega))", {

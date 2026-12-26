@@ -120,40 +120,33 @@ test_that("plot() stops with its method's message when ggplot2 is missing", {
 		"plot.simultaneous_cis requires ggplot2. Install via ",
 		"install.packages('ggplot2')."
 	)
-	rn <- base::requireNamespace
-	testthat::with_mocked_bindings(
-		{
-			for (nm in names(fits)) {
-				for (ty in c("event_study", "catt")) {
-					expect_identical(
-						tryCatch(
-							{
-								plot(fits[[nm]], type = ty)
-								"no error"
-							},
-							error = conditionMessage
-						),
-						msg_est,
-						info = paste(nm, ty)
-					)
-				}
+	with_missing_package("ggplot2", {
+		for (nm in names(fits)) {
+			for (ty in c("event_study", "catt")) {
+				expect_identical(
+					tryCatch(
+						{
+							plot(fits[[nm]], type = ty)
+							"no error"
+						},
+						error = conditionMessage
+					),
+					msg_est,
+					info = paste(nm, ty)
+				)
 			}
-			expect_identical(
-				tryCatch(
-					{
-						plot(sci)
-						"no error"
-					},
-					error = conditionMessage
-				),
-				msg_sci
-			)
-		},
-		requireNamespace = function(package, ...) {
-			if (identical(package, "ggplot2")) FALSE else rn(package, ...)
-		},
-		.package = "base"
-	)
+		}
+		expect_identical(
+			tryCatch(
+				{
+					plot(sci)
+					"no error"
+				},
+				error = conditionMessage
+			),
+			msg_sci
+		)
+	})
 })
 
 # Call fetwfe() directly for gls = FALSE so simulator variances are not passed.
