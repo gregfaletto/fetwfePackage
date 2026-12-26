@@ -547,9 +547,18 @@ test_that(".fit_q1_nuisance routes seed clipping through .clip_seed_to_int_max a
 			cap_x <<- x
 			77777L
 		},
-		.cv_grpreg_label_free = function(X, y, N, T, gamma, cv_folds, cv_seed) {
+		.cv_grpreg_label_free = function(
+			X,
+			y,
+			N,
+			T,
+			gamma,
+			cv_folds,
+			cv_seed,
+			...
+		) {
 			cap_seed <<- cv_seed
-			orig_cv(X, y, N, T, gamma, cv_folds, cv_seed)
+			orig_cv(X, y, N, T, gamma, cv_folds, cv_seed, ...)
 		},
 		fetwfe:::.fit_q1_nuisance(X, y, N = N, T = T_, cv_folds = 5L),
 		.package = "fetwfe"

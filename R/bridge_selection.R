@@ -258,6 +258,9 @@ getBetaCV <- function(
 	scale_scale <- attr(X_scaled, "scaled:scale")
 	cv_seed <- .clip_seed_to_int_max(as.numeric(N) * as.numeric(T))
 	resp_scale <- .bridge_response_scale(y = y_final)
+	# Cap the nuisance grid at 0.05 * lambda_max (matching grpreg's p >= n
+	# default, including at p == NT) so row-split CV on gls = FALSE panels does
+	# not overfit unit effects and shrink residuals for simultaneousCIs().
 	cv_fit <- .cv_grpreg_label_free(
 		X = X_scaled,
 		y = y_final / resp_scale,
@@ -265,7 +268,8 @@ getBetaCV <- function(
 		T = T,
 		gamma = 1,
 		cv_folds = cv_folds,
-		cv_seed = cv_seed
+		cv_seed = cv_seed,
+		lambda_min_ratio = 0.05
 	)
 	lam_idx <- .cv_grpreg_at_min(cv_fit)
 	stopifnot(nrow(cv_fit$fit$beta) == p + 1L)
@@ -498,20 +502,38 @@ getBetaCV <- function(
 #' @param N,T Integer; number of units and periods.
 #' @param cv_folds Integer; number of folds.
 #' @param cv_seed Integer; seed for the fold draw.
+#' @param lambda_min_ratio Optional positive numeric scalar in `(0, 1)`
+#'   overriding the default `lambda.min / lambda.max` ratio (`0.01` when
+#'   `nrow(X) < ncol(X)`, `0.0001` otherwise).
 #' @return List with `fit` (dense path-fit list), `lambda`, and `lambda.min`,
 #'   matching `.cv_grpreg_at_min()`'s contract.
 #' @keywords internal
 #' @noRd
-.cv_lasso_glmnet_label_free <- function(X, y, N, T, cv_folds, cv_seed) {
+.cv_lasso_glmnet_label_free <- function(
+	X,
+	y,
+	N,
+	T,
+	cv_folds,
+	cv_seed,
+	lambda_min_ratio = NULL
+) {
 	pad <- .glmnet_pad_x(X)
 	X_use <- pad$X
 	p_orig <- pad$p_orig
 	lmax_auto <- .lasso_lambda_max(X, y)
 	high_dim <- nrow(X) < ncol(X)
 	is_null <- .is_lasso_null_problem(X, y, lmax_auto)
+	ratio <- if (!is.null(lambda_min_ratio)) {
+		as.numeric(lambda_min_ratio)
+	} else if (high_dim) {
+		0.01
+	} else {
+		0.0001
+	}
 	lam_grid <- .lasso_lambda_grid(
 		lmax = if (is_null) 1 else lmax_auto * (1 + 1e-12),
-		ratio = if (high_dim) 0.01 else 0.0001,
+		ratio = ratio,
 		nlambda = 100L,
 		high_dim = high_dim
 	)
@@ -648,10 +670,21 @@ getBetaCV <- function(
 #' @param gamma Numeric; penalty exponent `q` in `(0, 1]`.
 #' @param cv_folds Integer; number of folds.
 #' @param cv_seed Integer; seed for the fold draw.
+#' @param lambda_min_ratio Optional positive numeric scalar in `(0, 1)`
+#'   forwarded to `.cv_lasso_glmnet_label_free()` when `gamma == 1`.
 #' @return A CV fit list with `$fit`, `$lambda`, and `$lambda.min`.
 #' @keywords internal
 #' @noRd
-.cv_grpreg_label_free <- function(X, y, N, T, gamma, cv_folds, cv_seed) {
+.cv_grpreg_label_free <- function(
+	X,
+	y,
+	N,
+	T,
+	gamma,
+	cv_folds,
+	cv_seed,
+	lambda_min_ratio = NULL
+) {
 	gamma <- as.double(gamma)
 	if (gamma == 1) {
 		return(.cv_lasso_glmnet_label_free(
@@ -660,7 +693,8 @@ getBetaCV <- function(
 			N = N,
 			T = T,
 			cv_folds = cv_folds,
-			cv_seed = cv_seed
+			cv_seed = cv_seed,
+			lambda_min_ratio = lambda_min_ratio
 		))
 	}
 	ord <- .cv_unit_order(X, N, T, y)

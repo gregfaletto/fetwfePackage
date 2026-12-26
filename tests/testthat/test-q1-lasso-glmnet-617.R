@@ -1078,7 +1078,9 @@ test_that(".fit_q1_nuisance and high-dim simultaneousCIs(method = 'bootstrap') r
 	th100 <- fetwfe:::.fit_q1_nuisance(X_hd, 100 * y_hd, fit_hd$N, fit_hd$T)
 	expect_equal(th100, 100 * th1, tolerance = 1e-6)
 
-	# Exact lasso KKT check at the CV-selected lambda of .fit_q1_nuisance().
+	# Exact lasso KKT check at the CV-selected lambda of .fit_q1_nuisance(),
+	# and verify .fit_q1_nuisance() caps its grid at 0.05 * lambda_max for both
+	# p > NT and p == NT while leaving public fetwfe(q = 1) CV at 0.01 / 0.0001.
 	X_sc <- fetwfe:::my_scale(X_hd)
 	resp_scale <- fetwfe:::.bridge_response_scale(y = y_hd)
 	cv_seed <- fetwfe:::.clip_seed_to_int_max(
@@ -1090,7 +1092,8 @@ test_that(".fit_q1_nuisance and high-dim simultaneousCIs(method = 'bootstrap') r
 		N = fit_hd$N,
 		T = fit_hd$T,
 		cv_folds = 10L,
-		cv_seed = cv_seed
+		cv_seed = cv_seed,
+		lambda_min_ratio = 0.05
 	)
 	kkt_hd <- .q617_kkt_metrics(
 		X_hd,
@@ -1101,9 +1104,43 @@ test_that(".fit_q1_nuisance and high-dim simultaneousCIs(method = 'bootstrap') r
 	expect_lt(kkt_hd$zero_viol, 1e-3)
 	expect_lt(kkt_hd$max_viol, 0.05)
 
+	real_cv_gn <- glmnet::cv.glmnet
+	captured_lams <- list()
+	with_mocked_bindings(
+		cv.glmnet = function(..., lambda = NULL) {
+			captured_lams[[length(captured_lams) + 1L]] <<- lambda
+			real_cv_gn(..., lambda = lambda)
+		},
+		.package = "glmnet",
+		{
+			invisible(fetwfe:::.fit_q1_nuisance(X_hd, y_hd, fit_hd$N, fit_hd$T))
+			# Square p == NT design must also stop at 0.05 (not 0.0001).
+			X_sq <- X_hd[, seq_len(nrow(X_hd)), drop = FALSE]
+			invisible(fetwfe:::.fit_q1_nuisance(X_sq, y_hd, fit_hd$N, fit_hd$T))
+		}
+	)
+	expect_identical(length(captured_lams), 2L)
+	expect_equal(
+		min(captured_lams[[1L]]) / max(captured_lams[[1L]]),
+		0.05,
+		tolerance = 1e-12
+	)
+	expect_equal(
+		min(captured_lams[[2L]]) / max(captured_lams[[2L]]),
+		0.05,
+		tolerance = 1e-12
+	)
+
+	# Public fetwfe(q = 1) CV keeps 0.01 when p > NT (not capped at 0.05).
+	fit_hd_q1 <- fetwfeWithSimulatedData(sim_hd, q = 1, lambda_selection = "cv")
+	expect_equal(
+		fit_hd_q1$lambda.min / fit_hd_q1$lambda.max,
+		0.01,
+		tolerance = 1e-10
+	)
+
 	# End-to-end high-dim simultaneousCIs(method = "bootstrap") routes its
 	# nuisance through glmnet::cv.glmnet(), not grpreg::cv.grpreg().
-	real_cv_gn <- glmnet::cv.glmnet
 	real_cv_gr <- grpreg::cv.grpreg
 	cv_gn_calls <- 0L
 	cv_gr_calls <- 0L
