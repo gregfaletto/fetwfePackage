@@ -29,8 +29,8 @@ augment(x, data, ...)
   row order, containing the numeric response column
   (`x$response_col_name`), character `x$unit_var` (no `NA`), integer
   `x$time_var` (no `NA`), and — when `nrow(data)` exceeds the fitted
-  design so first-period-treated units must be auto-trimmed — 0/1
-  integer `x$treatment`. After any auto-trimming, `data` must form a
+  design so periods or first-period-treated units must be auto-trimmed —
+  0/1 integer `x$treatment`. After any auto-trimming, `data` must form a
   balanced `x$N` by `x$T` panel with unique `(unit, time)` rows.
 
 - ...:
@@ -40,19 +40,23 @@ augment(x, data, ...)
 ## Value
 
 A plain `data.frame` containing the aligned panel (sorted ascending by
-`(unit, time)`, first-period-treated units dropped) with two extra
-numeric columns: `.fitted` and `.resid`.
+`(unit, time)`, auto-trimmed rows dropped) with two extra numeric
+columns: `.fitted` and `.resid`.
 
 ## Details
 
 `data` is auto-handled to match the fitted design: `data.frame`
 subclasses (such as a `tibble` / `tbl_df`) are coerced via
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) so a
-plain `data.frame` is returned, any first-period-treated units (whose
-treatment effect cannot be identified by the estimator) are auto-trimmed
-via `idCohorts()`, rows are sorted ascending by `(unit, time)`, and the
-resulting panel is verified to be balanced with `x$N` unique units,
-`x$T` unique periods, and no duplicate `(unit, time)` rows.
+plain `data.frame` is returned, a panel with no never-treated units is
+truncated as at fit time (periods at or after the latest cohort's start
+are dropped, with a warning; see `allow_no_never_treated` in
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)),
+any first-period-treated units (whose treatment effect cannot be
+identified by the estimator) are auto-trimmed via `idCohorts()`, rows
+are sorted ascending by `(unit, time)`, and the resulting panel is
+verified to be balanced with `x$N` unique units, `x$T` unique periods,
+and no duplicate `(unit, time)` rows.
 
 ## Examples
 

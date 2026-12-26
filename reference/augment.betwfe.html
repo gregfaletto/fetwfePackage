@@ -59,7 +59,7 @@
 via <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>) in any row order, containing the numeric response
 column (<code>x$response_col_name</code>), character <code>x$unit_var</code> (no <code>NA</code>), integer
 <code>x$time_var</code> (no <code>NA</code>), and — when <code>nrow(data)</code> exceeds the fitted
-design so first-period-treated units must be auto-trimmed — 0/1 integer
+design so periods or first-period-treated units must be auto-trimmed — 0/1 integer
 <code>x$treatment</code>. After any auto-trimming, <code>data</code> must form a balanced
 <code>x$N</code> by <code>x$T</code> panel with unique <code>(unit, time)</code> rows.</p></dd>
 

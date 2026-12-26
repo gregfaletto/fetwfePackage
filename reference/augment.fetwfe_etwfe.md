@@ -24,8 +24,8 @@ augment(x, data, ...)
   row order, containing the numeric response column
   (`x$response_col_name`), character `x$unit_var` (no `NA`), integer
   `x$time_var` (no `NA`), and — when `nrow(data)` exceeds the fitted
-  design so first-period-treated units must be auto-trimmed — 0/1
-  integer `x$treatment`. After any auto-trimming, `data` must form a
+  design so periods or first-period-treated units must be auto-trimmed —
+  0/1 integer `x$treatment`. After any auto-trimming, `data` must form a
   balanced `x$N` by `x$T` panel with unique `(unit, time)` rows.
 
 - ...:

@@ -344,6 +344,12 @@
   before aligning `.fitted` and `.resid`
   ([\#608](https://github.com/gregfaletto/fetwfePackage/issues/608)).
 
+- [`augment()`](https://generics.r-lib.org/reference/augment.html) no
+  longer errors with a row-count mismatch when given the original panel
+  of a fit that had no never-treated units. It now drops the same
+  periods the estimator dropped, with the same warning
+  ([\#593](https://github.com/gregfaletto/fetwfePackage/issues/593)).
+
 - [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   now rejects `lambda_c = Inf` instead of silently computing identically
   zero high-dimensional nodewise directions (which omitted the debiasing
