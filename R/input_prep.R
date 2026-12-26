@@ -37,8 +37,8 @@
 #' @param X_ints,X_mod Numeric `NT x p` original and (for FETWFE) transformed
 #'   design matrices.
 #' @param N,T,G,d,p,num_treats Integers; panel and design dimensions.
-#' @param add_ridge Logical; append L2 ridge rows on the original coefficient
-#'   scale (default `FALSE`).
+#' @param add_ridge Logical; append L2 ridge rows on the standardized un-fused
+#'   coefficient scale (default `FALSE`).
 #' @param first_inds Integer vector (length `G`); 1-based starting column
 #'   indices per cohort inside the treatment block.
 #' @param in_sample_counts Integer vector of estimation-sample cohort counts.
