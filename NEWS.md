@@ -74,13 +74,19 @@
   folds and score out-of-fold MSE strictly on the real panel rows (keeping all
   ridge rows in every centered training fold) and build the penalty grid on the
   real-row scale for both cross-validation and BIC, preventing the appended
-  ridge rows from shifting `lambda.max` or the selected penalty (#618).
+  ridge rows from shifting `lambda.max` or the selected penalty; a user-supplied
+  `lambda.max` now represents the same penalty scale with and without
+  `add_ridge = TRUE`, and existing `add_ridge = TRUE` estimates can change
+  (#618).
 
 - `fetwfe()`, `betwfe()`, `etwfe()`, and `twfeCovs()` with `add_ridge = TRUE`
   now align post-fit ridge un-shrinking to `1 + lambda_ridge / (N * T - 1)` to
   match unit-variance column scaling, and `fetwfe()` now constructs its ridge
-  rows in the standardized-`beta` basis of Eq. `elastic.net.1` and applies the
-  same un-shrink factor to `theta_hat` and `beta_hat` (#671, #612).
+  rows on the standardized un-fused `beta` basis described in "Incorporating
+  Direct Ridge Regularization into FETWFE" (so rescaling a custom
+  `fusion_matrix` no longer changes `add_ridge = TRUE` fits) and applies the
+  same un-shrink factor to `theta_hat` and `beta_hat`; existing
+  `add_ridge = TRUE` estimates can change (#671, #612).
 
 - `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop when `covs` names
   the response, treatment, time, or unit column, or repeats a name. With the
