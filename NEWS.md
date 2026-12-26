@@ -165,6 +165,12 @@
   `mvtnorm` instead of failing with a non-positive-semidefinite error or
   silently degrading to pointwise intervals (#668).
 
+- `?simultaneousCIs` now says that fixed-`p` bootstrap bands center on the fit's
+  own effect estimates, which are OLS estimates on `etwfe()` and `twfeCovs()`
+  fits, not a bridge estimate. The 1.38.0 entry for #309 calls the fixed-`p`
+  estimate unbiased by selection consistency; that property is asymptotic and
+  applies to `fetwfe()` and `betwfe()` fits with `q` in (0, 1) (#637).
+
 - `plot.fetwfe()`, `plot.fetwfe_etwfe()`, and `plot.betwfe()` now display the
   two-line high-dimensional (`p >= NT`) post-selection under-coverage caveat as
   the ggplot caption for both `type = "event_study"` and `type = "catt"`
@@ -182,6 +188,10 @@
   `data.frame`), validate required columns and fit-time storage types, and
   verify a balanced panel with unique `(unit, time)` rows before aligning
   `.fitted` and `.resid` (#608).
+
+- `augment()` no longer errors with a row-count mismatch when given the original
+  panel of a fit that had no never-treated units. It now drops the same periods
+  the estimator dropped, with the same warning (#593).
 
 - `simultaneousCIs()` now rejects `lambda_c = Inf` instead of silently
   computing identically zero high-dimensional nodewise directions (which

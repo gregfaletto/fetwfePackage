@@ -84,8 +84,8 @@ four families (a high-dimensional \code{family = "event_study"} fit additionally
 carries the propensity channel \code{F_pi}). In the high-dimensional regime the
 band is centered on the \strong{debiased} estimate (the high-dimensional FETWFE
 theory correction), not
-the post-selection bridge estimate; fixed-p bands center on the (unbiased)
-bridge estimate as before. Because this desparsified bootstrap band is
+the post-selection bridge estimate; fixed-p bands center on the fit's own
+effect estimates. Because this desparsified bootstrap band is
 built from the empirical per-unit influence function -- needing neither GLS
 whitening nor \code{sig_eps_sq} -- it also accepts a high-dimensional
 \strong{\code{gls = FALSE}} fetwfe fit (\code{calc_ses = FALSE}). \code{method = "analytic"}

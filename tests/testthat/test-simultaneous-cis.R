@@ -295,14 +295,11 @@ test_that("simultaneousCIs errors with a clear message when mvtnorm is absent", 
 	fit <- .simul_cis_g5_fixture()$fit
 	expect_gt(length(fit$treat_inds), 1L)
 
-	testthat::with_mocked_bindings(
+	with_missing_package(
+		"mvtnorm",
 		expect_error(
 			simultaneousCIs(fit, family = "event_study"),
 			"mvtnorm.*package is required"
-		),
-		requireNamespace = function(package, ...) {
-			if (identical(package, "mvtnorm")) FALSE else TRUE
-		},
-		.package = "base"
+		)
 	)
 })

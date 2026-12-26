@@ -13,7 +13,7 @@
 via \code{\link[=as.data.frame]{as.data.frame()}}) in any row order, containing the numeric response
 column (\code{x$response_col_name}), character \code{x$unit_var} (no \code{NA}), integer
 \code{x$time_var} (no \code{NA}), and --- when \code{nrow(data)} exceeds the fitted
-design so first-period-treated units must be auto-trimmed --- 0/1 integer
+design so periods or first-period-treated units must be auto-trimmed --- 0/1 integer
 \code{x$treatment}. After any auto-trimming, \code{data} must form a balanced
 \code{x$N} by \code{x$T} panel with unique \verb{(unit, time)} rows.}
 
@@ -21,7 +21,7 @@ design so first-period-treated units must be auto-trimmed --- 0/1 integer
 }
 \value{
 A plain \code{data.frame} containing the aligned panel (sorted ascending
-by \verb{(unit, time)}, first-period-treated units dropped) with two extra
+by \verb{(unit, time)}, auto-trimmed rows dropped) with two extra
 numeric columns: \code{.fitted} and \code{.resid}.
 }
 \description{
@@ -35,7 +35,9 @@ the fitted intercept on the original-response scale.
 \details{
 \code{data} is auto-handled to match the fitted design: \code{data.frame} subclasses
 (such as a \code{tibble} / \code{tbl_df}) are coerced via \code{\link[=as.data.frame]{as.data.frame()}} so a plain
-\code{data.frame} is returned, any first-period-treated units (whose treatment
+\code{data.frame} is returned, a panel with no never-treated units is truncated as
+at fit time (periods at or after the latest cohort's start are dropped, with a
+warning; see \code{allow_no_never_treated} in \code{\link[=fetwfe]{fetwfe()}}), any first-period-treated units (whose treatment
 effect cannot be identified by the estimator) are auto-trimmed via
 \code{idCohorts()}, rows are sorted ascending by \verb{(unit, time)}, and the
 resulting panel is verified to be balanced with \code{x$N} unique units, \code{x$T}

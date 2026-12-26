@@ -104,8 +104,8 @@ utils::globalVariables(c(
 #'   carries the propensity channel `F_pi`). In the high-dimensional regime the
 #'   band is centered on the **debiased** estimate (the high-dimensional FETWFE
 #'   theory correction), not
-#'   the post-selection bridge estimate; fixed-p bands center on the (unbiased)
-#'   bridge estimate as before. Because this desparsified bootstrap band is
+#'   the post-selection bridge estimate; fixed-p bands center on the fit's own
+#'   effect estimates. Because this desparsified bootstrap band is
 #'   built from the empirical per-unit influence function -- needing neither GLS
 #'   whitening nor `sig_eps_sq` -- it also accepts a high-dimensional
 #'   **`gls = FALSE`** fetwfe fit (`calc_ses = FALSE`). `method = "analytic"`

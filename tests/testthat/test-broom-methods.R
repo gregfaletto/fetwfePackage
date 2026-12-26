@@ -355,6 +355,51 @@ test_that("augment auto-trims first-period-treated units when present in data", 
 	expect_equal(mean(aug$.resid), 0, tolerance = 1e-8)
 })
 
+test_that("augment repeats the no-never-treated truncation on the original panel (#593)", {
+	skip_if_not_installed("lme4")
+	setup <- .simulated_setup()
+	pdata <- setup$sim$pdata
+	ever_treated <- unique(pdata$unit[pdata$treatment == 1L])
+	pdata <- pdata[pdata$unit %in% ever_treated, ]
+	# Also mark one unit as treated in every period, so both trims apply.
+	pdata$treatment[pdata$unit == ever_treated[1]] <- 1L
+
+	res <- suppressWarnings(fetwfe(
+		pdata = pdata,
+		time_var = "time",
+		unit_var = "unit",
+		treatment = "treatment",
+		response = "y",
+		covs = c("cov1", "cov2"),
+		q = 0.5,
+		verbose = FALSE
+	))
+
+	warnings <- testthat::capture_warnings(
+		aug <- broom::augment(res, data = pdata)
+	)
+	expect_match(warnings, "auto-truncated panel", all = FALSE)
+	expect_match(warnings, "treated in the first time period", all = FALSE)
+	expect_equal(nrow(aug), res$N * res$T)
+	expect_equal(aug$.fitted + aug$.resid, aug$y, tolerance = 1e-8)
+
+	# Same result as for the panel truncated by hand: the latest cohort starts
+	# at time 4.
+	pre_trimmed <- pdata[pdata$time < 4L, ]
+	expect_equal(
+		aug,
+		suppressWarnings(broom::augment(res, data = pre_trimmed))
+	)
+
+	# A row missing in a dropped period does not matter.
+	last <- pdata$time == max(pdata$time)
+	missing_row <- pdata[-which(last)[2], ]
+	expect_equal(
+		aug,
+		suppressWarnings(broom::augment(res, data = missing_row))
+	)
+})
+
 # Permutation-invariance lock on the auto-trim path (`.fitted + .resid == y`
 # and `mean(.resid) == 0` are order-invariant and do not detect misalignment).
 test_that("augment row order is invariant after auto-trim of first-period-treated units", {
@@ -834,22 +879,21 @@ test_that("broom S3 methods dispatch correctly for fetwfe / fetwfe_etwfe / betwf
 			"data.frame"
 		)
 	}
+	# The calls above succeed even without a registration, so check the registry.
+	# broom re-exports these three generics from generics.
 	for (cls in c("fetwfe", "fetwfe_etwfe", "betwfe")) {
 		for (gen in c("tidy", "glance", "augment")) {
+			method <- paste0(gen, ".", cls)
 			expect_false(
-				is.null(getS3method(gen, cls, optional = TRUE)),
-				info = paste0("Missing S3 method: ", gen, ".", cls)
+				is.null(.ns_registered_method(method, "generics")),
+				info = paste("Missing S3 registration:", method)
 			)
 		}
 	}
 	es <- eventStudy(fits$fetwfe)
 	expect_s3_class(broom::tidy(es), "data.frame")
-	expect_false(
-		is.null(getS3method("tidy", "eventStudy", optional = TRUE))
-	)
-	expect_false(
-		is.null(getS3method("tidy", "FETWFE_tes", optional = TRUE))
-	)
+	expect_false(is.null(.ns_registered_method("tidy.eventStudy", "generics")))
+	expect_false(is.null(.ns_registered_method("tidy.FETWFE_tes", "generics")))
 })
 
 test_that("tidy.FETWFE_tes accepts conf.int and conf.level (#84 item 14)", {
