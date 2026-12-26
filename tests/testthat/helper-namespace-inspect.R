@@ -107,3 +107,10 @@
 	nm <- .ns_callee_name(expr)
 	!is.na(nm) && nm %in% fn
 }
+
+# The method registered for a generic defined in `generic_ns`, or NULL. Reads
+# the S3 methods table: a lookup by name (`getS3method()`) also finds an
+# unregistered method, because test code runs inside the package namespace.
+.ns_registered_method <- function(method, generic_ns) {
+	get(".__S3MethodsTable__.", envir = asNamespace(generic_ns))[[method]]
+}

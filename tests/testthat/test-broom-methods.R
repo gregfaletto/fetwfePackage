@@ -834,22 +834,21 @@ test_that("broom S3 methods dispatch correctly for fetwfe / fetwfe_etwfe / betwf
 			"data.frame"
 		)
 	}
+	# The calls above succeed even without a registration, so check the registry.
+	# broom re-exports these three generics from generics.
 	for (cls in c("fetwfe", "fetwfe_etwfe", "betwfe")) {
 		for (gen in c("tidy", "glance", "augment")) {
+			method <- paste0(gen, ".", cls)
 			expect_false(
-				is.null(getS3method(gen, cls, optional = TRUE)),
-				info = paste0("Missing S3 method: ", gen, ".", cls)
+				is.null(.ns_registered_method(method, "generics")),
+				info = paste("Missing S3 registration:", method)
 			)
 		}
 	}
 	es <- eventStudy(fits$fetwfe)
 	expect_s3_class(broom::tidy(es), "data.frame")
-	expect_false(
-		is.null(getS3method("tidy", "eventStudy", optional = TRUE))
-	)
-	expect_false(
-		is.null(getS3method("tidy", "FETWFE_tes", optional = TRUE))
-	)
+	expect_false(is.null(.ns_registered_method("tidy.eventStudy", "generics")))
+	expect_false(is.null(.ns_registered_method("tidy.FETWFE_tes", "generics")))
 })
 
 test_that("tidy.FETWFE_tes accepts conf.int and conf.level (#84 item 14)", {
