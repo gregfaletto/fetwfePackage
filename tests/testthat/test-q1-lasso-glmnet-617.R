@@ -862,6 +862,27 @@ test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG 
 	expect_gt(cv2_hand$lambda.min, min(cv2_hand$lambda))
 	expect_equal(cv2_hand$lambda.min, expected_lam_min, tolerance = 1e-12)
 
+	# The default route (>= 3 folds) picks the same penalty as cv.glmnet() itself.
+	cv5 <- fetwfe:::.cv_lasso_glmnet_label_free(
+		X_cv,
+		y_cv,
+		N = N,
+		T = T_,
+		cv_folds = 5L,
+		cv_seed = 91L
+	)
+	fold5_ref <- fetwfe:::.with_preserved_rng(
+		91L,
+		fetwfe:::.cv_row_folds(length(y_cv), N, T_, 5L, ord_ref)
+	)
+	cv5_ref <- glmnet::cv.glmnet(
+		X_cv,
+		y_cv,
+		lambda = lam_ref,
+		foldid = fold5_ref
+	)
+	expect_equal(cv5$lambda.min, cv5_ref$lambda.min, tolerance = 1e-12)
+
 	# Small panel (< 3 observations per fold): must not emit cv.glmnet()'s
 	# "Option grouped=FALSE enforced" warning.
 	X_tiny <- matrix(rnorm(12L * 3L), nrow = 12L, ncol = 3L)

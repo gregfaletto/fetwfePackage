@@ -104,10 +104,10 @@
   `lambda_star_model_size` is no longer required to be at most
   `lambda.min_model_size` (#617).
 
-- `fetwfe()` and `betwfe()` now solve the bridge problem to a tighter tolerance.
-  Existing estimates, standard errors, and selected features can change, and
-  fits take longer. Both functions now warn when the solver stops before it has
-  tried every penalty (#525).
+- `fetwfe()` and `betwfe()` with `q < 1` now solve the bridge problem to a
+  tighter tolerance. Existing estimates, standard errors, and selected features
+  can change, and fits take longer. Both functions now warn when the solver
+  stops before it has tried every penalty (#525).
 
 - `fetwfeWithSimulatedData(gls = FALSE)` no longer warns that `sig_eps_sq` and
   `sig_eps_c_sq` are ignored; they came from the simulated data, not from the
