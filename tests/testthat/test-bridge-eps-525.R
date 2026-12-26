@@ -61,6 +61,8 @@ test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (
 			invisible(fetwfeWithSimulatedData(sim, lambda_selection = "bic"))
 			invisible(betwfeWithSimulatedData(sim, cv_folds = 3L))
 			invisible(betwfeWithSimulatedData(sim, lambda_selection = "bic"))
+			n_cv_before_q1 <- length(cv_calls)
+			n_gb_before_q1 <- length(gb_calls)
 			invisible(fetwfe:::.fit_q1_nuisance(
 				X_final = fit_f_cv$internal$X_final,
 				y_final = fit_f_cv$internal$y_final,
@@ -68,6 +70,8 @@ test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (
 				T = fit_f_cv$T,
 				cv_folds = 3L
 			))
+			n_cv_after_q1 <- length(cv_calls)
+			n_gb_after_q1 <- length(gb_calls)
 
 			n_gb_before_direct <- length(gb_calls)
 			X_s <- fetwfe:::my_scale(fit_f_cv$internal$X_final)
@@ -92,7 +96,12 @@ test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (
 		}
 	)
 
-	expect_identical(length(cv_calls), 3L)
+	# Both q = 0.5 CV routes call grpreg::cv.grpreg(); .fit_q1_nuisance()
+	# routes to glmnet (#617) and adds zero grpreg calls.
+	expect_identical(n_cv_before_q1, 2L)
+	expect_identical(n_cv_after_q1, 2L)
+	expect_identical(n_gb_after_q1, n_gb_before_q1)
+	expect_identical(length(cv_calls), 2L)
 	for (cl in cv_calls) {
 		expect_true(cl$has_eps)
 		expect_identical(cl$eps, 1e-5)

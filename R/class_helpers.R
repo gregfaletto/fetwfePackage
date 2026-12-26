@@ -415,13 +415,15 @@
 	invisible(NULL)
 }
 
-#' @title C7 -- Lambda monotonicity (fetwfe / betwfe only)
+#' @title C7 -- Lambda ordering and model-size bounds (fetwfe / betwfe only)
 #' @description
-#' Larger lambda -> smaller model, so model-size direction is REVERSED from
-#' lambda direction: `lambda.max_model_size <= lambda_star_model_size <=
-#' lambda.min_model_size`. The upper bound for `lambda.min_model_size` is
-#' `p`, since the reported sizes count selected features and exclude the
-#' always-present intercept (#269).
+#' Enforces valid penalty ordering (`0 <= lambda.min <= lambda_star <=
+#' lambda.max`, with `lambda.max > 0`) and finite integer-valued `[0, p]` bounds
+#' on `lambda.max_model_size`, `lambda_star_model_size`, and
+#' `lambda.min_model_size` (reported sizes count selected features and exclude
+#' the always-present intercept, #269). Cross-endpoint model-size monotonicity
+#' is intentionally not enforced because exact `q = 1` lasso paths allow
+#' coefficients to drop out and re-enter as `lambda` varies (#617).
 #' @keywords internal
 #' @noRd
 .check_lambda_monotonicity <- function(x, cls) {
@@ -445,21 +447,23 @@
 		"C7 lambda_star in [lambda.min, lambda.max]",
 		cls
 	)
-	.assert_contract(
-		x$lambda.max_model_size <= x$lambda_star_model_size,
-		"C7 lambda.max_model_size <= lambda_star_model_size",
-		cls
-	)
-	.assert_contract(
-		x$lambda_star_model_size <= x$lambda.min_model_size,
-		"C7 lambda_star_model_size <= lambda.min_model_size",
-		cls
-	)
-	.assert_contract(
-		x$lambda.min_model_size <= x$p,
-		"C7 lambda.min_model_size <= p",
-		cls
-	)
+	for (slot in c(
+		"lambda.max_model_size",
+		"lambda_star_model_size",
+		"lambda.min_model_size"
+	)) {
+		val <- x[[slot]]
+		.assert_contract(
+			is.numeric(val) &&
+				length(val) == 1L &&
+				is.finite(val) &&
+				val >= 0 &&
+				val <= x$p &&
+				val == round(val),
+			paste0("C7 ", slot, " integer in [0, p]"),
+			cls
+		)
+	}
 }
 
 #' @title C8 -- Type sanity (universal across all 4 classes)

@@ -67,10 +67,9 @@
 #' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
 #' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
 #' provided, one will be selected automatically. The model
-#' will be sparse, and ideally all of the following are true at once: the
-#' smallest model (the one corresponding to `lambda.max`) selects close to 0
-#' features, the largest model (the one corresponding to `lambda.min`) selects
-#' close to `p` features, `nlambda` is large enough so that models are
+#' will be sparse, and ideally all of the following are true at once: the model
+#' at `lambda.max` selects close to 0 features, the model at `lambda.min`
+#' selects close to `p` features, `nlambda` is large enough so that models are
 #' considered at every feasible model size, and `nlambda` is small enough so
 #' that the computation doesn't become infeasible. You may
 #' want to manually tweak `lambda.max`, `lambda.min`, and `nlambda` to try
@@ -80,8 +79,9 @@
 #' use the function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
 #' `lambda_star_model_size` to try to assess this. Default is NA.
 #' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest `lambda` penalty parameter considered. See the description of
-#' `lambda.max` for details. Default is NA.
+#' smallest `lambda` penalty parameter considered (when `q = 1`, interpreted as
+#' the ratio `lambda.min / lambda.max` in `[0, 1)` passed to `glmnet`). See the
+#' description of `lambda.max` for details. Default is NA.
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
@@ -129,10 +129,11 @@
 #' was the conservative Cauchy-Schwarz formula in versions <= 1.11.7;
 #' v1.12.0 switched the default to the tight Gaussian variance.
 #' Default is `"default"`.
-#' @param lambda_selection Character; method for selecting the bridge
-#'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation
-#'   on `cv.grpreg`; the v1.13.0+ default) or `"bic"` (BIC over the
-#'   `grpreg` lambda grid; the prior default for v1.12.0 and earlier).
+#' @param lambda_selection Character; method for selecting the
+#'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation via
+#'   `grpreg::cv.grpreg` for `0 < q < 1`, or `glmnet::cv.glmnet` for the
+#'   `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the solver's
+#'   lambda grid; the prior default for v1.12.0 and earlier).
 #'   `"cv"` is the default and recommended choice (on `betwfe()`, CV
 #'   achieves higher CI coverage than BIC in moderate dimensions,
 #'   and on `bacondecomp::divorce` BIC keeps 7 features where CV keeps 16).
@@ -220,13 +221,14 @@
 #' is a supplied `lambda.max` only on the BIC route. (This is returned to help
 #' with getting a reasonable range of `lambda` values for grid search.)}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the
-#' always-present intercept) at `lambda.max` (the smallest model).
+#' always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{Either the provided `lambda.min` or the one
 #' that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
-#' `lambda.min` (the largest model). As mentioned above,
-#' ideally this value is close to `p`.}\item{lambda_star}{The value of `lambda` chosen
+#' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
+#' `q = 1`, exact lasso paths allow coefficient dropout and re-entry, so
+#' intermediate penalties can select more features than `lambda.min`).}\item{lambda_star}{The value of `lambda` chosen
 #' by the method recorded in `lambda_selection`. If this value is close to
 #' `lambda.min` or `lambda.max`, that could suggest that the range of
 #' `lambda` values should be expanded.}
@@ -521,10 +523,9 @@ betwfe <- function(
 #' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
 #' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
 #' provided, one will be selected automatically. The model
-#' will be sparse, and ideally all of the following are true at once: the
-#' smallest model (the one corresponding to `lambda.max`) selects close to 0
-#' features, the largest model (the one corresponding to `lambda.min`) selects
-#' close to `p` features, `nlambda` is large enough so that models are
+#' will be sparse, and ideally all of the following are true at once: the model
+#' at `lambda.max` selects close to 0 features, the model at `lambda.min`
+#' selects close to `p` features, `nlambda` is large enough so that models are
 #' considered at every feasible model size, and `nlambda` is small enough so
 #' that the computation doesn't become infeasible. You may
 #' want to manually tweak `lambda.max`, `lambda.min`, and `nlambda` to try
@@ -534,8 +535,9 @@ betwfe <- function(
 #' function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
 #' `lambda_star_model_size` to try to assess this. Default is NA.
 #' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest `lambda` penalty parameter considered. See the description of
-#' `lambda.max` for details. Default is NA.
+#' smallest `lambda` penalty parameter considered (when `q = 1`, interpreted as
+#' the ratio `lambda.min / lambda.max` in `[0, 1)` passed to `glmnet`). See the
+#' description of `lambda.max` for details. Default is NA.
 #' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
 #' number of `lambda` penalty parameters considered. See the description of
 #' `lambda.max` for details. Default is 100.
@@ -629,13 +631,14 @@ betwfe <- function(
 #' is a supplied `lambda.max` only on the BIC route. (This is returned to help
 #' with getting a reasonable range of `lambda` values for grid search.)}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the
-#' always-present intercept) at `lambda.max` (the smallest model).
+#' always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
 #' \item{lambda.min}{Either the provided `lambda.min` or the one
 #' that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
-#' `lambda.min` (the largest model). As mentioned above,
-#' ideally this value is close to `p`.}\item{lambda_star}{The value of `lambda` chosen
+#' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
+#' `q = 1`, exact lasso paths allow coefficient dropout and re-entry, so
+#' intermediate penalties can select more features than `lambda.min`).}\item{lambda_star}{The value of `lambda` chosen
 #' by the method recorded in `lambda_selection`. If this value is close to
 #' `lambda.min` or `lambda.max`, that could suggest that the range of
 #' `lambda` values should be expanded.}

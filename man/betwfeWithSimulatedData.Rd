@@ -29,10 +29,9 @@ data and design matrix.}
 (\code{lambda_selection = "bic"}), which selects \code{lambda} by BIC over a grid. The
 largest \code{lambda} in the grid will be \code{lambda.max}. If no \code{lambda.max} is
 provided, one will be selected automatically. The model
-will be sparse, and ideally all of the following are true at once: the
-smallest model (the one corresponding to \code{lambda.max}) selects close to 0
-features, the largest model (the one corresponding to \code{lambda.min}) selects
-close to \code{p} features, \code{nlambda} is large enough so that models are
+will be sparse, and ideally all of the following are true at once: the model
+at \code{lambda.max} selects close to 0 features, the model at \code{lambda.min}
+selects close to \code{p} features, \code{nlambda} is large enough so that models are
 considered at every feasible model size, and \code{nlambda} is small enough so
 that the computation doesn't become infeasible. You may
 want to manually tweak \code{lambda.max}, \code{lambda.min}, and \code{nlambda} to try
@@ -43,8 +42,9 @@ function outputs \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
 \code{lambda_star_model_size} to try to assess this. Default is NA.}
 
 \item{lambda.min}{(Optional.) Numeric. Used only on the BIC route: the
-smallest \code{lambda} penalty parameter considered. See the description of
-\code{lambda.max} for details. Default is NA.}
+smallest \code{lambda} penalty parameter considered (when \code{q = 1}, interpreted as
+the ratio \code{lambda.min / lambda.max} in \verb{[0, 1)} passed to \code{glmnet}). See the
+description of \code{lambda.max} for details. Default is NA.}
 
 \item{nlambda}{(Optional.) Integer. Used only on the BIC route: the total
 number of \code{lambda} penalty parameters considered. See the description of
@@ -80,10 +80,11 @@ the simulator's independent cohort counts (\code{simulated_obj$indep_counts}) to
 \code{betwfe()}, so \code{"conservative"} gives the same \code{att_se} as \code{"default"}.
 Default is \code{"default"}.}
 
-\item{lambda_selection}{Character; method for selecting the bridge
-penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation
-on \code{cv.grpreg}; the v1.13.0+ default) or \code{"bic"} (BIC over the
-\code{grpreg} lambda grid; the prior default for v1.12.0 and earlier).
+\item{lambda_selection}{Character; method for selecting the
+penalty parameter \code{lambda}. Either \code{"cv"} (10-fold cross-validation via
+\code{grpreg::cv.grpreg} for \verb{0 < q < 1}, or \code{glmnet::cv.glmnet} for the
+\code{q = 1} lasso; the v1.13.0+ default) or \code{"bic"} (BIC over the solver's
+lambda grid; the prior default for v1.12.0 and earlier).
 \code{"cv"} is the default and recommended choice (on \code{betwfe()}, CV
 achieves higher CI coverage than BIC in moderate dimensions,
 and on \code{bacondecomp::divorce} BIC keeps 7 features where CV keeps 16).
@@ -176,13 +177,14 @@ provided, and otherwise the REML estimate.}
 is a supplied \code{lambda.max} only on the BIC route. (This is returned to help
 with getting a reasonable range of \code{lambda} values for grid search.)}
 \item{lambda.max_model_size}{The number of selected features (excluding the
-always-present intercept) at \code{lambda.max} (the smallest model).
+always-present intercept) at \code{lambda.max}.
 As mentioned above, ideally this value is close to 0.}
 \item{lambda.min}{Either the provided \code{lambda.min} or the one
 that was used, if a value wasn't provided.} \item{lambda.min_model_size}{The
 number of selected features (excluding the always-present intercept) at
-\code{lambda.min} (the largest model). As mentioned above,
-ideally this value is close to \code{p}.}\item{lambda_star}{The value of \code{lambda} chosen
+\code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under
+\code{q = 1}, exact lasso paths allow coefficient dropout and re-entry, so
+intermediate penalties can select more features than \code{lambda.min}).}\item{lambda_star}{The value of \code{lambda} chosen
 by the method recorded in \code{lambda_selection}. If this value is close to
 \code{lambda.min} or \code{lambda.max}, that could suggest that the range of
 \code{lambda} values should be expanded.}

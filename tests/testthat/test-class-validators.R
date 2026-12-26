@@ -158,15 +158,75 @@ test_that("C6 dimensions: validator catches beta_hat length mismatch", {
 	)
 })
 
-test_that("C7 lambda monotonicity: validator catches inverted model sizes", {
+test_that("C7 lambda ordering and model-size bounds: validator checks lambdas and [0, p] sizes", {
 	fx <- .validator_fixture(q = 0.5)
-	res <- fx$fetwfe
-	res$lambda.max_model_size <- res$lambda.min_model_size + 5L
+	base_res <- fx$fetwfe
+
+	# Non-monotonic in-range model sizes (possible under exact q = 1 lasso
+	# dropout/re-entry) are valid (#617).
+	non_mono <- base_res
+	non_mono$lambda_star_model_size <- min(
+		base_res$p,
+		base_res$lambda.min_model_size + 1L
+	)
+	if (non_mono$lambda_star_model_size <= non_mono$lambda.min_model_size) {
+		non_mono$lambda.min_model_size <- max(
+			0L,
+			non_mono$lambda_star_model_size - 1L
+		)
+	}
+	expect_no_error(fetwfe:::.validate_fetwfe(non_mono))
+
+	# All four lambda-ordering contracts fail when violated.
+	bad_lmax <- base_res
+	bad_lmax$lambda.max <- 0
 	expect_error(
-		fetwfe:::.validate_fetwfe(res),
-		"C7 lambda.max_model_size <= lambda_star_model_size",
+		fetwfe:::.validate_fetwfe(bad_lmax),
+		"C7 lambda.max finite and > 0",
 		fixed = TRUE
 	)
+
+	bad_lmin <- base_res
+	bad_lmin$lambda.min <- -0.1
+	expect_error(
+		fetwfe:::.validate_fetwfe(bad_lmin),
+		"C7 lambda.min finite and >= 0",
+		fixed = TRUE
+	)
+
+	bad_order <- base_res
+	bad_order$lambda.min <- base_res$lambda.max + 1
+	expect_error(
+		fetwfe:::.validate_fetwfe(bad_order),
+		"C7 lambda.max >= lambda.min",
+		fixed = TRUE
+	)
+
+	bad_lstar <- base_res
+	bad_lstar$lambda_star <- base_res$lambda.max + 1
+	expect_error(
+		fetwfe:::.validate_fetwfe(bad_lstar),
+		"C7 lambda_star in [lambda.min, lambda.max]",
+		fixed = TRUE
+	)
+
+	# All three model-size slots must be finite integer-valued scalars in [0, p].
+	for (slot in c(
+		"lambda.max_model_size",
+		"lambda_star_model_size",
+		"lambda.min_model_size"
+	)) {
+		expected_msg <- paste0("C7 ", slot, " integer in [0, p]")
+		for (bad_val in list(-1L, base_res$p + 1L, 1.5, NA_real_, Inf)) {
+			bad <- base_res
+			bad[[slot]] <- bad_val
+			expect_error(
+				fetwfe:::.validate_fetwfe(bad),
+				expected_msg,
+				fixed = TRUE
+			)
+		}
+	}
 })
 
 test_that("C8 type sanity: validator catches malformed se_type", {

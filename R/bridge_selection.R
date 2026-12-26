@@ -39,11 +39,14 @@
 	adjusted
 }
 
-#' @title Select Optimal Coefficients using BIC from gBridge Fit
+#' @title Select Optimal Coefficients using BIC from Bridge or Lasso Fit
 #' @description Selects the BIC-minimizing `lambda` from a `grpreg::gBridge()`
-#'   fit (breaking ties by smallest non-zero feature count) and returns the
-#'   coefficients back-transformed to the unscaled design.
-#' @param fit A `gBridge` fit object from `grpreg::gBridge()`.
+#'   (`0 < q < 1`) or adapted `glmnet::glmnet()` (`q = 1`) path fit (breaking
+#'   ties by smallest non-zero feature count) and returns the coefficients
+#'   back-transformed to the unscaled design.
+#' @param fit A path-fit list with dense `(p + 1) x L` `beta` (intercept in row
+#'   1) and length-`L` `lambda` (from `grpreg::gBridge()` or
+#'   `.glmnet_to_path_fit()`).
 #' @param N,T Integer; number of unique units and time periods.
 #' @param p Integer; number of predictors in `X_mod` (excluding intercept).
 #' @param X_mod Numeric matrix; un-whitened, unscaled design matrix used to
@@ -139,11 +142,12 @@ getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 	))
 }
 
-#' @title Select Optimal Coefficients via 10-fold CV on `cv.grpreg`
-#' @description Fits the bridge-penalized regression with `grpreg::cv.grpreg()`
-#'   via `.cv_grpreg_label_free()` and returns the coefficients at `lambda.min`
-#'   back-transformed to the unscaled design (matching `getBetaBIC()`'s return
-#'   contract).
+#' @title Select Optimal Coefficients via Cross-Validation
+#' @description Fits the penalized regression via `.cv_grpreg_label_free()`
+#'   (`grpreg::cv.grpreg()` for `0 < q < 1`; `glmnet::cv.glmnet()` / 2-fold
+#'   `glmnet::glmnet()` for `q = 1`) and returns the coefficients at
+#'   `lambda.min` back-transformed to the unscaled design (matching
+#'   `getBetaBIC()`'s return contract).
 #' @param X_final_scaled Numeric matrix; scaled GLS-transformed design.
 #' @param N,T Integer; number of unique units and time periods.
 #' @param p Integer; number of predictors in `X_final_scaled` (excluding intercept).
@@ -224,14 +228,13 @@ getBetaCV <- function(
 }
 
 #' @title Fit the high-dimensional debiased nuisance as a `q = 1` fused lasso
-#' @description High-dimensional (`p >= NT`) debiasing requires a nuisance
-#'   `theta_hat` with the convex `q = 1` lasso `l1` rate to control the
-#'   Neyman-orthogonal remainder; the `q < 1` bridge is non-uniform (#303).
-#'   Fits `grpreg::cv.grpreg(penalty = "gBridge", gamma = 1)` (lasso on
-#'   singleton groups) on `X_final` after scaling `y_final` by
-#'   `.bridge_response_scale()` so `grpreg`'s absolute `delta` cannot zero the
-#'   nuisance of a small-valued response (#428); at `q = 1` the standardized
-#'   grid maps back to the unstandardized one wherever `delta` does not bind.
+#' @description High-dimensional (`p >= NT`) debiasing (Theorem
+#'   `debiased.highdim.thm` of Faletto 2025) requires a nuisance `theta_hat`
+#'   with the convex `q = 1` lasso `l1` rate to control the Neyman-orthogonal
+#'   remainder; the `q < 1` bridge is non-uniform (#303). Fits the exact `q = 1`
+#'   lasso via `glmnet` (through `.cv_grpreg_label_free(..., gamma = 1)`, #617)
+#'   on `X_final` after scaling `y_final` by `.bridge_response_scale()` for
+#'   numeric conditioning against extreme response magnitudes (#428).
 #'
 #'   **Determinism contract:** `debiasedATT()` and
 #'   `.simultaneous_bootstrap_regression_highdim()` must get the identical
@@ -277,27 +280,327 @@ getBetaCV <- function(
 	theta * resp_scale
 }
 
-#' @title `grpreg::cv.grpreg()` with folds drawn over a label-free unit order
+#' @title Pad a 1-column matrix for `glmnet`
+#' @description `glmnet::glmnet()` requires at least 2 columns; appending a
+#'   zero column leaves standardized active predictors and `lambda` unchanged
+#'   and lets `.glmnet_to_path_fit()` strip the padded row.
+#' @param X Numeric design matrix.
+#' @return List with `X` (at least 2 columns) and `p_orig` (`ncol(X)`).
+#' @keywords internal
+#' @noRd
+.glmnet_pad_x <- function(X) {
+	p_orig <- ncol(X)
+	X_use <- if (p_orig < 2L) cbind(X, 0) else X
+	list(X = X_use, p_orig = p_orig)
+}
+
+#' @title Analytical null-model lasso `lambda_max`
+#' @description Computes `max_j |x_j^T (y - mean(y))| / n` on the
+#'   `1/n`-standardized non-zero-variance columns of `X`, matching
+#'   `glmnet::glmnet(..., alpha = 1, standardize = TRUE)`'s largest penalty
+#'   (paper `\eqref{opt.prob}` at `q = 1`; #617) without hitting
+#'   `glmnet:::fix.lam()`'s `9.9e35` sentinel when `length(lambda) <= 2`.
+#' @param X Numeric design matrix.
+#' @param y Numeric response vector.
+#' @return Non-negative numeric scalar (`0` when every column of `X` is
+#'   constant).
+#' @keywords internal
+#' @noRd
+.lasso_lambda_max <- function(X, y) {
+	n <- nrow(X)
+	Xc <- sweep(X, 2L, colMeans(X), "-")
+	sds <- sqrt(colSums(Xc^2) / n)
+	keep <- sds > 0
+	if (!any(keep)) {
+		return(0)
+	}
+	Xs <- sweep(Xc[, keep, drop = FALSE], 2L, sds[keep], "/")
+	max(abs(crossprod(Xs, y - mean(y)))) / n
+}
+
+#' @title Adapt a `glmnet` fit to the dense `(p + 1) x L` path-fit contract
+#' @description Converts `gn_fit$a0` and sparse `gn_fit$beta` into the dense
+#'   `(p_orig + 1) x L` `beta` + numeric `lambda` list consumed by
+#'   `getBetaBIC()`, `getBetaCV()`, `.fit_q1_nuisance()`, and
+#'   `.lambda_path_diagnostics()`. Strips any column padded by
+#'   `.glmnet_pad_x()` and replaces `glmnet:::fix.lam()`'s `9.9e35` sentinel
+#'   when `lam_max_fallback` is supplied and `length(lambda) <= 2`.
+#' @param gn_fit A fitted `glmnet` object.
+#' @param p_orig Integer; original predictor count before any 1-column padding.
+#' @param lam_max_fallback Optional numeric scalar to replace a `> 1e30`
+#'   `fix.lam` sentinel on auto-generated grids with `<= 2` lambdas.
+#' @return List with `beta` (`(p_orig + 1) x L` numeric matrix) and `lambda`
+#'   (numeric vector of length `L`).
+#' @keywords internal
+#' @noRd
+.glmnet_to_path_fit <- function(gn_fit, p_orig, lam_max_fallback = NULL) {
+	lam <- as.numeric(gn_fit$lambda)
+	if (
+		!is.null(lam_max_fallback) &&
+			length(lam) >= 1L &&
+			length(lam) <= 2L &&
+			lam[1L] > 1e30
+	) {
+		lam[1L] <- as.numeric(lam_max_fallback)
+	}
+	a0 <- as.numeric(gn_fit$a0)
+	beta_slopes <- as.matrix(gn_fit$beta)[seq_len(p_orig), , drop = FALSE]
+	beta_mat <- rbind("(Intercept)" = a0, beta_slopes)
+	list(beta = beta_mat, lambda = lam)
+}
+
+#' @title Fit an exact `q = 1` lasso path via `glmnet`
+#' @description Solves the convex `q = 1` lasso path (paper `\eqref{opt.prob}`;
+#'   #617) via `glmnet::glmnet(..., alpha = 1, standardize = TRUE)` on the
+#'   `my_scale()`-standardized design. Uses direct calls (no `do.call()`).
+#' @param X_final_scaled Numeric matrix; scaled design matrix.
+#' @param y_final Numeric vector; scaled response vector.
+#' @param lambda.max Numeric scalar or `NA`; optional largest penalty on the
+#'   scaled problem.
+#' @param lambda.min Numeric scalar in `[0, 1)` or `NA`; ratio of smallest to
+#'   largest penalty (`lambda.min.ratio`).
+#' @param nlambda Integer; number of penalties requested.
+#' @return List with `fit` (from `.glmnet_to_path_fit()`).
+#' @keywords internal
+#' @noRd
+.fit_lasso_glmnet_path <- function(
+	X_final_scaled,
+	y_final,
+	lambda.max,
+	lambda.min,
+	nlambda
+) {
+	if (!is.na(lambda.min) && lambda.min >= 1) {
+		stop(
+			"For q = 1 (lasso), lambda.min is the ratio of the smallest to ",
+			"largest penalty and must be in [0, 1); got ",
+			format(lambda.min),
+			".",
+			call. = FALSE
+		)
+	}
+	nlambda <- as.integer(nlambda)
+	pad <- .glmnet_pad_x(X_final_scaled)
+	lmax_auto <- .lasso_lambda_max(X_final_scaled, y_final)
+
+	if (!is.na(lambda.max) || nlambda <= 2L || isTRUE(lambda.min == 0)) {
+		# Nudge analytical lambda_max by 1e-12 so 1-ULP rounding does not leave
+		# a dust nonzero slope at lambda[1] when lambda.max was not supplied.
+		lmax <- if (!is.na(lambda.max)) {
+			as.numeric(lambda.max)
+		} else {
+			lmax_auto * (1 + 1e-12)
+		}
+		ratio <- if (!is.na(lambda.min)) {
+			as.numeric(lambda.min)
+		} else if (nrow(X_final_scaled) < ncol(X_final_scaled)) {
+			0.01
+		} else {
+			0.0001
+		}
+		lam_grid <- if (nlambda == 1L) {
+			lmax
+		} else if (ratio == 0) {
+			if (nlambda == 2L) {
+				c(lmax, 0)
+			} else {
+				c(
+					exp(seq(
+						log(lmax),
+						log(lmax * 1e-4),
+						length.out = nlambda - 1L
+					)),
+					0
+				)
+			}
+		} else {
+			exp(seq(log(lmax), log(lmax * ratio), length.out = nlambda))
+		}
+		gn_fit <- glmnet::glmnet(
+			x = pad$X,
+			y = y_final,
+			alpha = 1,
+			standardize = TRUE,
+			lambda = lam_grid
+		)
+		return(list(
+			fit = .glmnet_to_path_fit(
+				gn_fit,
+				p_orig = pad$p_orig,
+				lam_max_fallback = NULL
+			)
+		))
+	}
+
+	gn_fit <- if (!is.na(lambda.min)) {
+		glmnet::glmnet(
+			x = pad$X,
+			y = y_final,
+			alpha = 1,
+			standardize = TRUE,
+			nlambda = nlambda,
+			lambda.min.ratio = as.numeric(lambda.min)
+		)
+	} else {
+		glmnet::glmnet(
+			x = pad$X,
+			y = y_final,
+			alpha = 1,
+			standardize = TRUE,
+			nlambda = nlambda
+		)
+	}
+	list(
+		fit = .glmnet_to_path_fit(
+			gn_fit,
+			p_orig = pad$p_orig,
+			lam_max_fallback = lmax_auto
+		)
+	)
+}
+
+#' @title Exact `q = 1` lasso CV with folds drawn over a label-free unit order
+#' @description Runs `glmnet::cv.glmnet(..., alpha = 1, foldid = fold)` for
+#'   `>= 3` folds, or an explicit 2-fold `glmnet::glmnet()` loop when
+#'   `length(unique(fold)) < 3L` (since `cv.glmnet()` requires `nfolds >= 3`
+#'   while `fetwfe()`/`betwfe()` allow `cv_folds = 2L`). Uses direct calls (no
+#'   `do.call()`) to preserve A12 static-analysis reachability from
+#'   `.fit_band_for_family()`.
+#' @param X Numeric matrix; `N * T` unit-major rows, then any ridge pseudo-rows.
+#' @param y Numeric vector; one entry per row of `X`.
+#' @param N,T Integer; number of units and periods.
+#' @param cv_folds Integer; number of folds.
+#' @param cv_seed Integer; seed for the fold draw.
+#' @return List with `fit` (dense path-fit list), `lambda`, and `lambda.min`,
+#'   matching `.cv_grpreg_at_min()`'s contract.
+#' @keywords internal
+#' @noRd
+.cv_lasso_glmnet_label_free <- function(X, y, N, T, cv_folds, cv_seed) {
+	ord <- .cv_unit_order(X, N, T, y)
+	pad <- .glmnet_pad_x(X)
+	X_use <- pad$X
+	p_orig <- pad$p_orig
+	lmax_auto <- .lasso_lambda_max(X, y)
+
+	.with_preserved_rng(cv_seed, {
+		fold <- .cv_row_folds(
+			n = length(y),
+			N = N,
+			T = T,
+			K = cv_folds,
+			ord = ord
+		)
+		uniq_folds <- sort(unique(fold))
+		if (length(uniq_folds) >= 3L) {
+			# cv.glmnet() enforces grouped = FALSE with a warning whenever
+			# nobs / nfolds < 3 (e.g., tiny high-dim panels); pass it directly
+			# to avoid spurious warnings on valid small panels.
+			cv_gn <- glmnet::cv.glmnet(
+				x = X_use,
+				y = y,
+				alpha = 1,
+				foldid = fold,
+				standardize = TRUE,
+				grouped = length(y) >= 3L * length(uniq_folds)
+			)
+			fit <- .glmnet_to_path_fit(
+				cv_gn$glmnet.fit,
+				p_orig = p_orig,
+				lam_max_fallback = lmax_auto
+			)
+			min_idx <- which.min(
+				abs(as.numeric(cv_gn$lambda) - as.numeric(cv_gn$lambda.min))
+			)
+			return(list(
+				fit = fit,
+				lambda = fit$lambda,
+				lambda.min = fit$lambda[min_idx]
+			))
+		}
+
+		# 2-fold fallback: evaluate out-of-fold MSE over the full-data grid.
+		full_gn <- glmnet::glmnet(
+			x = X_use,
+			y = y,
+			alpha = 1,
+			standardize = TRUE
+		)
+		full_fit <- .glmnet_to_path_fit(
+			full_gn,
+			p_orig = p_orig,
+			lam_max_fallback = lmax_auto
+		)
+		lam <- full_fit$lambda
+		fold_fits <- lapply(uniq_folds, function(k) {
+			tr <- fold != k
+			glmnet::glmnet(
+				x = X_use[tr, , drop = FALSE],
+				y = y[tr],
+				alpha = 1,
+				lambda = lam,
+				standardize = TRUE
+			)
+		})
+		min_len <- min(
+			length(lam),
+			vapply(fold_fits, function(f) length(f$lambda), integer(1L))
+		)
+		lam <- lam[seq_len(min_len)]
+		full_fit$lambda <- lam
+		full_fit$beta <- full_fit$beta[, seq_len(min_len), drop = FALSE]
+
+		sq_err <- matrix(NA_real_, nrow = length(y), ncol = min_len)
+		for (i in seq_along(uniq_folds)) {
+			te <- fold == uniq_folds[i]
+			fk <- fold_fits[[i]]
+			preds <- sweep(
+				as.matrix(
+					X_use[te, , drop = FALSE] %*%
+						fk$beta[, seq_len(min_len), drop = FALSE]
+				),
+				2L,
+				as.numeric(fk$a0)[seq_len(min_len)],
+				"+"
+			)
+			sq_err[te, ] <- (y[te] - preds)^2
+		}
+		cvm <- colMeans(sq_err)
+		lam_min <- lam[which.min(cvm)]
+		list(fit = full_fit, lambda = lam, lambda.min = lam_min)
+	})
+}
+
+#' @title Penalized CV with folds drawn over a label-free unit order
 #' @description Shared CV wrapper for `getBetaCV()` and `.fit_q1_nuisance()`.
-#'   Draws row folds over `.cv_unit_order()` via `.cv_row_folds()` and passes
-#'   `fold =` to `cv.grpreg()`, which skips `cv.grpreg()`'s internal RNG. Uses
-#'   `.with_preserved_rng(cv_seed, ...)` rather than `cv.grpreg(seed = )`
-#'   because `cv.grpreg()`'s `seed` semantics varied across versions and do not
-#'   apply when `fold =` is supplied, while `.with_preserved_rng()` leaves the
-#'   caller's `.Random.seed` untouched (#177, #524). Ordering is invariant to
+#'   Dispatches `gamma == 1` to `.cv_lasso_glmnet_label_free()` (`glmnet` exact
+#'   lasso; paper `\eqref{opt.prob}`, #617) and `0 < gamma < 1` to
+#'   `grpreg::cv.grpreg(penalty = "gBridge")`. Draws row folds over
+#'   `.cv_unit_order()` via `.cv_row_folds()` and passes explicit fold IDs to
+#'   the solver inside `.with_preserved_rng(cv_seed, ...)`, leaving the caller's
+#'   `.Random.seed` untouched (#177, #524). Ordering is invariant to
 #'   `my_scale()`'s increasing affine map up to floating-point ties (see
 #'   `.cv_unit_order()` for the response keys).
 #' @param X Numeric matrix; `N * T` unit-major rows, then any ridge pseudo-rows.
 #' @param y Numeric vector; one entry per row of `X`.
 #' @param N,T Integer; number of units and periods.
-#' @param gamma Numeric; bridge exponent for `cv.grpreg(penalty = "gBridge")`.
+#' @param gamma Numeric; penalty exponent `q` in `(0, 1]`.
 #' @param cv_folds Integer; number of folds.
 #' @param cv_seed Integer; seed for the fold draw.
-#' @return The `cv.grpreg()` fit.
+#' @return A CV fit list with `$fit`, `$lambda`, and `$lambda.min`.
 #' @keywords internal
 #' @noRd
 .cv_grpreg_label_free <- function(X, y, N, T, gamma, cv_folds, cv_seed) {
 	gamma <- as.double(gamma)
+	if (gamma == 1) {
+		return(.cv_lasso_glmnet_label_free(
+			X = X,
+			y = y,
+			N = N,
+			T = T,
+			cv_folds = cv_folds,
+			cv_seed = cv_seed
+		))
+	}
 	ord <- .cv_unit_order(X, N, T, y)
 	.with_preserved_rng(cv_seed, {
 		fold <- .cv_row_folds(
@@ -331,15 +634,15 @@ getBetaCV <- function(
 	})
 }
 
-#' @title Column index of cv.grpreg's lambda.min (exact match, guarded fallback)
-#' @description Maps `cv.grpreg()`'s `lambda.min` to its column index in
+#' @title Column index of CV-selected lambda.min (exact match, guarded fallback)
+#' @description Maps a CV fit's `lambda.min` to its column index in
 #'   `cv_fit$fit$lambda` for both `getBetaCV()` and `.fit_q1_nuisance()`
-#'   (#401). `cv.grpreg()` selects `lambda.min` directly from `fit$lambda`, so
-#'   `length(lam_idx) != 1L` occurs only on duplicate grid entries (takes the
-#'   earliest column) or a broken upstream contract where `lambda.min` is absent
-#'   from `fit$lambda` (rejected by `all.equal()`, rather than silently taking
-#'   the nearest neighbor; #431).
-#' @param cv_fit A `cv.grpreg` fit (with `$lambda.min` and `$fit$lambda`).
+#'   (#401). Both `cv.grpreg()` and `.cv_lasso_glmnet_label_free()` select
+#'   `lambda.min` directly from `fit$lambda`, so `length(lam_idx) != 1L` occurs
+#'   only on duplicate grid entries (takes the earliest column) or a broken
+#'   upstream contract where `lambda.min` is absent from `fit$lambda` (rejected
+#'   by `all.equal()`, rather than silently taking the nearest neighbor; #431).
+#' @param cv_fit A CV fit list (with `$lambda.min` and `$fit$lambda`).
 #' @return Integer column index (guaranteed length 1).
 #' @keywords internal
 #' @noRd
@@ -376,7 +679,8 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	return(ret)
 }
 
-#' Dispatch `grpreg::gBridge()` with optional `lambda.max` / `lambda.min`.
+#' Dispatch `glmnet::glmnet()` (`q == 1`, exact lasso) or `grpreg::gBridge()`
+#' (`0 < q < 1`) with optional `lambda.max` / `lambda.min`.
 #' @keywords internal
 #' @noRd
 .fit_bridge_with_lambda_path <- function(
@@ -392,6 +696,21 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	if (verbose) {
 		message("Estimating bridge regression...")
 		t0 <- Sys.time()
+	}
+
+	if (q == 1) {
+		out <- .fit_lasso_glmnet_path(
+			X_final_scaled = X_final_scaled,
+			y_final = y_final,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			nlambda = nlambda
+		)
+		if (verbose) {
+			message("Done! Time for estimation:")
+			message(Sys.time() - t0)
+		}
+		return(out)
 	}
 
 	gargs <- list(
@@ -431,25 +750,27 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	list(fit = fit)
 }
 
-#' Extract `lambda.max`, `lambda.min`, and endpoint model sizes from a `gBridge`
-#' fit (column 1 = smallest lambda / largest model; last column = largest
-#' lambda / smallest model).
+#' Extract `lambda.max`, `lambda.min`, and endpoint model sizes from a bridge or
+#' lasso path fit regardless of whether `fit$lambda` is increasing (`gBridge`)
+#' or decreasing (`glmnet`).
 #' @keywords internal
 #' @noRd
 .lambda_path_diagnostics <- function(fit) {
+	max_idx <- which.max(fit$lambda)
+	min_idx <- which.min(fit$lambda)
 	list(
-		lambda.max = max(fit$lambda),
-		lambda.min = min(fit$lambda),
+		lambda.max = fit$lambda[max_idx],
+		lambda.min = fit$lambda[min_idx],
 		# Exclude unpenalized intercept in row 1 so sizes count selected features.
-		lambda.max_model_size = sum(fit$beta[-1, ncol(fit$beta)] != 0),
-		lambda.min_model_size = sum(fit$beta[-1, 1] != 0)
+		lambda.max_model_size = sum(fit$beta[-1, max_idx] != 0),
+		lambda.min_model_size = sum(fit$beta[-1, min_idx] != 0)
 	)
 }
 
-#' Positive, finite response scale for `grpreg` bridge fits: `sqrt(sig_eps_sq)`
-#' if finite positive scalar; else `stats::sd(y)` if finite positive; else `1`
-#' (used both for bridge standardization and `.simultaneous_cis_impl()`'s
-#' degeneracy reference).
+#' Positive, finite response scale for bridge (`grpreg`) and lasso (`glmnet`)
+#' fits: `sqrt(sig_eps_sq)` if finite positive scalar; else `stats::sd(y)` if
+#' finite positive; else `1` (used both for response scaling and
+#' `.simultaneous_cis_impl()`'s degeneracy reference).
 #' @keywords internal
 #' @noRd
 .bridge_response_scale <- function(sig_eps_sq = NA_real_, y = NULL) {
@@ -474,8 +795,9 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #' `betwfe_core()`. Divides `y_final` (GLS-transformed when `gls = TRUE`, plus
 #' any ridge pseudo-rows) and `y_bic` by `s = .bridge_response_scale(sig_eps_sq)`
 #' (`s = 1` when `gls = FALSE`, so `gls = FALSE` is unstandardized; #490),
-#' rescales `lambda.max` (`lambda.min` is a fraction in `grpreg`), and converts
-#' `theta_hat`, `fit$lambda`, and lambda diagnostics back to original units.
+#' rescales `lambda.max` (`lambda.min` is passed through as a ratio to
+#' `.fit_bridge_with_lambda_path()`), and converts `theta_hat`, `fit$lambda`,
+#' and lambda diagnostics back to original units.
 #' @keywords internal
 #' @noRd
 .dispatch_bridge_selection <- function(
@@ -531,7 +853,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		fit <- bridge_fit$fit
 		cv_seed_used <- NA_integer_
 	} else {
-		# cv.grpreg builds its own lambda grid; warn if BIC grid knobs were passed.
+		# CV builds its own lambda grid; warn if BIC grid knobs were passed.
 		if (!is.na(lambda.max) || !is.na(lambda.min) || nlambda != 100) {
 			warning(
 				"lambda.max, lambda.min, and nlambda are ignored under ",

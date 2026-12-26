@@ -76,7 +76,6 @@ export(simulateDataCore)
 export(simultaneousCIs)
 export(twfeCovs)
 export(twfeCovsWithSimulatedData)
-import(glmnet)
 importFrom(Matrix,bdiag)
 importFrom(generics,
   augment,
