@@ -223,9 +223,9 @@ checkEtwfeInputs <- function(
 	}
 
 	# Elastic-net rescaling for ridge regularization.
-	if (add_ridge) {
-		lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
-		beta_hat_slopes <- beta_hat_slopes * (1 + lambda_ridge)
+	unshrink <- .ridge_unshrink_factor(add_ridge, lambda_ridge, N, T)
+	if (unshrink != 1) {
+		beta_hat_slopes <- beta_hat_slopes * unshrink
 		stopifnot(all(!is.na(beta_hat_slopes)))
 	}
 

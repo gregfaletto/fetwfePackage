@@ -37,8 +37,8 @@
 #' @param X_ints,X_mod Numeric `NT x p` original and (for FETWFE) transformed
 #'   design matrices.
 #' @param N,T,G,d,p,num_treats Integers; panel and design dimensions.
-#' @param add_ridge Logical; append L2 ridge rows on the original coefficient
-#'   scale (default `FALSE`).
+#' @param add_ridge Logical; append L2 ridge rows on the standardized un-fused
+#'   coefficient scale (default `FALSE`).
 #' @param first_inds Integer vector (length `G`); 1-based starting column
 #'   indices per cohort inside the treatment block.
 #' @param in_sample_counts Integer vector of estimation-sample cohort counts.
@@ -138,6 +138,26 @@ prep_for_etwfe_regression <- function(
 	scale_center <- attr(X_final_scaled, "scaled:center")
 	scale_scale <- attr(X_final_scaled, "scaled:scale")
 
+	scale_beta <- NULL
+	if (isTRUE(add_ridge) && isTRUE(is_fetwfe)) {
+		X_beta_gls <- if (gls) {
+			.gls_whiten_matrix(
+				X_ints,
+				sig_eps_sq = sig_eps_sq,
+				sig_eps_c_sq = sig_eps_c_sq,
+				N = N,
+				T = T
+			)
+		} else {
+			X_ints
+		}
+		n_beta <- nrow(X_beta_gls)
+		X_beta_c <- sweep(X_beta_gls, 2L, colMeans(X_beta_gls), "-")
+		scale_beta <- sqrt(colSums(X_beta_c^2) / (n_beta - 1))
+		col_rms_beta <- sqrt(colSums(X_beta_gls^2) / n_beta)
+		scale_beta[scale_beta <= 1e-12 * col_rms_beta] <- 0
+	}
+
 	ridge <- .append_ridge_rows(
 		X_scaled = X_final_scaled,
 		y_gls = y_final,
@@ -151,7 +171,9 @@ prep_for_etwfe_regression <- function(
 		num_treats = num_treats,
 		N = N,
 		fusion_structure = fusion_structure,
-		d_inv_treat = d_inv_treat
+		d_inv_treat = d_inv_treat,
+		scale_beta = scale_beta,
+		scale_theta = scale_scale
 	)
 	X_final_scaled <- ridge$X_scaled
 	y_final <- ridge$y_final

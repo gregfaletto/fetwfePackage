@@ -311,10 +311,13 @@ test_that("fetwfe() and betwfe() GLS BIC match independent un-whitened BIC (#590
 		out_fe_ridge$res$lambda_star_model_size,
 		indep_fe_ridge$model_size
 	)
+	lr_fe <- 1e-5 *
+		sqrt(out_fe_ridge$res$p / (out_fe_ridge$res$N * out_fe_ridge$res$T))
+	unshrink_fe <- 1 + lr_fe / (out_fe_ridge$res$N * out_fe_ridge$res$T - 1)
 	expect_equal(
 		unname(out_fe_ridge$res$internal$theta_hat[-1L]),
-		unname(indep_fe_ridge$beta_hat * resp_scale),
-		tolerance = 1e-8
+		unname(indep_fe_ridge$beta_hat * resp_scale * unshrink_fe),
+		tolerance = 1e-10
 	)
 
 	c_whiten <- sqrt(sig_eps_sq / (sig_eps_sq + 5 * sig_eps_c_sq))

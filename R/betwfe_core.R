@@ -1008,9 +1008,9 @@ betwfe_core <- function(
 	stopifnot(all(sel_treat_inds_shifted <= num_treats))
 
 	if (length(sel_treat_inds_shifted) == 0) {
-		if (add_ridge) {
-			lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
-			beta_hat_slopes <- beta_hat_slopes * (1 + lambda_ridge)
+		unshrink <- .ridge_unshrink_factor(add_ridge, lambda_ridge, N, T)
+		if (unshrink != 1) {
+			beta_hat_slopes <- beta_hat_slopes * unshrink
 		}
 
 		return(.build_selected_out_result(
@@ -1048,11 +1048,9 @@ betwfe_core <- function(
 
 	beta_hat <- beta_hat_slopes
 
-	# Elastic-net rescaling: multiply naive slopes by `1 + lambda_ridge`.
-	if (add_ridge) {
-		lambda_ridge <- ifelse(is.na(lambda_ridge), 0, lambda_ridge)
-
-		beta_hat <- beta_hat * (1 + lambda_ridge)
+	unshrink <- .ridge_unshrink_factor(add_ridge, lambda_ridge, N, T)
+	if (unshrink != 1) {
+		beta_hat <- beta_hat * unshrink
 	}
 
 	tes <- beta_hat[treat_inds]
