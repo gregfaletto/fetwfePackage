@@ -99,9 +99,9 @@
   coefficients at zero along the path and violate the lasso optimality
   conditions. Existing `q = 1` estimates, high-dimensional debiased estimates,
   and high-dimensional bootstrap bands can change, and `q = 1` fits are faster.
-  When `q = 1`, `lambda.min` is now interpreted as the penalty ratio
-  `lambda.min / lambda.max` in `[0, 1)` (values `>= 1` are rejected instead of
-  being passed as an absolute penalty). Because exact lasso paths allow
+  When `q = 1`, `lambda.min` is validated and used as the penalty ratio
+  `lambda.min / lambda.max` in `[0, 1)` (rejecting values `>= 1` and allowing
+  `lambda.max <= lambda.min < 1`). Because exact lasso paths allow
   coefficients to drop out and re-enter, `lambda_star_model_size` is no longer
   required to be at most `lambda.min_model_size` (#617).
 

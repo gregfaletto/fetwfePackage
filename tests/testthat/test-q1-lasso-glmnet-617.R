@@ -241,15 +241,24 @@ test_that("direct unit tests for .glmnet_pad_x, .lasso_lambda_max, and .glmnet_t
 	expect_equal(kept_fit$lambda, c(9.9e35, 0.01))
 
 	# .is_lasso_null_problem() detects constant, roundoff-constant, and
-	# orthogonal problems while keeping tiny-scaled genuine signals non-null.
+	# orthogonal problems while keeping tiny-scaled and large-mean signals non-null.
 	expect_true(fetwfe:::.is_lasso_null_problem(X3, rep(5, 30)))
 	expect_true(fetwfe:::.is_lasso_null_problem(X3, rep(0, 30)))
 	expect_true(fetwfe:::.is_lasso_null_problem(X3, rep(-1 / 30, 30)))
+	expect_true(fetwfe:::.is_lasso_null_problem(X3, 10 + 1e-15 * X3[, 1L]))
 	expect_false(fetwfe:::.is_lasso_null_problem(X3, y))
 	expect_false(fetwfe:::.is_lasso_null_problem(X3, 1e-15 * X3[, 1L]))
+	v_orth <- qr.resid(qr(cbind(1, X3)), seq_len(nrow(X3)))
+	v_orth <- v_orth / sqrt(mean(v_orth^2))
+	x1_std <- (X3[, 1L] - mean(X3[, 1L]))
+	x1_std <- x1_std / sqrt(mean(x1_std^2))
+	y_bigmean <- 1e6 + v_orth + 1e-8 * x1_std
+	expect_false(fetwfe:::.is_lasso_null_problem(X3, y_bigmean))
 
-	# .lasso_lambda_grid() respects nlambda = 1, high_dim penultimate ratio, and ratio > 0.
+	# .lasso_lambda_grid() respects nlambda = 1 (including ratio = 0),
+	# high_dim penultimate ratio, and ratio > 0.
 	expect_equal(fetwfe:::.lasso_lambda_grid(2, 0.1, 1L, FALSE), 2)
+	expect_equal(fetwfe:::.lasso_lambda_grid(2, 0, 1L, FALSE), 2)
 	g_lo <- fetwfe:::.lasso_lambda_grid(2, 0, 10L, FALSE)
 	g_hi <- fetwfe:::.lasso_lambda_grid(2, 0, 10L, TRUE)
 	expect_equal(g_lo[10L], 0)
@@ -497,7 +506,8 @@ test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and
 		fixed = TRUE
 	)
 
-	# Malformed q paired with lambda.min still collects violations cleanly.
+	# Malformed q paired with lambda.min still collects violations cleanly,
+	# and logical TRUE must not trigger the q = 1 ratio branch.
 	for (bad_q in list("bad", NA_real_, c(1, 1))) {
 		expect_error(
 			fetwfeWithSimulatedData(
@@ -510,6 +520,44 @@ test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and
 			fixed = TRUE
 		)
 	}
+	err_true_q <- expect_error(
+		fetwfeWithSimulatedData(
+			sim,
+			q = TRUE,
+			lambda_selection = "bic",
+			lambda.min = 1.5
+		),
+		"q must be a single numeric",
+		fixed = TRUE
+	)
+	expect_false(grepl(
+		"For q = 1 (lasso)",
+		conditionMessage(err_true_q),
+		fixed = TRUE
+	))
+
+	# Combined violations preserve earlier violations alongside q = 1 lambda.min >= 1.
+	err_combo <- expect_error(
+		fetwfeWithSimulatedData(
+			sim,
+			q = 1,
+			lambda_selection = "bic",
+			lambda.max = -1,
+			lambda.min = 1.5
+		),
+		"Invalid inputs:",
+		fixed = TRUE
+	)
+	expect_match(
+		conditionMessage(err_combo),
+		"lambda.max must be > 0",
+		fixed = TRUE
+	)
+	expect_match(
+		conditionMessage(err_combo),
+		"For q = 1 (lasso), lambda.min",
+		fixed = TRUE
+	)
 })
 
 test_that("q = 1 handles orthogonal response (lmax == 0) and sparse constant CV folds without crashing", {
@@ -602,6 +650,32 @@ test_that("q = 1 handles orthogonal response (lmax == 0) and sparse constant CV 
 	expect_equal(f_null_bic$lambda[5L], 0.05)
 
 	X_null_hi <- matrix(0, nrow = 6L, ncol = 10L)
+	f_null_hi_auto <- fetwfe:::.fit_lasso_glmnet_path(
+		X_null_hi,
+		y_null_shift,
+		lambda.max = NA_real_,
+		lambda.min = NA_real_,
+		nlambda = 10L
+	)$fit
+	expect_equal(
+		min(f_null_hi_auto$lambda) / max(f_null_hi_auto$lambda),
+		0.01,
+		tolerance = 1e-12
+	)
+	f_null_hi_zero <- fetwfe:::.fit_lasso_glmnet_path(
+		X_null_hi,
+		y_null_shift,
+		lambda.max = NA_real_,
+		lambda.min = 0,
+		nlambda = 10L
+	)$fit
+	expect_equal(f_null_hi_zero$lambda[10L], 0)
+	expect_equal(
+		f_null_hi_zero$lambda[9L] / f_null_hi_zero$lambda[1L],
+		0.01,
+		tolerance = 1e-12
+	)
+
 	cv_null_hi <- fetwfe:::.cv_lasso_glmnet_label_free(
 		X_null_hi,
 		y_null_shift,
@@ -610,6 +684,8 @@ test_that("q = 1 handles orthogonal response (lmax == 0) and sparse constant CV 
 		cv_folds = 3L,
 		cv_seed = 1L
 	)
+	expect_identical(length(cv_null_hi$lambda), 100L)
+	expect_equal(cv_null_hi$lambda.min, cv_null_hi$lambda[1L])
 	expect_equal(unname(cv_null_hi$fit$beta[1L, 1L]), 10)
 	expect_equal(
 		min(cv_null_hi$lambda) / max(cv_null_hi$lambda),
@@ -653,8 +729,7 @@ test_that("q = 1 handles orthogonal response (lmax == 0) and sparse constant CV 
 		}
 	}
 
-	# Direct 2-fold constant training fold with nonzero baseline mean (kills
-	# a0_const -> 0 in manual fold fallback).
+	# Direct 2-fold constant training fold with nonzero baseline mean.
 	set.seed(6172L)
 	X_sp <- matrix(rnorm(30L), nrow = 10L, ncol = 3L)
 	y_sp <- 10 + c(5, 5, rep(0, 8L))
@@ -666,6 +741,7 @@ test_that("q = 1 handles orthogonal response (lmax == 0) and sparse constant CV 
 		cv_folds = 2L,
 		cv_seed = 1L
 	))
+	expect_gt(length(cv_sp$lambda), 1L)
 	expect_true(is.finite(cv_sp$lambda.min))
 	expect_true(cv_sp$lambda.min %in% cv_sp$lambda)
 })
@@ -732,59 +808,62 @@ test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG 
 		expect_equal(cv_perm$lambda.min, cv_orig$lambda.min, tolerance = 1e-10)
 	}
 
-	# Independent hand-computed 2-fold CV MSE verification with large nonzero
-	# intercept (kills R42_cv_2fold_tr, R43_cv_2fold_minlen, R44_cv_2fold_a0,
-	# R45_cv_2fold_lam_min, and Sentinel Check 3.1).
-	y3_shift <- 10 + drop(X3 %*% c(2.0, -1.5, 0)) + rnorm(N * T_, sd = 0.3)
+	# Independent hand-computed 2-fold CV MSE verification with a large nonzero
+	# intercept and an interior out-of-fold optimum (so in-sample overfitting
+	# selects a strictly smaller penalty than out-of-fold CV).
+	set.seed(6173L)
+	X_cv <- matrix(rnorm(N * T_ * 15L), nrow = N * T_, ncol = 15L)
+	y_cv <- 10 + 1.2 * X_cv[, 1L] - 0.8 * X_cv[, 2L] + rnorm(N * T_, sd = 1.0)
 	cv2_hand <- fetwfe:::.cv_lasso_glmnet_label_free(
-		X3,
-		y3_shift,
+		X_cv,
+		y_cv,
 		N = N,
 		T = T_,
 		cv_folds = 2L,
 		cv_seed = 91L
 	)
-	ord_ref <- fetwfe:::.cv_unit_order(X3, N, T_, y3_shift)
+	ord_ref <- fetwfe:::.cv_unit_order(X_cv, N, T_, y_cv)
 	fold_ref <- fetwfe:::.with_preserved_rng(
 		91L,
-		fetwfe:::.cv_row_folds(length(y3_shift), N, T_, 2L, ord_ref)
+		fetwfe:::.cv_row_folds(length(y_cv), N, T_, 2L, ord_ref)
 	)
-	full_ref <- glmnet::glmnet(X3, y3_shift, alpha = 1, standardize = TRUE)
+	full_ref <- glmnet::glmnet(X_cv, y_cv, alpha = 1, standardize = TRUE)
 	lam_ref <- as.numeric(full_ref$lambda)
 	f1_ref <- glmnet::glmnet(
-		X3[fold_ref != 1L, , drop = FALSE],
-		y3_shift[fold_ref != 1L],
+		X_cv[fold_ref != 1L, , drop = FALSE],
+		y_cv[fold_ref != 1L],
 		alpha = 1,
 		lambda = lam_ref,
 		standardize = TRUE
 	)
 	f2_ref <- glmnet::glmnet(
-		X3[fold_ref != 2L, , drop = FALSE],
-		y3_shift[fold_ref != 2L],
+		X_cv[fold_ref != 2L, , drop = FALSE],
+		y_cv[fold_ref != 2L],
 		alpha = 1,
 		lambda = lam_ref,
 		standardize = TRUE
 	)
 	ml_ref <- min(length(lam_ref), length(f1_ref$lambda), length(f2_ref$lambda))
-	se_ref <- matrix(NA_real_, nrow = length(y3_shift), ncol = ml_ref)
-	se_ref[fold_ref == 1L, ] <- (y3_shift[fold_ref == 1L] -
-		stats::predict(f1_ref, newx = X3[fold_ref == 1L, , drop = FALSE])[,
+	se_ref <- matrix(NA_real_, nrow = length(y_cv), ncol = ml_ref)
+	se_ref[fold_ref == 1L, ] <- (y_cv[fold_ref == 1L] -
+		stats::predict(f1_ref, newx = X_cv[fold_ref == 1L, , drop = FALSE])[,
 			seq_len(ml_ref),
 			drop = FALSE
 		])^2
-	se_ref[fold_ref == 2L, ] <- (y3_shift[fold_ref == 2L] -
-		stats::predict(f2_ref, newx = X3[fold_ref == 2L, , drop = FALSE])[,
+	se_ref[fold_ref == 2L, ] <- (y_cv[fold_ref == 2L] -
+		stats::predict(f2_ref, newx = X_cv[fold_ref == 2L, , drop = FALSE])[,
 			seq_len(ml_ref),
 			drop = FALSE
 		])^2
 	expected_lam_min <- lam_ref[which.min(colMeans(se_ref))]
 	expect_gt(length(cv2_hand$lambda), 1L)
 	expect_lt(cv2_hand$lambda.min, cv2_hand$fit$lambda[1L])
+	expect_gt(cv2_hand$lambda.min, min(cv2_hand$lambda))
 	expect_equal(cv2_hand$lambda.min, expected_lam_min, tolerance = 1e-12)
 
 	# Mocked 2-lambda 9.9e35 stubs on 3-fold and 2-fold CV trigger
-	# lam_max_fallback (kills R39, R41).
-	lmax_x3 <- fetwfe:::.lasso_lambda_max(X3, y3_shift)
+	# lam_max_fallback.
+	lmax_x3 <- fetwfe:::.lasso_lambda_max(X3, y3)
 	with_mocked_bindings(
 		cv.glmnet = function(x, y, ...) {
 			gn_stub <- list(
@@ -807,7 +886,7 @@ test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG 
 		{
 			cv3_stub <- fetwfe:::.cv_lasso_glmnet_label_free(
 				X3,
-				y3_shift,
+				y3,
 				N = N,
 				T = T_,
 				cv_folds = 3L,
@@ -834,7 +913,7 @@ test_that(".cv_lasso_glmnet_label_free handles 1-col X, 2-fold & 3-fold CV, RNG 
 		{
 			cv2_stub <- fetwfe:::.cv_lasso_glmnet_label_free(
 				X3,
-				y3_shift,
+				y3,
 				N = N,
 				T = T_,
 				cv_folds = 2L,
