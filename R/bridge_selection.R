@@ -143,11 +143,9 @@ getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 }
 
 #' @title Select Optimal Coefficients via Cross-Validation
-#' @description Fits the penalized regression via `.cv_grpreg_label_free()`
-#'   (`grpreg::cv.grpreg()` for `0 < q < 1`; `glmnet::cv.glmnet()` / 2-fold
-#'   `glmnet::glmnet()` for `q = 1`) and returns the coefficients at
-#'   `lambda.min` back-transformed to the unscaled design (matching
-#'   `getBetaBIC()`'s return contract).
+#' @description Fits the penalized regression via `.cv_grpreg_label_free()` and
+#'   returns the coefficients at `lambda.min` back-transformed to the unscaled
+#'   design (matching `getBetaBIC()`'s return contract).
 #' @param X_final_scaled Numeric matrix; scaled GLS-transformed design.
 #' @param N,T Integer; number of unique units and time periods.
 #' @param p Integer; number of predictors in `X_final_scaled` (excluding intercept).
@@ -432,9 +430,23 @@ getBetaCV <- function(
 	nlambda <- as.integer(nlambda)
 	gamma <- as.double(gamma)
 	lmax <- if (is.na(lambda.max)) {
-		.lasso_lambda_max(X, y) * (0.35^(1 - gamma)) / gamma
+		n <- nrow(X)
+		Xc <- sweep(X, 2L, colMeans(X), "-")
+		sds <- sqrt(colSums(Xc^2) / n)
+		# Match grpreg:::newXG()'s `nz <- which(scale > 1e-06)` predictor filter.
+		keep <- sds > 1e-6
+		lmax_lasso <- if (!any(keep)) {
+			0
+		} else {
+			Xs <- sweep(Xc[, keep, drop = FALSE], 2L, sds[keep], "/")
+			max(abs(crossprod(Xs, y - mean(y)))) / n
+		}
+		lmax_lasso * (0.35^(1 - gamma)) / gamma
 	} else {
 		as.numeric(lambda.max)
+	}
+	if (lmax == 0) {
+		return(rep(0, nlambda))
 	}
 	lmin <- if (is.na(lambda.min)) {
 		if (nrow(X) > ncol(X)) 0.001 else 0.05
@@ -502,6 +514,11 @@ getBetaCV <- function(
 	sds_real <- sqrt(colSums(X_real_c^2) / n_real)
 	col_rms <- sqrt(colSums(X_real^2) / n_real)
 	is_const <- sds_real <= 1e-12 * col_rms
+	y_sd <- sqrt(mean(y_real_c^2))
+	y_mag <- max(abs(y_real))
+	if (all(is_const) || y_sd <= 1e-13 * y_mag) {
+		return(.glmnet_null_path_fit(ncol(X_real), y_real, lam_real))
+	}
 	if (any(is_const)) {
 		X_real_c[, is_const] <- 0
 		X_ridge[, is_const] <- 0
@@ -522,6 +539,11 @@ getBetaCV <- function(
 		)
 		fit <- .glmnet_to_path_fit(gn_fit, p_orig = pad$p_orig)
 	} else {
+		X_aug_c <- sweep(X_aug, 2L, colMeans(X_aug), "-")
+		aug_sds <- sqrt(colSums(X_aug_c^2) / nrow(X_aug))
+		if (all(aug_sds <= 1e-6)) {
+			return(.glmnet_null_path_fit(ncol(X_real), y_real, lam_real))
+		}
 		fit <- grpreg::gBridge(
 			X = X_aug,
 			y = y_aug,
@@ -628,23 +650,9 @@ getBetaCV <- function(
 
 		fold_fits <- lapply(seq_along(uniq_folds), function(i) {
 			tr <- fold != uniq_folds[i]
-			X_tr <- X_real[tr, , drop = FALSE]
-			y_tr <- y_real[tr]
-			if (gamma == 1) {
-				if (.is_lasso_null_problem(X_tr, y_tr)) {
-					return(NULL)
-				}
-			} else {
-				y_tr_c <- y_tr - mean(y_tr)
-				X_tr_c <- sweep(X_tr, 2L, colMeans(X_tr), "-")
-				sds_tr <- sqrt(colSums(X_tr_c^2) / nrow(X_tr))
-				if (max(abs(y_tr_c)) == 0 || all(sds_tr <= 1e-6)) {
-					return(NULL)
-				}
-			}
 			.fit_augmented_path_centered(
-				X_real = X_tr,
-				y_real = y_tr,
+				X_real = X_real[tr, , drop = FALSE],
+				y_real = y_real[tr],
 				X_ridge = X_ridge,
 				q = gamma,
 				lam_real = lam,
@@ -656,7 +664,7 @@ getBetaCV <- function(
 			length(lam),
 			vapply(
 				fold_fits,
-				function(f) if (is.null(f)) length(lam) else length(f$lambda),
+				function(f) length(f$lambda),
 				integer(1L)
 			)
 		)
@@ -680,10 +688,6 @@ getBetaCV <- function(
 		for (i in seq_along(uniq_folds)) {
 			te <- fold == uniq_folds[i]
 			fk <- fold_fits[[i]]
-			if (is.null(fk)) {
-				sq_err[te, ] <- (y_real[te] - mean(y_real[!te]))^2
-				next
-			}
 			preds <- sweep(
 				as.matrix(
 					X_real[te, , drop = FALSE] %*%
@@ -814,23 +818,21 @@ getBetaCV <- function(
 }
 
 #' @title `q = 1` lasso CV with folds drawn over a label-free unit order
-#' @description When `nrow(X) > N * T` (`add_ridge = TRUE`), delegates to
-#'   `.cv_augmented_label_free()` so folds and out-of-fold MSE use only real
-#'   rows (#618). Otherwise runs `glmnet::cv.glmnet(..., alpha = 1,
-#'   lambda = lam_grid, foldid = fold)` for `>= 3` non-degenerate folds, or an
-#'   explicit K-fold `glmnet::glmnet()` loop when `length(unique(fold)) < 3L`
-#'   or when any training fold is constant / orthogonal to `X`. Uses direct
-#'   calls (no `do.call()`) to preserve A12 static-analysis reachability from
+#' @description Runs `glmnet::cv.glmnet(..., alpha = 1, lambda = lam_grid,
+#'   foldid = fold)` for `>= 3` non-degenerate folds, or an explicit K-fold
+#'   `glmnet::glmnet()` loop when `length(unique(fold)) < 3L` or when any
+#'   training fold is constant / orthogonal to `X`. Uses direct calls (no
+#'   `do.call()`) to preserve A12 static-analysis reachability from
 #'   `.fit_band_for_family()`.
-#' @param X Numeric matrix; `N * T` unit-major rows, optionally followed by
-#'   ridge pseudo-rows.
+#' @param X Numeric matrix; `N * T` unit-major rows (unaugmented; ridge rows
+#'   are dispatched to `.cv_augmented_label_free()` by `.cv_grpreg_label_free()`).
 #' @param y Numeric vector; one entry per row of `X`.
 #' @param N,T Integer; number of units and periods.
 #' @param cv_folds Integer; number of folds.
 #' @param cv_seed Integer; seed for the fold draw.
 #' @param lambda_min_ratio Optional positive numeric scalar in `(0, 1)`
 #'   overriding the default `lambda.min / lambda.max` ratio (`0.01` when
-#'   `nrow(X_real) <= ncol(X_real)`, `0.0001` otherwise).
+#'   `nrow(X) <= ncol(X)`, `0.0001` otherwise).
 #' @return List with `fit` (dense path-fit list), `lambda`, and `lambda.min`,
 #'   matching `.cv_grpreg_at_min()`'s contract.
 #' @keywords internal
@@ -844,21 +846,6 @@ getBetaCV <- function(
 	cv_seed,
 	lambda_min_ratio = NULL
 ) {
-	nt_double <- as.numeric(N) * as.numeric(T)
-	if (nrow(X) > nt_double) {
-		n_real <- as.integer(nt_double)
-		return(.cv_augmented_label_free(
-			X_real = X[seq_len(n_real), , drop = FALSE],
-			y_real = y[seq_len(n_real)],
-			X_ridge = X[(n_real + 1L):nrow(X), , drop = FALSE],
-			N = N,
-			T = T,
-			gamma = 1,
-			cv_folds = cv_folds,
-			cv_seed = cv_seed,
-			lambda_min_ratio = lambda_min_ratio
-		))
-	}
 	pad <- .glmnet_pad_x(X)
 	X_use <- pad$X
 	p_orig <- pad$p_orig
@@ -1091,8 +1078,9 @@ getBetaCV <- function(
 #' @title Column index of CV-selected lambda.min (exact match, guarded fallback)
 #' @description Maps a CV fit's `lambda.min` to its column index in
 #'   `cv_fit$fit$lambda` for both `getBetaCV()` and `.fit_q1_nuisance()`
-#'   (#401). Both `cv.grpreg()` and `.cv_lasso_glmnet_label_free()` select
-#'   `lambda.min` directly from `fit$lambda`, so `length(lam_idx) != 1L` occurs
+#'   (#401). `cv.grpreg()`, `.cv_lasso_glmnet_label_free()`, and
+#'   `.cv_augmented_label_free()` select `lambda.min` directly from
+#'   `fit$lambda`, so `length(lam_idx) != 1L` occurs
 #'   only on duplicate grid entries (takes the earliest column) or a broken
 #'   upstream contract where `lambda.min` is absent from `fit$lambda` (rejected
 #'   by `all.equal()`, rather than silently taking the nearest neighbor; #431).

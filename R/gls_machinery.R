@@ -178,9 +178,10 @@
 #' @param fusion_structure Character; `"cohort"` or `"event_study"`.
 #' @param d_inv_treat Optional `num_treats x num_treats` user-supplied inverted
 #'   treatment-effect fusion block. Default `NULL`.
-#' @param scale_beta,scale_theta Optional length-`p` positive finite numeric
-#'   vectors of column SDs (`my_scale()` `"scaled:scale"`) for un-fused and
-#'   fused GLS designs; required when `add_ridge && is_fetwfe`.
+#' @param scale_beta,scale_theta Optional length-`p` finite numeric vectors of
+#'   column SDs for the un-fused (`scale_beta >= 0`, zero on constant columns)
+#'   and fused (`scale_theta > 0`, `my_scale()` `"scaled:scale"`) GLS designs;
+#'   required when `add_ridge && is_fetwfe`.
 #' @return List with `X_scaled`, `y_final`, and `lambda_ridge`.
 #' @keywords internal
 #' @noRd
@@ -218,7 +219,7 @@
 			length(scale_beta) == p,
 			length(scale_theta) == p,
 			all(is.finite(scale_beta)),
-			all(scale_beta > 0),
+			all(scale_beta >= 0),
 			all(is.finite(scale_theta)),
 			all(scale_theta > 0)
 		)

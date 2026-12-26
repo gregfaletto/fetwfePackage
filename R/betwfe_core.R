@@ -1048,7 +1048,6 @@ betwfe_core <- function(
 
 	beta_hat <- beta_hat_slopes
 
-	# Elastic-net rescaling: multiply naive slopes by `1 + lambda_ridge / (NT - 1)`.
 	unshrink <- .ridge_unshrink_factor(add_ridge, lambda_ridge, N, T)
 	if (unshrink != 1) {
 		beta_hat <- beta_hat * unshrink

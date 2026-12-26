@@ -151,7 +151,11 @@ prep_for_etwfe_regression <- function(
 		} else {
 			X_ints
 		}
-		scale_beta <- attr(my_scale(X_beta_gls), "scaled:scale")
+		n_beta <- nrow(X_beta_gls)
+		X_beta_c <- sweep(X_beta_gls, 2L, colMeans(X_beta_gls), "-")
+		scale_beta <- sqrt(colSums(X_beta_c^2) / (n_beta - 1))
+		col_rms_beta <- sqrt(colSums(X_beta_gls^2) / n_beta)
+		scale_beta[scale_beta <= 1e-12 * col_rms_beta] <- 0
 	}
 
 	ridge <- .append_ridge_rows(
