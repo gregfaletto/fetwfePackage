@@ -393,6 +393,12 @@
   [`data.frame()`](https://rdrr.io/r/base/data.frame.html)
   ([\#614](https://github.com/gregfaletto/fetwfePackage/issues/614)).
 
+- [`?cohortTimeATTs`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md)
+  now says that a `se_type = "cluster"` fit computes cell standard
+  errors with the cluster-robust sandwich, not the model-based formula.
+  The plain-text help shows the formula in place of its LaTeX source
+  ([\#564](https://github.com/gregfaletto/fetwfePackage/issues/564)).
+
 - The high-dimensional advice in the
   [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   singular-Gram error and in

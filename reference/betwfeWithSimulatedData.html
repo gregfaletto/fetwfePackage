@@ -157,7 +157,7 @@ Default is <code>"default"</code>.</p></dd>
 <dt id="arg-lambda-selection">lambda_selection<a class="anchor" aria-label="anchor" href="#arg-lambda-selection"></a></dt>
 <dd><p>Character; method for selecting the
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation via
-<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
+<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
 <code>q = 1</code> lasso; the v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's
 lambda grid; the prior default for v1.12.0 and earlier).
 <code>"cv"</code> is the default and recommended choice (on <code><a href="betwfe.html">betwfe()</a></code>, CV

@@ -160,7 +160,7 @@ the simulator's independent cohort counts (<code>simulated_obj$indep_counts</cod
 <dt id="arg-lambda-selection">lambda_selection<a class="anchor" aria-label="anchor" href="#arg-lambda-selection"></a></dt>
 <dd><p>Character; method for selecting the
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation via
-<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
+<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
 <code>q = 1</code> lasso; the v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's
 lambda grid; the prior default for v1.12.0 and earlier).
 <code>"cv"</code> is the default and recommended choice; on the
@@ -337,7 +337,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to <code>lambda.max_model_size</code> or <code>lambda.min_model_size</code>, that could suggest that the range of <code>lambda</code> values should be expanded.</p></dd>
 
 <dt>lambda_selection</dt>
-<dd><p>Character scalar; either <code>"cv"</code> (cross-validation via <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code> or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for <code>q = 1</code>; v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's lambda grid; the prior default). Mirrors the <code>lambda_selection</code> argument the user passed.</p></dd>
+<dd><p>Character scalar; either <code>"cv"</code> (cross-validation via <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code> or <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for <code>q = 1</code>; v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's lambda grid; the prior default). Mirrors the <code>lambda_selection</code> argument the user passed.</p></dd>
 
 <dt>cv_folds</dt>
 <dd><p>Integer scalar; the <code>cv_folds</code> value used when <code>lambda_selection = "cv"</code>, <code>NA_integer_</code> when <code>lambda_selection = "bic"</code>.</p></dd>

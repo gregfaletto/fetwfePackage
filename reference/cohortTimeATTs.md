@@ -19,14 +19,18 @@ cohort (no per-time disaggregation), so its finest granularity is
 already
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md).
 
-Standard errors are the per-cell regression standard errors
-\\\sqrt{\sigma\_\varepsilon^2 \\ \psi' G^{-1} \psi / (NT)}\\, recomputed
+Standard errors are the per-cell regression standard errors, recomputed
 at call time from the fit's stored design (the same Gram-matrix
 machinery
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
-uses; nothing is added to the fitted object). Because each cell is a
-single cohort-time parameter, the cohort-probability sampling variance
-that contributes to
+uses; nothing is added to the fitted object). Under
+`se_type = "default"` or `"conservative"` they are
+\\\sqrt{\sigma\_\varepsilon^2 \\ \psi' G^{-1} \psi / (NT)}\\; on a fit
+made with `se_type = "cluster"` the cluster-robust sandwich is used
+instead, as in
+[`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md).
+Because each cell is a single cohort-time parameter, the
+cohort-probability sampling variance that contributes to
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)'s
 pooled standard errors is identically zero here, so a cell's SE is a
 single coefficient's regression SE.

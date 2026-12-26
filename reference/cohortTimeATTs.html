@@ -10,14 +10,16 @@ Like eventStudy(), this accessor is not available for twfeCovs() objects:
 that estimator has a single treatment-effect parameter per cohort (no
 per-time disaggregation), so its finest granularity is already
 cohortStudy().
-Standard errors are the per-cell regression standard errors
-\(\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}\), recomputed at
+Standard errors are the per-cell regression standard errors, recomputed at
 call time from the fit's stored design (the same Gram-matrix machinery
-eventStudy() uses; nothing is added to the fitted object). Because each
-cell is a single cohort-time parameter, the cohort-probability sampling
-variance that contributes to eventStudy()'s pooled standard errors
-is identically zero here, so a cell's SE is a single coefficient's
-regression SE.
+eventStudy() uses; nothing is added to the fitted object). Under
+se_type = &quot;default&quot; or &quot;conservative&quot; they are
+\(\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}\);
+on a fit made with se_type = &quot;cluster&quot; the cluster-robust sandwich is used
+instead, as in eventStudy(). Because each cell is a single cohort-time
+parameter, the cohort-probability sampling variance that contributes to
+eventStudy()'s pooled standard errors is identically zero here, so a
+cell's SE is a single coefficient's regression SE.
 Confidence intervals and p-values are pointwise \(1 - \alpha\) Wald
 quantities (estimate +/- z * se). For simultaneous (family-wise) bands
 over the cell family, use
@@ -32,14 +34,16 @@ Like eventStudy(), this accessor is not available for twfeCovs() objects:
 that estimator has a single treatment-effect parameter per cohort (no
 per-time disaggregation), so its finest granularity is already
 cohortStudy().
-Standard errors are the per-cell regression standard errors
-\(\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}\), recomputed at
+Standard errors are the per-cell regression standard errors, recomputed at
 call time from the fit's stored design (the same Gram-matrix machinery
-eventStudy() uses; nothing is added to the fitted object). Because each
-cell is a single cohort-time parameter, the cohort-probability sampling
-variance that contributes to eventStudy()'s pooled standard errors
-is identically zero here, so a cell's SE is a single coefficient's
-regression SE.
+eventStudy() uses; nothing is added to the fitted object). Under
+se_type = &quot;default&quot; or &quot;conservative&quot; they are
+\(\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}\);
+on a fit made with se_type = &quot;cluster&quot; the cluster-robust sandwich is used
+instead, as in eventStudy(). Because each cell is a single cohort-time
+parameter, the cohort-probability sampling variance that contributes to
+eventStudy()'s pooled standard errors is identically zero here, so a
+cell's SE is a single coefficient's regression SE.
 Confidence intervals and p-values are pointwise \(1 - \alpha\) Wald
 quantities (estimate +/- z * se). For simultaneous (family-wise) bands
 over the cell family, use
@@ -92,14 +96,16 @@ event time).</p>
 that estimator has a single treatment-effect parameter per cohort (no
 per-time disaggregation), so its finest granularity is already
 <code><a href="cohortStudy.html">cohortStudy()</a></code>.</p>
-<p>Standard errors are the per-cell regression standard errors
-\(\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}\), recomputed at
+<p>Standard errors are the per-cell regression standard errors, recomputed at
 call time from the fit's stored design (the same Gram-matrix machinery
-<code><a href="eventStudy.html">eventStudy()</a></code> uses; nothing is added to the fitted object). Because each
-cell is a single cohort-time parameter, the cohort-probability sampling
-variance that contributes to <code><a href="eventStudy.html">eventStudy()</a></code>'s pooled standard errors
-is identically zero here, so a cell's SE is a single coefficient's
-regression SE.</p>
+<code><a href="eventStudy.html">eventStudy()</a></code> uses; nothing is added to the fitted object). Under
+<code>se_type = "default"</code> or <code>"conservative"</code> they are
+\(\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}\);
+on a fit made with <code>se_type = "cluster"</code> the cluster-robust sandwich is used
+instead, as in <code><a href="eventStudy.html">eventStudy()</a></code>. Because each cell is a single cohort-time
+parameter, the cohort-probability sampling variance that contributes to
+<code><a href="eventStudy.html">eventStudy()</a></code>'s pooled standard errors is identically zero here, so a
+cell's SE is a single coefficient's regression SE.</p>
 <p>Confidence intervals and p-values are <em>pointwise</em> \(1 - \alpha\) Wald
 quantities (<code>estimate +/- z * se</code>). For simultaneous (family-wise) bands
 over the cell family, use

@@ -444,9 +444,9 @@ and
 choose the penalty `lambda` using 10-fold cross-validation (via
 [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
 for `0 < q < 1`, and
-[`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html) for
-the `q = 1` lasso). You can also opt into BIC selection over the same
-solver’s lambda grid by passing `lambda_selection = "bic"`.
+[`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
+for the `q = 1` lasso). You can also opt into BIC selection over the
+same solver’s lambda grid by passing `lambda_selection = "bic"`.
 
 In moderate dimensions,
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)

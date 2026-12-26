@@ -125,7 +125,7 @@ betwfeWithSimulatedData(
   `"cv"` (10-fold cross-validation via
   [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
   for `0 < q < 1`, or
-  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
+  [`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
   for the `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the
   solver's lambda grid; the prior default for v1.12.0 and earlier).
   `"cv"` is the default and recommended choice (on
