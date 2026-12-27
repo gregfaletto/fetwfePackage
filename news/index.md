@@ -37,6 +37,20 @@
 
 ### Defensive improvements
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now stop with an error that names the column when the response
+  contains `Inf` or `-Inf`, or when a covariate used in the fit is
+  infinite in the first period for any retained unit. Most of these
+  calls already failed, often with errors that named neither the column
+  nor the cause. An infinite response in a unit or period that is
+  dropped before estimation used to be ignored and now stops too, as a
+  missing one already did
+  ([\#602](https://github.com/gregfaletto/fetwfePackage/issues/602)).
+
 - [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md),
   [`genCoefsCore()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefsCore.md),
   [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md),

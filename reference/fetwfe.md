@@ -106,12 +106,13 @@ fetwfe(
   replaced by each retained unit's value in the first time period
   (later-period values are ignored). A covariate is dropped with a
   warning if any retained unit has a missing value in the first period,
-  or if all retained units share the same first-period value. For factor
-  covariates, levels unused among retained units in the first period are
-  dropped, the first remaining level (in
-  [`levels()`](https://rdrr.io/r/base/levels.html) order) serves as the
-  baseline, and each other remaining level becomes a binary indicator
-  named `factor_level`. For `fetwfe()`,
+  or if all retained units share the same first-period value. The fit
+  stops with an error if a remaining covariate is infinite in the first
+  period for any retained unit. For factor covariates, levels unused
+  among retained units in the first period are dropped, the first
+  remaining level (in [`levels()`](https://rdrr.io/r/base/levels.html)
+  order) serves as the baseline, and each other remaining level becomes
+  a binary indicator named `factor_level`. For `fetwfe()`,
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
   and rank-deficient `etwfe(add_ridge = TRUE)` fits, estimates depend on
   the baseline (set it with

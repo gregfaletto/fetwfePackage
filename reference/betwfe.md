@@ -94,12 +94,13 @@ betwfe(
   replaced by each retained unit's value in the first time period
   (later-period values are ignored). A covariate is dropped with a
   warning if any retained unit has a missing value in the first period,
-  or if all retained units share the same first-period value. For factor
-  covariates, levels unused among retained units in the first period are
-  dropped, the first remaining level (in
-  [`levels()`](https://rdrr.io/r/base/levels.html) order) serves as the
-  baseline, and each other remaining level becomes a binary indicator
-  named `factor_level`. For
+  or if all retained units share the same first-period value. The fit
+  stops with an error if a remaining covariate is infinite in the first
+  period for any retained unit. For factor covariates, levels unused
+  among retained units in the first period are dropped, the first
+  remaining level (in [`levels()`](https://rdrr.io/r/base/levels.html)
+  order) serves as the baseline, and each other remaining level becomes
+  a binary indicator named `factor_level`. For
   [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
   `betwfe()`, and rank-deficient `etwfe(add_ridge = TRUE)` fits,
   estimates depend on the baseline (set it with
@@ -724,12 +725,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0573046207427979
+#> 0.0327098369598389
 #> Time to get sqrt inverse matrix:
-#> 0.000442981719970703
+#> 0.000215530395507812
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.219233989715576
+#> 0.118798017501831
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0
