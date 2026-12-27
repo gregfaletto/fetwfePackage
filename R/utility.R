@@ -464,34 +464,28 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 	return(list(df = df, cohorts = cohorts, units = units, times = times))
 }
 
-#' Overflow-safe column root-mean-square magnitude `sqrt(mean(x_j^2))`
+#' Identify constant or near-constant matrix columns from raw value ranges
 #'
+#' @description Returns `TRUE` for each column of `x` whose values are finite
+#'   and satisfy `max(x_j) - min(x_j) <= 1e-12 * max(|min(x_j)|, |max(x_j)|)`.
+#'   Comparing raw min/max avoids `colMeans()` summation drift on large cohorts.
 #' @param x Numeric matrix.
-#' @return Numeric vector of length `ncol(x)`.
+#' @return Logical vector of length `ncol(x)`.
 #' @keywords internal
 #' @noRd
-.col_rms <- function(x) {
-	n <- nrow(x)
-	rms <- sqrt(colSums(x * x) / n)
-	ovf <- !is.finite(rms)
-	if (any(ovf)) {
-		x_sub <- x[, ovf, drop = FALSE]
-		cmax <- apply(abs(x_sub), 2L, max)
-		fin <- is.finite(cmax)
-		if (any(fin)) {
-			x_fin <- x_sub[, fin, drop = FALSE]
-			cmax_fin <- cmax[fin]
-			rms[which(ovf)[fin]] <- cmax_fin *
-				sqrt(colSums((x_fin / rep(cmax_fin, each = n))^2) / n)
-		}
+.const_cols <- function(x) {
+	if (nrow(x) == 0L || ncol(x) == 0L) {
+		return(rep(TRUE, ncol(x)))
 	}
-	rms
+	rng <- apply(x, 2L, range)
+	max_abs <- pmax(abs(rng[1L, ]), abs(rng[2L, ]))
+	is.finite(max_abs) & ((rng[2L, ] - rng[1L, ]) <= 1e-12 * max_abs)
 }
 
-#' Center and scale matrix columns like `base::scale()`, zeroing columns with
-#' `sds <= 1e-12 * col_rms` and setting their scale to 1 to avoid amplifying
-#' `colMeans()` round-off dust or dividing by zero. Attaches `"scaled:center"`
-#' and `"scaled:scale"` attributes.
+#' Center and scale matrix columns like `base::scale()`, zeroing columns
+#' identified by `.const_cols()` or with `sds == 0` and setting their scale to
+#' 1 to avoid amplifying `colMeans()` round-off dust or dividing by zero.
+#' Attaches `"scaled:center"` and `"scaled:scale"` attributes.
 #' @keywords internal
 #' @noRd
 my_scale <- function(x) {
@@ -499,8 +493,7 @@ my_scale <- function(x) {
 	ctr <- colMeans(x)
 	scaled <- x - rep(ctr, each = n)
 	sds <- sqrt(colSums(scaled * scaled) / (n - 1))
-	col_rms <- .col_rms(x)
-	zero_sd <- (sds <= 1e-12 * col_rms)
+	zero_sd <- (sds == 0) | .const_cols(x)
 	sds2 <- sds
 	sds2[zero_sd] <- 1
 	scaled <- scaled / rep(sds2, each = n)

@@ -298,10 +298,11 @@ getBetaCV <- function(
 
 #' @title Analytical null-model lasso `lambda_max`
 #' @description Computes `max_j |x_j^T (y - mean(y))| / n` on the
-#'   `1/n`-standardized non-constant columns of `X` (`sds > 1e-12 * col_rms`),
-#'   matching `glmnet::glmnet(..., alpha = 1, standardize = TRUE)`'s largest
-#'   penalty on non-constant columns (paper `\eqref{opt.prob}` at `q = 1`;
-#'   #617) without hitting `glmnet:::fix.lam()`'s `9.9e35` sentinel when
+#'   `1/n`-standardized non-constant columns of `X` (`sds > 0` and
+#'   `!.const_cols(X)`), matching
+#'   `glmnet::glmnet(..., alpha = 1, standardize = TRUE)`'s largest penalty on
+#'   non-constant columns (paper `\eqref{opt.prob}` at `q = 1`; #617) without
+#'   hitting `glmnet:::fix.lam()`'s `9.9e35` sentinel when
 #'   `length(lambda) <= 2`.
 #' @param X Numeric design matrix.
 #' @param y Numeric response vector.
@@ -313,8 +314,7 @@ getBetaCV <- function(
 	n <- nrow(X)
 	Xc <- sweep(X, 2L, colMeans(X), "-")
 	sds <- sqrt(colSums(Xc^2) / n)
-	col_rms <- .col_rms(X)
-	keep <- sds > 1e-12 * col_rms
+	keep <- (sds > 0) & !.const_cols(X)
 	if (!any(keep)) {
 		return(0)
 	}
@@ -410,7 +410,7 @@ getBetaCV <- function(
 
 #' @title Construct an increasing log-spaced `0 < q < 1` bridge penalty grid
 #' @description Matches `grpreg:::setupLambda.gBridge()` on real rows `(X, y)`
-#'   (filtering columns with `sds <= pmax(1e-6, 1e-12 * col_rms)`) so
+#'   (filtering columns with `sds <= 1e-6` or `.const_cols(X)`) so
 #'   ridge-augmented fits use the unaugmented real-row penalty scale (#618).
 #' @param X Numeric matrix; real-row design matrix.
 #' @param y Numeric vector; real-row response vector.
@@ -436,10 +436,9 @@ getBetaCV <- function(
 		n <- nrow(X)
 		Xc <- sweep(X, 2L, colMeans(X), "-")
 		sds <- sqrt(colSums(Xc^2) / n)
-		col_rms <- .col_rms(X)
 		# Match grpreg:::newXG()'s `scale > 1e-06` floor while filtering
-		# large-magnitude constant-column centering dust.
-		keep <- sds > pmax(1e-6, 1e-12 * col_rms)
+		# constant-column centering dust via `.const_cols()`.
+		keep <- (sds > 1e-6) & !.const_cols(X)
 		lmax_lasso <- if (!any(keep)) {
 			0
 		} else {

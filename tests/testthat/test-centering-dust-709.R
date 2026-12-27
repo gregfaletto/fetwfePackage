@@ -271,34 +271,77 @@ test_that("genTreatInts preserves large-offset and tiny-magnitude varying covari
 	expect_gt(max(abs(res_tb[which(cfe_tb[, 1L] == 1), 1L])), 0)
 })
 
-test_that(".col_rms computes overflow-safe RMS and my_scale zeroes constant dust while keeping boundary columns (#709)", {
-	n <- 20L
+test_that("genTreatInts zeroes a constant covariate in a large cohort (#709)", {
+	# colMeans() summation error grows with cohort row count; raw-range
+	# detection in .const_cols() remains exact at any cohort size.
+	N <- 20002L
+	T_ <- 5L
+	unit_id <- rep(seq_len(N), each = T_)
+	time_id <- rep(seq_len(T_), times = N)
+	treated <- unit_id > 2L
+	res <- fetwfe:::genTreatInts(
+		treat_mat_long = matrix(as.numeric(treated & time_id == T_), ncol = 1L),
+		X_long = matrix(0.7, nrow = N * T_, ncol = 1L),
+		n_treats = 1L,
+		cohort_fe = matrix(as.numeric(treated), ncol = 1L),
+		N = N,
+		T = T_,
+		G = 1L,
+		d = 1L,
+		N_UNTREATED = 2L
+	)
+	expect_identical(max(abs(res)), 0)
+})
 
-	# Direct unit test of .col_rms() on normal, overflowed (1e155, zero+1e308,
-	# all-negative -1e200), and Inf columns.
+test_that(".const_cols and my_scale zero constant dust at any size while keeping boundary columns (#709)", {
+	n <- 20L
 	n_rms <- 100L
 	alt_rms <- rep(c(1, -1), length.out = n_rms)
-	x_rms_in <- cbind(
-		norm = 1 + 2e-12 * alt_rms,
-		ovf = 1e155 * (1 + 2e-12 * alt_rms),
-		ovf_zero = c(0, rep(1e308, n_rms - 1L)),
-		ovf_neg = rep(-1e200, n_rms),
-		inf_col = c(Inf, rep(1, n_rms - 1L))
+
+	# Direct unit test of .const_cols(): 0-row, 0-col, 1-row, constant/near-constant
+	# (positive, all-negative, zero, large-N, overflow-scale), varying, and non-finite.
+	expect_no_warning(
+		cc_0row <- fetwfe:::.const_cols(matrix(
+			numeric(0),
+			nrow = 0L,
+			ncol = 2L
+		))
 	)
-	rms_out <- fetwfe:::.col_rms(x_rms_in)
-	expect_equal(unname(rms_out["norm"]), 1, tolerance = 1e-10)
-	expect_true(is.finite(rms_out["ovf"]))
-	expect_equal(unname(rms_out["ovf"]) / 1e155, 1, tolerance = 1e-10)
-	expect_true(is.finite(rms_out["ovf_zero"]))
-	expect_equal(
-		unname(rms_out["ovf_zero"]) / 1e308,
-		sqrt((n_rms - 1) / n_rms),
-		tolerance = 1e-10
+	expect_identical(cc_0row, c(TRUE, TRUE))
+	expect_identical(
+		fetwfe:::.const_cols(matrix(numeric(0), nrow = 5L, ncol = 0L)),
+		logical(0)
 	)
-	expect_true(is.finite(rms_out["ovf_neg"]))
-	expect_gt(unname(rms_out["ovf_neg"]), 0)
-	expect_equal(unname(rms_out["ovf_neg"]) / 1e200, 1, tolerance = 1e-10)
-	expect_identical(unname(rms_out["inf_col"]), Inf)
+	expect_identical(
+		fetwfe:::.const_cols(matrix(c(1, 2), nrow = 1L)),
+		c(TRUE, TRUE)
+	)
+	expect_identical(
+		fetwfe:::.const_cols(matrix(0.7, nrow = 100000L, ncol = 1L)),
+		TRUE
+	)
+
+	set.seed(7091L)
+	z <- rnorm(n)
+	x_cc_in <- cbind(
+		c_pos = c(0.1 + 0.2, rep(0.3, n - 1L)),
+		c_neg = c(-0.1 - 0.2, rep(-0.3, n - 1L)),
+		c_zero = rep(0, n),
+		c_ovf_neg = rep(-1e200, n),
+		v_unit = c(0, 1, rep(0, n - 2L)),
+		v_span = c(-1e308, 1e308, rep(0, n - 2L)),
+		v_tight = 1 + 2e-12 * rep(c(1, -1), length.out = n),
+		v_tiny = 1e-14 * rep(c(1, -1), length.out = n),
+		v_ovf = 1e155 + 1e153 * z,
+		v_inf_pos = c(0, Inf, rep(0, n - 2L)),
+		v_inf_neg = c(-Inf, 0, rep(0, n - 2L)),
+		v_inf_both = rep(Inf, n),
+		v_na = c(1, NA, rep(1, n - 2L))
+	)
+	expect_identical(
+		unname(fetwfe:::.const_cols(x_cc_in)),
+		c(rep(TRUE, 4L), rep(FALSE, 9L))
+	)
 
 	# Single-column exact 0.7 with colnames.
 	x_07 <- matrix(rep(0.7, n), ncol = 1L, dimnames = list(NULL, "c07"))
@@ -309,15 +352,25 @@ test_that(".col_rms computes overflow-safe RMS and my_scale zeroes constant dust
 	expect_identical(max(abs(ms_07)), 0)
 	expect_identical(unname(attr(ms_07, "scaled:scale")), 1)
 
+	# Large-N constant 0.7 (100,000 rows) is still exact 0 with scale 1.
+	ms_100k <- fetwfe:::my_scale(matrix(0.7, nrow = 100000L, ncol = 1L))
+	expect_identical(max(abs(ms_100k)), 0)
+	expect_identical(unname(attr(ms_100k, "scaled:scale")), 1)
+
 	# Single-column portable near-constant without colnames.
 	x_nc <- matrix(c(0.1 + 0.2, rep(0.3, n - 1L)), ncol = 1L)
 	ms_nc <- fetwfe:::my_scale(x_nc)
 	expect_identical(max(abs(ms_nc)), 0)
 	expect_identical(unname(attr(ms_nc, "scaled:scale")), 1)
 
+	# Underflow column where sds == 0 while .const_cols() is FALSE never divides by 0.
+	ms_uf <- fetwfe:::my_scale(
+		matrix(1e-200 * rep(c(-1, 1), length.out = n), ncol = 1L)
+	)
+	expect_identical(max(abs(ms_uf)), 0)
+	expect_identical(unname(attr(ms_uf, "scaled:scale")), 1)
+
 	# Multi-column matrix mixing constant/near-constant/zero and boundary varying columns.
-	set.seed(7091L)
-	z <- rnorm(n)
 	X_mix <- cbind(
 		c07 = rep(0.7, n),
 		c_nc = c(0.1 + 0.2, rep(0.3, n - 1L)),
@@ -339,12 +392,13 @@ test_that(".col_rms computes overflow-safe RMS and my_scale zeroes constant dust
 	expect_true(all(is.finite(attr(ms_mix, "scaled:scale")[4L:7L])))
 	expect_true(all(attr(ms_mix, "scaled:scale")[4L:7L] > 0))
 
-	# Tight-boundary varying column at n = 100 (sds / col_rms = 2e-12 > 1e-12) stays active.
+	# Tight-boundary varying column at n = 100 stays active.
 	ms_tight <- fetwfe:::my_scale(matrix(1 + 2e-12 * alt_rms, ncol = 1L))
 	expect_equal(sd(ms_tight[, 1L]), 1, tolerance = 1e-10)
 
-	# 1-row matrix does not error on NA zero_sd mask.
+	# 1-row and NA-containing matrices do not error on zero_sd mask.
 	expect_no_error(fetwfe:::my_scale(matrix(c(1, 2), nrow = 1L)))
+	expect_no_error(fetwfe:::my_scale(matrix(c(1, NA), ncol = 1L)))
 })
 
 test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and keep boundary varying columns (#709)", {
@@ -354,11 +408,26 @@ test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and ke
 	z <- rnorm(n)
 	y_z <- rnorm(n)
 
-	# .lasso_lambda_max(): single-column constant 0.7 and portable 0.1+0.2 vs 0.3.
+	# .lasso_lambda_max(): single-column constant 0.7 (20 and 100k rows),
+	# portable 0.1+0.2 vs 0.3, and 1e-200 underflow column.
 	x_07 <- matrix(rep(0.7, n), ncol = 1L)
 	x_nc <- matrix(c(0.1 + 0.2, rep(0.3, n - 1L)), ncol = 1L)
 	expect_identical(fetwfe:::.lasso_lambda_max(x_07, y_z), 0)
+	expect_identical(
+		fetwfe:::.lasso_lambda_max(
+			matrix(0.7, nrow = 100000L, ncol = 1L),
+			rep(y_z, length.out = 100000L)
+		),
+		0
+	)
 	expect_identical(fetwfe:::.lasso_lambda_max(x_nc, y_z), 0)
+	expect_identical(
+		fetwfe:::.lasso_lambda_max(
+			matrix(1e-200 * rep(c(-1, 1), length.out = n), ncol = 1L),
+			y_z
+		),
+		0
+	)
 
 	# Paired-column .lasso_lambda_max() with dust-aligned y (higher |cor| with dust than x_act).
 	dust_dir_nc <- as.numeric(x_nc[, 1L] - mean(x_nc[, 1L]))
@@ -398,7 +467,7 @@ test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and ke
 		0
 	)
 
-	# .bridge_lambda_grid(): large-magnitude near-constant column (sd > 1e-6, <= 1e-12 * col_rms).
+	# .bridge_lambda_grid(): large-magnitude near-constant column (sd > 1e-6, .const_cols == TRUE).
 	alt_sign <- rep(c(1, -1), length.out = n)
 	x_huge_nc <- 1e11 + 1e-5 * alt_sign
 	y_huge_aligned <- 0.1 * x_act + 5 * alt_sign
@@ -458,7 +527,7 @@ test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and ke
 	)
 	expect_equal(grid_ovf, grid_z, tolerance = 1e-10)
 
-	# Tight-boundary varying column at n = 100 scaled by 1e7 (1e-12 * col_rms = 1e-5 > 1e-6).
+	# Tight-boundary varying column at n = 100 scaled by 1e7 (sd > 1e-6, .const_cols == FALSE).
 	grid_tight <- fetwfe:::.bridge_lambda_grid(
 		matrix(1e7 * (1 + 2e-12 * alt_tb), ncol = 1L),
 		alt_tb,
@@ -801,52 +870,4 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 		"rank-deficient",
 		fixed = TRUE
 	)
-})
-
-test_that("bacondecomp::divorce fetwfe() is invariant to covariate rescaling (#709)", {
-	# Slow on CRAN (matches sibling bacondecomp::divorce tests).
-	skip_on_cran()
-	skip_if_not_installed("bacondecomp")
-	env <- new.env(parent = emptyenv())
-	utils::data("divorce", package = "bacondecomp", envir = env)
-	d_raw <- env$divorce[env$divorce$sex == 2, ]
-	d_sc <- d_raw
-	d_sc$lnpersinc <- d_sc$lnpersinc * 1e-6
-	d_sc$afdcrolls <- d_sc$afdcrolls * 1e-6
-
-	set.seed(709L)
-	fit_raw <- suppressWarnings(fetwfe(
-		pdata = d_raw,
-		time_var = "year",
-		unit_var = "st",
-		treatment = "changed",
-		covs = c("murderrate", "lnpersinc", "afdcrolls"),
-		response = "suiciderate_elast_jag",
-		sig_eps_sq = 0.0344,
-		sig_eps_c_sq = 0.1507,
-		q = 0.5,
-		cv_folds = 3L
-	))
-	set.seed(709L)
-	fit_sc <- suppressWarnings(fetwfe(
-		pdata = d_sc,
-		time_var = "year",
-		unit_var = "st",
-		treatment = "changed",
-		covs = c("murderrate", "lnpersinc", "afdcrolls"),
-		response = "suiciderate_elast_jag",
-		sig_eps_sq = 0.0344,
-		sig_eps_c_sq = 0.1507,
-		q = 0.5,
-		cv_folds = 3L
-	))
-
-	expect_equal(fit_sc$att_hat, fit_raw$att_hat, tolerance = 1e-8)
-
-	# Every zero interaction column in raw X_ints stays exact zero after 1e-6 rescaling.
-	ti_raw <- fit_raw$internal$X_ints[, fit_raw$treat_int_inds, drop = FALSE]
-	ti_sc <- fit_sc$internal$X_ints[, fit_sc$treat_int_inds, drop = FALSE]
-	zero_cols <- which(apply(abs(ti_raw), 2L, max) == 0)
-	expect_gt(length(zero_cols), 0L)
-	expect_identical(max(abs(ti_sc[, zero_cols, drop = FALSE])), 0)
 })

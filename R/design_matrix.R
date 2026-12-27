@@ -832,8 +832,8 @@ generateFEInts <- function(X_long, cohort_fe, time_fe, N, T, G, d) {
 #'
 #' @description
 #' Centers `X_long` within each cohort (including never-treated rows where
-#' `rowSums(cohort_fe) == 0`), zeroes columns with relative centered magnitude
-#' at most `1e-12` to eliminate `colMeans()` round-off dust, and interacts each
+#' `rowSums(cohort_fe) == 0`), zeroes columns identified by `.const_cols()` to
+#' eliminate `colMeans()` round-off dust at any cohort size, and interacts each
 #' treatment dummy with the centered covariates in level-major order
 #' (`N*T x d*n_treats`, or 0 columns when `d == 0`).
 #'
@@ -895,8 +895,7 @@ genTreatInts <- function(
 
 		# Eq. wooldridge.6.33.model / Eq. catt.t.r.est: zero colMeans() dust on
 		# covariates constant within cohort g.
-		const_cols <- apply(abs(new_mat), 2L, max) <=
-			1e-12 * apply(abs(raw_mat), 2L, max)
+		const_cols <- .const_cols(raw_mat)
 		if (any(const_cols)) {
 			new_mat[, const_cols] <- 0
 		}
