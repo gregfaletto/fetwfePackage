@@ -63,6 +63,25 @@ test_that("Inf and -Inf in the response are rejected by name (#602)", {
 	)
 })
 
+test_that("an infinite response in a dropped unit or period stops the fit (#602)", {
+	d_unit <- pd
+	always_rows <- pd$unit == unique(pd$unit)[1]
+	d_unit$treatment[always_rows] <- 1L
+	d_unit$y[always_rows] <- Inf
+	expect_error(
+		fit(fetwfe, d_unit),
+		"response column 'y' must not contain infinite"
+	)
+
+	# Without never-treated units, the last periods are dropped.
+	d_period <- pd[pd$unit %in% pd$unit[pd$treatment == 1], ]
+	d_period$y[d_period$time == max(pd$time)] <- Inf
+	expect_error(
+		fit(fetwfe, d_period),
+		"response column 'y' must not contain infinite"
+	)
+})
+
 test_that("Inf and -Inf in a covariate's first period are rejected by name (#602)", {
 	for (val in c(Inf, -Inf)) {
 		d <- pd

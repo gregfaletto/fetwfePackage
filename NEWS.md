@@ -19,10 +19,11 @@
 
 - `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop with an error
   that names the column when the response contains `Inf` or `-Inf`, or when a
-  covariate used in the fit does in the first period. Most of these calls
-  already failed, with errors that named neither the column nor the cause. An
-  infinite response in a unit or period that is dropped before estimation used
-  to be ignored and now stops too, as a missing one already did (#602).
+  covariate used in the fit is infinite in the first period for any retained
+  unit. Most of these calls already failed, often with errors that named
+  neither the column nor the cause. An infinite response in a unit or period
+  that is dropped before estimation used to be ignored and now stops too, as a
+  missing one already did (#602).
 
 - `genCoefs()`, `genCoefsCore()`, `simulateData()`, and `simulateDataCore()` now
   reject fractional `T`, `G`, `d`, and `N` with a clear error instead of failing
