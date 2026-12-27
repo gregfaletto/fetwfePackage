@@ -313,7 +313,7 @@ getBetaCV <- function(
 	n <- nrow(X)
 	Xc <- sweep(X, 2L, colMeans(X), "-")
 	sds <- sqrt(colSums(Xc^2) / n)
-	col_rms <- sqrt(colSums(X^2) / n)
+	col_rms <- .col_rms(X)
 	keep <- sds > 1e-12 * col_rms
 	if (!any(keep)) {
 		return(0)
@@ -436,7 +436,7 @@ getBetaCV <- function(
 		n <- nrow(X)
 		Xc <- sweep(X, 2L, colMeans(X), "-")
 		sds <- sqrt(colSums(Xc^2) / n)
-		col_rms <- sqrt(colSums(X^2) / n)
+		col_rms <- .col_rms(X)
 		# Match grpreg:::newXG()'s `scale > 1e-06` floor while filtering
 		# large-magnitude constant-column centering dust.
 		keep <- sds > pmax(1e-6, 1e-12 * col_rms)

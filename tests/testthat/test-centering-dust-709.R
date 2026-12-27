@@ -210,10 +210,83 @@ test_that("genTreatInts preserves large-offset and tiny-magnitude varying covari
 		ref_tiny / 1e-14,
 		tolerance = 1e-10
 	)
+
+	# Varying cohort containing a unit equal to the cohort mean (c(-1, 0, 1)):
+	# min(|centered|) is 0 while max(|centered|) is 1, so the column stays active.
+	N_m <- 5L
+	u_m <- rep(seq_len(N_m), each = T_)
+	t_m <- rep(seq_len(T_), times = N_m)
+	cfe_m <- matrix(as.numeric(u_m >= 3L), nrow = N_m * T_, ncol = 1L)
+	tm_m <- matrix(
+		as.numeric(cfe_m[, 1L] == 1 & t_m == 3L),
+		nrow = N_m * T_,
+		ncol = 1L
+	)
+	X_m <- matrix(rep(c(0, 0, -1, 0, 1), each = T_), ncol = 1L)
+	res_m <- fetwfe:::genTreatInts(
+		treat_mat_long = tm_m,
+		X_long = X_m,
+		n_treats = 1L,
+		cohort_fe = cfe_m,
+		N = N_m,
+		T = T_,
+		G = 1L,
+		d = 1L,
+		N_UNTREATED = 2L
+	)
+	c1_m <- which(cfe_m[, 1L] == 1)
+	ref_m <- tm_m[c1_m, 1L] *
+		as.numeric(scale(
+			X_m[c1_m, 1L, drop = FALSE],
+			center = TRUE,
+			scale = FALSE
+		))
+	expect_gt(max(abs(res_m[c1_m, 1L])), 0)
+	expect_equal(res_m[c1_m, 1L], ref_m, tolerance = 1e-12)
+
+	# Tight-boundary varying cohort (1 + 2e-12 * alt across 20 treated units):
+	# max(|centered|) / max(|raw|) ~= 2e-12 > 1e-12 stays active.
+	N_tb <- 22L
+	u_tb <- rep(seq_len(N_tb), each = T_)
+	t_tb <- rep(seq_len(T_), times = N_tb)
+	cfe_tb <- matrix(as.numeric(u_tb >= 3L), nrow = N_tb * T_, ncol = 1L)
+	tm_tb <- matrix(
+		as.numeric(cfe_tb[, 1L] == 1 & t_tb == 3L),
+		nrow = N_tb * T_,
+		ncol = 1L
+	)
+	x_tb_u <- c(0, 0, 1 + 2e-12 * rep(c(1, -1), 10L))
+	X_tb <- matrix(rep(x_tb_u, each = T_), ncol = 1L)
+	res_tb <- fetwfe:::genTreatInts(
+		treat_mat_long = tm_tb,
+		X_long = X_tb,
+		n_treats = 1L,
+		cohort_fe = cfe_tb,
+		N = N_tb,
+		T = T_,
+		G = 1L,
+		d = 1L,
+		N_UNTREATED = 2L
+	)
+	expect_gt(max(abs(res_tb[which(cfe_tb[, 1L] == 1), 1L])), 0)
 })
 
-test_that("my_scale zeroes constant and near-constant columns while keeping boundary varying columns (#709)", {
+test_that(".col_rms computes overflow-safe RMS and my_scale zeroes constant dust while keeping boundary columns (#709)", {
 	n <- 20L
+
+	# Direct unit test of .col_rms() on normal, overflowed (> 1e154), and Inf columns.
+	n_rms <- 100L
+	alt_rms <- rep(c(1, -1), length.out = n_rms)
+	x_rms_in <- cbind(
+		norm = 1 + 2e-12 * alt_rms,
+		ovf = 1e155 * (1 + 2e-12 * alt_rms),
+		inf_col = c(Inf, rep(1, n_rms - 1L))
+	)
+	rms_out <- fetwfe:::.col_rms(x_rms_in)
+	expect_equal(unname(rms_out[1L]), 1, tolerance = 1e-10)
+	expect_true(is.finite(rms_out[2L]))
+	expect_equal(unname(rms_out[2L]) / 1e155, 1, tolerance = 1e-10)
+	expect_identical(unname(rms_out[3L]), Inf)
 
 	# Single-column exact 0.7 with colnames.
 	x_07 <- matrix(rep(0.7, n), ncol = 1L, dimnames = list(NULL, "c07"))
@@ -239,6 +312,7 @@ test_that("my_scale zeroes constant and near-constant columns while keeping boun
 		c_zero = rep(0, n),
 		v_tiny = 1e-14 * z,
 		v_large = 1e10 + z,
+		v_ovf = 1e155 + 1e153 * z,
 		v_unit = z
 	)
 	ms_mix <- fetwfe:::my_scale(X_mix)
@@ -246,11 +320,19 @@ test_that("my_scale zeroes constant and near-constant columns while keeping boun
 	expect_identical(max(abs(ms_mix[, 1L:3L])), 0)
 	expect_identical(unname(attr(ms_mix, "scaled:scale")[1L:3L]), rep(1, 3L))
 	expect_equal(
-		unname(apply(ms_mix[, 4L:6L], 2L, sd)),
-		rep(1, 3L),
+		unname(apply(ms_mix[, 4L:7L], 2L, sd)),
+		rep(1, 4L),
 		tolerance = 1e-12
 	)
-	expect_true(all(attr(ms_mix, "scaled:scale")[4L:6L] > 0))
+	expect_true(all(is.finite(attr(ms_mix, "scaled:scale")[4L:7L])))
+	expect_true(all(attr(ms_mix, "scaled:scale")[4L:7L] > 0))
+
+	# Tight-boundary varying column at n = 100 (sds / col_rms = 2e-12 > 1e-12) stays active.
+	ms_tight <- fetwfe:::my_scale(matrix(1 + 2e-12 * alt_rms, ncol = 1L))
+	expect_equal(sd(ms_tight[, 1L]), 1, tolerance = 1e-10)
+
+	# 1-row matrix does not error on NA zero_sd mask.
+	expect_no_error(fetwfe:::my_scale(matrix(c(1, 2), nrow = 1L)))
 })
 
 test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and keep boundary varying columns (#709)", {
@@ -288,6 +370,20 @@ test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and ke
 		fetwfe:::.lasso_lambda_max(matrix(1e10 + z, ncol = 1L), y_z),
 		lmax_z,
 		tolerance = 1e-5
+	)
+	expect_equal(
+		fetwfe:::.lasso_lambda_max(matrix(1e155 + 1e153 * z, ncol = 1L), y_z),
+		lmax_z,
+		tolerance = 1e-10
+	)
+	n_tb <- 100L
+	alt_tb <- rep(c(1, -1), length.out = n_tb)
+	expect_gt(
+		fetwfe:::.lasso_lambda_max(
+			matrix(1 + 2e-12 * alt_tb, ncol = 1L),
+			alt_tb
+		),
+		0
 	)
 
 	# .bridge_lambda_grid(): large-magnitude near-constant column (sd > 1e-6, <= 1e-12 * col_rms).
@@ -341,6 +437,23 @@ test_that(".lasso_lambda_max and .bridge_lambda_grid filter constant dust and ke
 		nlambda = 5L
 	)
 	expect_equal(grid_large, grid_z, tolerance = 1e-5)
+
+	grid_ovf <- fetwfe:::.bridge_lambda_grid(
+		matrix(1e155 + 1e153 * z, ncol = 1L),
+		y_z,
+		gamma = 0.5,
+		nlambda = 5L
+	)
+	expect_equal(grid_ovf, grid_z, tolerance = 1e-10)
+
+	# Tight-boundary varying column at n = 100 scaled by 1e7 (1e-12 * col_rms = 1e-5 > 1e-6).
+	grid_tight <- fetwfe:::.bridge_lambda_grid(
+		matrix(1e7 * (1 + 2e-12 * alt_tb), ncol = 1L),
+		alt_tb,
+		gamma = 0.5,
+		nlambda = 5L
+	)
+	expect_gt(max(grid_tight), 0)
 })
 
 test_that("estimators are invariant to cohort-constant dust, non-halving, and handle globally near-constant covariates (#709)", {
@@ -558,10 +671,13 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 		gen_ints = TRUE,
 		seed = 5L
 	)
-	# Verify seed 5L produces a 1-unit treated cohort (cohort 3) and zero
-	# treatment-covariate interaction column in simulateDataCore()$X.
+	# Verify seed 5L produces a 1-unit treated cohort (cohort 3, adopting at t = 4)
+	# and zero treatment-covariate interaction columns (c3_t4, c3_t5) in sim_1u$X.
 	expect_identical(unname(as.integer(sim_1u$assignments[4L])), 1L)
-	expect_identical(max(abs(sim_1u$X[, ncol(sim_1u$X)])), 0)
+	expect_identical(
+		max(abs(sim_1u$X[, c(ncol(sim_1u$X) - 1L, ncol(sim_1u$X))])),
+		0
+	)
 
 	pd_1u <- sim_1u$pdata
 	pd_1u_sc <- pd_1u
@@ -594,11 +710,11 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 		add_ridge = FALSE
 	)
 
-	# Top-level fit$treat_int_inds indexes internal$X_ints; cohort 3 has the last
-	# treatment-covariate interaction column (d = 1, T = 5, G = 3 => last 1 col).
+	# Top-level fit$treat_int_inds indexes internal$X_ints; cohort 3 (adopting at
+	# t = 4 with T = 5, d = 1) owns the last two interaction columns (c3_t4, c3_t5).
 	ti_mat <- fit_1u$internal$X_ints[, fit_1u$treat_int_inds, drop = FALSE]
-	ti_1u <- ti_mat[, ncol(ti_mat), drop = FALSE]
-	expect_gt(ncol(ti_1u), 0L)
+	ti_1u <- ti_mat[, c(ncol(ti_mat) - 1L, ncol(ti_mat)), drop = FALSE]
+	expect_identical(ncol(ti_1u), 2L)
 	expect_identical(max(abs(ti_1u)), 0)
 	expect_lt(max(abs(fit_1u$beta_hat)), 1e4)
 	expect_equal(fit_1u_sc$att_hat, fit_1u$att_hat, tolerance = 1e-8)
@@ -676,6 +792,7 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 })
 
 test_that("bacondecomp::divorce fetwfe() is invariant to covariate rescaling (#709)", {
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	env <- new.env(parent = emptyenv())
 	utils::data("divorce", package = "bacondecomp", envir = env)
