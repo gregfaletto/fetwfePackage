@@ -80,13 +80,13 @@
 
 - When all units of a treated cohort share a covariate value, such as a
   state-level covariate in a one-state cohort, rounding error in the cohort
-  mean no longer counts as variation in `fetwfe()`, `etwfe()`, `betwfe()`,
-  `twfeCovs()`, and `simulateDataCore()`. With `etwfe(add_ridge = TRUE)`, it
-  could cut that cohort's estimated effect to half or less, and it could also
-  change `fetwfe()` and `betwfe()` estimates. This was common on Apple
-  Silicon; on Intel and AMD processors, it took a cohort with thousands of
-  rows. Estimates on such panels can change. `twfeCovs(add_ridge = FALSE)` now
-  stops if a covariate is constant across all units up to rounding error (#709).
+  mean no longer counts as variation in `fetwfe()`, `etwfe()`, `betwfe()`, and
+  `simulateDataCore()`. With `etwfe(add_ridge = TRUE)`, it could cut that
+  cohort's estimated effect to half or less, and it could also change `fetwfe()`
+  and `betwfe()` estimates. This was common on Apple Silicon; on Intel and AMD
+  processors, it took a cohort with thousands of rows. Estimates on such panels
+  can change. `twfeCovs(add_ridge = FALSE)` now stops if a covariate differs
+  between units only by rounding error (#709).
 
 - `fetwfe()` and `betwfe()` with `add_ridge = TRUE` now draw cross-validation
   folds and score out-of-fold MSE strictly on the real panel rows (keeping all
