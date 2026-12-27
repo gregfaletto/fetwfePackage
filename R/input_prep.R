@@ -831,6 +831,14 @@ check_etwfe_core_inputs <- function(
 				response
 			)
 		)
+	} else if (pdata_ok && any(is.infinite(pdata[[response]]))) {
+		violations <- c(
+			violations,
+			sprintf(
+				"the response column '%s' must not contain infinite (Inf or -Inf) values",
+				response
+			)
+		)
 	} else if (pdata_ok && length(unique(pdata[[response]])) == 1L) {
 		violations <- c(
 			violations,

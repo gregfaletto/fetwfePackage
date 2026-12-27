@@ -322,8 +322,9 @@ prepXints <- function(
 #' Applies the covariate processing rules documented under `@param covs` on
 #' [fetwfe()] (first-period `NA` drop, first-period constancy drop, and
 #' broadcast of first-period values across all `T` rows) and sorts `df` by
-#' `(unit_var, time_var)`. See inline comments in the body for the row-ordering
-#' invariant.
+#' `(unit_var, time_var)`. Stops if a remaining covariate has an infinite
+#' (`Inf` or `-Inf`) first-period value. See inline comments in the body for
+#' the row-ordering invariant.
 #'
 #' @return A list with sorted `df` and surviving `covs`.
 #' @keywords internal
@@ -489,6 +490,21 @@ processCovs <- function(
 			))
 		}
 		d <- length(covs)
+	}
+
+	has_inf <- vapply(
+		covs,
+		function(cov_name) any(is.infinite(df_first[, cov_name])),
+		logical(1)
+	)
+	if (any(has_inf)) {
+		stop(
+			sprintf(
+				"the covariate column(s) must not contain infinite (Inf or -Inf) values in the first time period: %s",
+				paste(covs[has_inf], collapse = ", ")
+			),
+			call. = FALSE
+		)
 	}
 
 	df <- df[, c(resp_var, time_var, unit_var, covs), drop = FALSE]

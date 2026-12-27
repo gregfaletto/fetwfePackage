@@ -78,14 +78,16 @@ After units treated in the first period are dropped, each covariate is
 replaced by each retained unit's value in the first time period (later-period
 values are ignored). A covariate is dropped with a warning if any retained
 unit has a missing value in the first period, or if all retained units share
-the same first-period value. For factor covariates, levels unused among
-retained units in the first period are dropped, the first remaining level
-(in \code{levels()} order) serves as the baseline, and each other remaining
-level becomes a binary indicator named \code{factor_level}. For \code{fetwfe()},
-\code{betwfe()}, and rank-deficient \code{etwfe(add_ridge = TRUE)} fits, estimates
-depend on the baseline (set it with \code{\link[stats:relevel]{stats::relevel()}} for unordered
-factors, or via \code{levels} in \code{\link[=factor]{factor()}}); unpenalized \code{etwfe()} and
-\code{twfeCovs()} fits (\code{add_ridge = FALSE}) are invariant to baseline choice.
+the same first-period value. The fit stops with an error if a remaining
+covariate is infinite in the first period for any retained unit. For factor
+covariates, levels unused among retained units in the first period are
+dropped, the first remaining level (in \code{levels()} order) serves as the
+baseline, and each other remaining level becomes a binary indicator named
+\code{factor_level}. For \code{fetwfe()}, \code{betwfe()}, and rank-deficient
+\code{etwfe(add_ridge = TRUE)} fits, estimates depend on the baseline (set it
+with \code{\link[stats:relevel]{stats::relevel()}} for unordered factors, or via \code{levels} in
+\code{\link[=factor]{factor()}}); unpenalized \code{etwfe()} and \code{twfeCovs()} fits
+(\code{add_ridge = FALSE}) are invariant to baseline choice.
 
 If no covariates are provided, the treatment effect
 estimation will proceed, but it will only be valid under unconditional
