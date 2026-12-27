@@ -157,6 +157,25 @@
 
 ### Bug fixes
 
+- When all units of a treated cohort share a covariate value, such as a
+  state-level covariate in a one-state cohort, rounding error in the
+  cohort mean no longer counts as variation in
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md).
+  With `etwfe(add_ridge = TRUE)`, it could cut that cohort’s estimated
+  effect to half or less, and it could also change
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  estimates. This was common on Apple Silicon; on Intel and AMD
+  processors, it took a cohort with thousands of rows. Estimates on such
+  panels can change. `twfeCovs(add_ridge = FALSE)` now stops if a
+  covariate differs between units only by rounding error
+  ([\#709](https://github.com/gregfaletto/fetwfePackage/issues/709)).
+
 - [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   and
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
