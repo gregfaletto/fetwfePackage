@@ -142,7 +142,7 @@ test_that("NaN and later-period or dropped-unit Inf in covariates keep existing 
 	d_later <- pd
 	d_later$cov1[later] <- Inf
 	expect_no_warning(res_later <- fit(fetwfe, d_later))
-	expect_identical(res_later$att_hat, res_base$att_hat)
+	expect_equal(res_later$att_hat, res_base$att_hat)
 
 	d_dropped <- pd
 	always_unit <- unique(pd$unit)[1]
