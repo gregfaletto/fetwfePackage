@@ -274,19 +274,31 @@ test_that("genTreatInts preserves large-offset and tiny-magnitude varying covari
 test_that(".col_rms computes overflow-safe RMS and my_scale zeroes constant dust while keeping boundary columns (#709)", {
 	n <- 20L
 
-	# Direct unit test of .col_rms() on normal, overflowed (> 1e154), and Inf columns.
+	# Direct unit test of .col_rms() on normal, overflowed (1e155, zero+1e308,
+	# all-negative -1e200), and Inf columns.
 	n_rms <- 100L
 	alt_rms <- rep(c(1, -1), length.out = n_rms)
 	x_rms_in <- cbind(
 		norm = 1 + 2e-12 * alt_rms,
 		ovf = 1e155 * (1 + 2e-12 * alt_rms),
+		ovf_zero = c(0, rep(1e308, n_rms - 1L)),
+		ovf_neg = rep(-1e200, n_rms),
 		inf_col = c(Inf, rep(1, n_rms - 1L))
 	)
 	rms_out <- fetwfe:::.col_rms(x_rms_in)
-	expect_equal(unname(rms_out[1L]), 1, tolerance = 1e-10)
-	expect_true(is.finite(rms_out[2L]))
-	expect_equal(unname(rms_out[2L]) / 1e155, 1, tolerance = 1e-10)
-	expect_identical(unname(rms_out[3L]), Inf)
+	expect_equal(unname(rms_out["norm"]), 1, tolerance = 1e-10)
+	expect_true(is.finite(rms_out["ovf"]))
+	expect_equal(unname(rms_out["ovf"]) / 1e155, 1, tolerance = 1e-10)
+	expect_true(is.finite(rms_out["ovf_zero"]))
+	expect_equal(
+		unname(rms_out["ovf_zero"]) / 1e308,
+		sqrt((n_rms - 1) / n_rms),
+		tolerance = 1e-10
+	)
+	expect_true(is.finite(rms_out["ovf_neg"]))
+	expect_gt(unname(rms_out["ovf_neg"]), 0)
+	expect_equal(unname(rms_out["ovf_neg"]) / 1e200, 1, tolerance = 1e-10)
+	expect_identical(unname(rms_out["inf_col"]), Inf)
 
 	# Single-column exact 0.7 with colnames.
 	x_07 <- matrix(rep(0.7, n), ncol = 1L, dimnames = list(NULL, "c07"))
@@ -792,6 +804,7 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 })
 
 test_that("bacondecomp::divorce fetwfe() is invariant to covariate rescaling (#709)", {
+	# Slow on CRAN (matches sibling bacondecomp::divorce tests).
 	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	env <- new.env(parent = emptyenv())
