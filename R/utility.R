@@ -478,6 +478,7 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 		return(rep(TRUE, ncol(x)))
 	}
 	rng <- apply(x, 2L, range)
+	storage.mode(rng) <- "double"
 	max_abs <- pmax(abs(rng[1L, ]), abs(rng[2L, ]))
 	is.finite(max_abs) & ((rng[2L, ] - rng[1L, ]) <= 1e-12 * max_abs)
 }

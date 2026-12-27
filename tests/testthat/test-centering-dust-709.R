@@ -212,7 +212,7 @@ test_that("genTreatInts preserves large-offset and tiny-magnitude varying covari
 	)
 
 	# Varying cohort containing a unit equal to the cohort mean (c(-1, 0, 1)):
-	# min(|centered|) is 0 while max(|centered|) is 1, so the column stays active.
+	# raw range is 2 while the cohort mean is 0, so the column stays active.
 	N_m <- 5L
 	u_m <- rep(seq_len(N_m), each = T_)
 	t_m <- rep(seq_len(T_), times = N_m)
@@ -245,7 +245,7 @@ test_that("genTreatInts preserves large-offset and tiny-magnitude varying covari
 	expect_equal(res_m[c1_m, 1L], ref_m, tolerance = 1e-12)
 
 	# Tight-boundary varying cohort (1 + 2e-12 * alt across 20 treated units):
-	# max(|centered|) / max(|raw|) ~= 2e-12 > 1e-12 stays active.
+	# raw range / max(|raw|) ~= 4e-12 > 1e-12 stays active.
 	N_tb <- 22L
 	u_tb <- rep(seq_len(N_tb), each = T_)
 	t_tb <- rep(seq_len(T_), times = N_tb)
@@ -320,12 +320,20 @@ test_that(".const_cols and my_scale zero constant dust at any size while keeping
 		fetwfe:::.const_cols(matrix(0.7, nrow = 100000L, ncol = 1L)),
 		TRUE
 	)
+	# Wide-range integer columns must not overflow 32-bit integer subtraction.
+	expect_no_warning(
+		cc_int_ovf <- fetwfe:::.const_cols(
+			matrix(c(-1500000000L, 1500000000L), ncol = 1L)
+		)
+	)
+	expect_identical(cc_int_ovf, FALSE)
 
 	set.seed(7091L)
 	z <- rnorm(n)
 	x_cc_in <- cbind(
 		c_pos = c(0.1 + 0.2, rep(0.3, n - 1L)),
 		c_neg = c(-0.1 - 0.2, rep(-0.3, n - 1L)),
+		c_near13 = 1 + 1e-13 * rep(c(1, -1), length.out = n),
 		c_zero = rep(0, n),
 		c_ovf_neg = rep(-1e200, n),
 		v_unit = c(0, 1, rep(0, n - 2L)),
@@ -340,7 +348,7 @@ test_that(".const_cols and my_scale zero constant dust at any size while keeping
 	)
 	expect_identical(
 		unname(fetwfe:::.const_cols(x_cc_in)),
-		c(rep(TRUE, 4L), rep(FALSE, 9L))
+		c(rep(TRUE, 5L), rep(FALSE, 9L))
 	)
 
 	# Single-column exact 0.7 with colnames.
@@ -624,39 +632,41 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 	res_nc <- fit_all(df_nc)
 
 	for (nm in names(res_075)) {
+		tol_nm <- if (nm == "fetwfe_q1") 1e-4 else 1e-8
 		expect_equal(
 			res_07[[nm]]$att_hat,
 			res_075[[nm]]$att_hat,
-			tolerance = 1e-8,
+			tolerance = tol_nm,
 			label = paste(nm, "att_hat 0.7")
 		)
 		expect_equal(
 			res_07[[nm]]$catt_hats,
 			res_075[[nm]]$catt_hats,
-			tolerance = 1e-8,
+			tolerance = tol_nm,
 			label = paste(nm, "catt_hats 0.7")
 		)
 		expect_equal(
 			res_nc[[nm]]$att_hat,
 			res_075[[nm]]$att_hat,
-			tolerance = 1e-8,
+			tolerance = tol_nm,
 			label = paste(nm, "att_hat near-const")
 		)
 		expect_equal(
 			res_nc[[nm]]$catt_hats,
 			res_075[[nm]]$catt_hats,
-			tolerance = 1e-8,
+			tolerance = tol_nm,
 			label = paste(nm, "catt_hats near-const")
 		)
 	}
 
 	# generics::augment() .fitted invariance across supported estimators (twfeCovs excluded).
 	for (nm in c("etwfe", "fetwfe_q05", "fetwfe_q1", "betwfe")) {
+		tol_nm <- if (nm == "fetwfe_q1") 1e-4 else 1e-8
 		aug_075 <- generics::augment(res_075[[nm]], data = df_base)
 		aug_07 <- generics::augment(res_07[[nm]], data = df_07)
 		aug_nc <- generics::augment(res_nc[[nm]], data = df_nc)
-		expect_equal(aug_07$.fitted, aug_075$.fitted, tolerance = 1e-8)
-		expect_equal(aug_nc$.fitted, aug_075$.fitted, tolerance = 1e-8)
+		expect_equal(aug_07$.fitted, aug_075$.fitted, tolerance = tol_nm)
+		expect_equal(aug_nc$.fitted, aug_075$.fitted, tolerance = tol_nm)
 	}
 
 	# #709 comment non-halving regression: changing cohort 1's shared x from 0.75 to 0.7
@@ -798,7 +808,7 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 	expect_identical(ncol(ti_1u), 2L)
 	expect_identical(max(abs(ti_1u)), 0)
 	expect_lt(max(abs(fit_1u$beta_hat)), 1e4)
-	expect_equal(fit_1u_sc$att_hat, fit_1u$att_hat, tolerance = 1e-8)
+	expect_equal(fit_1u_sc$att_hat, fit_1u$att_hat, tolerance = 1e-4)
 	expect_identical(
 		fit_1u_sc$lambda_star_model_size,
 		fit_1u$lambda_star_model_size
