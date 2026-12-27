@@ -78,6 +78,14 @@
 
 ### Bug fixes
 
+- `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, `augment()`, and
+  `simulateDataCore()` now zero floating-point centering dust for covariates
+  that are constant within a cohort or globally, so rescaling covariates no
+  longer perturbs treatment-covariate interaction columns and
+  `etwfe(add_ridge = TRUE)` no longer shrinks affected cohort effects on
+  platforms without extended-precision `long.double`; existing estimates on
+  panels with constant-within-cohort covariates can change (#709).
+
 - `fetwfe()` and `betwfe()` with `add_ridge = TRUE` now draw cross-validation
   folds and score out-of-fold MSE strictly on the real panel rows (keeping all
   ridge rows in every centered training fold) and build the penalty grid on the

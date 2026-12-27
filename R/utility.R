@@ -464,8 +464,9 @@ idCohorts <- function(df, time_var, unit_var, treat_var) {
 	return(list(df = df, cohorts = cohorts, units = units, times = times))
 }
 
-#' Center and scale matrix columns like `base::scale()`, setting scale to 1 for
-#' zero-variance columns to avoid division by zero. Attaches `"scaled:center"`
+#' Center and scale matrix columns like `base::scale()`, zeroing columns with
+#' `sds <= 1e-12 * col_rms` and setting their scale to 1 to avoid amplifying
+#' `colMeans()` round-off dust or dividing by zero. Attaches `"scaled:center"`
 #' and `"scaled:scale"` attributes.
 #' @keywords internal
 #' @noRd
@@ -474,10 +475,14 @@ my_scale <- function(x) {
 	ctr <- colMeans(x)
 	scaled <- x - rep(ctr, each = n)
 	sds <- sqrt(colSums(scaled * scaled) / (n - 1))
-	zero_sd <- (sds == 0)
+	col_rms <- sqrt(colSums(x * x) / n)
+	zero_sd <- (sds <= 1e-12 * col_rms)
 	sds2 <- sds
 	sds2[zero_sd] <- 1
 	scaled <- scaled / rep(sds2, each = n)
+	if (any(zero_sd)) {
+		scaled[, zero_sd] <- 0
+	}
 	# Match base::scale()'s attribute contract for downstream back-transformation.
 	attr(scaled, "scaled:center") <- ctr
 	attr(scaled, "scaled:scale") <- sds2
