@@ -832,9 +832,10 @@ generateFEInts <- function(X_long, cohort_fe, time_fe, N, T, G, d) {
 #'
 #' @description
 #' Centers `X_long` within each cohort (including never-treated rows where
-#' `rowSums(cohort_fe) == 0`) and interacts each treatment dummy with the
-#' centered covariates in level-major order (`N*T x d*n_treats`, or 0 columns
-#' when `d == 0`).
+#' `rowSums(cohort_fe) == 0`), zeroes columns identified by `.const_cols()` to
+#' eliminate `colMeans()` round-off dust at any cohort size, and interacts each
+#' treatment dummy with the centered covariates in level-major order
+#' (`N*T x d*n_treats`, or 0 columns when `d == 0`).
 #'
 #' @param treat_mat_long,X_long,cohort_fe `N*T`-row treatment-dummy, covariate,
 #'   and cohort-dummy matrices.
@@ -880,27 +881,26 @@ genTreatInts <- function(
 
 	stopifnot(length(unt_row_inds) == N_UNTREATED * T)
 
-	stopifnot(all(is.na(X_long_centered[unt_row_inds, ])))
-
-	X_long_centered[unt_row_inds, ] <- scale(
-		X_long[unt_row_inds, , drop = FALSE],
-		center = TRUE,
-		scale = FALSE
+	group_inds <- c(
+		if (length(unt_row_inds) > 0L) list(unt_row_inds),
+		lapply(seq_len(G), function(g) which(cohort_fe[, g] == 1))
 	)
 
-	for (g in 1:G) {
-		cohort_g_inds <- which(cohort_fe[, g] == 1)
-
-		new_mat <- scale(
-			X_long[cohort_g_inds, , drop = FALSE],
-			center = TRUE,
-			scale = FALSE
-		)
+	for (inds in group_inds) {
+		raw_mat <- X_long[inds, , drop = FALSE]
+		new_mat <- scale(raw_mat, center = TRUE, scale = FALSE)
 
 		stopifnot(all(!is.na(new_mat)))
-		stopifnot(all(is.na(X_long_centered[cohort_g_inds, ])))
+		stopifnot(all(is.na(X_long_centered[inds, ])))
 
-		X_long_centered[cohort_g_inds, ] <- new_mat
+		# Eq. wooldridge.6.33.model / Eq. catt.t.r.est: zero colMeans() dust on
+		# covariates constant within cohort g.
+		const_cols <- .const_cols(raw_mat)
+		if (any(const_cols)) {
+			new_mat[, const_cols] <- 0
+		}
+
+		X_long_centered[inds, ] <- new_mat
 	}
 	stopifnot(all(!is.na(X_long_centered)))
 
