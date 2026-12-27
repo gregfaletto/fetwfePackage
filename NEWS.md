@@ -17,16 +17,12 @@
 
 ### Defensive improvements
 
-- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop with a named
-  error when the response contains `Inf` or `-Inf`, or when a covariate has
-  `Inf` or `-Inf` in the first period for a retained unit. Previously, those
-  values passed validation and failed later with errors that did not name the
-  column or report an infinite value (such as
-  `all(!is.na(X_long_cohort)) is not TRUE`,
-  `missing value where TRUE/FALSE needed`, `all(!is.na(df)) is not TRUE`, or
-  `grpreg`'s missing-data error). `NaN` in a covariate's first period is still
-  dropped with the missing-values warning, and infinite covariate values in
-  later periods or in dropped period-1-treated units are still ignored (#602).
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now stop with an error
+  that names the column when the response contains `Inf` or `-Inf`, or when a
+  covariate used in the fit does in the first period. Most of these calls
+  already failed, with errors that named neither the column nor the cause. An
+  infinite response in a unit or period that is dropped before estimation used
+  to be ignored and now stops too, as a missing one already did (#602).
 
 - `genCoefs()`, `genCoefsCore()`, `simulateData()`, and `simulateDataCore()` now
   reject fractional `T`, `G`, `d`, and `N` with a clear error instead of failing

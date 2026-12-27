@@ -82,6 +82,32 @@ test_that("Inf and -Inf in a covariate's first period are rejected by name (#602
 		fit(fetwfe, d_both, covs = c("cov1", "cov2")),
 		"first time period: cov1, cov2"
 	)
+
+	d_one <- pd
+	d_one$cov2[first] <- Inf
+	expect_error(
+		fit(fetwfe, d_one, covs = c("cov1", "cov2")),
+		"first time period: cov2$"
+	)
+})
+
+test_that("an infinite value in a covariate that is dropped anyway is ignored (#602)", {
+	d_na <- pd
+	d_na$cov1[first] <- -Inf
+	d_na$cov1[pd$unit == unique(pd$unit)[3] & pd$time == min(pd$time)] <- NA
+	expect_warning(
+		res_na <- fit(fetwfe, d_na, covs = c("cov1", "cov2")),
+		"removed because they contained missing values"
+	)
+	expect_identical(res_na$d, 1L)
+
+	d_const <- pd
+	d_const$cov1[pd$time == min(pd$time)] <- Inf
+	expect_warning(
+		res_const <- fit(fetwfe, d_const, covs = c("cov1", "cov2")),
+		"removed because all units had the same first-period value"
+	)
+	expect_identical(res_const$d, 1L)
 })
 
 test_that("NaN and later-period or dropped-unit Inf in covariates keep existing behavior (#602)", {
