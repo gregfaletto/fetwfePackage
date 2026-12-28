@@ -141,22 +141,23 @@ using \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
 \item{lambda.min}{(Optional.) Numeric in \verb{[0, 1)}. Applies to both
 \code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}: the smallest
 penalty considered, expressed as a fraction of \code{lambda.max} (\code{lambda.min = 0}
-requires \code{nlambda >= 2}; for \verb{0 < q < 1}, \code{lambda.min = 0} places the
-penultimate penalty at \code{0.001 * lambda.max} and then jumps to \code{0}). When both
-\code{lambda.min} and \code{lambda.max} are \code{NA} on low-dimensional (\code{N * T > p})
-panels, the default ratio is anchored to the noise scale and capped above at
-the solver baseline (\code{0.001} for \verb{0 < q < 1}, \code{0.0001} for \code{q = 1}) and below
-at \code{1e-8}, so strong common trends do not cut off the grid before treatment
-effects enter; when noise-anchoring widens a \verb{0 < q < 1} automatic grid on a
-full-rank, well-conditioned design, two smaller warm-start penalties are
-evaluated ahead of the returned grid and dropped prior to selection. On
-high-dimensional (\code{N * T <= p}) panels---or when \code{lambda.max} is supplied---the
-baseline ratio (\code{0.05} for \verb{0 < q < 1}, \code{0.01} for \code{q = 1} when \code{N * T <= p};
-\code{0.001} / \code{0.0001} when \code{N * T > p}) is used without automatic widening or a
-boundary warning; if \code{N * T} is at or close to \code{p} on a strong-trend panel,
-pass explicit \code{lambda.min} and \code{nlambda}. On \code{N * T > p}, a warning is
-emitted if the selected \code{lambda_star} equals a positive \code{lambda.min} on a
-multi-penalty grid. See \code{lambda.max} for details. Default is \code{NA}.}
+requires \code{nlambda >= 2}; for \verb{0 < q < 1} and \code{nlambda >= 3}, \code{lambda.min = 0}
+places the penultimate penalty at \code{0.001 * lambda.max} and then jumps to
+\code{0}). When both \code{lambda.min} and \code{lambda.max} are \code{NA} on low-dimensional
+(\code{N * T > p}) panels, the default ratio is anchored to the noise scale and
+capped above at the solver baseline (\code{0.001} for \verb{0 < q < 1}, \code{0.0001} for
+\code{q = 1}) and below at \code{1e-8}, so strong common trends do not cut off the grid
+before treatment effects enter; when noise-anchoring widens a \verb{0 < q < 1}
+automatic grid on a full-rank, well-conditioned design, two smaller
+warm-start penalties are evaluated ahead of the returned grid and dropped
+prior to selection. On \code{N * T > p} panels, supplying \code{lambda.max} uses the
+\code{0.001} (\verb{0 < q < 1}) or \code{0.0001} (\code{q = 1}) baseline ratio without automatic
+widening, and a warning is emitted whenever the selected \code{lambda_star} equals
+a positive \code{lambda.min} on a multi-penalty grid. On high-dimensional
+(\code{N * T <= p}) panels, the baseline ratio (\code{0.05} for \verb{0 < q < 1}, \code{0.01} for
+\code{q = 1}) is used without automatic widening or a boundary warning; if \code{N * T}
+is at or close to \code{p} on a strong-trend panel, pass explicit \code{lambda.min} and
+\code{nlambda}. See \code{lambda.max} for details. Default is \code{NA}.}
 
 \item{nlambda}{(Optional.) Positive integer. Applies to both
 \code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}: the total number of

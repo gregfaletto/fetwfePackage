@@ -152,7 +152,7 @@ test_that("$G equals $R on a fit from each of the four estimators", {
 	fit_etwfe <- etwfeWithSimulatedData(sim)
 	expect_equal(fit_etwfe$G, fit_etwfe$R)
 
-	fit_betwfe <- betwfeWithSimulatedData(sim)
+	fit_betwfe <- suppressWarnings(betwfeWithSimulatedData(sim))
 	expect_equal(fit_betwfe$G, fit_betwfe$R)
 
 	fit_twfeCovs <- twfeCovsWithSimulatedData(sim)

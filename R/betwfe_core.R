@@ -63,42 +63,6 @@
 #' variance will be estimated by REML via `lme4::lmer` on the
 #' linear mixed-effects model `y ~ X + (1 | unit)` (Bates et al. 2015;
 #' Patterson & Thompson 1971). Default is NA.
-#' @param lambda.max (Optional.) Positive finite numeric. Applies to both
-#' `lambda_selection = "cv"` and `lambda_selection = "bic"`. The largest
-#' `lambda` in the penalty grid will be `lambda.max`. If `NA`, one is selected
-#' automatically from the data. Ideally, the model at `lambda.max` selects close
-#' to 0 features, the model at `lambda.min` selects close to `p` features, and
-#' `nlambda` is large enough that models are considered across feasible sizes
-#' without making computation infeasible. You can manually adjust `lambda.max`,
-#' `lambda.min`, and `nlambda` if `lambda_star` sits at or near a grid endpoint,
-#' using `lambda.max_model_size`, `lambda.min_model_size`, and
-#' `lambda_star_model_size` to diagnose the grid. Default is `NA`.
-#' @param lambda.min (Optional.) Numeric in `[0, 1)`. Applies to both
-#' `lambda_selection = "cv"` and `lambda_selection = "bic"`: the smallest
-#' penalty considered, expressed as a fraction of `lambda.max` (`lambda.min = 0`
-#' requires `nlambda >= 2`; for `0 < q < 1`, `lambda.min = 0` places the
-#' penultimate penalty at `0.001 * lambda.max` and then jumps to `0`). When both
-#' `lambda.min` and `lambda.max` are `NA` on low-dimensional (`N * T > p`)
-#' panels, the default ratio is anchored to the noise scale and capped above at
-#' the solver baseline (`0.001` for `0 < q < 1`, `0.0001` for `q = 1`) and below
-#' at `1e-8`, so strong common trends do not cut off the grid before treatment
-#' effects enter; when noise-anchoring widens a `0 < q < 1` automatic grid on a
-#' full-rank, well-conditioned design, two smaller warm-start penalties are
-#' evaluated ahead of the returned grid and dropped prior to selection. On
-#' high-dimensional (`N * T <= p`) panels---or when `lambda.max` is supplied---the
-#' baseline ratio (`0.05` for `0 < q < 1`, `0.01` for `q = 1` when `N * T <= p`;
-#' `0.001` / `0.0001` when `N * T > p`) is used without automatic widening or a
-#' boundary warning; if `N * T` is at or close to `p` on a strong-trend panel,
-#' pass explicit `lambda.min` and `nlambda`. On `N * T > p`, a warning is
-#' emitted if the selected `lambda_star` equals a positive `lambda.min` on a
-#' multi-penalty grid. See `lambda.max` for details. Default is `NA`.
-#' @param nlambda (Optional.) Positive integer. Applies to both
-#' `lambda_selection = "cv"` and `lambda_selection = "bic"`: the total number of
-#' `lambda` penalties considered. When `nlambda` is left at `100` alongside
-#' `lambda.min = NA` and `lambda.max = NA` on a low-dimensional (`N * T > p`)
-#' panel where noise-anchoring widens the grid beyond the baseline ratio, the
-#' grid length increases proportionally with the log span up to `200` to keep
-#' log-spacing uniform; any non-100 `nlambda` is used verbatim. Default is `100`.
 #' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
 #' regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
 #' possible to get standard errors and confidence intervals. Must be in `(0, 1]`

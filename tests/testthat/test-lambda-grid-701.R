@@ -1319,7 +1319,19 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 	expect_false(fetwfe:::.is_bridge_warm_start_safe(X_ill))
 
 	X_const <- matrix(5, nrow = 20L, ncol = 3L)
-	expect_false(fetwfe:::.is_bridge_warm_start_safe(X_const))
+	expect_no_warning(expect_false(fetwfe:::.is_bridge_warm_start_safe(
+		X_const
+	)))
+
+	# Centering, SD standardization, and filtering of constant + tiny-SD columns
+	# preserve TRUE on well-conditioned active predictors.
+	expect_true(fetwfe:::.is_bridge_warm_start_safe(X_ok + 1e5))
+	expect_true(fetwfe:::.is_bridge_warm_start_safe(
+		cbind(X_ok[, 1L] * 1e5, X_ok[, 2:5])
+	))
+	expect_no_warning(expect_true(fetwfe:::.is_bridge_warm_start_safe(
+		cbind(X_ok, 1e12, 5e-7 * X_ok[, 1L])
+	)))
 
 	X_np <- matrix(stats::rnorm(5L * 5L), nrow = 5L, ncol = 5L)
 	expect_false(fetwfe:::.is_bridge_warm_start_safe(X_np))
@@ -1424,11 +1436,41 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 	expect_equal(stripped_cv$lambda.min, lam[2L])
 	expect_equal(stripped_cv$fit$lambda, lam)
 
-	# Truncation fallback: when warm-start drops all real penalties (length <= n_warm),
-	# BIC (augmented and unaugmented) and CV (augmented and unaugmented) fall back cleanly.
+	# Truncation fallback: when warm-start drops all real penalties (length <= n_warm,
+	# including exact length == n_warm == 2L), BIC and CV fall back cleanly with exact
+	# q/gamma and .BRIDGE_EPS; augmented BIC with warm_start = FALSE keeps length 10L.
 	X_ridge <- diag(1e-4, ncol(X_ok))
-	calls_aug <- 0L
+	seen_len_no_ws <- NA_integer_
 	orig_aug <- fetwfe:::.fit_augmented_path_centered
+	testthat::with_mocked_bindings(
+		.fit_augmented_path_centered = function(
+			X_real,
+			y_real,
+			X_ridge,
+			q,
+			lam_real,
+			warn = TRUE
+		) {
+			seen_len_no_ws <<- length(lam_real)
+			orig_aug(X_real, y_real, X_ridge, q, lam_real, warn = warn)
+		},
+		.package = "fetwfe",
+		fetwfe:::.fit_bridge_with_lambda_path(
+			X_final_scaled = rbind(X_ok, X_ridge),
+			y_final = c(y_ok, rep(0, ncol(X_ok))),
+			q = 0.5,
+			lambda.max = NA,
+			lambda.min = 1e-4,
+			nlambda = 10L,
+			verbose = FALSE,
+			n_real = nrow(X_ok),
+			warm_start = FALSE
+		)
+	)
+	expect_identical(seen_len_no_ws, 10L)
+
+	calls_aug <- 0L
+	fb_aug_q <- NA_real_
 	fb_bic_aug <- testthat::with_mocked_bindings(
 		.fit_augmented_path_centered = function(
 			X_real,
@@ -1441,10 +1483,11 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 			calls_aug <<- calls_aug + 1L
 			if (calls_aug == 1L) {
 				return(list(
-					beta = matrix(0, nrow = ncol(X_real) + 1L, ncol = 1L),
-					lambda = lam_real[1L]
+					beta = matrix(0, nrow = ncol(X_real) + 1L, ncol = 2L),
+					lambda = lam_real[1:2]
 				))
 			}
+			fb_aug_q <<- q
 			orig_aug(X_real, y_real, X_ridge, q, lam_real, warn = warn)
 		},
 		.package = "fetwfe",
@@ -1461,6 +1504,7 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 		)
 	)
 	expect_identical(calls_aug, 2L)
+	expect_identical(fb_aug_q, 0.5)
 	expect_length(fb_bic_aug$fit$lambda, 10L)
 
 	calls_cva <- 0L
@@ -1500,21 +1544,26 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 	expect_gt(calls_cva, 4L)
 	expect_length(fb_cv_aug$lambda, 10L)
 
-	# Unaugmented BIC and CV warm-start fallback when grpreg truncates to <= n_warm.
+	# Unaugmented BIC and CV warm-start fallback when grpreg truncates to exact n_warm = 2L
+	# (and for CV when folds drop beyond n_warm while fit$lambda remains full length).
 	calls_gb <- 0L
+	fb_gb_gamma <- NA_real_
+	fb_gb_eps <- NA_real_
 	orig_gb <- grpreg::gBridge
 	fb_bic_unaug <- testthat::with_mocked_bindings(
-		gBridge = function(..., lambda) {
+		gBridge = function(..., gamma, lambda, eps) {
 			calls_gb <<- calls_gb + 1L
 			if (calls_gb == 1L) {
 				return(list(
-					beta = matrix(0, nrow = ncol(X_ok) + 1L, ncol = 1L),
-					lambda = lambda[1L],
-					df = 0L,
-					iter = 1L
+					beta = matrix(0, nrow = ncol(X_ok) + 1L, ncol = 2L),
+					lambda = lambda[1:2],
+					df = c(0L, 0L),
+					iter = c(1L, 1L)
 				))
 			}
-			orig_gb(..., lambda = lambda)
+			fb_gb_gamma <<- gamma
+			fb_gb_eps <<- eps
+			orig_gb(..., gamma = gamma, lambda = lambda, eps = eps)
 		},
 		.package = "grpreg",
 		fetwfe:::.fit_bridge_with_lambda_path(
@@ -1529,27 +1578,37 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 		)
 	)
 	expect_identical(calls_gb, 2L)
+	expect_identical(fb_gb_gamma, 0.5)
+	expect_identical(fb_gb_eps, fetwfe:::.BRIDGE_EPS)
 	expect_length(fb_bic_unaug$fit$lambda, 10L)
 
 	calls_cvg <- 0L
+	fb_cvg_gamma <- NA_real_
+	fb_cvg_eps <- NA_real_
 	orig_cvg <- grpreg::cv.grpreg
 	fb_cv_unaug <- testthat::with_mocked_bindings(
-		cv.grpreg = function(..., lambda) {
+		cv.grpreg = function(..., gamma, lambda, eps) {
 			calls_cvg <<- calls_cvg + 1L
 			if (calls_cvg == 1L) {
 				return(list(
-					lambda = lambda[1L],
-					cve = 1,
-					cvse = 0.1,
+					lambda = lambda[1:2],
+					cve = c(1, 2),
+					cvse = c(0.1, 0.1),
 					min = 1L,
 					lambda.min = lambda[1L],
 					fit = list(
-						beta = matrix(0, nrow = ncol(X_ok) + 1L, ncol = 1L),
-						lambda = lambda[1L]
+						beta = matrix(
+							0,
+							nrow = ncol(X_ok) + 1L,
+							ncol = length(lambda)
+						),
+						lambda = lambda
 					)
 				))
 			}
-			orig_cvg(..., lambda = lambda)
+			fb_cvg_gamma <<- gamma
+			fb_cvg_eps <<- eps
+			orig_cvg(..., gamma = gamma, lambda = lambda, eps = eps)
 		},
 		.package = "grpreg",
 		fetwfe:::.cv_grpreg_label_free(
@@ -1566,7 +1625,24 @@ test_that("bridge warm-start helpers, conditioning guard, and truncation fallbac
 		)
 	)
 	expect_identical(calls_cvg, 2L)
+	expect_identical(fb_cvg_gamma, 0.5)
+	expect_identical(fb_cvg_eps, fetwfe:::.BRIDGE_EPS)
 	expect_length(fb_cv_unaug$lambda, 10L)
+
+	# ws$n_warm == 0L pass-through in .cv_grpreg_label_free() when lam_grid[1L] == 0.
+	cvg_ws0 <- fetwfe:::.cv_grpreg_label_free(
+		X = X_ok,
+		y = y_ok,
+		N = 16L,
+		T = 5L,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		lambda.min = 0,
+		nlambda = 3L,
+		warm_start = TRUE
+	)
+	expect_length(cvg_ws0$lambda, 3L)
 
 	# Rank-deficient divorce with a small trend crossing ratio < 0.001 keeps warm_start = FALSE.
 	skip_if_not_installed("bacondecomp")
