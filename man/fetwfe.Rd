@@ -162,8 +162,8 @@ grid. See \code{lambda.max} for details. Default is \code{NA}.}
 \code{lambda} penalties considered. When \code{nlambda} is left at \code{100} alongside
 \code{lambda.min = NA} and \code{lambda.max = NA} on a low-dimensional (\code{N * T > p})
 panel where noise-anchoring widens the grid beyond the baseline ratio, the
-grid length scales logarithmically up to \code{200} to keep log-spacing uniform;
-any non-100 \code{nlambda} is used verbatim. Default is \code{100}.}
+grid length increases proportionally with the log span up to \code{200} to keep
+log-spacing uniform; any non-100 \code{nlambda} is used verbatim. Default is \code{100}.}
 
 \item{q}{(Optional.) Numeric; determines what \code{L_q} penalty is used for the
 fusion regularization. \code{q} = 1 is the lasso, and for 0 < \code{q} < 1, it is

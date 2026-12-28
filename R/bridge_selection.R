@@ -514,7 +514,8 @@ getBetaCV <- function(
 #'   anchors the smallest penalty to the normalized noise threshold
 #'   `sigma_ref * sqrt(2 * log(max(p, 2)) / n)` (capped above at the baseline
 #'   ratio and floored at `.LAMBDA_MIN_RATIO_FLOOR`), and scales default
-#'   `nlambda == 100L` logarithmically up to `.LAMBDA_AUTO_NLAMBDA_MAX`. High-
+#'   `nlambda == 100L` proportionally with the log span up to
+#'   `.LAMBDA_AUTO_NLAMBDA_MAX`. High-
 #'   dimensional (`n <= p`) fits and fits with user-supplied `lambda.min` or
 #'   `lambda.max` keep their baseline ratio and `as.integer(nlambda)`.
 #' @param X_real Numeric `n x p` real-row design matrix.
