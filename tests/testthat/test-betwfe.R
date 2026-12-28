@@ -263,20 +263,19 @@ test_that("betwfe returns expected output when lambda parameters are supplied", 
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 456)
 
-	result <- betwfe(
+	result <- suppressWarnings(betwfe(
 		pdata = df,
 		time_var = "time",
 		unit_var = "unit",
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		# Custom lambda grid applies on the BIC path; CV builds its own.
 		lambda_selection = "bic",
 		lambda.max = 5,
 		lambda.min = 0.5,
 		nlambda = 50,
 		verbose = FALSE
-	)
+	))
 
 	expect_true(is.numeric(result$lambda.max))
 	expect_true(is.numeric(result$lambda.min))

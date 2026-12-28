@@ -358,7 +358,11 @@ test_that(".validate_fetwfe() and post-estimation accessors allow never-treated 
 		sig_eps_c_sq = 0.5,
 		seed = 672L
 	)
-	fit <- fetwfeWithSimulatedData(sim, q = 0.5, verbose = FALSE)
+	fit <- suppressWarnings(fetwfeWithSimulatedData(
+		sim,
+		q = 0.5,
+		verbose = FALSE
+	))
 	fit$cohort_probs_overall <- c(0.5, 0.5 - 1e-7)
 
 	expect_silent(fetwfe:::.validate_fetwfe(fit))
@@ -448,7 +452,11 @@ test_that("model-based scalar variance sites floor rounding noise, warn on large
 		sig_eps_c_sq = 0.5,
 		seed = 672L
 	)
-	fit <- fetwfeWithSimulatedData(sim, q = 0.5, verbose = FALSE)
+	fit <- suppressWarnings(fetwfeWithSimulatedData(
+		sim,
+		q = 0.5,
+		verbose = FALSE
+	))
 	k <- length(which(fit$internal$theta_hat[fit$treat_inds + 1L] != 0))
 	# Pointwise, because the simultaneous band floors its own diagonal.
 	event_study_ses <- function(g) {
@@ -649,7 +657,11 @@ test_that("event-study and simultaneous-CI S_V guards handle non-finite cohort_p
 		sig_eps_c_sq = 0.5,
 		seed = 672L
 	)
-	fit <- fetwfeWithSimulatedData(sim, q = 0.5, verbose = FALSE)
+	fit <- suppressWarnings(fetwfeWithSimulatedData(
+		sim,
+		q = 0.5,
+		verbose = FALSE
+	))
 	fit$cohort_probs_overall <- c(NA_real_, fit$cohort_probs_overall[2L])
 	es_na <- testthat::with_mocked_bindings(
 		expect_no_error(fetwfe:::.event_study_core(fit, ci_type = "pointwise")),

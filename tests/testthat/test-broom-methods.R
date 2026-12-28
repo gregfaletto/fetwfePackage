@@ -508,7 +508,7 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 	)
 	gls_args <- c(base_args, list(sig_eps_sq = 1, sig_eps_c_sq = 0.5))
 
-	fits <- list(
+	fits <- suppressWarnings(list(
 		fetwfe_gls_cv = do.call(
 			fetwfe,
 			c(gls_args, list(gls = TRUE, lambda_selection = "cv"))
@@ -545,7 +545,7 @@ test_that("augment restores the fitted intercept with zero-mean residuals across
 			betwfe,
 			c(gls_args, list(lambda_selection = "bic"))
 		)
-	)
+	))
 
 	for (nm in names(fits)) {
 		aug <- broom::augment(fits[[nm]], data = pd)

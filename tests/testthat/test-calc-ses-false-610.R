@@ -19,8 +19,9 @@ test_that("calc_ses = FALSE fits return named catt_ses and double NA SEs (#610)"
 			sim,
 			gls = FALSE,
 			lambda_selection = "bic",
-			lambda.min = 999,
-			lambda.max = 1000
+			lambda.min = 0.999,
+			lambda.max = 1000,
+			nlambda = 1L
 		),
 		betwfe_selected_out = betwfeWithSimulatedData(
 			sim,

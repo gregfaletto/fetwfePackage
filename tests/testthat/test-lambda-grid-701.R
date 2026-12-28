@@ -1,0 +1,865 @@
+# Regression and unit tests for noise-anchored penalty-grid defaults,
+# CV grid arguments, n > p boundary warnings (#701), and unified lambda.min /
+# nlambda input validation (#491).
+
+.lg701_sim <- function(trend = 0, seed = 17L) {
+	coefs <- genCoefs(
+		G = 3L,
+		T = 5L,
+		d = 1L,
+		density = 0.5,
+		eff_size = 2,
+		seed = seed
+	)
+	sim <- simulateData(
+		coefs,
+		N = 90L,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = seed
+	)
+	if (trend != 0) {
+		y <- sim$response
+		sim$pdata[[y]] <- sim$pdata[[y]] + trend * sim$pdata[[sim$time_var]]
+	}
+	w <- sim$indep_counts[-1L] / sum(sim$indep_counts[-1L])
+	true_att <- sum(w * getTes(coefs)$actual_cohort_tes)
+	list(sim = sim, coefs = coefs, true_att = true_att)
+}
+
+test_that(".bridge_lambda_max matches grpreg:::setupLambda.gBridge and filters constant/near-constant columns (#701)", {
+	set.seed(7010L)
+	n <- 80L
+	p <- 10L
+	X <- matrix(stats::rnorm(n * p), nrow = n, ncol = p)
+	y <- 3 * X[, 1L] - 1.5 * X[, 2L] + stats::rnorm(n)
+
+	for (qval in c(0.5, 0.25)) {
+		g_fit <- grpreg::gBridge(
+			X = X,
+			y = y,
+			gamma = qval,
+			nlambda = 5L,
+			eps = 1e-5,
+			max.iter = 1000000L
+		)
+		lmax_ours <- fetwfe:::.bridge_lambda_max(X = X, y = y, gamma = qval)
+		expect_equal(lmax_ours, max(g_fit$lambda), tolerance = 1e-10)
+	}
+
+	# Constant column, centering-dust constant column, and sub-1e-6 SD column are ignored.
+	X_const <- cbind(X, rep(5, n), rep(0.7, n), seq_len(n) * 1e-9)
+	expect_equal(
+		fetwfe:::.bridge_lambda_max(X_const, y, gamma = 0.5),
+		fetwfe:::.bridge_lambda_max(X, y, gamma = 0.5),
+		tolerance = 1e-12
+	)
+	expect_identical(
+		fetwfe:::.bridge_lambda_max(matrix(0.7, nrow = n, ncol = 3L), y, 0.5),
+		0
+	)
+})
+
+test_that(".prepare_lasso_lambda_grid handles auto/explicit bounds, lambda_min_ratio precedence, high_dim, and null problems (#701)", {
+	set.seed(7011L)
+	X_lo <- matrix(stats::rnorm(60L * 5L), nrow = 60L, ncol = 5L)
+	y_lo <- 2 * X_lo[, 1L] + stats::rnorm(60L)
+
+	# Default low-dim ratio = 1e-4, nlambda = 100L.
+	g_def <- fetwfe:::.prepare_lasso_lambda_grid(X_lo, y_lo)
+	expect_false(g_def$is_null)
+	expect_length(g_def$lam_grid, 100L)
+	expect_equal(
+		min(g_def$lam_grid) / max(g_def$lam_grid),
+		1e-4,
+		tolerance = 1e-10
+	)
+
+	# lambda_min_ratio takes precedence over lambda.min.
+	g_prec <- fetwfe:::.prepare_lasso_lambda_grid(
+		X_lo,
+		y_lo,
+		lambda.max = 4,
+		lambda.min = 0.2,
+		lambda_min_ratio = 0.05,
+		nlambda = 12L
+	)
+	expect_length(g_prec$lam_grid, 12L)
+	expect_equal(max(g_prec$lam_grid), 4, tolerance = 1e-12)
+	expect_equal(min(g_prec$lam_grid), 4 * 0.05, tolerance = 1e-12)
+
+	# nlambda = 1L evaluates lmax alone.
+	g_one <- fetwfe:::.prepare_lasso_lambda_grid(
+		X_lo,
+		y_lo,
+		lambda.max = 3,
+		lambda.min = 0.1,
+		nlambda = 1L
+	)
+	expect_equal(g_one$lam_grid, 3, tolerance = 1e-12)
+
+	# High-dim default ratio = 0.01.
+	X_hi <- matrix(stats::rnorm(10L * 15L), nrow = 10L, ncol = 15L)
+	y_hi <- stats::rnorm(10L)
+	g_hi <- fetwfe:::.prepare_lasso_lambda_grid(X_hi, y_hi, nlambda = 20L)
+	expect_equal(
+		min(g_hi$lam_grid) / max(g_hi$lam_grid),
+		0.01,
+		tolerance = 1e-10
+	)
+
+	# Null problem (constant y): auto lmax = 1, explicit lambda.max respected.
+	g_null_auto <- fetwfe:::.prepare_lasso_lambda_grid(
+		X_lo,
+		rep(2, 60L),
+		nlambda = 10L
+	)
+	expect_true(g_null_auto$is_null)
+	expect_equal(max(g_null_auto$lam_grid), 1, tolerance = 1e-12)
+
+	g_null_exp <- fetwfe:::.prepare_lasso_lambda_grid(
+		X_lo,
+		rep(2, 60L),
+		lambda.max = 5,
+		lambda.min = 0.1,
+		nlambda = 10L
+	)
+	expect_true(g_null_exp$is_null)
+	expect_equal(max(g_null_exp$lam_grid), 5, tolerance = 1e-12)
+	expect_equal(min(g_null_exp$lam_grid), 0.5, tolerance = 1e-12)
+})
+
+test_that(".resolve_lambda_grid_defaults covers n > p, n <= p, gls = TRUE/FALSE, explicit overrides, floor, and 200L cap (#701)", {
+	set.seed(7012L)
+	n <- 100L
+	p <- 10L
+	X <- matrix(stats::rnorm(n * p), nrow = n, ncol = p)
+	y_strong <- 100 * X[, 1L] + stats::rnorm(n)
+	y_huge <- 1e9 * X[, 1L] + stats::rnorm(n)
+
+	# High-dim (n <= p) keeps baseline ratio and nlambda = 100L even under huge signal.
+	X_hd <- matrix(stats::rnorm(10L * 15L), nrow = 10L, ncol = 15L)
+	y_hd <- 1e6 * X_hd[, 1L] + stats::rnorm(10L)
+	hd_q05 <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_hd,
+		y_hd,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = 1
+	)
+	expect_identical(hd_q05$lambda.min, 0.05)
+	expect_identical(hd_q05$nlambda, 100L)
+
+	hd_q1 <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_hd,
+		y_hd,
+		q = 1,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = 1
+	)
+	expect_identical(hd_q1$lambda.min, 0.01)
+	expect_identical(hd_q1$nlambda, 100L)
+
+	# Explicit lambda.min or explicit lambda.max disables noise-anchoring.
+	exp_lmin <- fetwfe:::.resolve_lambda_grid_defaults(
+		X,
+		y_strong,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = 0.02,
+		nlambda = 100L,
+		sig_eps_sq = 1
+	)
+	expect_identical(exp_lmin$lambda.min, 0.02)
+	expect_identical(exp_lmin$nlambda, 100L)
+
+	exp_lmax <- fetwfe:::.resolve_lambda_grid_defaults(
+		X,
+		y_strong,
+		q = 0.5,
+		lambda.max = 2,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = 1
+	)
+	expect_identical(exp_lmax$lambda.min, 1e-3)
+	expect_identical(exp_lmax$nlambda, 100L)
+
+	# Explicit non-100 nlambda widens ratio but preserves user nlambda verbatim.
+	exp_nl <- fetwfe:::.resolve_lambda_grid_defaults(
+		X,
+		y_strong,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 50L,
+		sig_eps_sq = 1
+	)
+	expect_lt(exp_nl$lambda.min, 1e-3)
+	expect_identical(exp_nl$nlambda, 50L)
+
+	# Binding 1e-8 ratio floor and binding 200L auto-nlambda cap for both q < 1 and q = 1.
+	for (qval in c(0.5, 1)) {
+		clamped <- fetwfe:::.resolve_lambda_grid_defaults(
+			X,
+			y_huge,
+			q = qval,
+			lambda.max = NA,
+			lambda.min = NA,
+			nlambda = 100L,
+			sig_eps_sq = 1
+		)
+		expect_equal(clamped$lambda.min, 1e-8, tolerance = 1e-15)
+		expect_identical(clamped$nlambda, 200L)
+	}
+
+	# gls = FALSE (sig_eps_sq = NA) uses OLS residual SD and is scale-invariant.
+	gls_f1 <- fetwfe:::.resolve_lambda_grid_defaults(
+		X,
+		y_strong,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = NA
+	)
+	gls_f1000 <- fetwfe:::.resolve_lambda_grid_defaults(
+		X,
+		1000 * y_strong,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = NA
+	)
+	expect_lt(gls_f1$lambda.min, 1e-3)
+	expect_equal(gls_f1000$lambda.min, gls_f1$lambda.min, tolerance = 1e-10)
+	expect_identical(gls_f1000$nlambda, gls_f1$nlambda)
+
+	# gls = FALSE edge cases: df_ols == 0 (n = p + 1), collinear X, and noiseless y = X b.
+	X_np1 <- matrix(stats::rnorm(11L * 10L), nrow = 11L, ncol = 10L)
+	y_np1 <- 100 * X_np1[, 1L] + stats::rnorm(11L)
+	res_np1 <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_np1,
+		y_np1,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = NA
+	)
+	expect_identical(res_np1$lambda.min, 1e-3)
+	expect_identical(res_np1$nlambda, 100L)
+
+	X_col <- cbind(X[, 1:5], X[, 1:5])
+	res_col <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_col,
+		y_strong,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = NA
+	)
+	expect_lt(res_col$lambda.min, 1e-3)
+	expect_gt(res_col$nlambda, 100L)
+
+	y_exact <- 5 * X[, 1L] - 2 * X[, 2L]
+	res_exact <- fetwfe:::.resolve_lambda_grid_defaults(
+		X,
+		y_exact,
+		q = 0.5,
+		lambda.max = NA,
+		lambda.min = NA,
+		nlambda = 100L,
+		sig_eps_sq = NA
+	)
+	expect_identical(res_exact$lambda.min, 1e-3)
+	expect_identical(res_exact$nlambda, 100L)
+})
+
+test_that("strong common trends recover accurate ATT across fetwfe/betwfe, CV/BIC, q = 0.5/1, and gls = FALSE (#701)", {
+	d20 <- .lg701_sim(trend = 20)
+	for (fn in list(fetwfeWithSimulatedData, betwfeWithSimulatedData)) {
+		for (sel in c("cv", "bic")) {
+			fit <- expect_no_warning(fn(d20$sim, lambda_selection = sel))
+			expect_lt(abs(fit$att_hat - d20$true_att), 2 * fit$att_se)
+			expect_gt(fit$lambda_star, fit$lambda.min)
+			expect_lt(fit$lambda.min / fit$lambda.max, 1e-3)
+		}
+	}
+
+	d80 <- .lg701_sim(trend = 80)
+	for (sel in c("cv", "bic")) {
+		fit_fe <- expect_no_warning(
+			fetwfeWithSimulatedData(d80$sim, lambda_selection = sel)
+		)
+		expect_lt(abs(fit_fe$att_hat - d80$true_att), 2 * fit_fe$att_se)
+		expect_gt(fit_fe$lambda_star, fit_fe$lambda.min)
+	}
+	fit_be80_cv <- expect_no_warning(
+		betwfeWithSimulatedData(d80$sim, lambda_selection = "cv")
+	)
+	expect_lt(abs(fit_be80_cv$att_hat - d80$true_att), 2 * fit_be80_cv$att_se)
+	expect_gt(fit_be80_cv$lambda_star, fit_be80_cv$lambda.min)
+
+	fit_be80_bic <- NULL
+	expect_warning(
+		fit_be80_bic <- betwfeWithSimulatedData(
+			d80$sim,
+			lambda_selection = "bic"
+		),
+		"Selected lambda_star equals the smallest penalty on the grid",
+		fixed = TRUE
+	)
+	expect_lt(abs(fit_be80_bic$att_hat - d80$true_att), 2 * fit_be80_bic$att_se)
+
+	# q = 1 at trend = 200
+	d200 <- .lg701_sim(trend = 200)
+	for (sel in c("cv", "bic")) {
+		fit_q1_fe <- expect_no_warning(
+			fetwfeWithSimulatedData(d200$sim, q = 1, lambda_selection = sel)
+		)
+		expect_lt(abs(fit_q1_fe$att_hat - d200$true_att), 0.5)
+		expect_gt(fit_q1_fe$lambda_star, fit_q1_fe$lambda.min)
+		expect_lt(fit_q1_fe$lambda.min / fit_q1_fe$lambda.max, 1e-4)
+	}
+	fit_q1_be_bic <- expect_no_warning(
+		betwfeWithSimulatedData(d200$sim, q = 1, lambda_selection = "bic")
+	)
+	expect_lt(abs(fit_q1_be_bic$att_hat - d200$true_att), 0.75)
+	expect_gt(fit_q1_be_bic$lambda_star, fit_q1_be_bic$lambda.min)
+	expect_lt(fit_q1_be_bic$lambda.min / fit_q1_be_bic$lambda.max, 1e-4)
+
+	fit_q1_be_cv <- NULL
+	expect_warning(
+		fit_q1_be_cv <- betwfeWithSimulatedData(
+			d200$sim,
+			q = 1,
+			lambda_selection = "cv"
+		),
+		"Selected lambda_star equals the smallest penalty on the grid",
+		fixed = TRUE
+	)
+	expect_lt(abs(fit_q1_be_cv$att_hat - d200$true_att), 0.5)
+
+	# gls = FALSE (n > p) at trend = 20 recovers ATT and preserves ratio under y -> 100 * y
+	for (sel in c("cv", "bic")) {
+		fit_ols <- expect_no_warning(fetwfe(
+			pdata = d20$sim$pdata,
+			time_var = d20$sim$time_var,
+			unit_var = d20$sim$unit_var,
+			treatment = d20$sim$treatment,
+			covs = d20$sim$covs,
+			response = d20$sim$response,
+			indep_counts = d20$sim$indep_counts,
+			gls = FALSE,
+			lambda_selection = sel
+		))
+		expect_lt(abs(fit_ols$att_hat - d20$true_att), 0.5)
+		expect_gt(fit_ols$lambda_star, fit_ols$lambda.min)
+		expect_lt(fit_ols$lambda.min / fit_ols$lambda.max, 1e-3)
+	}
+
+	pd_scaled <- d20$sim$pdata
+	pd_scaled[[d20$sim$response]] <- 100 * pd_scaled[[d20$sim$response]]
+	fit_ols_1 <- fetwfe(
+		pdata = d20$sim$pdata,
+		time_var = d20$sim$time_var,
+		unit_var = d20$sim$unit_var,
+		treatment = d20$sim$treatment,
+		covs = d20$sim$covs,
+		response = d20$sim$response,
+		gls = FALSE,
+		lambda_selection = "bic"
+	)
+	fit_ols_100 <- fetwfe(
+		pdata = pd_scaled,
+		time_var = d20$sim$time_var,
+		unit_var = d20$sim$unit_var,
+		treatment = d20$sim$treatment,
+		covs = d20$sim$covs,
+		response = d20$sim$response,
+		gls = FALSE,
+		lambda_selection = "bic"
+	)
+	expect_equal(
+		fit_ols_100$lambda.min / fit_ols_100$lambda.max,
+		fit_ols_1$lambda.min / fit_ols_1$lambda.max,
+		tolerance = 1e-8
+	)
+})
+
+test_that("CV honors lambda.max, lambda.min (including 0), and nlambda (including 1L, 2L, 25L) across all axes (#701)", {
+	d0 <- .lg701_sim(trend = 0)
+	sim <- d0$sim
+
+	# Custom lambda.max, lambda.min, nlambda = 25L across fetwfe/betwfe x q=0.5/1 x add_ridge=FALSE/TRUE
+	for (fn in list(fetwfeWithSimulatedData, betwfeWithSimulatedData)) {
+		for (qval in c(0.5, 1)) {
+			for (ridge in c(FALSE, TRUE)) {
+				fit <- suppressWarnings(fn(
+					sim,
+					q = qval,
+					lambda_selection = "cv",
+					lambda.max = 4,
+					lambda.min = 0.002,
+					nlambda = 25L,
+					cv_folds = 3L,
+					add_ridge = ridge
+				))
+				expect_equal(fit$lambda.max, 4, tolerance = 1e-10)
+				expect_equal(fit$lambda.min, 4 * 0.002, tolerance = 1e-10)
+			}
+		}
+	}
+
+	# lambda.min = 0 (with nlambda = 15L) and nlambda = 1L (with lambda.min = NA and 0.1) on CV
+	for (qval in c(0.5, 1)) {
+		for (ridge in c(FALSE, TRUE)) {
+			f_zero <- expect_no_warning(fetwfeWithSimulatedData(
+				sim,
+				q = qval,
+				lambda_selection = "cv",
+				lambda.min = 0,
+				nlambda = 15L,
+				cv_folds = 3L,
+				add_ridge = ridge
+			))
+			expect_equal(f_zero$lambda.min, 0, tolerance = 1e-12)
+
+			for (lmin_val in c(NA_real_, 0.1)) {
+				f_one <- expect_no_warning(fetwfeWithSimulatedData(
+					sim,
+					q = qval,
+					lambda_selection = "cv",
+					lambda.min = lmin_val,
+					nlambda = 1L,
+					cv_folds = 3L,
+					add_ridge = ridge
+				))
+				expect_equal(
+					f_one$lambda.min,
+					f_one$lambda.max,
+					tolerance = 1e-12
+				)
+			}
+		}
+	}
+
+	# nlambda = 2L on CV with explicit lambda.max and lambda.min
+	f_two <- suppressWarnings(fetwfeWithSimulatedData(
+		sim,
+		q = 1,
+		lambda_selection = "cv",
+		lambda.max = 2,
+		lambda.min = 0.1,
+		nlambda = 2L,
+		cv_folds = 3L
+	))
+	expect_equal(f_two$lambda.max, 2, tolerance = 1e-12)
+	expect_equal(f_two$lambda.min, 0.2, tolerance = 1e-12)
+})
+
+test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (#701)", {
+	d0 <- .lg701_sim(trend = 0)
+	fit_ref <- fetwfeWithSimulatedData(d0$sim, lambda_selection = "bic")
+	X_s <- fetwfe:::my_scale(fit_ref$internal$X_final)
+	y_s <- fit_ref$internal$y_final
+
+	# Un-truncated non-100 nlambda = 25L emits zero warnings on both unaugmented and augmented CV.
+	expect_no_warning(fetwfe:::.cv_grpreg_label_free(
+		X = X_s,
+		y = y_s,
+		N = fit_ref$N,
+		T = fit_ref$T,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		nlambda = 25L
+	))
+	X_ridge <- diag(1e-4, ncol(X_s))
+	expect_no_warning(fetwfe:::.cv_augmented_label_free(
+		X_real = X_s,
+		y_real = y_s,
+		X_ridge = X_ridge,
+		N = fit_ref$N,
+		T = fit_ref$T,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		nlambda = 25L
+	))
+
+	# Unaugmented CV truncated under nlambda = 50L names "of 50 penalties".
+	testthat::with_mocked_bindings(
+		.BRIDGE_MAX_ITER = 600L,
+		.package = "fetwfe",
+		{
+			expect_warning(
+				fetwfe:::.cv_grpreg_label_free(
+					X = X_s,
+					y = y_s,
+					N = fit_ref$N,
+					T = fit_ref$T,
+					gamma = 0.5,
+					cv_folds = 3L,
+					cv_seed = 1L,
+					nlambda = 50L
+				),
+				"of 50 penalties after reaching the iteration limit (600)",
+				fixed = TRUE
+			)
+		}
+	)
+
+	# Augmented CV with nlambda = 150L truncated to 120L (> 100L) still warns
+	# and names "120 of 150 penalties".
+	orig_fit_aug <- fetwfe:::.fit_augmented_path_centered
+	testthat::with_mocked_bindings(
+		.fit_augmented_path_centered = function(
+			X_real,
+			y_real,
+			X_ridge,
+			q,
+			lam_real,
+			warn = TRUE
+		) {
+			k <- min(length(lam_real), 120L)
+			list(
+				beta = matrix(0, nrow = ncol(X_real) + 1L, ncol = k),
+				lambda = lam_real[seq_len(k)]
+			)
+		},
+		.package = "fetwfe",
+		{
+			expect_warning(
+				fetwfe:::.cv_augmented_label_free(
+					X_real = X_s,
+					y_real = y_s,
+					X_ridge = X_ridge,
+					N = fit_ref$N,
+					T = fit_ref$T,
+					gamma = 0.5,
+					cv_folds = 3L,
+					cv_seed = 1L,
+					nlambda = 150L
+				),
+				"120 of 150 penalties after reaching the iteration limit",
+				fixed = TRUE
+			)
+		}
+	)
+})
+
+test_that("n > p boundary warning fires on narrow grids, escalates under warn = 2, and stays silent on p >= NT (#701)", {
+	d0 <- .lg701_sim(trend = 0)
+	sim <- d0$sim
+
+	for (fn in list(fetwfeWithSimulatedData, betwfeWithSimulatedData)) {
+		for (sel in c("cv", "bic")) {
+			for (qval in c(0.5, 1)) {
+				fit_bnd <- NULL
+				expect_warning(
+					fit_bnd <- fn(
+						sim,
+						q = qval,
+						lambda_selection = sel,
+						lambda.min = 0.5,
+						nlambda = 5L,
+						cv_folds = 3L
+					),
+					"Selected lambda_star equals the smallest penalty on the grid",
+					fixed = TRUE
+				)
+				expect_true(is.numeric(fit_bnd$lambda_star))
+			}
+		}
+	}
+
+	# Warning names lambda.min and nlambda and escalates cleanly under options(warn = 2).
+	w_msg <- NULL
+	withCallingHandlers(
+		fetwfeWithSimulatedData(
+			sim,
+			lambda_selection = "bic",
+			lambda.min = 0.5,
+			nlambda = 5L
+		),
+		warning = function(cnd) {
+			w_msg <<- conditionMessage(cnd)
+			invokeRestart("muffleWarning")
+		}
+	)
+	expect_match(w_msg, "lambda_star", fixed = TRUE)
+	expect_match(w_msg, "lambda.min", fixed = TRUE)
+	expect_match(w_msg, "nlambda", fixed = TRUE)
+
+	old_warn <- options(warn = 2)
+	on.exit(options(old_warn), add = TRUE)
+	expect_error(
+		fetwfeWithSimulatedData(
+			sim,
+			lambda_selection = "bic",
+			lambda.min = 0.5,
+			nlambda = 5L
+		),
+		"Selected lambda_star equals the smallest penalty on the grid",
+		fixed = TRUE
+	)
+	options(old_warn)
+
+	# High-dimensional (p >= NT) fits stay silent even on a narrow grid where lambda_star == lambda.min,
+	# and keep default ratios 0.05 (q < 1) / 0.01 (q = 1).
+	coefs_hd <- genCoefs(
+		G = 4L,
+		T = 6L,
+		d = 3L,
+		density = 0.2,
+		eff_size = 2,
+		seed = 7015L
+	)
+	sim_hd <- simulateData(
+		coefs_hd,
+		N = 15L,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = 7015L,
+		guarantee_rank_condition = FALSE
+	)
+	for (qval in c(0.5, 1)) {
+		fit_hd_def <- expect_no_warning(fetwfeWithSimulatedData(
+			sim_hd,
+			q = qval,
+			gls = FALSE,
+			lambda_selection = "bic"
+		))
+		expect_gte(fit_hd_def$p, fit_hd_def$N * fit_hd_def$T)
+		expect_equal(
+			fit_hd_def$lambda.min / fit_hd_def$lambda.max,
+			if (qval == 1) 0.01 else 0.05,
+			tolerance = 1e-10
+		)
+		expect_no_warning(fetwfeWithSimulatedData(
+			sim_hd,
+			q = qval,
+			gls = FALSE,
+			lambda_selection = "bic",
+			lambda.min = 0.5,
+			nlambda = 5L
+		))
+	}
+
+	# .fit_q1_nuisance() keeps its fixed 0.05 cap and emits no warning.
+	fit_hd_gls <- expect_no_warning(fetwfeWithSimulatedData(
+		sim_hd,
+		q = 0.5,
+		gls = FALSE,
+		lambda_selection = "bic"
+	))
+	expect_no_warning(fetwfe:::.fit_q1_nuisance(
+		X_final = fit_hd_gls$internal$X_final,
+		y_final = fit_hd_gls$internal$y_final,
+		N = fit_hd_gls$N,
+		T = fit_hd_gls$T,
+		cv_folds = 3L
+	))
+})
+
+test_that("response-scale equivariance holds on strong-trend panels and divorce keeps 0.001/100 defaults (#701)", {
+	d20 <- .lg701_sim(trend = 20)
+	sim1 <- d20$sim
+	sim100 <- sim1
+	sim100$pdata[[sim100$response]] <- 100 * sim100$pdata[[sim100$response]]
+	sim100$sig_eps_sq <- 100^2 * sim1$sig_eps_sq
+	sim100$sig_eps_c_sq <- 100^2 * sim1$sig_eps_c_sq
+
+	f1 <- expect_no_warning(fetwfeWithSimulatedData(sim1))
+	f100 <- expect_no_warning(fetwfeWithSimulatedData(sim100))
+	expect_equal(f100$att_hat / 100, f1$att_hat, tolerance = 1e-6)
+	expect_equal(
+		f100$lambda.min / f100$lambda.max,
+		f1$lambda.min / f1$lambda.max,
+		tolerance = 1e-8
+	)
+
+	skip_if_not_installed("bacondecomp")
+	skip_if_not_installed("lme4")
+	data("divorce", package = "bacondecomp", envir = environment())
+	div <- divorce[divorce$sex == 2, ]
+	# Fast single-path BIC check confirms divorce stays at ratio = 0.001, nlambda = 100L.
+	div_warns <- character()
+	div_fit <- withCallingHandlers(
+		fetwfe(
+			pdata = div,
+			time_var = "year",
+			unit_var = "st",
+			treatment = "changed",
+			covs = c("murderrate", "lnpersinc", "afdcrolls"),
+			response = "suiciderate_elast_jag",
+			q = 0.5,
+			lambda_selection = "bic"
+		),
+		warning = function(w) {
+			div_warns <<- c(div_warns, conditionMessage(w))
+			invokeRestart("muffleWarning")
+		}
+	)
+	expect_equal(
+		div_fit$lambda.min / div_fit$lambda.max,
+		1e-3,
+		tolerance = 1e-10
+	)
+	expect_false(any(grepl(
+		"Selected lambda_star equals the smallest penalty",
+		div_warns,
+		fixed = TRUE
+	)))
+})
+
+test_that("checkFetwfeInputs unifies lambda.min in [0, 1), finite lambda.max, nlambda, and nlambda = 1 & lambda.min = 0 (#491, #701)", {
+	d0 <- .lg701_sim(trend = 0)
+	sim <- d0$sim
+
+	# Valid lambda.max <= lambda.min < 1 works on both CV and BIC and both q = 0.5 and q = 1.
+	for (qval in c(0.5, 1)) {
+		for (sel in c("cv", "bic")) {
+			fit <- suppressWarnings(fetwfeWithSimulatedData(
+				sim,
+				q = qval,
+				lambda_selection = sel,
+				lambda.max = 0.5,
+				lambda.min = 0.6,
+				nlambda = 10L,
+				cv_folds = 3L
+			))
+			expect_equal(fit$lambda.max, 0.5, tolerance = 1e-10)
+			expect_equal(fit$lambda.min, 0.3, tolerance = 1e-10)
+		}
+	}
+
+	# Invalid lambda.min across q = 0.5 and q = 1, CV and BIC.
+	for (qval in c(0.5, 1)) {
+		for (sel in c("cv", "bic")) {
+			for (bad in c(1, 1.5, Inf)) {
+				expect_error(
+					fetwfeWithSimulatedData(
+						sim,
+						q = qval,
+						lambda_selection = sel,
+						lambda.min = bad
+					),
+					paste0(
+						"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
+						format(bad)
+					),
+					fixed = TRUE
+				)
+			}
+			for (bad_neg in c(-0.1, -Inf)) {
+				expect_error(
+					fetwfeWithSimulatedData(
+						sim,
+						q = qval,
+						lambda_selection = sel,
+						lambda.min = bad_neg
+					),
+					paste0("lambda.min must be >= 0; got ", format(bad_neg)),
+					fixed = TRUE
+				)
+			}
+		}
+	}
+
+	# NULL, length-0, and all-NA vectors rejected for lambda.max and lambda.min.
+	for (bad_vec in list(NULL, numeric(0), c(NA, NA), c(0.1, 0.2), "0.1")) {
+		expect_error(
+			fetwfeWithSimulatedData(sim, lambda.max = bad_vec),
+			"Invalid inputs:",
+			fixed = TRUE
+		)
+		expect_error(
+			fetwfeWithSimulatedData(sim, lambda.min = bad_vec),
+			"Invalid inputs:",
+			fixed = TRUE
+		)
+	}
+
+	# lambda.max = Inf vs lambda.max <= 0 distinct messages.
+	expect_error(
+		fetwfeWithSimulatedData(sim, lambda.max = Inf),
+		"lambda.max must be finite; got Inf",
+		fixed = TRUE
+	)
+	expect_error(
+		fetwfeWithSimulatedData(sim, lambda.max = -1),
+		"lambda.max must be > 0; got -1",
+		fixed = TRUE
+	)
+
+	# Invalid nlambda cases, including 2147483647.5 exact formatting and 2147483648 overflow.
+	expect_error(
+		fetwfeWithSimulatedData(sim, nlambda = 0),
+		"nlambda must be an integer >= 1; got 0",
+		fixed = TRUE
+	)
+	expect_error(
+		fetwfeWithSimulatedData(sim, nlambda = -5),
+		"nlambda must be an integer >= 1; got -5",
+		fixed = TRUE
+	)
+	expect_error(
+		fetwfeWithSimulatedData(sim, nlambda = 1.5),
+		"nlambda must be an integer >= 1; got 1.5",
+		fixed = TRUE
+	)
+	expect_error(
+		fetwfeWithSimulatedData(sim, nlambda = 2147483647.5),
+		"nlambda must be an integer >= 1; got 2147483647.5",
+		fixed = TRUE
+	)
+	expect_error(
+		fetwfeWithSimulatedData(sim, nlambda = 2147483648),
+		"nlambda must be within +/- .Machine$integer.max",
+		fixed = TRUE
+	)
+	for (bad_nl in list(NA, NA_integer_, Inf, -Inf, "10", NULL, c(10L, 20L))) {
+		expect_error(
+			fetwfeWithSimulatedData(sim, nlambda = bad_nl),
+			"Invalid inputs:",
+			fixed = TRUE
+		)
+	}
+
+	# nlambda = 1 paired with lambda.min = 0 rejected for all q and both CV and BIC.
+	for (qval in c(0.5, 1)) {
+		for (sel in c("cv", "bic")) {
+			expect_error(
+				fetwfeWithSimulatedData(
+					sim,
+					q = qval,
+					lambda_selection = sel,
+					nlambda = 1L,
+					lambda.min = 0
+				),
+				"lambda.min cannot be 0 when nlambda is 1 (a single-penalty grid must have a positive penalty)",
+				fixed = TRUE
+			)
+			expect_error(
+				betwfeWithSimulatedData(
+					sim,
+					q = qval,
+					lambda_selection = sel,
+					nlambda = 1L,
+					lambda.min = 0
+				),
+				"lambda.min cannot be 0 when nlambda is 1 (a single-penalty grid must have a positive penalty)",
+				fixed = TRUE
+			)
+		}
+	}
+})

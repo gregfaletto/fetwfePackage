@@ -5,6 +5,11 @@
 .BRIDGE_EPS <- 1e-5
 .BRIDGE_MAX_ITER <- 1000000L
 
+# Noise-anchored default penalty-grid controls for `n > p` fits (#701).
+.LAMBDA_GRID_NOISE_MULT <- 0.005
+.LAMBDA_MIN_RATIO_FLOOR <- 1e-8
+.LAMBDA_AUTO_NLAMBDA_MAX <- 200L
+
 #' @title Back-transform scaled bridge coefficients to the unscaled design
 #' @description Maps a length-`(p + 1)` coefficient vector (intercept first)
 #'   from the `my_scale()`-centered/scaled design back to the unscaled design.
@@ -156,6 +161,11 @@ getBetaBIC <- function(fit, N, T, p, X_mod, y, scale_center, scale_scale) {
 #' @param gamma Numeric scalar; bridge-penalty exponent `q`.
 #' @param cv_folds Integer; number of CV folds.
 #' @param cv_seed Integer or NULL; if NULL, defaults to `as.integer(N * T)`.
+#' @param lambda.max Numeric scalar or `NA`; optional largest penalty on the
+#'   scaled problem.
+#' @param lambda.min Numeric scalar in `[0, 1)` or `NA`; ratio of smallest to
+#'   largest penalty (`lambda.min / lambda.max`).
+#' @param nlambda Positive integer; number of penalties in the grid.
 #' @return A list with `theta_hat`, `lambda_star_ind`, and
 #'   `lambda_star_model_size` (matching `getBetaBIC()`'s shape).
 #' @keywords internal
@@ -170,7 +180,10 @@ getBetaCV <- function(
 	scale_scale,
 	gamma,
 	cv_folds,
-	cv_seed
+	cv_seed,
+	lambda.max = NA,
+	lambda.min = NA,
+	nlambda = 100L
 ) {
 	if (is.null(cv_seed)) {
 		# Guard N * T > .Machine$integer.max so as.integer() does not silently
@@ -199,7 +212,10 @@ getBetaCV <- function(
 		T = T,
 		gamma = gamma,
 		cv_folds = cv_folds,
-		cv_seed = cv_seed
+		cv_seed = cv_seed,
+		lambda.max = lambda.max,
+		lambda.min = lambda.min,
+		nlambda = nlambda
 	)
 
 	lam_idx <- .cv_grpreg_at_min(cv_fit)
@@ -408,10 +424,207 @@ getBetaCV <- function(
 	list(beta = beta_mat, lambda = lam)
 }
 
+#' @title Prepare `q = 1` lasso penalty grid and null-problem flag
+#' @description Single-sources `q = 1` lasso penalty-grid setup across
+#'   `.fit_lasso_glmnet_path()`, `.cv_lasso_glmnet_label_free()`, and
+#'   `.cv_augmented_label_free()` using direct calls only (preserving A12
+#'   static-analysis reachability).
+#' @param X Numeric design matrix (real rows).
+#' @param y Numeric response vector (real rows).
+#' @param lambda.max Numeric scalar or `NA`; optional largest penalty.
+#' @param lambda.min Numeric scalar in `[0, 1)` or `NA`; ratio of smallest to
+#'   largest penalty.
+#' @param lambda_min_ratio Optional numeric scalar in `[0, 1)`; when non-`NULL`,
+#'   takes precedence over `lambda.min`.
+#' @param nlambda Positive integer; grid length.
+#' @return List with `lam_grid` (numeric vector) and `is_null` (logical scalar).
+#' @keywords internal
+#' @noRd
+.prepare_lasso_lambda_grid <- function(
+	X,
+	y,
+	lambda.max = NA,
+	lambda.min = NA,
+	lambda_min_ratio = NULL,
+	nlambda = 100L
+) {
+	nlambda <- as.integer(nlambda)
+	lmax_auto <- .lasso_lambda_max(X, y)
+	high_dim <- nrow(X) <= ncol(X)
+	is_null <- .is_lasso_null_problem(X, y, lmax_auto)
+	lmax <- if (!is.na(lambda.max)) {
+		as.numeric(lambda.max)
+	} else if (is_null) {
+		1
+	} else {
+		# Nudge analytical lambda_max by 1e-12 so 1-ULP rounding does not leave
+		# a dust nonzero slope at lambda[1].
+		lmax_auto * (1 + 1e-12)
+	}
+	ratio <- if (!is.null(lambda_min_ratio)) {
+		as.numeric(lambda_min_ratio)
+	} else if (!is.na(lambda.min)) {
+		as.numeric(lambda.min)
+	} else if (high_dim) {
+		0.01
+	} else {
+		0.0001
+	}
+	lam_grid <- .lasso_lambda_grid(
+		lmax = lmax,
+		ratio = ratio,
+		nlambda = nlambda,
+		high_dim = high_dim
+	)
+	list(lam_grid = lam_grid, is_null = is_null)
+}
+
+#' @title Analytical null-model bridge `lambda_max`
+#' @description Matches `grpreg:::setupLambda.gBridge()`'s automatic `lambda.max`
+#'   on real rows `(X, y)`, filtering columns with `sds <= 1e-6` or
+#'   `.const_cols(X)`.
+#' @param X Numeric matrix; real-row design matrix.
+#' @param y Numeric vector; real-row response vector.
+#' @param gamma Numeric scalar in `(0, 1)`; bridge exponent `q`.
+#' @return Non-negative numeric scalar (`0` when every column of `X` is
+#'   constant or below the `1e-6` SD floor).
+#' @keywords internal
+#' @noRd
+.bridge_lambda_max <- function(X, y, gamma) {
+	n <- nrow(X)
+	gamma <- as.double(gamma)
+	Xc <- sweep(X, 2L, colMeans(X), "-")
+	sds <- sqrt(colSums(Xc^2) / n)
+	# Match grpreg:::newXG()'s `scale > 1e-06` floor while filtering
+	# constant-column centering dust via `.const_cols()`.
+	keep <- (sds > 1e-6) & !.const_cols(X)
+	lmax_lasso <- if (!any(keep)) {
+		0
+	} else {
+		Xs <- sweep(Xc[, keep, drop = FALSE], 2L, sds[keep], "/")
+		max(abs(crossprod(Xs, y - mean(y)))) / n
+	}
+	lmax_lasso * (0.35^(1 - gamma)) / gamma
+}
+
+#' @title Resolve default `lambda.min` ratio and `nlambda` for bridge/lasso fits
+#' @description Computes the effective `lambda.min` ratio and grid length
+#'   `nlambda` on real rows `(X_real, y_real)` for paper `\eqref{opt.prob}`
+#'   (#701). When `n > p` and both `lambda.min` and `lambda.max` are `NA`,
+#'   anchors the smallest penalty to the normalized noise threshold
+#'   `sigma_ref * sqrt(2 * log(max(p, 2)) / n)` (capped above at the baseline
+#'   ratio and floored at `.LAMBDA_MIN_RATIO_FLOOR`), and scales default
+#'   `nlambda == 100L` logarithmically up to `.LAMBDA_AUTO_NLAMBDA_MAX`. High-
+#'   dimensional (`n <= p`) fits and fits with user-supplied `lambda.min` or
+#'   `lambda.max` keep their baseline ratio and `as.integer(nlambda)`.
+#' @param X_real Numeric `n x p` real-row design matrix.
+#' @param y_real Numeric length-`n` real-row response vector (already divided by
+#'   `.bridge_response_scale(sig_eps_sq)`).
+#' @param q Numeric scalar in `(0, 1]`.
+#' @param lambda.max Numeric scalar or `NA`.
+#' @param lambda.min Numeric scalar in `[0, 1)` or `NA`.
+#' @param nlambda Positive integer.
+#' @param sig_eps_sq Numeric scalar or `NA`; positive finite indicates `y_real`
+#'   is already normalized to unit noise SD (`gls = TRUE`).
+#' @return List with `lambda.min` (numeric ratio in `[0, 1)`) and `nlambda`
+#'   (positive integer).
+#' @keywords internal
+#' @noRd
+.resolve_lambda_grid_defaults <- function(
+	X_real,
+	y_real,
+	q,
+	lambda.max,
+	lambda.min,
+	nlambda,
+	sig_eps_sq
+) {
+	q <- as.double(q)
+	n <- nrow(X_real)
+	p <- ncol(X_real)
+	high_dim <- n <= p
+	base_ratio <- if (q == 1) {
+		if (high_dim) 0.01 else 1e-4
+	} else {
+		if (high_dim) 0.05 else 1e-3
+	}
+	nlambda_int <- as.integer(nlambda)
+
+	if (!is.na(lambda.min) || !is.na(lambda.max) || high_dim) {
+		ratio_out <- if (is.na(lambda.min)) {
+			base_ratio
+		} else {
+			as.numeric(lambda.min)
+		}
+		return(list(lambda.min = ratio_out, nlambda = nlambda_int))
+	}
+
+	lmax_auto <- if (q == 1) {
+		.lasso_lambda_max(X_real, y_real)
+	} else {
+		.bridge_lambda_max(X_real, y_real, gamma = q)
+	}
+
+	has_noise_scale <- is.numeric(sig_eps_sq) &&
+		length(sig_eps_sq) == 1L &&
+		is.finite(sig_eps_sq) &&
+		sig_eps_sq > 0
+	sigma_ref <- if (has_noise_scale) {
+		1
+	} else {
+		qr_x <- qr(cbind(1, X_real))
+		df_ols <- n - qr_x$rank
+		if (df_ols >= 1L) {
+			resid_ols <- qr.resid(qr_x, y_real)
+			sigma_ols <- sqrt(sum(resid_ols^2) / df_ols)
+			y_sd <- stats::sd(y_real)
+			if (
+				is.finite(sigma_ols) &&
+					is.finite(y_sd) &&
+					sigma_ols > 1e-12 * y_sd
+			) {
+				sigma_ols
+			} else {
+				NA_real_
+			}
+		} else {
+			NA_real_
+		}
+	}
+
+	bridge_factor <- if (q == 1) 1 else (0.35^(1 - q)) / q
+	lmax_noise <- sigma_ref * sqrt(2 * log(max(p, 2)) / n) * bridge_factor
+
+	ratio <- if (
+		is.finite(lmax_auto) &&
+			lmax_auto > 0 &&
+			is.finite(lmax_noise) &&
+			lmax_noise > 0
+	) {
+		max(
+			.LAMBDA_MIN_RATIO_FLOOR,
+			min(base_ratio, .LAMBDA_GRID_NOISE_MULT * lmax_noise / lmax_auto)
+		)
+	} else {
+		base_ratio
+	}
+
+	nlambda_eff <- if (nlambda_int == 100L && ratio < base_ratio) {
+		min(
+			.LAMBDA_AUTO_NLAMBDA_MAX,
+			as.integer(ceiling(100 * log(ratio) / log(base_ratio)))
+		)
+	} else {
+		nlambda_int
+	}
+
+	list(lambda.min = ratio, nlambda = nlambda_eff)
+}
+
 #' @title Construct an increasing log-spaced `0 < q < 1` bridge penalty grid
 #' @description Matches `grpreg:::setupLambda.gBridge()` on real rows `(X, y)`
-#'   (filtering columns with `sds <= 1e-6` or `.const_cols(X)`) so
-#'   ridge-augmented fits use the unaugmented real-row penalty scale (#618).
+#'   using `.bridge_lambda_max()` so ridge-augmented fits use the unaugmented
+#'   real-row penalty scale (#618).
 #' @param X Numeric matrix; real-row design matrix.
 #' @param y Numeric vector; real-row response vector.
 #' @param gamma Numeric scalar in `(0, 1)`; bridge exponent `q`.
@@ -433,19 +646,7 @@ getBetaCV <- function(
 	nlambda <- as.integer(nlambda)
 	gamma <- as.double(gamma)
 	lmax <- if (is.na(lambda.max)) {
-		n <- nrow(X)
-		Xc <- sweep(X, 2L, colMeans(X), "-")
-		sds <- sqrt(colSums(Xc^2) / n)
-		# Match grpreg:::newXG()'s `scale > 1e-06` floor while filtering
-		# constant-column centering dust via `.const_cols()`.
-		keep <- (sds > 1e-6) & !.const_cols(X)
-		lmax_lasso <- if (!any(keep)) {
-			0
-		} else {
-			Xs <- sweep(Xc[, keep, drop = FALSE], 2L, sds[keep], "/")
-			max(abs(crossprod(Xs, y - mean(y)))) / n
-		}
-		lmax_lasso * (0.35^(1 - gamma)) / gamma
+		.bridge_lambda_max(X = X, y = y, gamma = gamma)
 	} else {
 		as.numeric(lambda.max)
 	}
@@ -576,8 +777,8 @@ getBetaCV <- function(
 #' @param X_real Numeric `(N * T) x p` real-row design matrix.
 #' @param y_real Numeric length-`(N * T)` real-row response vector.
 #' @param X_ridge Numeric `p_ridge x p` ridge-augmentation block.
-#' @param N,T,gamma,cv_folds,cv_seed,lambda_min_ratio See
-#'   `.cv_grpreg_label_free()`.
+#' @param N,T,gamma,cv_folds,cv_seed,lambda_min_ratio,lambda.max,lambda.min,nlambda
+#'   See `.cv_grpreg_label_free()`.
 #' @return List with `fit`, `lambda`, and `lambda.min`, matching
 #'   `.cv_grpreg_at_min()`'s contract.
 #' @keywords internal
@@ -591,30 +792,27 @@ getBetaCV <- function(
 	gamma,
 	cv_folds,
 	cv_seed,
-	lambda_min_ratio = NULL
+	lambda_min_ratio = NULL,
+	lambda.max = NA,
+	lambda.min = NA,
+	nlambda = 100L
 ) {
 	gamma <- as.double(gamma)
 	n_real <- nrow(X_real)
 	p_orig <- ncol(X_real)
+	nlambda <- as.integer(nlambda)
 
 	if (gamma == 1) {
-		lmax_auto <- .lasso_lambda_max(X_real, y_real)
-		high_dim <- n_real <= p_orig
-		is_null <- .is_lasso_null_problem(X_real, y_real, lmax_auto)
-		ratio <- if (!is.null(lambda_min_ratio)) {
-			as.numeric(lambda_min_ratio)
-		} else if (high_dim) {
-			0.01
-		} else {
-			0.0001
-		}
-		lam_real <- .lasso_lambda_grid(
-			lmax = if (is_null) 1 else lmax_auto * (1 + 1e-12),
-			ratio = ratio,
-			nlambda = 100L,
-			high_dim = high_dim
+		grid <- .prepare_lasso_lambda_grid(
+			X = X_real,
+			y = y_real,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			lambda_min_ratio = lambda_min_ratio,
+			nlambda = nlambda
 		)
-		if (is_null) {
+		lam_real <- grid$lam_grid
+		if (grid$is_null) {
 			return(list(
 				fit = .glmnet_null_path_fit(p_orig, y_real, lam_real),
 				lambda = lam_real,
@@ -622,11 +820,18 @@ getBetaCV <- function(
 			))
 		}
 	} else {
+		lmin_eff <- if (!is.null(lambda_min_ratio)) {
+			as.numeric(lambda_min_ratio)
+		} else {
+			lambda.min
+		}
 		lam_real <- .bridge_lambda_grid(
 			X = X_real,
 			y = y_real,
 			gamma = gamma,
-			nlambda = 100L
+			nlambda = nlambda,
+			lambda.max = lambda.max,
+			lambda.min = lmin_eff
 		)
 	}
 
@@ -676,11 +881,13 @@ getBetaCV <- function(
 		full_fit$lambda <- lam
 		full_fit$beta <- full_fit$beta[, seq_len(min_len), drop = FALSE]
 
-		if (gamma < 1 && min_len < 100L) {
+		if (gamma < 1 && min_len < nlambda) {
 			warning(
 				"grpreg::gBridge() truncated the CV penalty path to ",
 				min_len,
-				" of 100 penalties after reaching the iteration limit (",
+				" of ",
+				nlambda,
+				" penalties after reaching the iteration limit (",
 				.BRIDGE_MAX_ITER,
 				"); larger penalties were dropped and cross-validation ",
 				"may select an overly dense model.",
@@ -741,8 +948,8 @@ getBetaCV <- function(
 ) {
 	if (!is.na(lambda.min) && lambda.min >= 1) {
 		stop(
-			"For q = 1 (lasso), lambda.min is the ratio of the smallest to ",
-			"largest penalty and must be in [0, 1); got ",
+			"lambda.min is the ratio of the smallest to largest penalty and ",
+			"must be in [0, 1); got ",
 			format(lambda.min),
 			".",
 			call. = FALSE
@@ -757,37 +964,18 @@ getBetaCV <- function(
 		X_final_scaled
 	}
 	y_real <- if (has_ridge) y_final[seq_len(n_real)] else y_final
-	lmax_auto <- .lasso_lambda_max(X_real, y_real)
-	high_dim <- nrow(X_real) <= ncol(X_real)
-	is_null <- .is_lasso_null_problem(X_real, y_real, lmax_auto)
-
 	# Always supply an explicit lambda grid so glmnet() does not cut the path
-	# short via fdev/devmax (e.g., when a strong common time trend explains
-	# >99.9% of variance before treatment effects enter).
-	lmax <- if (!is.na(lambda.max)) {
-		as.numeric(lambda.max)
-	} else if (is_null) {
-		1
-	} else {
-		# Nudge analytical lambda_max by 1e-12 so 1-ULP rounding does not leave
-		# a dust nonzero slope at lambda[1].
-		lmax_auto * (1 + 1e-12)
-	}
-	ratio <- if (!is.na(lambda.min)) {
-		as.numeric(lambda.min)
-	} else if (high_dim) {
-		0.01
-	} else {
-		0.0001
-	}
-	lam_grid <- .lasso_lambda_grid(
-		lmax = lmax,
-		ratio = ratio,
-		nlambda = nlambda,
-		high_dim = high_dim
+	# short via fdev/devmax when a strong common trend dominates the response.
+	grid <- .prepare_lasso_lambda_grid(
+		X = X_real,
+		y = y_real,
+		lambda.max = lambda.max,
+		lambda.min = lambda.min,
+		nlambda = nlambda
 	)
+	lam_grid <- grid$lam_grid
 
-	if (is_null) {
+	if (grid$is_null) {
 		return(list(
 			fit = .glmnet_null_path_fit(ncol(X_real), y_real, lam_grid)
 		))
@@ -834,9 +1022,12 @@ getBetaCV <- function(
 #' @param N,T Integer; number of units and periods.
 #' @param cv_folds Integer; number of folds.
 #' @param cv_seed Integer; seed for the fold draw.
-#' @param lambda_min_ratio Optional positive numeric scalar in `(0, 1)`
-#'   overriding the default `lambda.min / lambda.max` ratio (`0.01` when
-#'   `nrow(X) <= ncol(X)`, `0.0001` otherwise).
+#' @param lambda_min_ratio Optional numeric scalar in `[0, 1)`; when non-`NULL`,
+#'   takes precedence over `lambda.min`.
+#' @param lambda.max Numeric scalar or `NA`; optional largest penalty.
+#' @param lambda.min Numeric scalar in `[0, 1)` or `NA`; ratio of smallest to
+#'   largest penalty (`0.01` when `nrow(X) <= ncol(X)`, `0.0001` otherwise).
+#' @param nlambda Positive integer; grid length.
 #' @return List with `fit` (dense path-fit list), `lambda`, and `lambda.min`,
 #'   matching `.cv_grpreg_at_min()`'s contract.
 #' @keywords internal
@@ -848,34 +1039,48 @@ getBetaCV <- function(
 	T,
 	cv_folds,
 	cv_seed,
-	lambda_min_ratio = NULL
+	lambda_min_ratio = NULL,
+	lambda.max = NA,
+	lambda.min = NA,
+	nlambda = 100L
 ) {
 	pad <- .glmnet_pad_x(X)
 	X_use <- pad$X
 	p_orig <- pad$p_orig
-	lmax_auto <- .lasso_lambda_max(X, y)
-	high_dim <- nrow(X) <= ncol(X)
-	is_null <- .is_lasso_null_problem(X, y, lmax_auto)
-	ratio <- if (!is.null(lambda_min_ratio)) {
-		as.numeric(lambda_min_ratio)
-	} else if (high_dim) {
-		0.01
-	} else {
-		0.0001
-	}
-	lam_grid <- .lasso_lambda_grid(
-		lmax = if (is_null) 1 else lmax_auto * (1 + 1e-12),
-		ratio = ratio,
-		nlambda = 100L,
-		high_dim = high_dim
+	grid <- .prepare_lasso_lambda_grid(
+		X = X,
+		y = y,
+		lambda.max = lambda.max,
+		lambda.min = lambda.min,
+		lambda_min_ratio = lambda_min_ratio,
+		nlambda = nlambda
 	)
+	lam_grid <- grid$lam_grid
 
-	if (is_null) {
+	if (grid$is_null) {
 		null_fit <- .glmnet_null_path_fit(p_orig, y, lam_grid)
 		return(list(
 			fit = null_fit,
 			lambda = lam_grid,
 			lambda.min = lam_grid[1L]
+		))
+	}
+
+	if (length(lam_grid) == 1L) {
+		# glmnet::cv.glmnet() errors on length(lambda) < 2; a single-penalty
+		# grid has only one candidate, so fit directly on the full data.
+		full_gn <- glmnet::glmnet(
+			x = X_use,
+			y = y,
+			alpha = 1,
+			lambda = lam_grid,
+			standardize = TRUE
+		)
+		full_fit <- .glmnet_to_path_fit(full_gn, p_orig = p_orig)
+		return(list(
+			fit = full_fit,
+			lambda = full_fit$lambda,
+			lambda.min = full_fit$lambda[1L]
 		))
 	}
 
@@ -1003,9 +1208,12 @@ getBetaCV <- function(
 #' @param gamma Numeric; penalty exponent `q` in `(0, 1]`.
 #' @param cv_folds Integer; number of folds.
 #' @param cv_seed Integer; seed for the fold draw.
-#' @param lambda_min_ratio Optional positive numeric scalar in `(0, 1)`
-#'   forwarded to `.cv_lasso_glmnet_label_free()` / `.cv_augmented_label_free()`
-#'   when `gamma == 1`.
+#' @param lambda_min_ratio Optional numeric scalar in `[0, 1)`; when non-`NULL`,
+#'   takes precedence over `lambda.min` on both `gamma == 1` and `0 < gamma < 1`.
+#' @param lambda.max Numeric scalar or `NA`; optional largest penalty.
+#' @param lambda.min Numeric scalar in `[0, 1)` or `NA`; ratio of smallest to
+#'   largest penalty.
+#' @param nlambda Positive integer; number of penalties in the grid.
 #' @return A CV fit list with `$fit`, `$lambda`, and `$lambda.min`.
 #' @keywords internal
 #' @noRd
@@ -1017,9 +1225,13 @@ getBetaCV <- function(
 	gamma,
 	cv_folds,
 	cv_seed,
-	lambda_min_ratio = NULL
+	lambda_min_ratio = NULL,
+	lambda.max = NA,
+	lambda.min = NA,
+	nlambda = 100L
 ) {
 	gamma <- as.double(gamma)
+	nlambda <- as.integer(nlambda)
 	nt_double <- as.numeric(N) * as.numeric(T)
 	if (nrow(X) > nt_double) {
 		n_real <- as.integer(nt_double)
@@ -1032,7 +1244,10 @@ getBetaCV <- function(
 			gamma = gamma,
 			cv_folds = cv_folds,
 			cv_seed = cv_seed,
-			lambda_min_ratio = lambda_min_ratio
+			lambda_min_ratio = lambda_min_ratio,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			nlambda = nlambda
 		))
 	}
 	if (gamma == 1) {
@@ -1043,8 +1258,20 @@ getBetaCV <- function(
 			T = T,
 			cv_folds = cv_folds,
 			cv_seed = cv_seed,
-			lambda_min_ratio = lambda_min_ratio
+			lambda_min_ratio = lambda_min_ratio,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min,
+			nlambda = nlambda
 		))
+	}
+	lmin_arg <- if (!is.null(lambda_min_ratio)) {
+		as.numeric(lambda_min_ratio)
+	} else if (!is.na(lambda.min)) {
+		as.numeric(lambda.min)
+	} else if (nrow(X) > ncol(X)) {
+		0.001
+	} else {
+		0.05
 	}
 	ord <- .cv_unit_order(X, N, T, y)
 	.with_preserved_rng(cv_seed, {
@@ -1055,20 +1282,40 @@ getBetaCV <- function(
 			K = cv_folds,
 			ord = ord
 		)
-		cv_fit <- grpreg::cv.grpreg(
-			X = X,
-			y = y,
-			penalty = "gBridge",
-			gamma = gamma,
-			fold = fold,
-			eps = .BRIDGE_EPS,
-			max.iter = .BRIDGE_MAX_ITER
-		)
-		if (length(cv_fit$lambda) < 100L) {
+		# Direct calls (no do.call()) preserve A12 static-analysis reachability.
+		cv_fit <- if (is.na(lambda.max)) {
+			grpreg::cv.grpreg(
+				X = X,
+				y = y,
+				penalty = "gBridge",
+				gamma = gamma,
+				fold = fold,
+				lambda.min = lmin_arg,
+				nlambda = nlambda,
+				eps = .BRIDGE_EPS,
+				max.iter = .BRIDGE_MAX_ITER
+			)
+		} else {
+			grpreg::cv.grpreg(
+				X = X,
+				y = y,
+				penalty = "gBridge",
+				gamma = gamma,
+				fold = fold,
+				lambda.max = as.numeric(lambda.max),
+				lambda.min = lmin_arg,
+				nlambda = nlambda,
+				eps = .BRIDGE_EPS,
+				max.iter = .BRIDGE_MAX_ITER
+			)
+		}
+		if (length(cv_fit$lambda) < nlambda) {
 			warning(
 				"grpreg::cv.grpreg() truncated the penalty path to ",
 				length(cv_fit$lambda),
-				" of 100 penalties after reaching the iteration limit (",
+				" of ",
+				nlambda,
+				" penalties after reaching the iteration limit (",
 				.BRIDGE_MAX_ITER,
 				"); larger penalties were dropped and cross-validation ",
 				"may select an overly dense model.",
@@ -1272,9 +1519,11 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 #' `betwfe_core()`. Divides `y_final` (GLS-transformed when `gls = TRUE`, plus
 #' any ridge pseudo-rows) and `y_bic` by `s = .bridge_response_scale(sig_eps_sq)`
 #' (`s = 1` when `gls = FALSE`, so `gls = FALSE` is unstandardized; #490),
-#' rescales `lambda.max` (`lambda.min` is passed through as a ratio to
-#' `.fit_bridge_with_lambda_path()`), and converts `theta_hat`, `fit$lambda`,
-#' and lambda diagnostics back to original units.
+#' rescales `lambda.max`, resolves noise-anchored `n > p` grid defaults via
+#' `.resolve_lambda_grid_defaults()`, forwards `lambda.max`, `lambda.min`, and
+#' `nlambda` to both BIC and CV routes, converts `theta_hat`, `fit$lambda`,
+#' and lambda diagnostics back to original units, and warns on `n > p` when
+#' `lambda_star` hits `lambda.min > 0` (#701).
 #' @keywords internal
 #' @noRd
 .dispatch_bridge_selection <- function(
@@ -1307,16 +1556,39 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		lambda.max <- lambda.max / lambda_unit
 	}
 
+	n_real <- as.integer(as.numeric(N) * as.numeric(T))
+	X_real <- if (nrow(X_final_scaled) > n_real) {
+		X_final_scaled[seq_len(n_real), , drop = FALSE]
+	} else {
+		X_final_scaled
+	}
+	y_real <- if (length(y_final) > n_real) {
+		y_final[seq_len(n_real)]
+	} else {
+		y_final
+	}
+	grid_cfg <- .resolve_lambda_grid_defaults(
+		X_real = X_real,
+		y_real = y_real,
+		q = q,
+		lambda.max = lambda.max,
+		lambda.min = lambda.min,
+		nlambda = nlambda,
+		sig_eps_sq = sig_eps_sq
+	)
+	lambda.min_eff <- grid_cfg$lambda.min
+	nlambda_eff <- grid_cfg$nlambda
+
 	if (lambda_selection == "bic") {
 		bridge_fit <- .fit_bridge_with_lambda_path(
 			X_final_scaled = X_final_scaled,
 			y_final = y_final,
 			q = q,
 			lambda.max = lambda.max,
-			lambda.min = lambda.min,
-			nlambda = nlambda,
+			lambda.min = lambda.min_eff,
+			nlambda = nlambda_eff,
 			verbose = verbose,
-			n_real = as.integer(as.numeric(N) * as.numeric(T))
+			n_real = n_real
 		)
 		res <- getBetaBIC(
 			fit = bridge_fit$fit,
@@ -1331,16 +1603,6 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		fit <- bridge_fit$fit
 		cv_seed_used <- NA_integer_
 	} else {
-		# CV builds its own lambda grid; warn if BIC grid knobs were passed.
-		if (!is.na(lambda.max) || !is.na(lambda.min) || nlambda != 100) {
-			warning(
-				"lambda.max, lambda.min, and nlambda are ignored under ",
-				"lambda_selection = 'cv' (cross-validation builds its own lambda ",
-				"grid). Set lambda_selection = 'bic' to use a custom lambda grid, ",
-				"or omit these arguments to silence this warning.",
-				call. = FALSE
-			)
-		}
 		if (verbose) {
 			message("Estimating bridge regression with 10-fold CV...")
 			t0 <- Sys.time()
@@ -1355,7 +1617,10 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 			scale_scale = scale_scale,
 			gamma = q,
 			cv_folds = cv_folds,
-			cv_seed = cv_seed
+			cv_seed = cv_seed,
+			lambda.max = lambda.max,
+			lambda.min = lambda.min_eff,
+			nlambda = nlambda_eff
 		)
 		if (verbose) {
 			message("Done! Time for estimation:")
@@ -1367,6 +1632,22 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 
 	fit$lambda <- fit$lambda * lambda_unit
 	diag <- .lambda_path_diagnostics(fit)
+	if (
+		n_real > p &&
+			length(fit$lambda) > 1L &&
+			is.finite(diag$lambda.min) &&
+			diag$lambda.min > 0 &&
+			isTRUE(fit$lambda[res$lambda_star_ind] == diag$lambda.min)
+	) {
+		warning(
+			"Selected lambda_star equals the smallest penalty on the grid ",
+			"(lambda.min = ",
+			format(diag$lambda.min),
+			"). Treatment-effect estimates may be over-shrunk; consider ",
+			"refitting with a smaller lambda.min and larger nlambda.",
+			call. = FALSE
+		)
+	}
 	list(
 		theta_hat = res$theta_hat * resp_scale,
 		lambda_star_ind = res$lambda_star_ind,

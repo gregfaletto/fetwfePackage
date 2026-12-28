@@ -301,8 +301,8 @@ test_that("ci_type works across etwfe / betwfe / twfeCovs", {
 
 	for (est in c("etwfe", "betwfe", "twfeCovs")) {
 		fn <- get(paste0(est, "WithSimulatedData"))
-		fit_s <- fn(sim)
-		fit_p <- fn(sim, ci_type = "pointwise")
+		fit_s <- suppressWarnings(fn(sim))
+		fit_p <- suppressWarnings(fn(sim, ci_type = "pointwise"))
 		expect_identical(fit_s$ci_type, "simultaneous")
 		expect_identical(fit_p$ci_type, "pointwise")
 		cd_p <- fit_p$catt_df
@@ -535,8 +535,8 @@ test_that("ci_type x indep_counts: simultaneous band well-formed when indep_coun
 
 	for (est in c("fetwfe", "etwfe", "betwfe", "twfeCovs")) {
 		fn <- get(paste0(est, "WithSimulatedData"))
-		fit_s <- expect_no_error(fn(sim))
-		fit_p <- fn(sim, ci_type = "pointwise")
+		fit_s <- expect_no_error(suppressWarnings(fn(sim)))
+		fit_p <- suppressWarnings(fn(sim, ci_type = "pointwise"))
 		expect_true(isTRUE(fit_s$indep_counts_used))
 		expect_simultaneous_matrix_cell(fit_s, fit_p, label = est)
 	}

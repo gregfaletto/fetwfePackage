@@ -1,8 +1,8 @@
 #' @title Check Inputs for `fetwfe` and `betwfe`
 #' @description Validates shared inputs via `.collect_etwfe_input_violations()`
-#'   and appends bridge-penalty checks (`lambda.max`, `lambda.min`, `q`,
-#'   `lambda_selection`, `cv_folds`, `cv_seed`) before stopping with a single
-#'   multi-line `"Invalid inputs:"` message (shared UX with
+#'   and appends bridge-penalty checks (`lambda.max`, `lambda.min`, `nlambda`,
+#'   `q`, `lambda_selection`, `cv_folds`, `cv_seed`) before stopping with a
+#'   single multi-line `"Invalid inputs:"` message (shared UX with
 #'   `checkEtwfeInputs()` so when the only failing arg is etwfe-shared,
 #'   messages stay byte-identical across all four estimators, and bridge
 #'   failures match between `fetwfe()` and `betwfe()`).
@@ -11,7 +11,11 @@
 #' @param covs Character vector of covariate names (default `c()`).
 #' @param indep_counts Integer vector or `NA`.
 #' @param sig_eps_sq,sig_eps_c_sq Numeric variance components or `NA`.
-#' @param lambda.max,lambda.min Numeric penalty grid bounds or `NA`.
+#' @param lambda.max Positive finite numeric largest penalty or `NA`.
+#' @param lambda.min Numeric ratio of smallest to largest penalty in `[0, 1)` or
+#'   `NA`.
+#' @param nlambda Positive integer grid length in `[1, .Machine$integer.max]`
+#'   (default `100L`).
 #' @param q Numeric `L_q` penalty exponent in `(0, 1]` (default `0.5`).
 #' @param verbose,add_ridge Logical flags (default `FALSE`).
 #' @param alpha Numeric CI significance level (default `0.05`).
@@ -33,6 +37,7 @@ checkFetwfeInputs <- function(
 	sig_eps_c_sq = NA,
 	lambda.max = NA,
 	lambda.min = NA,
+	nlambda = 100L,
 	q = 0.5,
 	verbose = FALSE,
 	alpha = 0.05,
@@ -60,7 +65,7 @@ checkFetwfeInputs <- function(
 	indep_count_data_available <- res$indep_count_data_available
 
 	# --- lambda.max ------------------------------------------------------
-	if (any(!is.na(lambda.max))) {
+	if (!(length(lambda.max) == 1L && is.na(lambda.max))) {
 		if (!(is.numeric(lambda.max) || is.integer(lambda.max))) {
 			violations <- c(
 				violations,
@@ -69,12 +74,20 @@ checkFetwfeInputs <- function(
 					paste(class(lambda.max), collapse = "/")
 				)
 			)
-		} else if (length(lambda.max) != 1) {
+		} else if (length(lambda.max) != 1L) {
 			violations <- c(
 				violations,
 				sprintf(
 					"lambda.max must be a single value; got length %d",
 					length(lambda.max)
+				)
+			)
+		} else if (!is.finite(lambda.max)) {
+			violations <- c(
+				violations,
+				sprintf(
+					"lambda.max must be finite; got %s",
+					format(lambda.max)
 				)
 			)
 		} else if (!(lambda.max > 0)) {
@@ -89,8 +102,8 @@ checkFetwfeInputs <- function(
 	}
 
 	# --- lambda.min ------------------------------------------------------
-	is_q1 <- is.numeric(q) && length(q) == 1L && is.finite(q) && q == 1
-	if (any(!is.na(lambda.min))) {
+	lambda_min_valid <- FALSE
+	if (!(length(lambda.min) == 1L && is.na(lambda.min))) {
 		if (!(is.numeric(lambda.min) || is.integer(lambda.min))) {
 			violations <- c(
 				violations,
@@ -99,7 +112,7 @@ checkFetwfeInputs <- function(
 					paste(class(lambda.min), collapse = "/")
 				)
 			)
-		} else if (length(lambda.min) != 1) {
+		} else if (length(lambda.min) != 1L) {
 			violations <- c(
 				violations,
 				sprintf(
@@ -115,36 +128,61 @@ checkFetwfeInputs <- function(
 					format(lambda.min)
 				)
 			)
-		} else if (is_q1) {
-			# For q = 1 (glmnet), lambda.min is the dimensionless ratio
-			# lambda.min / lambda.max in [0, 1), not in lambda.max's units (#617).
-			if (lambda.min >= 1) {
-				violations <- c(
-					violations,
-					sprintf(
-						"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got %s",
-						format(lambda.min)
-					)
-				)
-			}
-		} else if (
-			# Both well-formed; check ordering only when lambda.max also
-			# survived its own checks (i.e., is a valid positive scalar).
-			any(!is.na(lambda.max)) &&
-				is.numeric(lambda.max) &&
-				length(lambda.max) == 1 &&
-				lambda.max > 0 &&
-				!(lambda.max > lambda.min)
-		) {
+		} else if (!is.finite(lambda.min) || lambda.min >= 1) {
 			violations <- c(
 				violations,
 				sprintf(
-					"lambda.max must be > lambda.min; got lambda.max = %s, lambda.min = %s",
-					format(lambda.max),
+					"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got %s",
 					format(lambda.min)
 				)
 			)
+		} else {
+			lambda_min_valid <- TRUE
 		}
+	}
+
+	# --- nlambda ---------------------------------------------------------
+	nlambda_valid <- FALSE
+	if (
+		!(is.numeric(nlambda) || is.integer(nlambda)) ||
+			length(nlambda) != 1L
+	) {
+		violations <- c(
+			violations,
+			sprintf(
+				"nlambda must be a single integer; got %s (length %d)",
+				paste(class(nlambda), collapse = "/"),
+				length(nlambda)
+			)
+		)
+	} else if (
+		!is.finite(nlambda) || nlambda < 1 || nlambda != round(nlambda)
+	) {
+		violations <- c(
+			violations,
+			sprintf(
+				"nlambda must be an integer >= 1; got %s",
+				if (is.finite(nlambda)) {
+					sprintf("%.15g", as.double(nlambda))
+				} else {
+					format(nlambda)
+				}
+			)
+		)
+	} else if (.exceeds_integer_max(nlambda)) {
+		violations <- c(
+			violations,
+			sprintf("nlambda %s", .format_int_max_range(nlambda))
+		)
+	} else {
+		nlambda_valid <- TRUE
+	}
+
+	if (nlambda_valid && lambda_min_valid && nlambda == 1 && lambda.min == 0) {
+		violations <- c(
+			violations,
+			"lambda.min cannot be 0 when nlambda is 1 (a single-penalty grid must have a positive penalty)"
+		)
 	}
 
 	# --- q ---------------------------------------------------------------
@@ -280,9 +318,12 @@ checkFetwfeInputs <- function(
 #'   block.
 #' @param indep_counts Optional independent-sample cohort counts (`NA` default).
 #' @param sig_eps_sq,sig_eps_c_sq Optional known variances (default `NA`).
-#' @param lambda.max,lambda.min Optional penalty grid bounds (`NA` = solver
-#'   default).
-#' @param nlambda Integer grid length (default `100`).
+#' @param lambda.max,lambda.min Optional largest penalty (`NA` = automatic) and
+#'   smallest-to-largest penalty ratio in `[0, 1)` (`NA` = noise-anchored
+#'   default on `n > p`, solver baseline on `n <= p`).
+#' @param nlambda Integer grid length (default `100`; scaled up to `200` on
+#'   `n > p` when `lambda.min` and `lambda.max` are `NA` and noise-anchoring
+#'   widens the grid).
 #' @param q Numeric `L_q` penalty exponent (see [fetwfe()]).
 #' @param verbose,add_ridge Logical flags (default `FALSE`).
 #' @param alpha Numeric CI significance level (default `0.05`).

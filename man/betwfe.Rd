@@ -127,30 +127,38 @@ variance will be estimated by REML via \code{lme4::lmer} on the
 linear mixed-effects model \code{y ~ X + (1 | unit)} (Bates et al. 2015;
 Patterson & Thompson 1971). Default is NA.}
 
-\item{lambda.max}{(Optional.) Numeric. Used only on the BIC route
-(\code{lambda_selection = "bic"}), which selects \code{lambda} by BIC over a grid. The
-largest \code{lambda} in the grid will be \code{lambda.max}. If no \code{lambda.max} is
-provided, one will be selected automatically. The model
-will be sparse, and ideally all of the following are true at once: the model
-at \code{lambda.max} selects close to 0 features, the model at \code{lambda.min}
-selects close to \code{p} features, \code{nlambda} is large enough so that models are
-considered at every feasible model size, and \code{nlambda} is small enough so
-that the computation doesn't become infeasible. You may
-want to manually tweak \code{lambda.max}, \code{lambda.min}, and \code{nlambda} to try
-to achieve these goals, particularly if the selected model size is very
-close to the model corresponding to \code{lambda.max} or \code{lambda.min}, which could
-indicate that the range of \code{lambda} values was too narrow or coarse. You can
-use the function outputs \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
-\code{lambda_star_model_size} to try to assess this. Default is NA.}
+\item{lambda.max}{(Optional.) Positive finite numeric. Applies to both
+\code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}. The largest
+\code{lambda} in the penalty grid will be \code{lambda.max}. If \code{NA}, one is selected
+automatically from the data. Ideally, the model at \code{lambda.max} selects close
+to 0 features, the model at \code{lambda.min} selects close to \code{p} features, and
+\code{nlambda} is large enough that models are considered across feasible sizes
+without making computation infeasible. You can manually adjust \code{lambda.max},
+\code{lambda.min}, and \code{nlambda} if \code{lambda_star} sits at or near a grid endpoint,
+using \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
+\code{lambda_star_model_size} to diagnose the grid. Default is \code{NA}.}
 
-\item{lambda.min}{(Optional.) Numeric. Used only on the BIC route: the
-smallest penalty considered, as a fraction of \code{lambda.max}; with \code{q = 1} it
-must be in \verb{[0, 1)}. See the description of \code{lambda.max} for details. Default
-is NA.}
+\item{lambda.min}{(Optional.) Numeric in \verb{[0, 1)}. Applies to both
+\code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}: the smallest
+penalty considered, expressed as a fraction of \code{lambda.max} (\code{lambda.min = 0}
+requires \code{nlambda >= 2}). When both \code{lambda.min} and \code{lambda.max} are \code{NA}
+on low-dimensional (\code{N * T > p}) panels, the default ratio is anchored to the
+noise scale and capped above at the solver baseline (\code{0.001} for \verb{0 < q < 1},
+\code{0.0001} for \code{q = 1}) and below at \code{1e-8}, so strong common trends do not cut
+off the grid before treatment effects enter. On high-dimensional
+(\code{N * T <= p}) panels, or when \code{lambda.max} is supplied, the baseline ratio
+(\code{0.05} for \verb{0 < q < 1}, \code{0.01} for \code{q = 1} when \code{N * T <= p}; \code{0.001} /
+\code{0.0001} when \code{N * T > p}) is used. On \code{N * T > p}, a warning is emitted if
+the selected \code{lambda_star} equals a positive \code{lambda.min} on a multi-penalty
+grid. See \code{lambda.max} for details. Default is \code{NA}.}
 
-\item{nlambda}{(Optional.) Integer. Used only on the BIC route: the total
-number of \code{lambda} penalty parameters considered. See the description of
-\code{lambda.max} for details. Default is 100.}
+\item{nlambda}{(Optional.) Positive integer. Applies to both
+\code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}: the total number of
+\code{lambda} penalties considered. When \code{nlambda} is left at \code{100} alongside
+\code{lambda.min = NA} and \code{lambda.max = NA} on a low-dimensional (\code{N * T > p})
+panel where noise-anchoring widens the grid beyond the baseline ratio, the
+grid length scales logarithmically up to \code{200} to keep log-spacing uniform;
+any non-100 \code{nlambda} is used verbatim. Default is \code{100}.}
 
 \item{q}{(Optional.) Numeric; determines what \code{L_q} penalty is used for the
 regularization. \code{q} = 1 is the lasso, and for 0 < \code{q} < 1, it is
@@ -295,15 +303,10 @@ the covariates.} \item{sig_eps_sq}{The provided \code{sig_eps_sq} if both
 variances were provided, and otherwise the REML estimate.}
 \item{sig_eps_c_sq}{The provided \code{sig_eps_c_sq} if both variances were
 provided, and otherwise the REML estimate.}
-\item{lambda.max}{The largest \code{lambda} of the grid used, which
-is a supplied \code{lambda.max} only on the BIC route. (This is returned to help
-with getting a reasonable range of \code{lambda} values for grid search.)}
-\item{lambda.max_model_size}{The number of selected features (excluding the
-always-present intercept) at \code{lambda.max}.
+\item{lambda.max}{The largest \code{lambda} of the grid used (in response units), equal to a supplied \code{lambda.max} when provided.}
+\item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max}.
 As mentioned above, ideally this value is close to 0.}
-\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units),
-which reflects a supplied \code{lambda.min} only on the BIC route (scaled by
-\code{lambda.max}).} \item{lambda.min_model_size}{The
+\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), reflecting a supplied \code{lambda.min} ratio scaled by \code{lambda.max} when provided.} \item{lambda.min_model_size}{The
 number of selected features (excluding the always-present intercept) at
 \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under
 \code{q = 1}, lasso paths allow coefficient dropout and re-entry, so
