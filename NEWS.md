@@ -91,10 +91,13 @@
   `lambda_selection = "cv"` (in addition to `"bic"`), anchor the default
   `lambda.min` ratio and log-scaled `nlambda` to the noise scale on
   low-dimensional (`N * T > p`) panels when `lambda.min` and `lambda.max` are
-  `NA` so strong common trends do not cut off the penalty grid too early, and
-  warn on `N * T > p` fits whenever the selected `lambda_star` equals a positive
-  `lambda.min` on a multi-penalty grid; existing `N * T > p` estimates on
-  high-signal-to-noise panels can change (#701).
+  `NA` (warm-starting widened `0 < q < 1` paths on full-rank, well-conditioned
+  designs so strong common trends do not cut off the penalty grid or trap
+  `grpreg::gBridge()` in a bad local optimum), and warn on `N * T > p` fits
+  whenever the selected `lambda_star` equals a positive smallest penalty on a
+  multi-penalty grid; default estimates on many `N * T > p` panels change
+  slightly even without a strong trend, and fits can take longer; passing
+  `lambda.min = 1e-3` (`1e-4` for `q = 1`) restores the previous grid (#701).
 
 - When all units of a treated cohort share a covariate value, such as a
   state-level covariate in a one-state cohort, rounding error in the cohort

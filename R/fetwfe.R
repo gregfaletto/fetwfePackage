@@ -117,16 +117,22 @@
 #' @param lambda.min (Optional.) Numeric in `[0, 1)`. Applies to both
 #' `lambda_selection = "cv"` and `lambda_selection = "bic"`: the smallest
 #' penalty considered, expressed as a fraction of `lambda.max` (`lambda.min = 0`
-#' requires `nlambda >= 2`). When both `lambda.min` and `lambda.max` are `NA`
-#' on low-dimensional (`N * T > p`) panels, the default ratio is anchored to the
-#' noise scale and capped above at the solver baseline (`0.001` for `0 < q < 1`,
-#' `0.0001` for `q = 1`) and below at `1e-8`, so strong common trends do not cut
-#' off the grid before treatment effects enter. On high-dimensional
-#' (`N * T <= p`) panels, or when `lambda.max` is supplied, the baseline ratio
-#' (`0.05` for `0 < q < 1`, `0.01` for `q = 1` when `N * T <= p`; `0.001` /
-#' `0.0001` when `N * T > p`) is used. On `N * T > p`, a warning is emitted if
-#' the selected `lambda_star` equals a positive `lambda.min` on a multi-penalty
-#' grid. See `lambda.max` for details. Default is `NA`.
+#' requires `nlambda >= 2`; for `0 < q < 1`, `lambda.min = 0` places the
+#' penultimate penalty at `0.001 * lambda.max` and then jumps to `0`). When both
+#' `lambda.min` and `lambda.max` are `NA` on low-dimensional (`N * T > p`)
+#' panels, the default ratio is anchored to the noise scale and capped above at
+#' the solver baseline (`0.001` for `0 < q < 1`, `0.0001` for `q = 1`) and below
+#' at `1e-8`, so strong common trends do not cut off the grid before treatment
+#' effects enter; when noise-anchoring widens a `0 < q < 1` automatic grid on a
+#' full-rank, well-conditioned design, two smaller warm-start penalties are
+#' evaluated ahead of the returned grid and dropped prior to selection. On
+#' high-dimensional (`N * T <= p`) panels---or when `lambda.max` is supplied---the
+#' baseline ratio (`0.05` for `0 < q < 1`, `0.01` for `q = 1` when `N * T <= p`;
+#' `0.001` / `0.0001` when `N * T > p`) is used without automatic widening or a
+#' boundary warning; if `N * T` is at or close to `p` on a strong-trend panel,
+#' pass explicit `lambda.min` and `nlambda`. On `N * T > p`, a warning is
+#' emitted if the selected `lambda_star` equals a positive `lambda.min` on a
+#' multi-penalty grid. See `lambda.max` for details. Default is `NA`.
 #' @param nlambda (Optional.) Positive integer. Applies to both
 #' `lambda_selection = "cv"` and `lambda_selection = "bic"`: the total number of
 #' `lambda` penalties considered. When `nlambda` is left at `100` alongside
