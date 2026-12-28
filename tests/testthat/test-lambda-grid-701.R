@@ -1151,6 +1151,7 @@ test_that("end-to-end nlambda_eff forwarding and internal helper edge branches a
 
 	# q = 1 with a column whose SD is 1e-8 (0 < sd <= 1e-6): .lasso_lambda_max() keeps it,
 	# whereas .bridge_lambda_max() filters sd <= 1e-6.
+	set.seed(7023L)
 	X_tiny <- matrix(stats::rnorm(80L * 3L), nrow = 80L, ncol = 3L)
 	X_tiny[, 1L] <- X_tiny[, 1L] * 1e-8
 	y_tiny <- 1e4 * (X_tiny[, 1L] / 1e-8) + stats::rnorm(80L)
@@ -1163,6 +1164,16 @@ test_that("end-to-end nlambda_eff forwarding and internal helper edge branches a
 		nlambda = 100L,
 		sig_eps_sq = 1
 	)
+	expected_q1_tiny <- max(
+		1e-8,
+		min(
+			1e-4,
+			0.005 *
+				sqrt(2 * log(3) / 80) /
+				fetwfe:::.lasso_lambda_max(X_tiny, y_tiny)
+		)
+	)
+	expect_equal(cfg_q1_tiny$lambda.min, expected_q1_tiny, tolerance = 1e-12)
 	expect_lt(cfg_q1_tiny$lambda.min, 1e-4)
 
 	# 3. 0 < gamma < 1 lambda_min_ratio precedence and high-dim fallback in CV helpers.
@@ -1245,25 +1256,37 @@ test_that("end-to-end nlambda_eff forwarding and internal helper edge branches a
 	expect_identical(nrow(cvl_1col$fit$beta), 2L)
 	expect_equal(cvl_1col$lambda, cvl_1col$lambda.min, tolerance = 1e-12)
 
-	# Orthogonal X_orth (X^T (y - mean(y)) == 0) triggers grid$is_null on augmented q = 1 CV.
+	# Orthogonal X_orth (X^T (y - mean(y)) == 0) triggers grid$is_null on augmented q = 1 CV,
+	# short-circuiting before .fit_augmented_path_centered() and returning exact zero slopes even at lambda.min = 0.
 	set.seed(7022L)
 	X_orth <- matrix(stats::rnorm(30L * 3L), nrow = 30L, ncol = 3L)
 	y_orth <- qr.resid(qr(cbind(1, X_orth)), stats::rnorm(30L))
-	cva_null <- fetwfe:::.cv_augmented_label_free(
-		X_real = X_orth,
-		y_real = y_orth,
-		X_ridge = diag(1e-4, 3L),
-		N = 10L,
-		T = 3L,
-		gamma = 1,
-		cv_folds = 3L,
-		cv_seed = 1L,
-		nlambda = 10L
+	cva_null <- testthat::with_mocked_bindings(
+		.fit_augmented_path_centered = function(...) {
+			stop("unexpected augmented fit on null problem")
+		},
+		.package = "fetwfe",
+		fetwfe:::.cv_augmented_label_free(
+			X_real = X_orth,
+			y_real = y_orth,
+			X_ridge = diag(1e-4, 3L),
+			N = 10L,
+			T = 3L,
+			gamma = 1,
+			cv_folds = 3L,
+			cv_seed = 1L,
+			lambda.min = 0,
+			nlambda = 10L
+		)
 	)
 	expect_equal(cva_null$lambda.min, cva_null$lambda[1L], tolerance = 1e-12)
 	expect_equal(
 		as.numeric(cva_null$fit$beta[-1L, 1L]),
 		rep(0, 3L),
 		tolerance = 1e-12
+	)
+	expect_identical(
+		sum(cva_null$fit$beta[-1L, ncol(cva_null$fit$beta)] != 0),
+		0L
 	)
 })
