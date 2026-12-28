@@ -228,7 +228,7 @@
 #' \item{lambda.max}{The largest `lambda` of the grid used (in response units), equal to a supplied `lambda.max` when provided.}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided.} \item{lambda.min_model_size}{The
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided (or equal to `lambda.max` when `nlambda = 1`).} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
 #' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
 #' `q = 1`, lasso paths allow coefficient dropout and re-entry, so
@@ -613,7 +613,7 @@ betwfe <- function(
 #' \item{lambda.max}{The largest `lambda` of the grid used (in response units), equal to a supplied `lambda.max` when provided.}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided.} \item{lambda.min_model_size}{The
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided (or equal to `lambda.max` when `nlambda = 1`).} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
 #' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
 #' `q = 1`, lasso paths allow coefficient dropout and re-entry, so

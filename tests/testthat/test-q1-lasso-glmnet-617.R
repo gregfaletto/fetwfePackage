@@ -176,7 +176,6 @@ test_that("a strong common trend does not cut the q = 1 penalty path short (#617
 	# before treatment effects enter (on BIC, default CV, and 2-fold CV).
 	for (sel in c("bic", "cv")) {
 		fit <- betwfeWithSimulatedData(sim, q = 1, lambda_selection = sel)
-		expect_lte(fit$lambda.min / fit$lambda.max, 1e-4)
 		expect_lt(fit$lambda.min / fit$lambda.max, 1e-4)
 		expect_gt(fit$att_hat, 1)
 	}
@@ -186,7 +185,6 @@ test_that("a strong common trend does not cut the q = 1 penalty path short (#617
 		lambda_selection = "cv",
 		cv_folds = 2L
 	)
-	expect_lte(fit_cv2$lambda.min / fit_cv2$lambda.max, 1e-4)
 	expect_lt(fit_cv2$lambda.min / fit_cv2$lambda.max, 1e-4)
 	expect_gt(fit_cv2$att_hat, 1)
 	fit <- betwfeWithSimulatedData(

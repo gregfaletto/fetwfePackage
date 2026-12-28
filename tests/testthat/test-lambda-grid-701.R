@@ -471,8 +471,9 @@ test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (
 	X_s <- fetwfe:::my_scale(fit_ref$internal$X_final)
 	y_s <- fit_ref$internal$y_final
 
-	# Un-truncated non-100 nlambda = 25L emits zero warnings on both unaugmented and augmented CV.
-	expect_no_warning(fetwfe:::.cv_grpreg_label_free(
+	# Un-truncated non-100 nlambda = 25L emits zero warnings and produces length-25 paths
+	# on both unaugmented (auto and explicit lambda.max) and augmented CV.
+	cv_g25 <- expect_no_warning(fetwfe:::.cv_grpreg_label_free(
 		X = X_s,
 		y = y_s,
 		N = fit_ref$N,
@@ -482,8 +483,23 @@ test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (
 		cv_seed = 1L,
 		nlambda = 25L
 	))
+	expect_length(cv_g25$lambda, 25L)
+
+	cv_g25_lmax <- expect_no_warning(fetwfe:::.cv_grpreg_label_free(
+		X = X_s,
+		y = y_s,
+		N = fit_ref$N,
+		T = fit_ref$T,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		lambda.max = 4,
+		nlambda = 25L
+	))
+	expect_length(cv_g25_lmax$lambda, 25L)
+
 	X_ridge <- diag(1e-4, ncol(X_s))
-	expect_no_warning(fetwfe:::.cv_augmented_label_free(
+	cv_a25 <- expect_no_warning(fetwfe:::.cv_augmented_label_free(
 		X_real = X_s,
 		y_real = y_s,
 		X_ridge = X_ridge,
@@ -494,6 +510,7 @@ test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (
 		cv_seed = 1L,
 		nlambda = 25L
 	))
+	expect_length(cv_a25$lambda, 25L)
 
 	# Unaugmented CV truncated under nlambda = 50L names "of 50 penalties".
 	testthat::with_mocked_bindings(
@@ -519,7 +536,6 @@ test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (
 
 	# Augmented CV with nlambda = 150L truncated to 120L (> 100L) still warns
 	# and names "120 of 150 penalties".
-	orig_fit_aug <- fetwfe:::.fit_augmented_path_centered
 	testthat::with_mocked_bindings(
 		.fit_augmented_path_centered = function(
 			X_real,
@@ -581,12 +597,14 @@ test_that("n > p boundary warning fires on narrow grids, escalates under warn = 
 		}
 	}
 
-	# Warning names lambda.min and nlambda and escalates cleanly under options(warn = 2).
+	# Warning formats both lambda.min and ratio, advises a smaller ratio and larger
+	# nlambda, stays silent when lambda_star == 0 == lambda.min, and escalates under warn = 2.
 	w_msg <- NULL
 	withCallingHandlers(
 		fetwfeWithSimulatedData(
 			sim,
 			lambda_selection = "bic",
+			lambda.max = 4,
 			lambda.min = 0.5,
 			nlambda = 5L
 		),
@@ -596,8 +614,21 @@ test_that("n > p boundary warning fires on narrow grids, escalates under warn = 
 		}
 	)
 	expect_match(w_msg, "lambda_star", fixed = TRUE)
-	expect_match(w_msg, "lambda.min", fixed = TRUE)
-	expect_match(w_msg, "nlambda", fixed = TRUE)
+	expect_match(w_msg, "(lambda.min = 2, ratio = 0.5)", fixed = TRUE)
+	expect_match(
+		w_msg,
+		"consider refitting with a smaller lambda.min ratio and larger nlambda.",
+		fixed = TRUE
+	)
+
+	fit_zero_hit <- expect_no_warning(fetwfeWithSimulatedData(
+		sim,
+		lambda_selection = "bic",
+		lambda.max = 1e6,
+		lambda.min = 0,
+		nlambda = 2L
+	))
+	expect_equal(fit_zero_hit$lambda_star, 0, tolerance = 1e-12)
 
 	old_warn <- options(warn = 2)
 	on.exit(options(old_warn), add = TRUE)
@@ -775,18 +806,135 @@ test_that("checkFetwfeInputs unifies lambda.min in [0, 1), finite lambda.max, nl
 		}
 	}
 
-	# NULL, length-0, and all-NA vectors rejected for lambda.max and lambda.min.
-	for (bad_vec in list(NULL, numeric(0), c(NA, NA), c(0.1, 0.2), "0.1")) {
-		expect_error(
-			fetwfeWithSimulatedData(sim, lambda.max = bad_vec),
-			"Invalid inputs:",
+	# NULL, length-0, non-numeric, NaN, and multi-element all-NA rejected for lambda.max / lambda.min
+	# without base-R warnings or coercion crashes.
+	bad_lmax_cases <- list(
+		list(
+			val = NULL,
+			msg = "lambda.max must be numeric or integer; got NULL"
+		),
+		list(
+			val = numeric(0),
+			msg = "lambda.max must be a single value; got length 0"
+		),
+		list(
+			val = c(NA, NA),
+			msg = "lambda.max must be numeric or integer; got logical"
+		),
+		list(
+			val = c(NA_real_, NA_real_),
+			msg = "lambda.max must be a single value; got length 2"
+		),
+		list(
+			val = c(0.1, 0.2),
+			msg = "lambda.max must be a single value; got length 2"
+		),
+		list(
+			val = "0.1",
+			msg = "lambda.max must be numeric or integer; got character"
+		),
+		list(
+			val = NA_character_,
+			msg = "lambda.max must be numeric or integer; got character"
+		),
+		list(
+			val = NA_complex_,
+			msg = "lambda.max must be numeric or integer; got complex"
+		),
+		list(
+			val = factor(NA),
+			msg = "lambda.max must be numeric or integer; got factor"
+		),
+		list(
+			val = list(NA),
+			msg = "lambda.max must be numeric or integer; got list"
+		),
+		list(
+			val = data.frame(a = NA),
+			msg = "lambda.max must be numeric or integer; got data.frame"
+		),
+		list(
+			val = data.frame(a = c(NA, NA)),
+			msg = "lambda.max must be numeric or integer; got data.frame"
+		),
+		list(
+			val = function() 1,
+			msg = "lambda.max must be numeric or integer; got function"
+		),
+		list(val = NaN, msg = "lambda.max must be finite; got NaN")
+	)
+	for (case in bad_lmax_cases) {
+		expect_no_warning(expect_error(
+			fetwfeWithSimulatedData(sim, lambda.max = case$val),
+			case$msg,
 			fixed = TRUE
+		))
+	}
+
+	bad_lmin_cases <- list(
+		list(
+			val = NULL,
+			msg = "lambda.min must be numeric or integer; got NULL"
+		),
+		list(
+			val = numeric(0),
+			msg = "lambda.min must be a single value; got length 0"
+		),
+		list(
+			val = c(NA, NA),
+			msg = "lambda.min must be numeric or integer; got logical"
+		),
+		list(
+			val = c(NA_real_, NA_real_),
+			msg = "lambda.min must be a single value; got length 2"
+		),
+		list(
+			val = c(0.1, 0.2),
+			msg = "lambda.min must be a single value; got length 2"
+		),
+		list(
+			val = "0.1",
+			msg = "lambda.min must be numeric or integer; got character"
+		),
+		list(
+			val = NA_character_,
+			msg = "lambda.min must be numeric or integer; got character"
+		),
+		list(
+			val = NA_complex_,
+			msg = "lambda.min must be numeric or integer; got complex"
+		),
+		list(
+			val = factor(NA),
+			msg = "lambda.min must be numeric or integer; got factor"
+		),
+		list(
+			val = list(NA),
+			msg = "lambda.min must be numeric or integer; got list"
+		),
+		list(
+			val = data.frame(a = NA),
+			msg = "lambda.min must be numeric or integer; got data.frame"
+		),
+		list(
+			val = data.frame(a = c(NA, NA)),
+			msg = "lambda.min must be numeric or integer; got data.frame"
+		),
+		list(
+			val = function() 1,
+			msg = "lambda.min must be numeric or integer; got function"
+		),
+		list(
+			val = NaN,
+			msg = "lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got NaN"
 		)
-		expect_error(
-			fetwfeWithSimulatedData(sim, lambda.min = bad_vec),
-			"Invalid inputs:",
+	)
+	for (case in bad_lmin_cases) {
+		expect_no_warning(expect_error(
+			fetwfeWithSimulatedData(sim, lambda.min = case$val),
+			case$msg,
 			fixed = TRUE
-		)
+		))
 	}
 
 	# lambda.max = Inf vs lambda.max <= 0 distinct messages.
@@ -801,7 +949,7 @@ test_that("checkFetwfeInputs unifies lambda.min in [0, 1), finite lambda.max, nl
 		fixed = TRUE
 	)
 
-	# Invalid nlambda cases, including 2147483647.5 exact formatting and 2147483648 overflow.
+	# Invalid nlambda cases, including exact class/length/non-finite formatting and violation accumulation.
 	expect_error(
 		fetwfeWithSimulatedData(sim, nlambda = 0),
 		"nlambda must be an integer >= 1; got 0",
@@ -827,13 +975,71 @@ test_that("checkFetwfeInputs unifies lambda.min in [0, 1), finite lambda.max, nl
 		"nlambda must be within +/- .Machine$integer.max",
 		fixed = TRUE
 	)
-	for (bad_nl in list(NA, NA_integer_, Inf, -Inf, "10", NULL, c(10L, 20L))) {
+	bad_nl_cases <- list(
+		list(
+			val = NA,
+			msg = "nlambda must be a single integer; got logical (length 1)"
+		),
+		list(
+			val = NA_integer_,
+			msg = "nlambda must be an integer >= 1; got NA"
+		),
+		list(val = NaN, msg = "nlambda must be an integer >= 1; got NaN"),
+		list(val = Inf, msg = "nlambda must be an integer >= 1; got Inf"),
+		list(val = -Inf, msg = "nlambda must be an integer >= 1; got -Inf"),
+		list(
+			val = "10",
+			msg = "nlambda must be a single integer; got character (length 1)"
+		),
+		list(
+			val = NULL,
+			msg = "nlambda must be a single integer; got NULL (length 0)"
+		),
+		list(
+			val = c(10L, 20L),
+			msg = "nlambda must be a single integer; got integer (length 2)"
+		)
+	)
+	for (case in bad_nl_cases) {
 		expect_error(
-			fetwfeWithSimulatedData(sim, nlambda = bad_nl),
-			"Invalid inputs:",
+			fetwfeWithSimulatedData(sim, nlambda = case$val),
+			case$msg,
 			fixed = TRUE
 		)
 	}
+
+	# Multiple simultaneous violations are collected rather than dropped.
+	err_multi <- tryCatch(
+		fetwfeWithSimulatedData(sim, lambda.min = 1.5, nlambda = 0),
+		error = identity
+	)
+	expect_s3_class(err_multi, "error")
+	expect_match(
+		conditionMessage(err_multi),
+		"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got 1.5",
+		fixed = TRUE
+	)
+	expect_match(
+		conditionMessage(err_multi),
+		"nlambda must be an integer >= 1; got 0",
+		fixed = TRUE
+	)
+
+	# Extreme lambda.max / lambda_unit underflow and overflow fail cleanly.
+	sim_huge <- sim
+	sim_huge$sig_eps_sq <- 1e20
+	expect_error(
+		fetwfeWithSimulatedData(sim_huge, lambda.max = 1e-315),
+		"lambda.max underflowed or overflowed after response-scale normalization",
+		fixed = TRUE
+	)
+	sim_tiny <- sim
+	sim_tiny$sig_eps_sq <- 1e-200
+	expect_error(
+		fetwfeWithSimulatedData(sim_tiny, lambda.max = 1e250),
+		"lambda.max underflowed or overflowed after response-scale normalization",
+		fixed = TRUE
+	)
 
 	# nlambda = 1 paired with lambda.min = 0 rejected for all q and both CV and BIC.
 	for (qval in c(0.5, 1)) {
@@ -862,4 +1068,202 @@ test_that("checkFetwfeInputs unifies lambda.min in [0, 1), finite lambda.max, nl
 			)
 		}
 	}
+})
+
+test_that("end-to-end nlambda_eff forwarding and internal helper edge branches are guarded (#701)", {
+	# 1. End-to-end nlambda_eff > 100L reaches both BIC and CV solvers on strong-trend fits.
+	d80 <- .lg701_sim(trend = 80)
+	orig_fit_bic <- fetwfe:::.fit_bridge_with_lambda_path
+	seen_bic_nlambda <- NA_integer_
+	testthat::with_mocked_bindings(
+		.fit_bridge_with_lambda_path = function(..., nlambda) {
+			seen_bic_nlambda <<- nlambda
+			orig_fit_bic(..., nlambda = nlambda)
+		},
+		.package = "fetwfe",
+		{
+			fetwfeWithSimulatedData(d80$sim, lambda_selection = "bic")
+		}
+	)
+	expect_gt(seen_bic_nlambda, 100L)
+
+	orig_cv <- fetwfe:::getBetaCV
+	seen_cv_nlambda <- NA_integer_
+	testthat::with_mocked_bindings(
+		getBetaCV = function(..., nlambda) {
+			seen_cv_nlambda <<- nlambda
+			orig_cv(..., nlambda = nlambda)
+		},
+		.package = "fetwfe",
+		{
+			fetwfeWithSimulatedData(
+				d80$sim,
+				lambda_selection = "cv",
+				cv_folds = 3L
+			)
+		}
+	)
+	expect_gt(seen_cv_nlambda, 100L)
+	expect_identical(seen_cv_nlambda, seen_bic_nlambda)
+
+	# 2. .resolve_lambda_grid_defaults(): exact sigma_ref = 1 when sig_eps_sq > 0 on noiseless data,
+	#    collinear rank-deficient df_ols = n - qr_x$rank when n = p + 1, and q = 1 sub-1e-6 SD column.
+	set.seed(7018L)
+	X_nl <- matrix(stats::rnorm(80L * 4L), nrow = 80L, ncol = 4L)
+	y_nl <- 50 * X_nl[, 1L]
+	cfg_nl <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_real = X_nl,
+		y_real = y_nl,
+		q = 0.5,
+		lambda.max = NA_real_,
+		lambda.min = NA_real_,
+		nlambda = 100L,
+		sig_eps_sq = 1
+	)
+	lmax_nl <- fetwfe:::.bridge_lambda_max(X_nl, y_nl, 0.5)
+	expected_nl <- 0.005 *
+		(sqrt(2 * log(4) / 80) * (0.35^(1 - 0.5)) / 0.5) /
+		lmax_nl
+	expect_equal(cfg_nl$lambda.min, expected_nl, tolerance = 1e-12)
+
+	# Collinear X with n = p + 1 (n = 11, p = 10, rank(cbind(1, X)) = 6 => df_ols = 5, n - p - 1 = 0).
+	set.seed(7019L)
+	X_base5 <- matrix(stats::rnorm(11L * 5L), nrow = 11L, ncol = 5L)
+	X_col10 <- cbind(X_base5, X_base5)
+	y_col10 <- 200 * X_col10[, 1L] + stats::rnorm(11L, sd = 0.5)
+	qr_c <- qr(cbind(1, X_col10))
+	expect_identical(qr_c$rank, 6L)
+	sigma_ols_exp <- sqrt(sum(qr.resid(qr_c, y_col10)^2) / (11L - qr_c$rank))
+	lmax_col10 <- fetwfe:::.bridge_lambda_max(X_col10, y_col10, 0.5)
+	expected_col10 <- 0.005 *
+		(sigma_ols_exp * sqrt(2 * log(10) / 11) * (0.35^(1 - 0.5)) / 0.5) /
+		lmax_col10
+	cfg_col10 <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_real = X_col10,
+		y_real = y_col10,
+		q = 0.5,
+		lambda.max = NA_real_,
+		lambda.min = NA_real_,
+		nlambda = 100L,
+		sig_eps_sq = NA_real_
+	)
+	expect_equal(cfg_col10$lambda.min, expected_col10, tolerance = 1e-12)
+
+	# q = 1 with a column whose SD is 1e-8 (0 < sd <= 1e-6): .lasso_lambda_max() keeps it,
+	# whereas .bridge_lambda_max() filters sd <= 1e-6.
+	X_tiny <- matrix(stats::rnorm(80L * 3L), nrow = 80L, ncol = 3L)
+	X_tiny[, 1L] <- X_tiny[, 1L] * 1e-8
+	y_tiny <- 1e4 * (X_tiny[, 1L] / 1e-8) + stats::rnorm(80L)
+	cfg_q1_tiny <- fetwfe:::.resolve_lambda_grid_defaults(
+		X_real = X_tiny,
+		y_real = y_tiny,
+		q = 1,
+		lambda.max = NA_real_,
+		lambda.min = NA_real_,
+		nlambda = 100L,
+		sig_eps_sq = 1
+	)
+	expect_lt(cfg_q1_tiny$lambda.min, 1e-4)
+
+	# 3. 0 < gamma < 1 lambda_min_ratio precedence and high-dim fallback in CV helpers.
+	d0 <- .lg701_sim(trend = 0)
+	fit_ref <- fetwfeWithSimulatedData(d0$sim, lambda_selection = "bic")
+	X_s <- fetwfe:::my_scale(fit_ref$internal$X_final)
+	y_s <- fit_ref$internal$y_final
+	X_ridge <- diag(1e-4, ncol(X_s))
+
+	cvg_lmr <- fetwfe:::.cv_grpreg_label_free(
+		X = X_s,
+		y = y_s,
+		N = fit_ref$N,
+		T = fit_ref$T,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		lambda_min_ratio = 0.05,
+		lambda.min = 0.2,
+		nlambda = 15L
+	)
+	expect_equal(
+		min(cvg_lmr$lambda) / max(cvg_lmr$lambda),
+		0.05,
+		tolerance = 1e-10
+	)
+
+	cva_lmr <- fetwfe:::.cv_augmented_label_free(
+		X_real = X_s,
+		y_real = y_s,
+		X_ridge = X_ridge,
+		N = fit_ref$N,
+		T = fit_ref$T,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		lambda_min_ratio = 0.05,
+		lambda.min = 0.2,
+		nlambda = 15L
+	)
+	expect_equal(
+		min(cva_lmr$lambda) / max(cva_lmr$lambda),
+		0.05,
+		tolerance = 1e-10
+	)
+
+	set.seed(7020L)
+	X_hd_s <- matrix(stats::rnorm(12L * 15L), nrow = 12L, ncol = 15L)
+	y_hd_s <- stats::rnorm(12L)
+	cvg_hd <- fetwfe:::.cv_grpreg_label_free(
+		X = X_hd_s,
+		y = y_hd_s,
+		N = 4L,
+		T = 3L,
+		gamma = 0.5,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		lambda.min = NA_real_,
+		nlambda = 15L
+	)
+	expect_equal(
+		min(cvg_hd$lambda) / max(cvg_hd$lambda),
+		0.05,
+		tolerance = 1e-10
+	)
+
+	# 4. 1-column nlambda = 1L q = 1 CV bypass (p_orig and $lambda) and augmented q = 1 null problem.
+	set.seed(7021L)
+	X_1col <- matrix(stats::rnorm(30L), nrow = 30L, ncol = 1L)
+	y_1col <- 2 * X_1col[, 1L] + stats::rnorm(30L)
+	cvl_1col <- fetwfe:::.cv_lasso_glmnet_label_free(
+		X = X_1col,
+		y = y_1col,
+		N = 10L,
+		T = 3L,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		nlambda = 1L
+	)
+	expect_identical(nrow(cvl_1col$fit$beta), 2L)
+	expect_equal(cvl_1col$lambda, cvl_1col$lambda.min, tolerance = 1e-12)
+
+	# Orthogonal X_orth (X^T (y - mean(y)) == 0) triggers grid$is_null on augmented q = 1 CV.
+	set.seed(7022L)
+	X_orth <- matrix(stats::rnorm(30L * 3L), nrow = 30L, ncol = 3L)
+	y_orth <- qr.resid(qr(cbind(1, X_orth)), stats::rnorm(30L))
+	cva_null <- fetwfe:::.cv_augmented_label_free(
+		X_real = X_orth,
+		y_real = y_orth,
+		X_ridge = diag(1e-4, 3L),
+		N = 10L,
+		T = 3L,
+		gamma = 1,
+		cv_folds = 3L,
+		cv_seed = 1L,
+		nlambda = 10L
+	)
+	expect_equal(cva_null$lambda.min, cva_null$lambda[1L], tolerance = 1e-12)
+	expect_equal(
+		as.numeric(cva_null$fit$beta[-1L, 1L]),
+		rep(0, 3L),
+		tolerance = 1e-12
+	)
 })

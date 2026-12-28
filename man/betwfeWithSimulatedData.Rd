@@ -184,7 +184,7 @@ provided, and otherwise the REML estimate.}
 \item{lambda.max}{The largest \code{lambda} of the grid used (in response units), equal to a supplied \code{lambda.max} when provided.}
 \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max}.
 As mentioned above, ideally this value is close to 0.}
-\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), reflecting a supplied \code{lambda.min} ratio scaled by \code{lambda.max} when provided.} \item{lambda.min_model_size}{The
+\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), reflecting a supplied \code{lambda.min} ratio scaled by \code{lambda.max} when provided (or equal to \code{lambda.max} when \code{nlambda = 1}).} \item{lambda.min_model_size}{The
 number of selected features (excluding the always-present intercept) at
 \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under
 \code{q = 1}, lasso paths allow coefficient dropout and re-entry, so

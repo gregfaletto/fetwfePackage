@@ -1555,6 +1555,12 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 	y_bic <- y_bic / resp_scale
 	if (!is.na(lambda.max)) {
 		lambda.max <- lambda.max / lambda_unit
+		if (!is.finite(lambda.max) || lambda.max <= 0) {
+			stop(
+				"lambda.max underflowed or overflowed after response-scale normalization; supply a value closer to the data scale.",
+				call. = FALSE
+			)
+		}
 	}
 
 	n_real <- as.integer(as.numeric(N) * as.numeric(T))
@@ -1644,8 +1650,10 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 			"Selected lambda_star equals the smallest penalty on the grid ",
 			"(lambda.min = ",
 			format(diag$lambda.min),
+			", ratio = ",
+			format(diag$lambda.min / diag$lambda.max),
 			"). Treatment-effect estimates may be over-shrunk; consider ",
-			"refitting with a smaller lambda.min and larger nlambda.",
+			"refitting with a smaller lambda.min ratio and larger nlambda.",
 			call. = FALSE
 		)
 	}

@@ -64,8 +64,15 @@ checkFetwfeInputs <- function(
 	pdata <- res$pdata
 	indep_count_data_available <- res$indep_count_data_available
 
+	is_default_na <- function(x) {
+		(is.logical(x) || is.numeric(x)) &&
+			length(x) == 1L &&
+			is.na(x) &&
+			!is.nan(x)
+	}
+
 	# --- lambda.max ------------------------------------------------------
-	if (!(length(lambda.max) == 1L && is.na(lambda.max))) {
+	if (!is_default_na(lambda.max)) {
 		if (!(is.numeric(lambda.max) || is.integer(lambda.max))) {
 			violations <- c(
 				violations,
@@ -103,7 +110,7 @@ checkFetwfeInputs <- function(
 
 	# --- lambda.min ------------------------------------------------------
 	lambda_min_valid <- FALSE
-	if (!(length(lambda.min) == 1L && is.na(lambda.min))) {
+	if (!is_default_na(lambda.min)) {
 		if (!(is.numeric(lambda.min) || is.integer(lambda.min))) {
 			violations <- c(
 				violations,
@@ -120,7 +127,7 @@ checkFetwfeInputs <- function(
 					length(lambda.min)
 				)
 			)
-		} else if (lambda.min < 0) {
+		} else if (!is.nan(lambda.min) && lambda.min < 0) {
 			violations <- c(
 				violations,
 				sprintf(

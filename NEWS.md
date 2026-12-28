@@ -5,9 +5,10 @@
 - `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
   validate `lambda.min` as a ratio in `[0, 1)` for every `q` in `(0, 1]`
   (rejecting `lambda.min >= 1` for `q < 1` and accepting valid pairs with
-  `lambda.max <= lambda.min < 1`), reject non-finite `lambda.max`, `NULL` or
-  length-0 or all-`NA` `lambda.max`/`lambda.min`, invalid `nlambda`, and
-  `nlambda = 1` paired with `lambda.min = 0` (#491, #701).
+  `lambda.max <= lambda.min < 1`), reject non-finite `lambda.max`, `NULL`,
+  length-0, non-numeric, `NaN`, or multi-element all-`NA`
+  `lambda.max`/`lambda.min`, invalid `nlambda`, and `nlambda = 1` paired with
+  `lambda.min = 0` (#491, #701).
 
 - `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, `eventStudy()`, and
   `cohortTimeATTs()` now stop with a named error when a model-based variance is

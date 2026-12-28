@@ -298,7 +298,7 @@
 #' \item{sig_eps_c_sq}{When `gls` is `TRUE`, the provided `sig_eps_c_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{lambda.max}{The largest `lambda` of the grid used (in response units), equal to a supplied `lambda.max` when provided.}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`. As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided.}
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided (or equal to `lambda.max` when `nlambda = 1`).}
 #' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min`. As mentioned above, ideally this value is close to `p` (under `q = 1`, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than `lambda.min`).}
 #' \item{lambda_star}{The value of `lambda` chosen by the selection method recorded in `lambda_selection`. If this value is close to `lambda.min` or `lambda.max`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to `lambda.max_model_size` or `lambda.min_model_size`, that could suggest that the range of `lambda` values should be expanded.}
@@ -711,7 +711,7 @@ fetwfe <- function(
 #' \item{sig_eps_c_sq}{When `gls` is `TRUE`, the provided `sig_eps_c_sq` if both variances were provided, and otherwise the REML estimate; `NA` when `gls` is `FALSE`.}
 #' \item{lambda.max}{The largest `lambda` of the grid used (in response units), equal to a supplied `lambda.max` when provided.}
 #' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`. As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided.}
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided (or equal to `lambda.max` when `nlambda = 1`).}
 #' \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.min`. As mentioned above, ideally this value is close to `p` (under `q = 1`, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than `lambda.min`).}
 #' \item{lambda_star}{The value of `lambda` chosen by the selection method recorded in `lambda_selection`. If this value is close to `lambda.min` or `lambda.max`, that could suggest that the range of `lambda` values should be expanded.}
 #' \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to `lambda.max_model_size` or `lambda.min_model_size`, that could suggest that the range of `lambda` values should be expanded.}
