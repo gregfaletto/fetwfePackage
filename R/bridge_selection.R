@@ -10,6 +10,7 @@
 .LAMBDA_MIN_RATIO_FLOOR <- 1e-8
 .LAMBDA_AUTO_NLAMBDA_MAX <- 200L
 .BRIDGE_WARM_START_MULTS <- c(1e-4, 1e-2)
+.BRIDGE_TRIAL_MAX_ITER_FLOOR <- 2000L
 .BRIDGE_TRIAL_MAX_ITER_CAP <- 50000L
 .BRIDGE_TRIAL_WORK_BUDGET <- 1e10
 
@@ -517,9 +518,10 @@ getBetaCV <- function(
 
 #' @title Compute iteration budget for a `gBridge` convergence trial
 #' @description Scales the short convergence-trial iteration cap inversely with
-#'   `n * p` (capped above at `.BRIDGE_TRIAL_MAX_ITER_CAP` and floored at `1L`)
-#'   so small panels get enough iterations for collinear covariates while large
-#'   panels stay fast (#701). Uses direct calls only (A12-safe).
+#'   `n * p` (capped above at `.BRIDGE_TRIAL_MAX_ITER_CAP` and floored at
+#'   `.BRIDGE_TRIAL_MAX_ITER_FLOOR`, i.e., `2000L`) so small panels get enough
+#'   iterations for collinear covariates and large panels still have enough
+#'   budget to converge (#701). Uses direct calls only (A12-safe).
 #' @param n Positive integer row count of `X_real`.
 #' @param p Positive integer column count of `X_real`.
 #' @return Positive integer iteration limit.
@@ -531,7 +533,7 @@ getBetaCV <- function(
 		return(.BRIDGE_TRIAL_MAX_ITER_CAP)
 	}
 	as.integer(max(
-		1L,
+		.BRIDGE_TRIAL_MAX_ITER_FLOOR,
 		min(
 			.BRIDGE_TRIAL_MAX_ITER_CAP,
 			floor(.BRIDGE_TRIAL_WORK_BUDGET / work)
@@ -1158,7 +1160,9 @@ getBetaCV <- function(
 				" penalties after reaching the iteration limit (",
 				.BRIDGE_MAX_ITER,
 				"); larger penalties were dropped and cross-validation ",
-				"may select an overly dense model.",
+				"may select an overly dense model. If any covariate is far ",
+				"from zero (for example, a birth year), subtracting a fixed ",
+				"reference value before fitting can improve convergence.",
 				call. = FALSE
 			)
 		}
@@ -1638,7 +1642,9 @@ getBetaCV <- function(
 				" penalties after reaching the iteration limit (",
 				.BRIDGE_MAX_ITER,
 				"); larger penalties were dropped and cross-validation ",
-				"may select an overly dense model.",
+				"may select an overly dense model. If any covariate is far ",
+				"from zero (for example, a birth year), subtracting a fixed ",
+				"reference value before fitting can improve convergence.",
 				call. = FALSE
 			)
 		}
@@ -1848,7 +1854,9 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 			" penalties after reaching the iteration limit (",
 			.BRIDGE_MAX_ITER,
 			"); larger penalties were dropped and BIC may select an ",
-			"overly dense model.",
+			"overly dense model. If any covariate is far from zero (for ",
+			"example, a birth year), subtracting a fixed reference value ",
+			"before fitting can improve convergence.",
 			call. = FALSE
 		)
 	}

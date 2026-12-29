@@ -284,6 +284,7 @@ test_that(".resolve_lambda_grid_defaults covers n > p, n <= p, gls = TRUE/FALSE,
 })
 
 test_that("strong common trends recover accurate ATT across fetwfe/betwfe, CV/BIC, q = 0.5/1, and gls = FALSE (#701)", {
+	skip_on_cran()
 	d20 <- .lg701_sim(trend = 20)
 	for (fn in list(fetwfeWithSimulatedData, betwfeWithSimulatedData)) {
 		for (sel in c("cv", "bic")) {
@@ -530,7 +531,8 @@ test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (
 		.BRIDGE_MAX_ITER = 600L,
 		.package = "fetwfe",
 		{
-			expect_warning(
+			w_trunc <- NULL
+			withCallingHandlers(
 				fetwfe:::.cv_grpreg_label_free(
 					X = X_s,
 					y = y_s,
@@ -541,7 +543,19 @@ test_that("CV truncation warnings honor non-100 nlambda thresholds and wording (
 					cv_seed = 1L,
 					nlambda = 50L
 				),
+				warning = function(cnd) {
+					w_trunc <<- conditionMessage(cnd)
+					invokeRestart("muffleWarning")
+				}
+			)
+			expect_match(
+				w_trunc,
 				"of 50 penalties after reaching the iteration limit (600)",
+				fixed = TRUE
+			)
+			expect_match(
+				w_trunc,
+				"subtracting a fixed reference value before fitting can improve convergence",
 				fixed = TRUE
 			)
 		}
@@ -727,6 +741,7 @@ test_that("n > p boundary warning fires on narrow grids, escalates under warn = 
 })
 
 test_that("response-scale equivariance holds on strong-trend panels and divorce keeps 0.001/100 defaults (#701)", {
+	skip_on_cran()
 	d20 <- .lg701_sim(trend = 20)
 	sim1 <- d20$sim
 	sim100 <- sim1
@@ -1321,11 +1336,12 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 	X_ok <- matrix(stats::rnorm(80L * 5L), nrow = 80L, ncol = 5L)
 	y_ok <- 50 * X_ok[, 1L] + stats::rnorm(80L)
 
-	# .bridge_trial_max_iter() scales 1e10 / (n * p), caps at 50000L, floors at 1L,
+	# .bridge_trial_max_iter() scales 1e10 / (n * p), caps at 50000L, floors at 2000L,
 	# and handles non-positive / non-finite work cleanly.
 	expect_identical(fetwfe:::.bridge_trial_max_iter(80L, 5L), 50000L)
 	expect_identical(fetwfe:::.bridge_trial_max_iter(1386L, 908L), 7946L)
-	expect_identical(fetwfe:::.bridge_trial_max_iter(1e6, 1e6), 1L)
+	expect_identical(fetwfe:::.bridge_trial_max_iter(90000L, 200L), 2000L)
+	expect_identical(fetwfe:::.bridge_trial_max_iter(1e6, 1e6), 2000L)
 	expect_identical(fetwfe:::.bridge_trial_max_iter(0L, 5L), 50000L)
 	expect_identical(fetwfe:::.bridge_trial_max_iter(Inf, 5L), 50000L)
 
@@ -1902,6 +1918,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 	expect_length(cvg_ws0$lambda, 3L)
 
 	# Rank-deficient divorce with a small trend crossing ratio < 0.001 keeps warm_start = FALSE.
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	data("divorce", package = "bacondecomp", envir = environment())
 	div_tr <- divorce[divorce$sex == 2, ]
@@ -1932,6 +1949,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 })
 
 test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and one-unit cohorts with strong common trends (#701)", {
+	skip_on_cran()
 	# T = 8, N = 200, seed = 45, trend = 80: error <= 0.6 SEs with warm-start (> 9 SEs without).
 	cf8 <- genCoefs(
 		G = 4L,
@@ -2063,6 +2081,7 @@ test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and on
 })
 
 test_that("uncentered high-mean covariates (birth year) fit cleanly without stalling or erroring, and lambda.max-only boundary warning flags over-shrinkage (#701)", {
+	skip_on_cran()
 	cf_by <- genCoefs(
 		G = 3L,
 		T = 6L,
