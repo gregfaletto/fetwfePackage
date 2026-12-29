@@ -634,6 +634,18 @@ test_that("n > p boundary warning fires on narrow grids, escalates under warn = 
 		fixed = TRUE
 	)
 
+	# User-supplied lambda.min alone (lambda.max = NA) also emits the over-shrunk wording.
+	expect_warning(
+		fetwfeWithSimulatedData(
+			sim,
+			lambda_selection = "bic",
+			lambda.min = 0.5,
+			nlambda = 5L
+		),
+		"Treatment-effect estimates may be over-shrunk",
+		fixed = TRUE
+	)
+
 	fit_zero_hit <- expect_no_warning(fetwfeWithSimulatedData(
 		sim,
 		lambda_selection = "bic",
@@ -1352,34 +1364,34 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 
 	# .bridge_trial_converges() guards bad penalties, catches errors, checks max_iter,
 	# and succeeds on convergent penalties.
-	expect_false(fetwfe:::.bridge_trial_converges(
+	expect_no_warning(expect_false(fetwfe:::.bridge_trial_converges(
 		X_ok,
 		y_ok,
 		0.5,
 		numeric(0),
 		1000L
-	))
-	expect_false(fetwfe:::.bridge_trial_converges(
+	)))
+	expect_no_warning(expect_false(fetwfe:::.bridge_trial_converges(
 		X_ok,
 		y_ok,
 		0.5,
 		c(0, 0.1),
 		1000L
-	))
-	expect_false(fetwfe:::.bridge_trial_converges(
+	)))
+	expect_no_warning(expect_false(fetwfe:::.bridge_trial_converges(
 		X_ok,
 		y_ok,
 		0.5,
 		c(NA_real_, 0.1),
 		1000L
-	))
-	expect_false(fetwfe:::.bridge_trial_converges(
+	)))
+	expect_no_warning(expect_false(fetwfe:::.bridge_trial_converges(
 		X_ok,
 		y_ok,
 		0.5,
 		c(Inf, 0.1),
 		1000L
-	))
+	)))
 	expect_no_warning(expect_false(fetwfe:::.bridge_trial_converges(
 		X_ok,
 		y_ok,
@@ -1394,6 +1406,23 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 		c(1e-6, 1e-4),
 		max_iter = 50000L
 	)))
+	seen_trial_mi <- NA_integer_
+	trial_mock_res <- testthat::with_mocked_bindings(
+		gBridge = function(..., lambda, max.iter) {
+			seen_trial_mi <<- max.iter
+			list(lambda = lambda, iter = c(10L, max.iter))
+		},
+		.package = "grpreg",
+		fetwfe:::.bridge_trial_converges(
+			X_ok,
+			y_ok,
+			0.5,
+			c(1e-6, 1e-4),
+			max_iter = 77L
+		)
+	)
+	expect_identical(seen_trial_mi, 77L)
+	expect_false(trial_mock_res)
 
 	# .resolve_lambda_grid_defaults() two-step convergence trial:
 	# (a) convergent widened 0 < q < 1 auto grid gets warm_start = TRUE (including rank-deficient X).
@@ -1424,11 +1453,23 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 	expect_lt(cfg_rd$lambda.min, 1e-3)
 
 	# (b) Trial 1 (warm-start penalties) fails, Trial 2 (widened min penalty) passes:
-	# keeps widened ratio and scaled nlambda, sets warm_start = FALSE.
-	trial_lens_b <- integer(0)
+	# keeps widened ratio and scaled nlambda, sets warm_start = FALSE, and forwards
+	# exact (n, p), X_real, q, lam_trial values, and trial_max_iter to both trials.
+	lmax_ok <- fetwfe:::.bridge_lambda_max(X_ok, y_ok, gamma = 0.5)
+	seen_tmi_np <- NULL
+	trial_calls_b <- list()
 	cfg_trial_b <- testthat::with_mocked_bindings(
+		.bridge_trial_max_iter = function(n, p) {
+			seen_tmi_np <<- c(n, p)
+			1234L
+		},
 		.bridge_trial_converges = function(X, y, gamma, lam_trial, max_iter) {
-			trial_lens_b <<- c(trial_lens_b, length(lam_trial))
+			trial_calls_b[[length(trial_calls_b) + 1L]] <<- list(
+				X = X,
+				gamma = gamma,
+				lam_trial = lam_trial,
+				max_iter = max_iter
+			)
 			length(lam_trial) == 1L
 		},
 		.package = "fetwfe",
@@ -1442,7 +1483,24 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 			sig_eps_sq = 1
 		)
 	)
-	expect_identical(trial_lens_b, c(2L, 1L))
+	expect_identical(seen_tmi_np, c(nrow(X_ok), ncol(X_ok)))
+	expect_length(trial_calls_b, 2L)
+	expect_identical(trial_calls_b[[1L]]$X, X_ok)
+	expect_identical(trial_calls_b[[1L]]$gamma, 0.5)
+	expect_equal(
+		trial_calls_b[[1L]]$lam_trial,
+		c(1e-4, 1e-2) * cfg_ws$lambda.min * lmax_ok,
+		tolerance = 1e-12
+	)
+	expect_identical(trial_calls_b[[1L]]$max_iter, 1234L)
+	expect_identical(trial_calls_b[[2L]]$X, X_ok)
+	expect_identical(trial_calls_b[[2L]]$gamma, 0.5)
+	expect_equal(
+		trial_calls_b[[2L]]$lam_trial,
+		cfg_ws$lambda.min * lmax_ok,
+		tolerance = 1e-12
+	)
+	expect_identical(trial_calls_b[[2L]]$max_iter, 1234L)
 	expect_false(cfg_trial_b$warm_start)
 	expect_equal(cfg_trial_b$lambda.min, cfg_ws$lambda.min)
 	expect_identical(cfg_trial_b$nlambda, cfg_ws$nlambda)
@@ -1551,6 +1609,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 	# Full-fit and CV fallbacks: when warm-start errors OR is cut short (even past n_warm),
 	# BIC and CV fall back cleanly to the unprefixed grid with exact q/gamma and .BRIDGE_EPS.
 	X_ridge <- diag(1e-4, ncol(X_ok))
+	calls_no_ws <- 0L
 	seen_len_no_ws <- NA_integer_
 	orig_aug <- fetwfe:::.fit_augmented_path_centered
 	testthat::with_mocked_bindings(
@@ -1562,6 +1621,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 			lam_real,
 			warn = TRUE
 		) {
+			calls_no_ws <<- calls_no_ws + 1L
 			seen_len_no_ws <<- length(lam_real)
 			orig_aug(X_real, y_real, X_ridge, q, lam_real, warn = warn)
 		},
@@ -1578,6 +1638,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 			warm_start = FALSE
 		)
 	)
+	expect_identical(calls_no_ws, 1L)
 	expect_identical(seen_len_no_ws, 10L)
 
 	# Augmented BIC: partial truncation (5 of 12) and error both trigger unprefixed fallback.
@@ -1744,11 +1805,12 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 		expect_identical(fb_gb_gamma, 0.5)
 		expect_identical(fb_gb_eps, fetwfe:::.BRIDGE_EPS)
 		expect_length(fb_bic_unaug$fit$lambda, 10L)
+		expect_gt(max(abs(fb_bic_unaug$fit$beta[-1L, ])), 0)
 	}
 
-	# Unaugmented CV warm-start fallback on partial truncation and error.
+	# Unaugmented CV warm-start fallback on partial truncation, max.iter hit, and error.
 	orig_cvg <- grpreg::cv.grpreg
-	for (mode in c("truncate", "error")) {
+	for (mode in c("truncate", "max_iter", "error")) {
 		calls_cvg <- 0L
 		fb_cvg_gamma <- NA_real_
 		fb_cvg_eps <- NA_real_
@@ -1760,6 +1822,27 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 						stop(
 							"Algorithm failed to converge for any values of lambda."
 						)
+					}
+					if (mode == "max_iter") {
+						return(list(
+							lambda = lambda,
+							cve = seq_along(lambda),
+							cvse = rep(0.1, length(lambda)),
+							min = 1L,
+							lambda.min = lambda[1L],
+							fit = list(
+								beta = matrix(
+									0,
+									nrow = ncol(X_ok) + 1L,
+									ncol = length(lambda)
+								),
+								lambda = lambda,
+								iter = c(
+									rep(1L, length(lambda) - 1L),
+									fetwfe:::.BRIDGE_MAX_ITER
+								)
+							)
+						))
 					}
 					return(list(
 						lambda = lambda[1:5],
@@ -1800,6 +1883,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 		expect_identical(fb_cvg_gamma, 0.5)
 		expect_identical(fb_cvg_eps, fetwfe:::.BRIDGE_EPS)
 		expect_length(fb_cv_unaug$lambda, 10L)
+		expect_gt(max(abs(fb_cv_unaug$fit$beta[-1L, ])), 0)
 	}
 
 	# ws$n_warm == 0L pass-through in .cv_grpreg_label_free() when lam_grid[1L] == 0.
@@ -2002,41 +2086,38 @@ test_that("uncentered high-mean covariates (birth year) fit cleanly without stal
 	sim_by4$pdata[[sim_by4$covs[1L]]] <- round(
 		1970 + 4 * sim_by4$pdata[[sim_by4$covs[1L]]]
 	)
-	fe_by4 <- suppressWarnings(fetwfeWithSimulatedData(sim_by4, cv_folds = 5L))
-	expect_true(is.finite(fe_by4$att_hat))
+	fe_by4 <- expect_no_warning(fetwfeWithSimulatedData(sim_by4, cv_folds = 5L))
 	expect_lt(abs(fe_by4$att_hat - true_att_by), 2 * fe_by4$att_se)
 
-	be_by4 <- suppressWarnings(betwfeWithSimulatedData(sim_by4, cv_folds = 5L))
-	expect_true(is.finite(be_by4$att_hat))
+	be_by4 <- expect_no_warning(betwfeWithSimulatedData(sim_by4, cv_folds = 5L))
 	expect_lt(abs(be_by4$att_hat - true_att_by), 2 * be_by4$att_se)
 
-	fe_by4_bic <- suppressWarnings(fetwfeWithSimulatedData(
+	fe_by4_bic <- expect_no_warning(fetwfeWithSimulatedData(
 		sim_by4,
 		lambda_selection = "bic"
 	))
-	expect_true(is.finite(fe_by4_bic$att_hat))
 	expect_lt(abs(fe_by4_bic$att_hat - true_att_by), 2 * fe_by4_bic$att_se)
 
-	fe_by4_ridge <- suppressWarnings(fetwfeWithSimulatedData(
+	fe_by4_ridge <- expect_no_warning(fetwfeWithSimulatedData(
 		sim_by4,
 		add_ridge = TRUE,
 		cv_folds = 5L
 	))
-	expect_true(is.finite(fe_by4_ridge$att_hat))
+	expect_lt(abs(fe_by4_ridge$att_hat - true_att_by), 2 * fe_by4_ridge$att_se)
 
-	fe_by4_nogls <- suppressWarnings(fetwfeWithSimulatedData(
+	fe_by4_nogls <- expect_no_warning(fetwfeWithSimulatedData(
 		sim_by4,
 		gls = FALSE,
 		cv_folds = 5L
 	))
-	expect_true(is.finite(fe_by4_nogls$att_hat))
+	expect_lt(abs(fe_by4_nogls$att_hat - true_att_by), 0.5)
 
-	fe_by4_q09 <- suppressWarnings(fetwfeWithSimulatedData(
+	fe_by4_q09 <- expect_no_warning(fetwfeWithSimulatedData(
 		sim_by4,
 		q = 0.9,
 		cv_folds = 5L
 	))
-	expect_true(is.finite(fe_by4_q09$att_hat))
+	expect_lt(abs(fe_by4_q09$att_hat - true_att_by), 2 * fe_by4_q09$att_se)
 
 	# sd = 8 birth-year covariate: Trial 2 rejects the widened grid and falls back cleanly
 	# to the baseline 1e-3 ratio without stalling.
@@ -2044,11 +2125,10 @@ test_that("uncentered high-mean covariates (birth year) fit cleanly without stal
 	sim_by8$pdata[[sim_by8$covs[1L]]] <- round(
 		1970 + 8 * sim_by8$pdata[[sim_by8$covs[1L]]]
 	)
-	fe_by8 <- suppressWarnings(fetwfeWithSimulatedData(
+	fe_by8 <- expect_no_warning(fetwfeWithSimulatedData(
 		sim_by8,
 		lambda_selection = "bic"
 	))
-	expect_true(is.finite(fe_by8$att_hat))
 	expect_equal(fe_by8$lambda.min / fe_by8$lambda.max, 1e-3, tolerance = 1e-6)
 	expect_lt(abs(fe_by8$att_hat - true_att_by), 2 * fe_by8$att_se)
 

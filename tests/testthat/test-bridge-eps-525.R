@@ -51,7 +51,11 @@ test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (
 				has_lambda_max = "lambda.max" %in% names(a),
 				lambda.max = a[["lambda.max"]],
 				has_lambda_min = "lambda.min" %in% names(a),
-				lambda.min = a[["lambda.min"]]
+				lambda.min = a[["lambda.min"]],
+				is_trial = identical(a[["warn"]], FALSE) &&
+					length(a[["lambda"]]) <= 2L,
+				nrow_X = nrow(a[["X"]]),
+				ncol_X = ncol(a[["X"]])
 			)
 			real_gb(...)
 		},
@@ -110,15 +114,24 @@ test_that("all grpreg bridge routes forward eps = 1e-5 and max.iter = 1000000L (
 	}
 
 	# At least the two BIC routes (plus any nested CV gBridge calls intercepted
-	# by the binding) before the four direct `.fit_bridge_with_lambda_path()`
-	# combinations.
+	# by the binding and short convergence-trial calls) before the four direct
+	# `.fit_bridge_with_lambda_path()` combinations.
 	expect_gte(n_gb_before_direct, 2L)
 	expect_identical(length(gb_calls) - n_gb_before_direct, 4L)
+	is_trial_vec <- vapply(gb_calls, function(cl) cl$is_trial, logical(1L))
+	expect_gte(sum(!is_trial_vec), 6L)
 	for (cl in gb_calls) {
 		expect_true(cl$has_eps)
 		expect_identical(cl$eps, 1e-5)
 		expect_true(cl$has_max_iter)
-		expect_identical(cl$max.iter, 1000000L)
+		if (cl$is_trial) {
+			expect_identical(
+				cl$max.iter,
+				fetwfe:::.bridge_trial_max_iter(cl$nrow_X, cl$ncol_X)
+			)
+		} else {
+			expect_identical(cl$max.iter, 1000000L)
+		}
 	}
 
 	direct_rec <- gb_calls[(n_gb_before_direct + 1L):length(gb_calls)]
