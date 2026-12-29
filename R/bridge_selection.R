@@ -544,8 +544,8 @@ getBetaCV <- function(
 #' @title Check whether a `gBridge` path converged cleanly across all penalties
 #' @description Returns `TRUE` when `fit` is non-`NULL`, retains all
 #'   `n_expected` penalties in `fit$lambda`, and (whenever `fit$iter` is
-#'   present) stayed strictly below `max_iter` on every penalty (#701). Uses
-#'   direct calls only (A12-safe).
+#'   present) kept total iterations `sum(fit$iter)` strictly below `max_iter`
+#'   (#701). Uses direct calls only (A12-safe).
 #' @param fit Output of `grpreg::gBridge()` or `.fit_augmented_path_centered()`,
 #'   or `NULL`.
 #' @param n_expected Positive integer expected number of penalties.
@@ -563,7 +563,7 @@ getBetaCV <- function(
 		(is.null(fit$iter) ||
 			(length(fit$iter) == n_expected &&
 				all(is.finite(fit$iter)) &&
-				all(fit$iter < max_iter)))
+				sum(as.double(fit$iter)) < max_iter))
 }
 
 #' @title Run a short `gBridge` convergence trial on candidate penalties
@@ -577,7 +577,7 @@ getBetaCV <- function(
 #' @param lam_trial Positive numeric vector of penalties to test.
 #' @param max_iter Positive integer iteration budget.
 #' @return Logical scalar (`TRUE` iff all penalties in `lam_trial` converged
-#'   strictly below `max_iter`).
+#'   with total iterations strictly below `max_iter`).
 #' @keywords internal
 #' @noRd
 .bridge_trial_converges <- function(X, y, gamma, lam_trial, max_iter) {

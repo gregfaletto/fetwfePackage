@@ -1345,7 +1345,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 	expect_identical(fetwfe:::.bridge_trial_max_iter(0L, 5L), 50000L)
 	expect_identical(fetwfe:::.bridge_trial_max_iter(Inf, 5L), 50000L)
 
-	# .bridge_path_complete() verifies non-NULL, full length, and finite iter < max_iter.
+	# .bridge_path_complete() verifies non-NULL, full length, and finite sum(iter) < max_iter.
 	expect_false(fetwfe:::.bridge_path_complete(NULL, 3L, max_iter = 100L))
 	expect_false(fetwfe:::.bridge_path_complete(
 		list(lambda = c(1, 2), iter = c(10L, 10L)),
@@ -1367,8 +1367,13 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 		3L,
 		max_iter = 100L
 	))
+	expect_false(fetwfe:::.bridge_path_complete(
+		list(lambda = c(1, 2), iter = c(60L, 40L)),
+		2L,
+		max_iter = 100L
+	))
 	expect_true(fetwfe:::.bridge_path_complete(
-		list(lambda = c(1, 2, 3), iter = c(10L, 99L, 5L)),
+		list(lambda = c(1, 2, 3), iter = c(10L, 80L, 5L)),
 		3L,
 		max_iter = 100L
 	))
