@@ -97,9 +97,10 @@
   common trends do not cut off the penalty grid or trap `grpreg::gBridge()` in a
   bad local optimum), and warn on `N * T > p` fits
   whenever the selected `lambda_star` equals a positive smallest penalty on a
-  multi-penalty grid; default estimates on many `N * T > p` panels change
-  slightly even without a strong trend, and fits can take longer; passing
-  `lambda.min = 1e-3` (`1e-4` for `q = 1`) restores the previous grid (#701).
+  multi-penalty grid; default estimates on many `N * T > p` panels change even
+  without a strong trend, usually slightly but sometimes by more than a standard
+  error, and fits can take longer; passing `lambda.min = 1e-3` (`1e-4` for
+  `q = 1`) restores the previous grid (#701).
 
 - When all units of a treated cohort share a covariate value, such as a
   state-level covariate in a one-state cohort, rounding error in the cohort
