@@ -91,9 +91,11 @@
   `lambda_selection = "cv"` (in addition to `"bic"`), anchor the default
   `lambda.min` ratio and log-scaled `nlambda` to the noise scale on
   low-dimensional (`N * T > p`) panels when `lambda.min` and `lambda.max` are
-  `NA` (warm-starting widened `0 < q < 1` paths on full-rank, well-conditioned
-  designs so strong common trends do not cut off the penalty grid or trap
-  `grpreg::gBridge()` in a bad local optimum), and warn on `N * T > p` fits
+  `NA` (using a short convergence trial on widened `0 < q < 1` paths to
+  warm-start with two smaller penalties when they converge, and falling back to
+  the widened grid without warm-start or the baseline ratio otherwise, so strong
+  common trends do not cut off the penalty grid or trap `grpreg::gBridge()` in a
+  bad local optimum), and warn on `N * T > p` fits
   whenever the selected `lambda_star` equals a positive smallest penalty on a
   multi-penalty grid; default estimates on many `N * T > p` panels change
   slightly even without a strong trend, and fits can take longer; passing

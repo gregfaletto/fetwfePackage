@@ -124,12 +124,14 @@
 #' capped above at the solver baseline (`0.001` for `0 < q < 1`, `0.0001` for
 #' `q = 1`) and below at `1e-8`, so strong common trends do not cut off the grid
 #' before treatment effects enter; when noise-anchoring widens a `0 < q < 1`
-#' automatic grid on a full-rank, well-conditioned design, two smaller
-#' warm-start penalties are evaluated ahead of the returned grid and dropped
-#' prior to selection. On `N * T > p` panels, supplying `lambda.max` uses the
-#' `0.001` (`0 < q < 1`) or `0.0001` (`q = 1`) baseline ratio without automatic
-#' widening, and a warning is emitted whenever the selected `lambda_star` equals
-#' a positive `lambda.min` on a multi-penalty grid. On high-dimensional
+#' automatic grid, a short convergence trial tests two smaller warm-start
+#' penalties ahead of the returned grid (dropped prior to selection if they
+#' converge, with fallback to the widened grid without warm-start or the
+#' baseline ratio when the trial does not converge). On `N * T > p` panels, supplying
+#' `lambda.max` uses the `0.001` (`0 < q < 1`) or `0.0001` (`q = 1`) baseline
+#' ratio without automatic widening, and a warning is emitted whenever the
+#' selected `lambda_star` equals a positive smallest penalty on a multi-penalty
+#' grid. On high-dimensional
 #' (`N * T <= p`) panels, the baseline ratio (`0.05` for `0 < q < 1`, `0.01` for
 #' `q = 1`) is used without automatic widening or a boundary warning; if `N * T`
 #' is at or close to `p` on a strong-trend panel, pass explicit `lambda.min` and

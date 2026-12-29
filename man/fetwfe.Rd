@@ -153,12 +153,14 @@ places the penultimate penalty at \code{0.001 * lambda.max} and then jumps to
 capped above at the solver baseline (\code{0.001} for \verb{0 < q < 1}, \code{0.0001} for
 \code{q = 1}) and below at \code{1e-8}, so strong common trends do not cut off the grid
 before treatment effects enter; when noise-anchoring widens a \verb{0 < q < 1}
-automatic grid on a full-rank, well-conditioned design, two smaller
-warm-start penalties are evaluated ahead of the returned grid and dropped
-prior to selection. On \code{N * T > p} panels, supplying \code{lambda.max} uses the
-\code{0.001} (\verb{0 < q < 1}) or \code{0.0001} (\code{q = 1}) baseline ratio without automatic
-widening, and a warning is emitted whenever the selected \code{lambda_star} equals
-a positive \code{lambda.min} on a multi-penalty grid. On high-dimensional
+automatic grid, a short convergence trial tests two smaller warm-start
+penalties ahead of the returned grid (dropped prior to selection if they
+converge, with fallback to the widened grid without warm-start or the
+baseline ratio when the trial does not converge). On \code{N * T > p} panels, supplying
+\code{lambda.max} uses the \code{0.001} (\verb{0 < q < 1}) or \code{0.0001} (\code{q = 1}) baseline
+ratio without automatic widening, and a warning is emitted whenever the
+selected \code{lambda_star} equals a positive smallest penalty on a multi-penalty
+grid. On high-dimensional
 (\code{N * T <= p}) panels, the baseline ratio (\code{0.05} for \verb{0 < q < 1}, \code{0.01} for
 \code{q = 1}) is used without automatic widening or a boundary warning; if \code{N * T}
 is at or close to \code{p} on a strong-trend panel, pass explicit \code{lambda.min} and

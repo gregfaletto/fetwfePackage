@@ -10,7 +10,8 @@
 .LAMBDA_MIN_RATIO_FLOOR <- 1e-8
 .LAMBDA_AUTO_NLAMBDA_MAX <- 200L
 .BRIDGE_WARM_START_MULTS <- c(1e-4, 1e-2)
-.BRIDGE_WARM_START_MAX_COND <- 1e4
+.BRIDGE_TRIAL_MAX_ITER_CAP <- 50000L
+.BRIDGE_TRIAL_WORK_BUDGET <- 1e10
 
 #' @title Back-transform scaled bridge coefficients to the unscaled design
 #' @description Maps a length-`(p + 1)` coefficient vector (intercept first)
@@ -514,34 +515,89 @@ getBetaCV <- function(
 	lmax_lasso * (0.35^(1 - gamma)) / gamma
 }
 
-#' @title Check whether `X_real` is full-rank and well-conditioned for warm-start
-#' @description Guards `.prepend_bridge_warm_start()` against rank-deficient or
-#'   severely ill-conditioned designs where `grpreg::gBridge()` can stall at
-#'   near-zero warm-start penalties (#701). Depends only on `X_real` (invariant
-#'   to response scaling). Uses direct calls only (A12-safe).
-#' @param X_real Numeric `n x p` real-row design matrix.
+#' @title Compute iteration budget for a `gBridge` convergence trial
+#' @description Scales the short convergence-trial iteration cap inversely with
+#'   `n * p` (capped above at `.BRIDGE_TRIAL_MAX_ITER_CAP` and floored at `1L`)
+#'   so small panels get enough iterations for collinear covariates while large
+#'   panels stay fast (#701). Uses direct calls only (A12-safe).
+#' @param n Positive integer row count of `X_real`.
+#' @param p Positive integer column count of `X_real`.
+#' @return Positive integer iteration limit.
+#' @keywords internal
+#' @noRd
+.bridge_trial_max_iter <- function(n, p) {
+	work <- as.double(n) * as.double(p)
+	if (!is.finite(work) || work <= 0) {
+		return(.BRIDGE_TRIAL_MAX_ITER_CAP)
+	}
+	as.integer(max(
+		1L,
+		min(
+			.BRIDGE_TRIAL_MAX_ITER_CAP,
+			floor(.BRIDGE_TRIAL_WORK_BUDGET / work)
+		)
+	))
+}
+
+#' @title Check whether a `gBridge` path converged cleanly across all penalties
+#' @description Returns `TRUE` when `fit` is non-`NULL`, retains all
+#'   `n_expected` penalties in `fit$lambda`, and (whenever `fit$iter` is
+#'   present) stayed strictly below `max_iter` on every penalty (#701). Uses
+#'   direct calls only (A12-safe).
+#' @param fit Output of `grpreg::gBridge()` or `.fit_augmented_path_centered()`,
+#'   or `NULL`.
+#' @param n_expected Positive integer expected number of penalties.
+#' @param max_iter Positive integer iteration cap used by the solve.
 #' @return Logical scalar.
 #' @keywords internal
 #' @noRd
-.is_bridge_warm_start_safe <- function(X_real) {
-	n <- nrow(X_real)
-	Xc <- sweep(X_real, 2L, colMeans(X_real), "-")
-	sds <- sqrt(colSums(Xc^2) / n)
-	keep <- (sds > 1e-6) & !.const_cols(X_real)
-	p_act <- sum(keep)
-	if (p_act == 0L || n <= p_act) {
+.bridge_path_complete <- function(
+	fit,
+	n_expected,
+	max_iter = .BRIDGE_MAX_ITER
+) {
+	!is.null(fit) &&
+		length(fit$lambda) == n_expected &&
+		(is.null(fit$iter) ||
+			(length(fit$iter) == n_expected &&
+				all(is.finite(fit$iter)) &&
+				all(fit$iter < max_iter)))
+}
+
+#' @title Run a short `gBridge` convergence trial on candidate penalties
+#' @description Runs `grpreg::gBridge()` on `lam_trial` with `max.iter = max_iter`
+#'   and `warn = FALSE` inside `tryCatch()` to verify that every penalty in
+#'   `lam_trial` converges quickly without stalling or erroring (#701). Uses
+#'   direct calls only (A12-safe).
+#' @param X Numeric `n x p` design matrix.
+#' @param y Numeric length-`n` response vector.
+#' @param gamma Numeric scalar in `(0, 1)`; bridge exponent `q`.
+#' @param lam_trial Positive numeric vector of penalties to test.
+#' @param max_iter Positive integer iteration budget.
+#' @return Logical scalar (`TRUE` iff all penalties in `lam_trial` converged
+#'   strictly below `max_iter`).
+#' @keywords internal
+#' @noRd
+.bridge_trial_converges <- function(X, y, gamma, lam_trial, max_iter) {
+	if (
+		length(lam_trial) == 0L ||
+			any(!is.finite(lam_trial) | lam_trial <= 0)
+	) {
 		return(FALSE)
 	}
-	Xs <- sweep(Xc[, keep, drop = FALSE], 2L, sds[keep], "/")
-	qr_x <- qr(Xs)
-	if (qr_x$rank < p_act) {
-		return(FALSE)
-	}
-	r_diag <- abs(diag(qr.R(qr_x)))
-	r_min <- min(r_diag)
-	is.finite(r_min) &&
-		r_min > 0 &&
-		(max(r_diag) / r_min) <= .BRIDGE_WARM_START_MAX_COND
+	fit <- tryCatch(
+		grpreg::gBridge(
+			X = X,
+			y = y,
+			gamma = gamma,
+			lambda = lam_trial,
+			eps = .BRIDGE_EPS,
+			max.iter = max_iter,
+			warn = FALSE
+		),
+		error = function(e) NULL
+	)
+	.bridge_path_complete(fit, length(lam_trial), max_iter = max_iter)
 }
 
 #' @title Prepend warm-start penalties ahead of an increasing `gBridge` grid
@@ -616,9 +672,13 @@ getBetaCV <- function(
 #'   `0 < q < 1`), capped above at the baseline ratio and floored at
 #'   `.LAMBDA_MIN_RATIO_FLOOR`, and scales default `nlambda == 100L`
 #'   proportionally with the log span up to `.LAMBDA_AUTO_NLAMBDA_MAX`. When
-#'   `0 < q < 1` and noise-anchoring widens the grid on a full-rank,
-#'   well-conditioned `X_real` (`.is_bridge_warm_start_safe()`), sets
-#'   `warm_start = TRUE`. High-dimensional (`n <= p`) fits and fits with
+#'   `0 < q < 1` and noise-anchoring widens the grid, runs a short
+#'   `grpreg::gBridge()` convergence trial (`.bridge_trial_converges()`, budget
+#'   `.bridge_trial_max_iter(n, p)`): sets `warm_start = TRUE` if the two
+#'   prepended warm-start penalties both converge; otherwise tests the widened
+#'   grid's smallest penalty and keeps the unprefixed widened grid if it
+#'   converges, or falls back to `base_ratio` and `as.integer(nlambda)` if
+#'   neither converges. High-dimensional (`n <= p`) fits and fits with
 #'   user-supplied `lambda.min` or `lambda.max` keep their baseline ratio,
 #'   `as.integer(nlambda)`, and `warm_start = FALSE`.
 #' @param X_real Numeric `n x p` real-row design matrix.
@@ -718,6 +778,35 @@ getBetaCV <- function(
 	}
 
 	widened <- ratio < base_ratio
+	warm_start <- FALSE
+	if (q < 1 && widened) {
+		trial_max_iter <- .bridge_trial_max_iter(n, p)
+		lam_min_wide <- ratio * lmax_auto
+		ws_info <- .prepend_bridge_warm_start(lam_min_wide)
+		ws_only <- ws_info$lambda[seq_len(ws_info$n_warm)]
+		if (
+			.bridge_trial_converges(
+				X = X_real,
+				y = y_real,
+				gamma = q,
+				lam_trial = ws_only,
+				max_iter = trial_max_iter
+			)
+		) {
+			warm_start <- TRUE
+		} else if (
+			!.bridge_trial_converges(
+				X = X_real,
+				y = y_real,
+				gamma = q,
+				lam_trial = lam_min_wide,
+				max_iter = trial_max_iter
+			)
+		) {
+			ratio <- base_ratio
+			widened <- FALSE
+		}
+	}
 	nlambda_eff <- if (nlambda_int == 100L && widened) {
 		min(
 			.LAMBDA_AUTO_NLAMBDA_MAX,
@@ -726,7 +815,6 @@ getBetaCV <- function(
 	} else {
 		nlambda_int
 	}
-	warm_start <- (q < 1) && widened && .is_bridge_warm_start_safe(X_real)
 
 	list(lambda.min = ratio, nlambda = nlambda_eff, warm_start = warm_start)
 }
@@ -959,6 +1047,57 @@ getBetaCV <- function(
 		uniq_folds <- sort(unique(fold))
 
 		run_aug_cv <- function(lam_vec, n_warm) {
+			if (n_warm > 0L) {
+				n_exp <- length(lam_vec)
+				full_fit <- tryCatch(
+					.fit_augmented_path_centered(
+						X_real = X_real,
+						y_real = y_real,
+						X_ridge = X_ridge,
+						q = gamma,
+						lam_real = lam_vec,
+						warn = FALSE
+					),
+					error = function(e) NULL
+				)
+				if (!.bridge_path_complete(full_fit, n_exp)) {
+					return(NULL)
+				}
+				lam <- full_fit$lambda
+				fold_fits <- tryCatch(
+					lapply(seq_along(uniq_folds), function(i) {
+						tr <- fold != uniq_folds[i]
+						.fit_augmented_path_centered(
+							X_real = X_real[tr, , drop = FALSE],
+							y_real = y_real[tr],
+							X_ridge = X_ridge,
+							q = gamma,
+							lam_real = lam,
+							warn = FALSE
+						)
+					}),
+					error = function(e) NULL
+				)
+				if (
+					is.null(fold_fits) ||
+						!all(vapply(
+							fold_fits,
+							.bridge_path_complete,
+							logical(1L),
+							n_expected = n_exp
+						))
+				) {
+					return(NULL)
+				}
+				full_fit <- .strip_bridge_warm_start(full_fit, n_warm)
+				fold_fits <- lapply(fold_fits, .strip_bridge_warm_start, n_warm)
+				return(list(
+					full_fit = full_fit,
+					fold_fits = fold_fits,
+					min_len = n_exp - n_warm
+				))
+			}
+
 			full_fit <- .fit_augmented_path_centered(
 				X_real = X_real,
 				y_real = y_real,
@@ -987,14 +1126,6 @@ getBetaCV <- function(
 					integer(1L)
 				)
 			)
-			if (n_warm > 0L) {
-				if (min_len_raw <= n_warm) {
-					return(NULL)
-				}
-				full_fit <- .strip_bridge_warm_start(full_fit, n_warm)
-				fold_fits <- lapply(fold_fits, .strip_bridge_warm_start, n_warm)
-				min_len_raw <- min_len_raw - n_warm
-			}
 			list(
 				full_fit = full_fit,
 				fold_fits = fold_fits,
@@ -1435,23 +1566,32 @@ getBetaCV <- function(
 				lambda.min = lmin_arg
 			)
 			ws <- .prepend_bridge_warm_start(lam_grid)
-			fit_ws <- grpreg::cv.grpreg(
-				X = X,
-				y = y,
-				penalty = "gBridge",
-				gamma = gamma,
-				fold = fold,
-				lambda = ws$lambda,
-				eps = .BRIDGE_EPS,
-				max.iter = .BRIDGE_MAX_ITER
-			)
+			fit_ws <- if (ws$n_warm > 0L) {
+				tryCatch(
+					grpreg::cv.grpreg(
+						X = X,
+						y = y,
+						penalty = "gBridge",
+						gamma = gamma,
+						fold = fold,
+						lambda = ws$lambda,
+						eps = .BRIDGE_EPS,
+						max.iter = .BRIDGE_MAX_ITER,
+						warn = FALSE
+					),
+					error = function(e) NULL
+				)
+			} else {
+				NULL
+			}
 			if (
 				ws$n_warm > 0L &&
-					length(fit_ws$lambda) > ws$n_warm &&
-					length(fit_ws$fit$lambda) > ws$n_warm
+					!is.null(fit_ws) &&
+					length(fit_ws$lambda) == length(ws$lambda) &&
+					.bridge_path_complete(fit_ws$fit, length(ws$lambda))
 			) {
 				.strip_cv_warm_start(fit_ws, ws$n_warm)
-			} else if (ws$n_warm > 0L) {
+			} else {
 				grpreg::cv.grpreg(
 					X = X,
 					y = y,
@@ -1462,8 +1602,6 @@ getBetaCV <- function(
 					eps = .BRIDGE_EPS,
 					max.iter = .BRIDGE_MAX_ITER
 				)
-			} else {
-				fit_ws
 			}
 		} else if (is.na(lambda.max)) {
 			grpreg::cv.grpreg(
@@ -1615,27 +1753,34 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 		} else {
 			list(lambda = lam_real, n_warm = 0L)
 		}
-		fit <- .fit_augmented_path_centered(
-			X_real = X_real,
-			y_real = y_real,
-			X_ridge = X_ridge,
-			q = q,
-			lam_real = ws$lambda,
-			warn = TRUE
-		)
-		if (ws$n_warm > 0L) {
-			if (length(fit$lambda) > ws$n_warm) {
-				fit <- .strip_bridge_warm_start(fit, ws$n_warm)
-			} else {
-				fit <- .fit_augmented_path_centered(
+		fit_ws <- if (ws$n_warm > 0L) {
+			tryCatch(
+				.fit_augmented_path_centered(
 					X_real = X_real,
 					y_real = y_real,
 					X_ridge = X_ridge,
 					q = q,
-					lam_real = lam_real,
-					warn = TRUE
-				)
-			}
+					lam_real = ws$lambda,
+					warn = FALSE
+				),
+				error = function(e) NULL
+			)
+		} else {
+			NULL
+		}
+		fit <- if (
+			ws$n_warm > 0L && .bridge_path_complete(fit_ws, length(ws$lambda))
+		) {
+			.strip_bridge_warm_start(fit_ws, ws$n_warm)
+		} else {
+			.fit_augmented_path_centered(
+				X_real = X_real,
+				y_real = y_real,
+				X_ridge = X_ridge,
+				q = q,
+				lam_real = lam_real,
+				warn = TRUE
+			)
 		}
 	} else if (isTRUE(warm_start)) {
 		lam_grid <- .bridge_lambda_grid(
@@ -1647,27 +1792,35 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 			lambda.min = lambda.min
 		)
 		ws <- .prepend_bridge_warm_start(lam_grid)
-		fit <- grpreg::gBridge(
-			X = X_final_scaled,
-			y = y_final,
-			gamma = q,
-			lambda = ws$lambda,
-			eps = .BRIDGE_EPS,
-			max.iter = .BRIDGE_MAX_ITER
-		)
-		if (ws$n_warm > 0L) {
-			if (length(fit$lambda) > ws$n_warm) {
-				fit <- .strip_bridge_warm_start(fit, ws$n_warm)
-			} else {
-				fit <- grpreg::gBridge(
+		fit_ws <- if (ws$n_warm > 0L) {
+			tryCatch(
+				grpreg::gBridge(
 					X = X_final_scaled,
 					y = y_final,
 					gamma = q,
-					lambda = lam_grid,
+					lambda = ws$lambda,
 					eps = .BRIDGE_EPS,
-					max.iter = .BRIDGE_MAX_ITER
-				)
-			}
+					max.iter = .BRIDGE_MAX_ITER,
+					warn = FALSE
+				),
+				error = function(e) NULL
+			)
+		} else {
+			NULL
+		}
+		fit <- if (
+			ws$n_warm > 0L && .bridge_path_complete(fit_ws, length(ws$lambda))
+		) {
+			.strip_bridge_warm_start(fit_ws, ws$n_warm)
+		} else {
+			grpreg::gBridge(
+				X = X_final_scaled,
+				y = y_final,
+				gamma = q,
+				lambda = lam_grid,
+				eps = .BRIDGE_EPS,
+				max.iter = .BRIDGE_MAX_ITER
+			)
 		}
 	} else {
 		gargs <- list(
@@ -1882,7 +2035,7 @@ sse_bridge <- function(eta_hat, beta_hat, y, X_mod, N, T) {
 			diag$lambda.min > 0 &&
 			isTRUE(fit$lambda[res$lambda_star_ind] == diag$lambda.min)
 	) {
-		advice <- if (is.na(lambda.min)) {
+		advice <- if (is.na(lambda.min) && is.na(lambda.max)) {
 			"If the grid appears too narrow, consider refitting with a smaller lambda.min ratio and larger nlambda."
 		} else {
 			"Treatment-effect estimates may be over-shrunk; consider refitting with a smaller lambda.min ratio and larger nlambda."
