@@ -284,7 +284,6 @@ test_that(".resolve_lambda_grid_defaults covers n > p, n <= p, gls = TRUE/FALSE,
 })
 
 test_that("strong common trends recover accurate ATT across fetwfe/betwfe, CV/BIC, q = 0.5/1, and gls = FALSE (#701)", {
-	skip_on_cran()
 	d20 <- .lg701_sim(trend = 20)
 	for (fn in list(fetwfeWithSimulatedData, betwfeWithSimulatedData)) {
 		for (sel in c("cv", "bic")) {
@@ -295,6 +294,7 @@ test_that("strong common trends recover accurate ATT across fetwfe/betwfe, CV/BI
 		}
 	}
 
+	skip_on_cran()
 	d80 <- .lg701_sim(trend = 80)
 	for (sel in c("cv", "bic")) {
 		fit_fe <- expect_no_warning(
@@ -741,7 +741,6 @@ test_that("n > p boundary warning fires on narrow grids, escalates under warn = 
 })
 
 test_that("response-scale equivariance holds on strong-trend panels and divorce keeps 0.001/100 defaults (#701)", {
-	skip_on_cran()
 	d20 <- .lg701_sim(trend = 20)
 	sim1 <- d20$sim
 	sim100 <- sim1
@@ -758,6 +757,7 @@ test_that("response-scale equivariance holds on strong-trend panels and divorce 
 		tolerance = 1e-8
 	)
 
+	skip_on_cran()
 	skip_if_not_installed("bacondecomp")
 	skip_if_not_installed("lme4")
 	data("divorce", package = "bacondecomp", envir = environment())
@@ -1954,7 +1954,6 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 })
 
 test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and one-unit cohorts with strong common trends (#701)", {
-	skip_on_cran()
 	# T = 8, N = 200, seed = 45, trend = 80: error <= 0.6 SEs with warm-start (> 9 SEs without).
 	cf8 <- genCoefs(
 		G = 4L,
@@ -1992,6 +1991,7 @@ test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and on
 	expect_true(seen_ws_bic)
 	expect_lt(abs(be8_bic$att_hat - true_att8), 2 * be8_bic$att_se)
 
+	skip_on_cran()
 	seen_ws_cv <- FALSE
 	orig_cv <- fetwfe:::getBetaCV
 	be8_cv <- testthat::with_mocked_bindings(
