@@ -558,10 +558,11 @@ test_that("print() and summary() name the cohorts with one unit (#719)", {
 		T = 2L
 	)))
 	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
-		internal = list(calc_ses = TRUE, X_ints = matrix(0, 2, 1)),
+		internal = list(calc_ses = TRUE, X_ints = matrix(1, 2, 1)),
 		treat_int_inds = 1L,
 		G = 1L,
-		T = "bad"
+		T = "2",
+		catt_df = data.frame(cohort = "2", se = 1)
 	)))
 })
 
@@ -792,6 +793,17 @@ test_that(".population_cohort_means() matches exact 1D integration for gaussian 
 	)
 	expect_identical(dim(mu10), c(3L, 10L))
 	expect_false(anyNA(mu10))
+	# Verify multi-chunk accumulation matches the exact unchunked 12,000-point lattice.
+	primes10 <- c(2, 3, 5, 7, 11, 13, 17, 19, 23, 29)
+	U12k <- (outer(seq_len(12000L), sqrt(primes10)) + 0.5) %% 1
+	X12k <- stats::qnorm(U12k)
+	X12k <- rbind(X12k, -X12k)
+	probs12k <- fetwfe:::.compute_cohort_prob_matrix(
+		X12k,
+		coefs_10d$assignment_coefs
+	)
+	ref12k <- crossprod(probs12k, X12k) / colSums(probs12k)
+	expect_equal(mu10, ref12k, tolerance = 1e-10)
 })
 
 test_that(".population_cohort_means() matches simulated cohorts and draws no random numbers (#719)", {
