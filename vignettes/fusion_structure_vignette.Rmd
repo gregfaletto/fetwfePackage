@@ -175,7 +175,7 @@ ggplot(profiles, aes(event_time, estimate, color = structure, fill = structure))
 
 The profile from the event-study fit tracks the dashed truth more closely. The default fit lags behind because its within-cohort smoothing pulls later effects toward earlier periods within the same cohort instead of pooling across cohorts at the same event time.
 
-(Keep in mind that on any single simulated draw, the size of this gap can vary. Across draws from this event-study-sparse DGP, the event-study penalty consistently beats the default on cell-level MSE—with typical reductions around half—and seed 23 sits moderately above the median draw; the cell-level MSE above captures that advantage more reliably than the aggregated profile.)
+(Keep in mind that on any single simulated draw, the size of this gap can vary. Across 40 draws from this event-study-sparse DGP, the event-study penalty had the lower cell-level MSE in 35, with a median reduction of about a quarter. Seed 23 is close to the median draw. The cell-level MSE above captures that advantage more reliably than the aggregated profile.)
 
 # When to prefer each
 

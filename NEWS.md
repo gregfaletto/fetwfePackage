@@ -86,6 +86,27 @@
 
 ### Bug fixes
 
+- The standard errors, confidence intervals, and p-values of `fetwfe()`,
+  `etwfe()`, `betwfe()`, `eventStudy()`, `cohortTimeATTs()`, and
+  `simultaneousCIs()` now include the sampling error in each cohort's average
+  covariates, at which these functions center the treatment interactions. They
+  used to leave it out, so the intervals covered the average treatment effects
+  in the population too rarely whenever those effects vary with the covariates,
+  no matter how many units the panel had. Estimates do not change, and neither
+  do results without covariates or from `twfeCovs()`. A cohort with a single
+  unit adds nothing to this term, because its error cannot be estimated. The
+  term for the overall effect is `att_var_3` in `internal$variance_components`.
+  Fits saved by earlier versions keep their old standard errors for the overall
+  and cohort effects, while `eventStudy()`, `cohortTimeATTs()`, and
+  `simultaneousCIs()` compute new ones from them, so refit rather than reload
+  (#719).
+
+- `simulateData()` and `simulateDataCore()` now center the covariates in the
+  treatment interactions at each cohort's population mean instead of its sample
+  mean, so the average treatment effects in the population are the ones that
+  `getTes()` returns. With covariates, a given `seed` now gives different
+  responses (#719).
+
 - `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
   honor `lambda.max`, `lambda.min`, and `nlambda` under
   `lambda_selection = "cv"` (in addition to `"bic"`), anchor the default
