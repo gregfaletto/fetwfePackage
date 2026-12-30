@@ -553,6 +553,9 @@ test_that("print() and summary() name the cohorts with one unit (#719)", {
 		"an earlier version of fetwfe made this fit",
 		fixed = TRUE
 	)
+	fit_legacy_no_se <- fit_legacy
+	fit_legacy_no_se$internal$calc_ses <- FALSE
+	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_legacy_no_se))
 	# No notice when all treatment-covariate interaction betas are zero.
 	fit_zero_int <- fit
 	fit_zero_int$beta_hat[fit_zero_int$treat_int_inds] <- 0
@@ -603,7 +606,7 @@ test_that("print() and summary() name the cohorts with one unit (#719)", {
 			variance_components = list(att_var_3 = 0)
 		),
 		treat_int_inds = 1L,
-		beta_hat = NULL,
+		beta_hat = "1",
 		G = 1L,
 		T = 2L,
 		catt_df = data.frame(cohort = "2", se = 1)
@@ -959,4 +962,22 @@ test_that("simulateData() ignores assignment_coefs when assignment_type is 'marg
 		assignment_coefs = NULL
 	)
 	expect_equal(core_with$pdata, core_without$pdata)
+
+	# Softmax row-max stabilization stays immune to a "na.rm" column name.
+	X_named <- matrix(c(1, 1), nrow = 2, ncol = 1)
+	coefs_named <- matrix(c(1000, 0), nrow = 1, ncol = 2)
+	colnames(coefs_named) <- c("na.rm", "g2")
+	probs_named <- fetwfe:::.compute_cohort_prob_matrix(
+		X_named,
+		list(
+			type = "multinomial",
+			coefs = coefs_named,
+			interactions = NULL,
+			delta = NULL
+		)
+	)
+	expect_equal(
+		unname(probs_named),
+		matrix(c(0, 0, 1, 1, 0, 0), nrow = 2, ncol = 3)
+	)
 })

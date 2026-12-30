@@ -242,8 +242,9 @@
 			linpred <- linpred + X_int %*% delta
 		}
 		log_probs_unnorm <- cbind(0, linpred)
-		# Subtract row maxima for numerical stability (invariant under softmax).
-		row_max <- do.call(pmax, as.data.frame(log_probs_unnorm))
+		# Subtract row maxima for numerical stability (invariant under softmax);
+		# unname() prevents a column named "na.rm" from binding to pmax().
+		row_max <- do.call(pmax, unname(as.data.frame(log_probs_unnorm)))
 		probs <- exp(log_probs_unnorm - row_max)
 		probs <- probs / rowSums(probs)
 		return(probs)

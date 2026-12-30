@@ -902,9 +902,11 @@
 	)
 }
 
-#' @title The caveat for cohorts with one unit, resolved from a fit
-#' @description Names the cohorts whose reported standard errors leave out the
-#'   error in the cohort's average covariates (see `.cohort_mean_if()`).
+#' @title Cohort-mean variance caveat resolved from a fit
+#' @description Returns either the earlier-version refit notice (when
+#'   `internal$variance_components$att_var_3` is absent) or the one-unit cohort
+#'   caveat (see `.cohort_mean_if()`). Returns `NULL` when standard errors were
+#'   not computed or all estimated treatment-covariate interactions are zero.
 #'   `print()` and `summary()` show it under the CATT preview.
 #' @param x A fitted estimator object (never a `summary.*` list).
 #' @return A length-1 character ready to `cat()`, or `NULL` when no notice
