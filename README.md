@@ -136,11 +136,11 @@ cohortStudy(res)
 #> 12   1985  0.13795002 0.05087020  0.007266626 0.26863341 0.03300939     TRUE
 ```
 
-(The 1976 and 1985 cohorts are single states. One state can’t show how
-much the covariates vary within its cohort, so their standard errors
-don’t count that variation and are too small if the effect varies with
-the covariates; `print(res)` and `summary(res)` name such cohorts in a
-note.)
+(The selected 1976 and 1985 cohorts are single states. One state can’t
+show how much the covariates vary within its cohort, so their standard
+errors don’t count that variation and are too small if the effect varies
+with the covariates; `print(res)` and `summary(res)` name such cohorts
+in a note.)
 
 You can plot the event-study estimates and their confidence intervals
 directly with `plot()`, or pass `type = "catt"` for the per-cohort

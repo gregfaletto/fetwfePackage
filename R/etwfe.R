@@ -397,7 +397,7 @@ etwfe <- function(
 #' @return An object of class \code{fetwfe_etwfe} containing the following elements:
 #' \item{att_hat}{The
 #' estimated overall average treatment effect for a randomly selected treated
-#' unit.} \item{att_se}{A standard error for the ATT. If the Gram matrix is not
+#' unit.} \item{att_se}{A standard error for the ATT (see `se_type`). If the Gram matrix is not
 #' invertible, this will be NA.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the
 #' null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if
