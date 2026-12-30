@@ -160,10 +160,11 @@
 #' regression centers the covariates at each cohort's sample means, so the
 #' estimated effects are averages over the sampled units, while the ATT is an
 #' average over the population. A cohort with a single unit contributes 0 to
-#' this term, because the spread of its covariates cannot be estimated. In
-#' small samples, the intervals can cover far too rarely even if `p < NT`,
-#' because the penalty pulls the estimates toward zero and the standard error
-#' does not count that bias. `NA` when standard errors were not computed (`calc_ses` is
+#' this term, because the spread of its covariates cannot be estimated. The
+#' intervals for the overall effect and for the cohorts can cover far too
+#' rarely even if `p < NT`, most of all in small samples, mainly because the
+#' penalty pulls the estimates toward zero and the standard errors do not count
+#' that bias. `NA` when standard errors were not computed (`calc_ses` is
 #' `FALSE`), for example when `q = 1`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the
 #' null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if
