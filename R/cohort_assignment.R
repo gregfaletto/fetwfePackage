@@ -553,13 +553,22 @@
 		logical(1L)
 	)
 	primes <- candidates[is_prime][seq_len(d)]
-	U <- (outer(seq_len(M), sqrt(primes)) + 0.5) %% 1
-	X <- if (distribution == "gaussian") {
-		stats::qnorm(U)
-	} else {
-		sqrt(3) * (2 * U - 1)
+	sqrt_primes <- sqrt(primes)
+	num <- matrix(0, nrow = G + 1L, ncol = d)
+	den <- numeric(G + 1L)
+	chunk_size <- 10000L
+	for (start in seq.int(1L, M, by = chunk_size)) {
+		idx <- seq.int(start, min(start + chunk_size - 1L, M))
+		U <- (outer(idx, sqrt_primes) + 0.5) %% 1
+		X <- if (distribution == "gaussian") {
+			stats::qnorm(U)
+		} else {
+			sqrt(3) * (2 * U - 1)
+		}
+		X <- rbind(X, -X)
+		probs <- .compute_cohort_prob_matrix(X, assignment_coefs)
+		num <- num + crossprod(probs, X)
+		den <- den + colSums(probs)
 	}
-	X <- rbind(X, -X)
-	probs <- .compute_cohort_prob_matrix(X, assignment_coefs)
-	crossprod(probs, X) / colSums(probs)
+	num / den
 }

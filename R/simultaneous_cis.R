@@ -813,7 +813,10 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			cohort_probs_overall = cohort_probs_overall,
 			var_ref = var_ref,
 			X_ints = x$internal$X_ints,
-			treat_int_inds = x$treat_int_inds
+			treat_int_inds = x$treat_int_inds,
+			beta_hat = x$beta_hat,
+			sig_eps_sq = x$sig_eps_sq,
+			sig_eps_c_sq = x$sig_eps_c_sq
 		)
 		family_spec <- list(
 			family = family,

@@ -912,7 +912,12 @@
 #' @keywords internal
 #' @noRd
 .single_unit_notice_from_fit <- function(x) {
-	if (!isTRUE(x$internal$calc_ses) || length(x$treat_int_inds) == 0L) {
+	if (
+		!isTRUE(x$internal$calc_ses) ||
+			length(x$treat_int_inds) == 0L ||
+			!is.matrix(x$internal$X_ints) ||
+			!(is.numeric(x$G) && is.numeric(x$T))
+	) {
 		return(NULL)
 	}
 	single <- x$catt_df$cohort[which(
@@ -925,8 +930,9 @@
 	text <- paste0(
 		"Note: only one unit in cohort(s) ",
 		paste(single, collapse = ", "),
-		". Their standard errors leave out the error in the cohort's average ",
-		"covariates and can be too small."
+		". Their standard errors (and any overall or event-study standard ",
+		"errors that include them) leave out the error in those cohorts' ",
+		"average covariates and can be too small."
 	)
 	paste0(
 		paste(strwrap(text, width = 80, exdent = 2), collapse = "\n"),

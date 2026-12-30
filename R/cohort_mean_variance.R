@@ -32,12 +32,16 @@
 	if (is.null(sel_feat_inds) || anyNA(sel_feat_inds)) {
 		return(diag(length(treat_inds)))
 	}
+	is_treat <- sel_feat_inds %in% treat_inds
+	if (!any(is_treat)) {
+		return(matrix(0, length(treat_inds), 0L))
+	}
 	X_S <- scale(
 		X_final[, sel_feat_inds, drop = FALSE],
 		center = TRUE,
 		scale = FALSE
 	)
-	is_treat <- sel_feat_inds %in% treat_inds
+	n <- nrow(X_S)
 	alpha <- diag(length(sel_feat_inds))[, is_treat, drop = FALSE]
 	cells <- .gls_whiten_matrix(
 		X_ints[, treat_inds, drop = FALSE],
@@ -46,7 +50,7 @@
 		N = N,
 		T = T
 	)
-	crossprod(cells, X_S %*% solve(crossprod(X_S), alpha))
+	crossprod(cells, X_S %*% solve(crossprod(X_S) / n, alpha)) / n
 }
 
 #' Per-unit contributions of the estimated cohort covariate means
@@ -68,10 +72,10 @@
 #' @keywords internal
 #' @noRd
 .cohort_mean_if <- function(X_ints, beta_int, treat_int_inds, omega, N, T, G) {
-	d <- length(treat_int_inds) / nrow(omega)
-	if (d == 0) {
+	if (length(treat_int_inds) == 0L) {
 		return(matrix(0, N, ncol(omega)))
 	}
+	d <- length(treat_int_inds) / nrow(omega)
 	stopifnot(d == round(d), length(beta_int) == length(treat_int_inds))
 	loadings <- beta_int *
 		omega[rep(seq_len(nrow(omega)), each = d), , drop = FALSE]

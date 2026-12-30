@@ -142,6 +142,8 @@ test_that("BETWFE intercept-only block (Block 1) shape: 40 fields, expected orde
 	expect_identical(res$indep_att_hat, 0)
 	expect_identical(res$in_sample_att_se, 0) # q < 1 -> ret_se = 0
 	expect_identical(res$indep_att_se, 0)
+	expect_identical(res$in_sample_att_var_3, 0)
+	expect_identical(res$indep_att_var_3, 0)
 	expect_true(res$calc_ses)
 
 	expect_named(res$catt_hats, c("2", "3"))
@@ -236,6 +238,8 @@ test_that("q gating: q >= 1 -> ret_se = NA_real_, calc_ses = FALSE; q < 1 -> ret
 
 	expect_identical(res_low$in_sample_att_se, 0)
 	expect_identical(res_low$indep_att_se, 0)
+	expect_identical(res_low$in_sample_att_var_3, 0)
+	expect_identical(res_low$indep_att_var_3, 0)
 	expect_identical(unname(res_low$catt_ses), c(0, 0))
 	expect_identical(res_low$catt_df$se, c(0, 0))
 	expect_identical(res_low$catt_df$ci_low, c(0, 0))
@@ -248,6 +252,8 @@ test_that("q gating: q >= 1 -> ret_se = NA_real_, calc_ses = FALSE; q < 1 -> ret
 
 	expect_identical(res_high$in_sample_att_se, NA_real_)
 	expect_identical(res_high$indep_att_se, NA_real_)
+	expect_identical(res_high$in_sample_att_var_3, NA_real_)
+	expect_identical(res_high$indep_att_var_3, NA_real_)
 	expect_true(all(is.na(res_high$catt_ses)))
 	expect_true(all(is.na(res_high$catt_df$se)))
 	# Double NA, not logical.
@@ -270,6 +276,8 @@ test_that("gls gating (#304): q < 1 but gls = FALSE -> ret_se = NA_real_, calc_s
 	expect_false(res$calc_ses)
 	expect_identical(res$in_sample_att_se, NA_real_)
 	expect_identical(res$indep_att_se, NA_real_)
+	expect_identical(res$in_sample_att_var_3, NA_real_)
+	expect_identical(res$indep_att_var_3, NA_real_)
 	expect_true(all(is.na(res$catt_ses)))
 	expect_true(all(is.na(res$catt_df$se)))
 	for (col in c("se", "ci_low", "ci_high")) {

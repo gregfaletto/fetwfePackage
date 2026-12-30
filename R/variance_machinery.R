@@ -68,8 +68,8 @@
 #' @param treat_block_mask Logical vector (or `NULL`) of length
 #'   `nrow(sandwich_full)`, marking which columns correspond to treatment-effect
 #'   features. Required when `se_type = "cluster"` and `calc_ses = TRUE`.
-#' @param mean_if Numeric matrix from `.treat_coef_mean_if()`, or `NULL` if the
-#'   model has no treatment interactions.
+#' @param mean_if Numeric matrix from `.treat_coef_mean_if()`, or `NULL` when
+#'   standard errors are not computed or omitted.
 #' @return A list containing:
 #'   \item{att_hat}{Numeric scalar; the estimated overall ATT.}
 #'   \item{att_te_se}{Numeric scalar; the standard error for `att_hat`. NA if
@@ -705,8 +705,8 @@ getPsiGUnfused <- function(
 #'   `nrow(sandwich_full)`, marking which selected columns correspond to
 #'   treatment-effect features. Required when `se_type = "cluster"` and
 #'   `calc_ses = TRUE`.
-#' @param mean_if Numeric matrix from `.treat_coef_mean_if()`, or `NULL` if the
-#'   model has no treatment interactions.
+#' @param mean_if Numeric matrix from `.treat_coef_mean_if()`, or `NULL` when
+#'   standard errors are not computed or omitted.
 #' @return A list containing:
 #'   \item{att_hat}{Numeric scalar; the estimated overall ATT.}
 #'   \item{att_te_se}{Numeric scalar; the standard error for `att_hat`. NA if

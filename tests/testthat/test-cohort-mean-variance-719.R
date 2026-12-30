@@ -209,6 +209,22 @@ test_that("the term covers another fusion structure and independent cohort count
 	)
 	gap <- eventStudy(fit)$se^2 - eventStudy(.cmv_without(fit))$se^2
 	expect_equal(gap, .cmv_direct(fit, W$event_study), tolerance = 1e-6)
+
+	# Sentinel 4.3: indep_counts also populates variance_components$att_var_3
+	# and tilde_v_N consistently on etwfe() and betwfe().
+	for (est in list(etwfe, betwfe)) {
+		fit_ind <- .cmv_fit(est, indep_counts = .cmv_sim$indep_counts)
+		W_ind <- .cmv_weights(fit_ind)
+		vc_ind <- fit_ind$internal$variance_components
+		direct_ind <- .cmv_direct(fit_ind, W_ind$att)
+		expect_gt(direct_ind, 0.05 * fit_ind$att_se^2)
+		expect_equal(vc_ind$att_var_3, direct_ind, tolerance = 1e-8)
+		expect_equal(
+			vc_ind$tilde_v_N,
+			fit_ind$N * fit_ind$att_se^2,
+			tolerance = 1e-8
+		)
+	}
 })
 
 test_that("accessors, bands and the bootstrap count the estimated cohort means (#719)", {
@@ -301,6 +317,26 @@ test_that("debiasedATT() counts the estimated cohort means (#719)", {
 	)
 	boot <- fetwfe:::debiasedATT(fit, method = "bootstrap", B = 100, seed = 1)
 	expect_equal(boot$se, db$se, tolerance = 1e-10)
+
+	# Sentinel 4.2: debiasedATT() honors non-default fusion_structure = "event_study"
+	# when untransforming theta_hat for treatment-interaction betas.
+	fit_es <- .cmv_fit(fetwfe, fusion_structure = "event_study")
+	db_es <- fetwfe:::debiasedATT(fit_es)
+	W_es <- .cmv_weights(fit_es)
+	units_es <- .cmv_units(fit_es)
+	rho_bar_es <- tcrossprod(
+		matrix(fit_es$beta_hat[fit_es$treat_int_inds], nrow = fit_es$d),
+		W_es$cohort
+	)
+	expect_equal(
+		db_es$var_means,
+		.cmv_cov_term(
+			units_es$x,
+			units_es$cohort_of,
+			sweep(rho_bar_es, 2L, fit_es$cohort_probs, "*")
+		),
+		tolerance = 1e-8
+	)
 })
 
 test_that("the bootstrap critical value of debiasedATT() counts the cohort means (#719)", {
@@ -342,6 +378,32 @@ test_that("the bootstrap critical value of debiasedATT() counts the cohort means
 		.package = "fetwfe"
 	)
 	expect_equal(sum(passed$psi3^2) / n^2, db$var_means, tolerance = 1e-12)
+
+	# Sentinel 4.1: verify psi2 (cohort-weight channel) also enters the bootstrap
+	# critical value rather than being dropped after the anchor check.
+	psi1_small <- rep(n * sqrt(db$var_reg / fit$N), fit$N)
+	psi2_dom <- replace(numeric(fit$N), 1:5, 100 * n * db$se)
+	crit_v2 <- testthat::with_mocked_bindings(
+		fetwfe:::.debiased_att_wild_boot(
+			fit = fit,
+			psi1 = psi1_small,
+			var_reg = db$var_reg,
+			var_weight = sum(psi2_dom^2) / n^2,
+			psi3 = NULL,
+			var_means = 0,
+			att = db$att,
+			alpha = 0.05,
+			n = n,
+			G = fit$G,
+			T = fit$T,
+			B = 4000,
+			seed = 1,
+			multiplier = "webb"
+		)$crit,
+		.build_propensity_if = function(...) matrix(psi2_dom, ncol = 1L),
+		.package = "fetwfe"
+	)
+	expect_gt(crit_v2, 2.1)
 })
 
 test_that("a panel with more parameters than rows gets the same term (#719)", {
@@ -482,6 +544,80 @@ test_that("print() and summary() name the cohorts with one unit (#719)", {
 	expect_null(fetwfe:::.single_unit_notice_from_fit(fit))
 	sim$covs <- character(0)
 	expect_null(fetwfe:::.single_unit_notice_from_fit(.cmv_fit(fetwfe, sim)))
+	# Defensive guards on stripped/mock objects (mirroring .highdim_notice_from_fit).
+	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
+		internal = list(calc_ses = TRUE, X_ints = NULL),
+		treat_int_inds = 1L,
+		G = 1L,
+		T = 2L
+	)))
+	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
+		internal = list(calc_ses = TRUE, X_ints = matrix(0, 2, 1)),
+		treat_int_inds = 1L,
+		G = "bad",
+		T = 2L
+	)))
+	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
+		internal = list(calc_ses = TRUE, X_ints = matrix(0, 2, 1)),
+		treat_int_inds = 1L,
+		G = 1L,
+		T = "bad"
+	)))
+})
+
+test_that("simultaneousCIs(method = 'bootstrap') preserves #403 singular-Gram error with covariates and helper edge guards hold (#719)", {
+	for (est in list(fetwfe, betwfe)) {
+		fit <- .cmv_fit(est)
+		sel <- if (inherits(fit, "fetwfe")) {
+			which(fit$internal$theta_hat[-1L] != 0)
+		} else {
+			which(fit$beta_hat != 0)
+		}
+		expect_gte(length(sel), 2L)
+		fit$internal$X_final[, sel[2L]] <- fit$internal$X_final[, sel[1L]]
+		if (!inherits(fit, "fetwfe")) {
+			fit$X_final <- fit$internal$X_final
+		}
+		expect_error(
+			simultaneousCIs(
+				fit,
+				family = "cohort",
+				method = "bootstrap",
+				B = 50L,
+				seed = 1L
+			),
+			"not invertible",
+			fixed = TRUE
+		)
+	}
+
+	# .cell_weight_map() handles empty/non-treatment sel_feat_inds without erroring;
+	# .cohort_mean_if() handles empty treat_int_inds even when nrow(omega) == 0L.
+	expect_identical(
+		dim(fetwfe:::.cell_weight_map(
+			X_ints = matrix(0, 4, 3),
+			X_final = matrix(0, 4, 3),
+			treat_inds = 3L,
+			sel_feat_inds = 1L,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0,
+			N = 2L,
+			T = 2L
+		)),
+		c(1L, 0L)
+	)
+	expect_identical(
+		dim(fetwfe:::.cohort_mean_if(
+			X_ints = matrix(0, 4, 3),
+			beta_int = numeric(0),
+			treat_int_inds = integer(0),
+			omega = matrix(0, 0L, 2L),
+			N = 2L,
+			T = 2L,
+			G = 1L
+		)),
+		c(2L, 2L)
+	)
 })
 
 test_that("simulateData() centers the interactions at the population means (#719)", {
@@ -634,6 +770,28 @@ test_that(".population_cohort_means() matches exact 1D integration for gaussian 
 	expect_gt(max(abs(ex_g - ex_u)), 0.02)
 	expect_equal(as.numeric(mu_g), ex_g, tolerance = 1e-3)
 	expect_equal(as.numeric(mu_u), ex_u, tolerance = 1e-3)
+
+	# Sentinel 4.5 + chunked accumulation: d = 10 requires >= 10 primes (> 8 in 2:20)
+	# and exercises multi-chunk accumulation cleanly with zero NAs.
+	coefs_10d <- genCoefs(
+		G = 2,
+		T = 3,
+		d = 10,
+		density = 0.3,
+		eff_size = 1,
+		seed = 19,
+		assignment_type = "multinomial",
+		assignment_strength = 0.5
+	)
+	mu10 <- fetwfe:::.population_cohort_means(
+		2L,
+		10L,
+		coefs_10d$assignment_coefs,
+		"gaussian",
+		M = 12000L
+	)
+	expect_identical(dim(mu10), c(3L, 10L))
+	expect_false(anyNA(mu10))
 })
 
 test_that(".population_cohort_means() matches simulated cohorts and draws no random numbers (#719)", {

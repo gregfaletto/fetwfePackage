@@ -545,9 +545,8 @@
 #' @description
 #' Called by `.simultaneous_cis_impl()` when `method = "bootstrap"`. Builds the
 #' full-design directions of the high-dimensional `fetwfe` regime
-#' (`highdim_spec`), the `event_study` family's per-effect cohort-weight
-#' Jacobians (`family_spec$J_list`) and, in the fixed-p regime, the contributions
-#' of the estimated cohort covariate means (`family_spec$mean_if`), then returns
+#' (`highdim_spec`) and the `event_study` family's per-effect cohort-weight
+#' Jacobians (`family_spec$J_list`), then returns
 #' `.simultaneous_cis_bootstrap()`. It calls no precondition: the bootstrap route
 #' enters through `simultaneousCIs()`'s methods, which validate the object first.
 #' @inheritParams .simultaneous_cis_bootstrap
@@ -555,7 +554,7 @@
 #' @param highdim_fetwfe_bootstrap Logical scalar from `.simultaneous_cis_impl()`,
 #'   `TRUE` for a `p >= NT` `fetwfe` fit.
 #' @param family_spec As for `.simultaneous_cis_bootstrap()`; this helper sets
-#'   `J_list` and `mean_if`, replacing any it receives.
+#'   `J_list`, replacing any it receives.
 #' @param psi_tes_mat Numeric `K x num_treats`; row `k` is the contrast that
 #'   picks effect `k` out of the treatment-effect vector.
 #' @param first_inds,cohort_offsets_int The cohort-block starts and cohort
@@ -660,12 +659,6 @@
 		NULL
 	}
 	family_spec["J_list"] <- list(J_list)
-	# The high-dimensional regime builds its own from the q=1 nuisance.
-	family_spec["mean_if"] <- list(
-		if (!highdim_fetwfe_bootstrap) {
-			.fit_mean_if(x, fit_ctx$sel_feat_inds) %*% family_spec$Psi
-		}
-	)
 	.simultaneous_cis_bootstrap(
 		boot_opts = boot_opts,
 		fit_ctx = fit_ctx,
@@ -716,19 +709,18 @@
 #'   `sel_treat_inds_shifted` and `theta_sel` (from
 #'   `.resolve_selected_support()`), `cohort_probs_overall` (numeric; see
 #'   `.build_propensity_if()`), `var_ref` (numeric scalar; see
-#'   `.simultaneous_bootstrap_crit()`'s `var_ref`), and `X_ints` and
-#'   `treat_int_inds` (see `.cohort_mean_if()`).
+#'   `.simultaneous_bootstrap_crit()`'s `var_ref`), `X_ints`, `treat_int_inds`,
+#'   `beta_hat`, `sig_eps_sq`, and `sig_eps_c_sq` (see `.treat_coef_mean_if()`).
 #' @param family_spec Named list describing the effect family, from
-#'   `.simultaneous_cis_impl()` except `J_list` and `mean_if`, which
+#'   `.simultaneous_cis_impl()` except `J_list`, which
 #'   `.simultaneous_cis_bootstrap_dispatch()` adds: `family` (character), `K`
 #'   (integer, the number of effects), `Psi` (the effect contrasts on the
 #'   selected treatment cells), `estimates` (numeric,
 #'   length `K`; the family's point estimates), `effect_labels` (character,
 #'   length `K`), `pointwise_crit` and `bonferroni_crit` (numeric scalars), `w2`
-#'   (see `.simultaneous_bootstrap_crit()`'s `w2`), `J_list` (the per-effect
+#'   (see `.simultaneous_bootstrap_crit()`'s `w2`), and `J_list` (the per-effect
 #'   cohort-weight Jacobians from `.build_j_list_for_family()`; `NULL` unless
-#'   `family` is `"event_study"` with a non-empty selected support) and `mean_if`
-#'   (`N x K`, see `.cohort_mean_if()`; `NULL` in the high-dimensional regime).
+#'   `family` is `"event_study"` with a non-empty selected support).
 #' @param highdim_spec Named list of the full-design directions of the
 #'   high-dimensional `fetwfe` regime, from
 #'   `.simultaneous_cis_bootstrap_dispatch()`: `targets` (`p x K`), `a_att`
@@ -987,8 +979,9 @@
 #' @return A list with the fields of
 #'   `.simultaneous_bootstrap_regression_highdim()`'s return: `F_mat` (`N x K`,
 #'   attribute `highdim = FALSE`), `estimates_used` (`family_spec$estimates`),
-#'   `mean_if` (`family_spec$mean_if`), and `A_db`, `cell_diag`, `lambda_c_used`
-#'   and `lambda_cv`, each `NULL`.
+#'   `mean_if` (`N x K`, `.treat_coef_mean_if(...) %*% Psi` computed after the
+#'   selected-support Gram invertibility check in `.build_regression_if()`),
+#'   and `A_db`, `cell_diag`, `lambda_c_used` and `lambda_cv`, each `NULL`.
 #' @keywords internal
 #' @noRd
 .simultaneous_bootstrap_regression_fixedp <- function(fit_ctx, family_spec) {
@@ -1017,10 +1010,24 @@
 		Psi_full[treat_inds[sel_treat_inds_shifted], ] <- Psi
 	}
 	F_mat <- .build_regression_if(X_sel, y_final, N, T, Psi_full)
+	mean_if <- .treat_coef_mean_if(
+		X_ints = fit_ctx$X_ints,
+		X_final = X_final,
+		beta_hat = fit_ctx$beta_hat,
+		treat_inds = treat_inds,
+		treat_int_inds = fit_ctx$treat_int_inds,
+		sel_feat_inds = sel_feat_inds,
+		sig_eps_sq = fit_ctx$sig_eps_sq,
+		sig_eps_c_sq = fit_ctx$sig_eps_c_sq,
+		N = N,
+		T = T,
+		G = fit_ctx$G
+	) %*%
+		Psi
 	list(
 		F_mat = F_mat,
 		estimates_used = family_spec$estimates,
-		mean_if = family_spec$mean_if,
+		mean_if = mean_if,
 		A_db = NULL,
 		cell_diag = NULL,
 		lambda_c_used = NULL,
