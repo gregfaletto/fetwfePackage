@@ -207,7 +207,7 @@ res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 res$catt_df[, c("cohort", "estimate", "se", "p_value", "selected")]
 ```
 
-The true effects are $(0.8, 0, 0.667)$, meaning cohort 3's true effect is zero. `fetwfe()` selects out cohort 3 (returning `selected = FALSE`, an estimate of $0$, and `p_value = NA`) and recovers cohorts 2 and 4 with `selected = TRUE` and finite standard errors and p-values. Under the mapping above, cohort 3 is "fail to reject (and conclude zero)" while cohorts 2 and 4 are "reject." The estimator's selection verdict matches the known truth.
+The true effects are $(0.8, 0, 0.667)$, meaning cohort 3's true effect is zero. `fetwfe()` selects out cohort 3 (returning `selected = FALSE`, an estimate of $0$, and `p_value = NA`) and keeps cohorts 2 and 4 with `selected = TRUE` and finite standard errors and p-values. Under the convention above, cohort 3 carries the selection-based zero-effect conclusion while cohorts 2 and 4 are evaluated through their confidence intervals and p-values, matching the known truth.
 
 ## Scope: the post-treatment zero-effect test
 
