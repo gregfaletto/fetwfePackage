@@ -30,9 +30,9 @@
 	)
 	obj <- switch(
 		klass,
-		fetwfe = fetwfeWithSimulatedData(sim, q = 0.5),
+		fetwfe = suppressWarnings(fetwfeWithSimulatedData(sim, q = 0.5)),
 		etwfe = etwfeWithSimulatedData(sim),
-		betwfe = betwfeWithSimulatedData(sim, q = 0.5),
+		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = 0.5)),
 		stop("Unknown klass: ", klass)
 	)
 	obj$catt_df <- .make_catt_df_5()

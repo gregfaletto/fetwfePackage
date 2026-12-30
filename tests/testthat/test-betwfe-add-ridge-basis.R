@@ -349,11 +349,12 @@ test_that("betwfe(add_ridge = TRUE) att_hat pin", {
 		sig_eps_c_sq = 8,
 		seed = 42
 	)
-	# Pin lambda_selection = "bic" (reference value below is from the BIC path).
+	# Pin lambda_selection = "bic" and lambda.min = 1e-3 for the reference value.
 	fit <- betwfeWithSimulatedData(
 		sim,
 		add_ridge = TRUE,
-		lambda_selection = "bic"
+		lambda_selection = "bic",
+		lambda.min = 1e-3
 	)
 
 	expect_true(any(fit$beta_hat != 0))

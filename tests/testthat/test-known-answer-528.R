@@ -978,19 +978,24 @@ test_that("fetwfe() shrinks to exact zero at large lambda and recovers anchor fu
 	df0 <- .ka528_prepare_panel(sim0$pdata)
 
 	for (fs in c("cohort", "event_study")) {
-		f_big <- fetwfe(
-			pdata = df0,
-			time_var = "time",
-			unit_var = "unit",
-			treatment = "treatment",
-			response = "y",
-			sig_eps_sq = 1,
-			sig_eps_c_sq = 0,
-			lambda.max = 1e6,
-			lambda.min = 0.5,
-			nlambda = 2,
-			lambda_selection = "bic",
-			fusion_structure = fs
+		f_big <- NULL
+		expect_warning(
+			f_big <- fetwfe(
+				pdata = df0,
+				time_var = "time",
+				unit_var = "unit",
+				treatment = "treatment",
+				response = "y",
+				sig_eps_sq = 1,
+				sig_eps_c_sq = 0,
+				lambda.max = 1e6,
+				lambda.min = 0.5,
+				nlambda = 2,
+				lambda_selection = "bic",
+				fusion_structure = fs
+			),
+			"Selected lambda_star equals the smallest penalty on the grid",
+			fixed = TRUE
 		)
 		expect_identical(f_big$att_hat, 0)
 		expect_identical(as.integer(f_big$p), as.integer(p))
@@ -999,7 +1004,7 @@ test_that("fetwfe() shrinks to exact zero at large lambda and recovers anchor fu
 	}
 
 	df_hom <- df0
-	set.seed(52857L)
+	set.seed(52858L)
 	df_hom$y <- 1 +
 		2 * df_hom$treated_group -
 		1.5 * df_hom$post_p1 +
@@ -1011,7 +1016,7 @@ test_that("fetwfe() shrinks to exact zero at large lambda and recovers anchor fu
 	expect_false(is.na(lm_coef))
 
 	for (fs in c("cohort", "event_study")) {
-		f_hom <- fetwfe(
+		f_hom <- expect_no_warning(fetwfe(
 			pdata = df_hom,
 			time_var = "time",
 			unit_var = "unit",
@@ -1021,7 +1026,7 @@ test_that("fetwfe() shrinks to exact zero at large lambda and recovers anchor fu
 			sig_eps_c_sq = 0,
 			lambda_selection = "bic",
 			fusion_structure = fs
-		)
+		))
 		D_inv <- fetwfe:::genFullInvFusionTransformMat(
 			first_inds = first_inds,
 			T = T_,

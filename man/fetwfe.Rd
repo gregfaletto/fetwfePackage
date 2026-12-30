@@ -89,6 +89,11 @@ with \code{\link[stats:relevel]{stats::relevel()}} for unordered factors, or via
 \code{\link[=factor]{factor()}}); unpenalized \code{etwfe()} and \code{twfeCovs()} fits
 (\code{add_ridge = FALSE}) are invariant to baseline choice.
 
+In \code{fetwfe()} and \code{betwfe()}, the penalized cohort and time effects are
+those of a unit whose covariates are all zero. If zero is far from your
+data, subtract a fixed value first (for example, \code{1970} from a birth year);
+otherwise the estimates can be inaccurate and the fit slow.
+
 If no covariates are provided, the treatment effect
 estimation will proceed, but it will only be valid under unconditional
 versions of the parallel trends and no anticipation assumptions. Default
@@ -132,30 +137,47 @@ and the variance will be estimated by REML via \code{lme4::lmer} on the
 linear mixed-effects model \code{y ~ X + (1 | unit)} (Bates et al. 2015;
 Patterson & Thompson 1971). Default is NA.}
 
-\item{lambda.max}{(Optional.) Numeric. Used only on the BIC route
-(\code{lambda_selection = "bic"}), which selects \code{lambda} by BIC over a grid. The
-largest \code{lambda} in the grid will be \code{lambda.max}. If no \code{lambda.max} is
-provided, one will be selected automatically. The model
-will be sparse, and ideally all of the following are true at once: the model
-at \code{lambda.max} selects close to 0 features, the model at \code{lambda.min}
-selects close to \code{p} features, \code{nlambda} is large enough so that models are
-considered at every feasible model size, and \code{nlambda} is small enough so
-that the computation doesn't become infeasible. You may
-want to manually tweak \code{lambda.max}, \code{lambda.min}, and \code{nlambda} to try
-to achieve these goals, particularly if the selected model size is very
-close to the model corresponding to \code{lambda.max} or \code{lambda.min}, which could
-indicate that the range of \code{lambda} values was too narrow or coarse. You can
-use the function outputs \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
-\code{lambda_star_model_size} to try to assess this. Default is NA.}
+\item{lambda.max}{(Optional.) Positive finite numeric. Applies to both
+\code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}. The largest
+\code{lambda} in the penalty grid will be \code{lambda.max}. If \code{NA}, one is selected
+automatically from the data. Ideally, the model at \code{lambda.max} selects close
+to 0 features, the model at \code{lambda.min} selects close to \code{p} features, and
+\code{nlambda} is large enough that models are considered across feasible sizes
+without making computation infeasible. You can manually adjust \code{lambda.max},
+\code{lambda.min}, and \code{nlambda} if \code{lambda_star} sits at or near a grid endpoint,
+using \code{lambda.max_model_size}, \code{lambda.min_model_size}, and
+\code{lambda_star_model_size} to diagnose the grid. Default is \code{NA}.}
 
-\item{lambda.min}{(Optional.) Numeric. Used only on the BIC route: the
-smallest penalty considered, as a fraction of \code{lambda.max}; with \code{q = 1} it
-must be in \verb{[0, 1)}. See the description of \code{lambda.max} for details. Default
-is NA.}
+\item{lambda.min}{(Optional.) Numeric in \verb{[0, 1)}. Applies to both
+\code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}: the smallest
+penalty considered, expressed as a fraction of \code{lambda.max} (\code{lambda.min = 0}
+requires \code{nlambda >= 2}; for \verb{0 < q < 1} and \code{nlambda >= 3}, \code{lambda.min = 0}
+places the penultimate penalty at \code{0.001 * lambda.max} and then jumps to
+\code{0}). When both \code{lambda.min} and \code{lambda.max} are \code{NA} on low-dimensional
+(\code{N * T > p}) panels, the default ratio is anchored to the noise scale and
+capped above at the solver baseline (\code{0.001} for \verb{0 < q < 1}, \code{0.0001} for
+\code{q = 1}) and below at \code{1e-8}, so strong common trends do not cut off the grid
+before treatment effects enter; when noise-anchoring widens a \verb{0 < q < 1}
+automatic grid, a short convergence trial tests two smaller warm-start
+penalties ahead of the returned grid (dropped prior to selection if they
+converge, with fallback to the widened grid without warm-start or the
+baseline ratio when the trial does not converge). On \code{N * T > p} panels, supplying
+\code{lambda.max} uses the \code{0.001} (\verb{0 < q < 1}) or \code{0.0001} (\code{q = 1}) baseline
+ratio without automatic widening, and a warning is emitted whenever the
+selected \code{lambda_star} equals a positive smallest penalty on a multi-penalty
+grid. On high-dimensional
+(\code{N * T <= p}) panels, the baseline ratio (\code{0.05} for \verb{0 < q < 1}, \code{0.01} for
+\code{q = 1}) is used without automatic widening or a boundary warning; if \code{N * T}
+is at or close to \code{p} on a strong-trend panel, pass explicit \code{lambda.min} and
+\code{nlambda}. See \code{lambda.max} for details. Default is \code{NA}.}
 
-\item{nlambda}{(Optional.) Integer. Used only on the BIC route: the total
-number of \code{lambda} penalty parameters considered. See the description of
-\code{lambda.max} for details. Default is 100.}
+\item{nlambda}{(Optional.) Positive integer. Applies to both
+\code{lambda_selection = "cv"} and \code{lambda_selection = "bic"}: the total number of
+\code{lambda} penalties considered. When \code{nlambda} is left at \code{100} alongside
+\code{lambda.min = NA} and \code{lambda.max = NA} on a low-dimensional (\code{N * T > p})
+panel where noise-anchoring widens the grid beyond the baseline ratio, the
+grid length increases proportionally with the log span up to \code{200} to keep
+log-spacing uniform; any non-100 \code{nlambda} is used verbatim. Default is \code{100}.}
 
 \item{q}{(Optional.) Numeric; determines what \code{L_q} penalty is used for the
 fusion regularization. \code{q} = 1 is the lasso, and for 0 < \code{q} < 1, it is
@@ -333,9 +355,9 @@ An object of class \code{fetwfe} containing the following elements:
 \item{treat_int_inds}{The indices of \code{beta_hat} corresponding to the interactions between the treatment effects for each cohort at each time and the covariates.}
 \item{sig_eps_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
 \item{sig_eps_c_sq}{When \code{gls} is \code{TRUE}, the provided \code{sig_eps_c_sq} if both variances were provided, and otherwise the REML estimate; \code{NA} when \code{gls} is \code{FALSE}.}
-\item{lambda.max}{The largest \code{lambda} of the grid used, which is a supplied \code{lambda.max} only on the BIC route. (This is returned to help with getting a reasonable range of \code{lambda} values for grid search.)}
+\item{lambda.max}{The largest \code{lambda} of the grid used (in response units), equal to a supplied \code{lambda.max} when provided.}
 \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.max}. As mentioned above, ideally this value is close to 0.}
-\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), which reflects a supplied \code{lambda.min} only on the BIC route (scaled by \code{lambda.max}).}
+\item{lambda.min}{The smallest \code{lambda} of the grid used (in response units), reflecting a supplied \code{lambda.min} ratio scaled by \code{lambda.max} when provided (or equal to \code{lambda.max} when \code{nlambda = 1}).}
 \item{lambda.min_model_size}{The number of selected features (excluding the always-present intercept) at \code{lambda.min}. As mentioned above, ideally this value is close to \code{p} (under \code{q = 1}, lasso paths allow coefficient dropout and re-entry, so intermediate penalties can select more features than \code{lambda.min}).}
 \item{lambda_star}{The value of \code{lambda} chosen by the selection method recorded in \code{lambda_selection}. If this value is close to \code{lambda.min} or \code{lambda.max}, that could suggest that the range of \code{lambda} values should be expanded.}
 \item{lambda_star_model_size}{The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to \code{lambda.max_model_size} or \code{lambda.min_model_size}, that could suggest that the range of \code{lambda} values should be expanded.}

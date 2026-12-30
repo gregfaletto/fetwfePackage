@@ -51,7 +51,22 @@ test_that("BETWFE SE/SD ratio is ~1 under partial selection (MC)", {
 			sig_eps_c_sq = 1,
 			seed = 8000L + i
 		)
-		res <- betwfeWithSimulatedData(sim)
+		# Muffle only the automatic-grid boundary warning when an occasional
+		# Monte Carlo draw selects the smallest grid penalty across BLAS backends.
+		res <- withCallingHandlers(
+			betwfeWithSimulatedData(sim),
+			warning = function(w) {
+				if (
+					grepl(
+						"Selected lambda_star equals the smallest penalty on the grid",
+						conditionMessage(w),
+						fixed = TRUE
+					)
+				) {
+					invokeRestart("muffleWarning")
+				}
+			}
+		)
 		catt_hat_1[i] <- res$catt_df[["estimate"]][1]
 		catt_se_1[i] <- res$catt_df$se[1]
 		att_hat[i] <- res$att_hat

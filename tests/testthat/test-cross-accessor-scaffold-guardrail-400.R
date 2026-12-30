@@ -14,6 +14,7 @@
 	"fetwfe/default" = fetwfeWithSimulatedData(
 		.g400_dat,
 		q = 0.5,
+		lambda.min = 1e-3,
 		se_type = "default",
 		verbose = FALSE
 	),
@@ -24,12 +25,14 @@
 	),
 	"betwfe/default" = betwfeWithSimulatedData(
 		.g400_dat,
+		lambda.min = 1e-3,
 		se_type = "default",
 		verbose = FALSE
 	),
 	"fetwfe/cluster" = fetwfeWithSimulatedData(
 		.g400_dat,
 		q = 0.5,
+		lambda.min = 1e-3,
 		se_type = "cluster",
 		verbose = FALSE
 	),
@@ -40,6 +43,7 @@
 	),
 	"betwfe/cluster" = betwfeWithSimulatedData(
 		.g400_dat,
+		lambda.min = 1e-3,
 		se_type = "cluster",
 		verbose = FALSE
 	)

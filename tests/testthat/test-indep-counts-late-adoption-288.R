@@ -65,8 +65,10 @@ for (est in c("fetwfe", "etwfe", "betwfe")) {
 		{
 			skip_if_not_installed("lme4")
 			panel <- .make_late_adoption_panel()
-			fit_no <- .fit_estimator(est, panel$pdata)
-			fit_ic <- .fit_estimator(est, panel$pdata, panel$indep_counts)
+			fit_no <- suppressWarnings(.fit_estimator(est, panel$pdata))
+			fit_ic <- suppressWarnings(
+				.fit_estimator(est, panel$pdata, panel$indep_counts)
+			)
 
 			# These succeed if either name propagation or the catt_df fallback
 			# holds; the name/first_inds checks below isolate name propagation.

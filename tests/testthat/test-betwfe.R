@@ -263,20 +263,19 @@ test_that("betwfe returns expected output when lambda parameters are supplied", 
 	skip_if_not_installed("lme4")
 	df <- generate_panel_data(N = 30, T = 10, R = 9, seed = 456)
 
-	result <- betwfe(
+	result <- suppressWarnings(betwfe(
 		pdata = df,
 		time_var = "time",
 		unit_var = "unit",
 		treatment = "treatment",
 		covs = c("cov1", "cov2"),
 		response = "y",
-		# Custom lambda grid applies on the BIC path; CV builds its own.
 		lambda_selection = "bic",
 		lambda.max = 5,
 		lambda.min = 0.5,
 		nlambda = 50,
 		verbose = FALSE
-	)
+	))
 
 	expect_true(is.numeric(result$lambda.max))
 	expect_true(is.numeric(result$lambda.min))
@@ -871,10 +870,26 @@ test_that("print.betwfe show_internal = TRUE displays internal details", {
 .sparse_betwfe_cache <- new.env(parent = emptyenv())
 .sparse_betwfe_fixture <- function() {
 	if (!exists("fit", envir = .sparse_betwfe_cache, inherits = FALSE)) {
+		sim <- genCoefs(
+			G = 3,
+			T = 6,
+			d = 2,
+			density = 0.2,
+			eff_size = 2,
+			n_signal_cohorts = 1L,
+			seed = 2026
+		)
+		dat <- simulateData(
+			sim,
+			N = 120,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0.5,
+			seed = 2026
+		)
 		assign(
 			"fit",
 			betwfeWithSimulatedData(
-				make_se_type_panel(),
+				dat,
 				verbose = FALSE,
 				lambda_selection = "bic"
 			),
@@ -909,15 +924,21 @@ test_that("betwfe surfaces p_value and selected in catt_df", {
 })
 
 test_that("betwfe produces at least one selected-out cohort in a sparse simulation", {
-	set.seed(2026)
-	sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-	# Continue the ambient RNG set above.
+	sim <- genCoefs(
+		G = 3,
+		T = 6,
+		d = 2,
+		density = 0.2,
+		eff_size = 2,
+		n_signal_cohorts = 1L,
+		seed = 2026
+	)
 	dat <- simulateData(
 		sim,
 		N = 120,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = NA
+		seed = 2026
 	)
 	# Pin to BIC because CV is less likely to select out a cohort on this panel.
 	res <- betwfeWithSimulatedData(

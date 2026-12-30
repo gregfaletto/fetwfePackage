@@ -283,7 +283,12 @@ test_that("fetwfe() with supplied variances rescaled with the response is equiva
 })
 
 test_that("fetwfe(gls = FALSE) keeps the unstandardized grid: non-regression pin (#490)", {
-	fit <- .rse428_scaled_fit(fetwfe, 1, gls = FALSE)
+	fit <- NULL
+	expect_warning(
+		fit <- .rse428_scaled_fit(fetwfe, 1, gls = FALSE, lambda.min = 1e-3),
+		"Selected lambda_star equals the smallest penalty on the grid",
+		fixed = TRUE
+	)
 	expect_equal(fit$att_hat, -1.402811267926442, tolerance = .RSE428_TOL)
 	expect_equal(fit$lambda_star, 0.008563923612110618, tolerance = .RSE428_TOL)
 	expect_identical(fit$lambda_star_model_size, 26L)
@@ -465,7 +470,9 @@ test_that("debiasedATT() is equivariant under both methods (#428)", {
 
 test_that("debiasedATT()'s estimate on a fixed-p gls = FALSE fit is equivariant (#507)", {
 	at <- .rse428_fits(
-		function(k) .rse428_scaled_fit(fetwfe, k, gls = FALSE),
+		function(k) {
+			suppressWarnings(.rse428_scaled_fit(fetwfe, k, gls = FALSE))
+		},
 		.RSE428_SCALES
 	)
 	.rse428_expect_live(at(1))
@@ -499,12 +506,17 @@ test_that("a supplied lambda.max keeps its meaning on the BIC route: non-regress
 
 test_that("a supplied lambda.min keeps its meaning on the BIC route: non-regression pin (#428)", {
 	skip_if_not_installed("lme4")
-	fit <- .rse428_scaled_fit(
-		fetwfe,
-		1,
-		lambda_selection = "bic",
-		lambda.max = 2,
-		lambda.min = 0.01
+	fit <- NULL
+	expect_warning(
+		fit <- .rse428_scaled_fit(
+			fetwfe,
+			1,
+			lambda_selection = "bic",
+			lambda.max = 2,
+			lambda.min = 0.01
+		),
+		"Selected lambda_star equals the smallest penalty on the grid",
+		fixed = TRUE
 	)
 	expect_equal(fit$lambda.min, 0.02, tolerance = 1e-12)
 })

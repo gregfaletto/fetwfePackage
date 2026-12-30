@@ -343,7 +343,9 @@ test_that("bootstrap simultaneous bands attain near-nominal family-wise coverage
 			seed = 100L + s
 		)
 		dat$indep_counts <- NA
-		fit <- fetwfeWithSimulatedData(dat, q = 0.5, se_type = "cluster")
+		fit <- suppressWarnings(
+			fetwfeWithSimulatedData(dat, q = 0.5, se_type = "cluster")
+		)
 		bo <- simultaneousCIs(
 			fit,
 			family = "cohort",

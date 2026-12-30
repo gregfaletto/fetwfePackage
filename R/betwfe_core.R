@@ -63,28 +63,6 @@
 #' variance will be estimated by REML via `lme4::lmer` on the
 #' linear mixed-effects model `y ~ X + (1 | unit)` (Bates et al. 2015;
 #' Patterson & Thompson 1971). Default is NA.
-#' @param lambda.max (Optional.) Numeric. Used only on the BIC route
-#' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
-#' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
-#' provided, one will be selected automatically. The model
-#' will be sparse, and ideally all of the following are true at once: the model
-#' at `lambda.max` selects close to 0 features, the model at `lambda.min`
-#' selects close to `p` features, `nlambda` is large enough so that models are
-#' considered at every feasible model size, and `nlambda` is small enough so
-#' that the computation doesn't become infeasible. You may
-#' want to manually tweak `lambda.max`, `lambda.min`, and `nlambda` to try
-#' to achieve these goals, particularly if the selected model size is very
-#' close to the model corresponding to `lambda.max` or `lambda.min`, which could
-#' indicate that the range of `lambda` values was too narrow or coarse. You can
-#' use the function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
-#' `lambda_star_model_size` to try to assess this. Default is NA.
-#' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest penalty considered, as a fraction of `lambda.max`; with `q = 1` it
-#' must be in `[0, 1)`. See the description of `lambda.max` for details. Default
-#' is NA.
-#' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
-#' number of `lambda` penalty parameters considered. See the description of
-#' `lambda.max` for details. Default is 100.
 #' @param q (Optional.) Numeric; determines what `L_q` penalty is used for the
 #' regularization. `q` = 1 is the lasso, and for 0 < `q` < 1, it is
 #' possible to get standard errors and confidence intervals. Must be in `(0, 1]`
@@ -217,15 +195,10 @@
 #' variances were provided, and otherwise the REML estimate.}
 #' \item{sig_eps_c_sq}{The provided `sig_eps_c_sq` if both variances were
 #' provided, and otherwise the REML estimate.}
-#' \item{lambda.max}{The largest `lambda` of the grid used, which
-#' is a supplied `lambda.max` only on the BIC route. (This is returned to help
-#' with getting a reasonable range of `lambda` values for grid search.)}
-#' \item{lambda.max_model_size}{The number of selected features (excluding the
-#' always-present intercept) at `lambda.max`.
+#' \item{lambda.max}{The largest `lambda` of the grid used (in response units), equal to a supplied `lambda.max` when provided.}
+#' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units),
-#' which reflects a supplied `lambda.min` only on the BIC route (scaled by
-#' `lambda.max`).} \item{lambda.min_model_size}{The
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided (or equal to `lambda.max` when `nlambda = 1`).} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
 #' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
 #' `q = 1`, lasso paths allow coefficient dropout and re-entry, so
@@ -436,6 +409,7 @@ betwfe <- function(
 		sig_eps_c_sq = sig_eps_c_sq,
 		lambda.max = lambda.max,
 		lambda.min = lambda.min,
+		nlambda = nlambda,
 		q = q,
 		verbose = verbose,
 		alpha = alpha,
@@ -520,28 +494,6 @@ betwfe <- function(
 #'
 #' @param simulated_obj An object of class \code{"FETWFE_simulated"} containing the simulated panel
 #' data and design matrix.
-#' @param lambda.max (Optional.) Numeric. Used only on the BIC route
-#' (`lambda_selection = "bic"`), which selects `lambda` by BIC over a grid. The
-#' largest `lambda` in the grid will be `lambda.max`. If no `lambda.max` is
-#' provided, one will be selected automatically. The model
-#' will be sparse, and ideally all of the following are true at once: the model
-#' at `lambda.max` selects close to 0 features, the model at `lambda.min`
-#' selects close to `p` features, `nlambda` is large enough so that models are
-#' considered at every feasible model size, and `nlambda` is small enough so
-#' that the computation doesn't become infeasible. You may
-#' want to manually tweak `lambda.max`, `lambda.min`, and `nlambda` to try
-#' to achieve these goals, particularly if the selected model size is very
-#' close to the model corresponding to `lambda.max` or `lambda.min`, which could
-#' indicate that the range of `lambda` values was too narrow. You can use the
-#' function outputs `lambda.max_model_size`, `lambda.min_model_size`, and
-#' `lambda_star_model_size` to try to assess this. Default is NA.
-#' @param lambda.min (Optional.) Numeric. Used only on the BIC route: the
-#' smallest penalty considered, as a fraction of `lambda.max`; with `q = 1` it
-#' must be in `[0, 1)`. See the description of `lambda.max` for details. Default
-#' is NA.
-#' @param nlambda (Optional.) Integer. Used only on the BIC route: the total
-#' number of `lambda` penalty parameters considered. See the description of
-#' `lambda.max` for details. Default is 100.
 #' @param verbose Logical; if TRUE, more details on the progress of the function will
 #' be printed as the function executes. Default is FALSE.
 #' @param alpha Numeric; function will calculate (1 - `alpha`) confidence intervals
@@ -628,15 +580,10 @@ betwfe <- function(
 #' variances were provided, and otherwise the REML estimate.}
 #' \item{sig_eps_c_sq}{The provided `sig_eps_c_sq` if both variances were
 #' provided, and otherwise the REML estimate.}
-#' \item{lambda.max}{The largest `lambda` of the grid used, which
-#' is a supplied `lambda.max` only on the BIC route. (This is returned to help
-#' with getting a reasonable range of `lambda` values for grid search.)}
-#' \item{lambda.max_model_size}{The number of selected features (excluding the
-#' always-present intercept) at `lambda.max`.
+#' \item{lambda.max}{The largest `lambda` of the grid used (in response units), equal to a supplied `lambda.max` when provided.}
+#' \item{lambda.max_model_size}{The number of selected features (excluding the always-present intercept) at `lambda.max`.
 #' As mentioned above, ideally this value is close to 0.}
-#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units),
-#' which reflects a supplied `lambda.min` only on the BIC route (scaled by
-#' `lambda.max`).} \item{lambda.min_model_size}{The
+#' \item{lambda.min}{The smallest `lambda` of the grid used (in response units), reflecting a supplied `lambda.min` ratio scaled by `lambda.max` when provided (or equal to `lambda.max` when `nlambda = 1`).} \item{lambda.min_model_size}{The
 #' number of selected features (excluding the always-present intercept) at
 #' `lambda.min`. As mentioned above, ideally this value is close to `p` (under
 #' `q = 1`, lasso paths allow coefficient dropout and re-entry, so

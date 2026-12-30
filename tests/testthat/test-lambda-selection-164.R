@@ -81,7 +81,11 @@ test_that("CV path varies for different cv_seed values", {
 # Reference values pin un-whitened BIC scoring on .lambda_sel_fixture().
 test_that("BIC path produces matching results on a small fixed-theta DGP", {
 	sim <- .lambda_sel_fixture()
-	res <- fetwfeWithSimulatedData(sim, lambda_selection = "bic")
+	res <- fetwfeWithSimulatedData(
+		sim,
+		lambda_selection = "bic",
+		lambda.min = 1e-3
+	)
 
 	expect_identical(res$lambda_selection, "bic")
 	expect_identical(res$cv_folds, NA_integer_)
@@ -97,7 +101,11 @@ test_that("BIC path produces matching results on a small fixed-theta DGP", {
 
 test_that("BETWFE BIC path produces matching results", {
 	sim <- .lambda_sel_fixture()
-	res <- betwfeWithSimulatedData(sim, lambda_selection = "bic")
+	res <- betwfeWithSimulatedData(
+		sim,
+		lambda_selection = "bic",
+		lambda.min = 1e-3
+	)
 
 	expect_identical(res$lambda_selection, "bic")
 	expect_equal(res$att_hat, 0.5173732205962049, tolerance = 1e-12)
@@ -304,22 +312,26 @@ test_that("CV path composes with se_type = 'cluster' and with add_ridge", {
 	expect_true(is.finite(res_ridge$att_se))
 })
 
-test_that("cv path warns when lambda.max / lambda.min / nlambda are supplied", {
+test_that("cv path honors lambda.max / lambda.min / nlambda without ignoring them (#701)", {
 	sim <- .lambda_sel_fixture()
-	expect_warning(
-		fetwfeWithSimulatedData(sim, lambda.max = 5),
-		"ignored under lambda_selection = 'cv'",
-		fixed = TRUE
+	res_lmax <- expect_no_warning(
+		fetwfeWithSimulatedData(sim, lambda.max = 5)
 	)
-	expect_warning(
-		fetwfeWithSimulatedData(sim, nlambda = 50L),
-		"ignored under lambda_selection = 'cv'",
-		fixed = TRUE
+	expect_equal(res_lmax$lambda.max, 5, tolerance = 1e-10)
+	expect_equal(res_lmax$lambda.min, 5 * 1e-3, tolerance = 1e-10)
+
+	res_nl <- expect_no_warning(
+		fetwfeWithSimulatedData(sim, nlambda = 50L)
 	)
-	expect_warning(
-		betwfeWithSimulatedData(sim, lambda.min = 0.01),
-		"ignored under lambda_selection = 'cv'",
-		fixed = TRUE
+	expect_identical(res_nl$lambda_selection, "cv")
+
+	res_lmin <- expect_no_warning(
+		betwfeWithSimulatedData(sim, lambda.min = 1e-4)
+	)
+	expect_equal(
+		res_lmin$lambda.min / res_lmin$lambda.max,
+		1e-4,
+		tolerance = 1e-10
 	)
 	expect_no_warning(
 		fetwfeWithSimulatedData(sim, lambda_selection = "bic", lambda.max = 5)

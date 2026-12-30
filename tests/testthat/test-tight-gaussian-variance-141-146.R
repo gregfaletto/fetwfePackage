@@ -321,7 +321,7 @@ test_that("etwfe, betwfe, twfeCovs all expose the variance_components block", {
 	fits <- list(
 		fetwfe = fetwfeWithSimulatedData(sim, q = 0.5),
 		etwfe = etwfeWithSimulatedData(sim),
-		betwfe = betwfeWithSimulatedData(sim, q = 0.5),
+		betwfe = suppressWarnings(betwfeWithSimulatedData(sim, q = 0.5)),
 		twfeCovs = twfeCovsWithSimulatedData(sim)
 	)
 

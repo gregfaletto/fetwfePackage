@@ -2,6 +2,14 @@
 
 ### Breaking changes
 
+- `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
+  validate `lambda.min` as a ratio in `[0, 1)` for every `q` in `(0, 1]`
+  (rejecting `lambda.min >= 1` for `q < 1` and accepting valid pairs with
+  `lambda.max <= lambda.min < 1`), reject non-finite `lambda.max`, `NULL`,
+  length-0, non-numeric, `NaN`, or multi-element all-`NA`
+  `lambda.max`/`lambda.min`, invalid `nlambda`, and `nlambda = 1` paired with
+  `lambda.min = 0` (#491, #701).
+
 - `fetwfe()`, `etwfe()`, `betwfe()`, `twfeCovs()`, `eventStudy()`, and
   `cohortTimeATTs()` now stop with a named error when a model-based variance is
   below `-1`, including in calls that used to return `NaN` standard errors.
@@ -77,6 +85,22 @@
   error no longer says `For gen_ints = TRUE` (#611).
 
 ### Bug fixes
+
+- `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
+  honor `lambda.max`, `lambda.min`, and `nlambda` under
+  `lambda_selection = "cv"` (in addition to `"bic"`), anchor the default
+  `lambda.min` ratio and log-scaled `nlambda` to the noise scale on
+  low-dimensional (`N * T > p`) panels when `lambda.min` and `lambda.max` are
+  `NA` (using a short convergence trial on widened `0 < q < 1` paths to
+  warm-start with two smaller penalties when they converge, and falling back to
+  the widened grid without warm-start or the baseline ratio otherwise, so strong
+  common trends do not cut off the penalty grid or trap `grpreg::gBridge()` in a
+  bad local optimum), and warn on `N * T > p` fits
+  whenever the selected `lambda_star` equals a positive smallest penalty on a
+  multi-penalty grid; default estimates on many `N * T > p` panels change even
+  without a strong trend, usually slightly but sometimes by more than a standard
+  error, and fits can take longer; passing `lambda.min = 1e-3` (`1e-4` for
+  `q = 1`) restores the previous grid (#701).
 
 - When all units of a treated cohort share a covariate value, such as a
   state-level covariate in a one-state cohort, rounding error in the cohort

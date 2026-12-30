@@ -79,6 +79,11 @@ with \code{\link[stats:relevel]{stats::relevel()}} for unordered factors, or via
 \code{\link[=factor]{factor()}}); unpenalized \code{etwfe()} and \code{twfeCovs()} fits
 (\code{add_ridge = FALSE}) are invariant to baseline choice.
 
+In \code{fetwfe()} and \code{betwfe()}, the penalized cohort and time effects are
+those of a unit whose covariates are all zero. If zero is far from your
+data, subtract a fixed value first (for example, \code{1970} from a birth year);
+otherwise the estimates can be inaccurate and the fit slow.
+
 If no covariates are provided, the treatment effect
 estimation will proceed, but it will only be valid under unconditional
 versions of the parallel trends and no anticipation assumptions. Default

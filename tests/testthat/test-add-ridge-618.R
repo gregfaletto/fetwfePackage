@@ -881,7 +881,7 @@ test_that("add_ridge = TRUE keeps real-row lambda.max and close CV/BIC fits for 
 			add_ridge = TRUE
 		)
 		expect_equal(f_one$lambda.min, f_one$lambda.max, tolerance = 1e-12)
-		f_user <- fetwfeWithSimulatedData(
+		f_user <- suppressWarnings(fetwfeWithSimulatedData(
 			sm,
 			q = qval,
 			lambda_selection = "bic",
@@ -889,7 +889,7 @@ test_that("add_ridge = TRUE keeps real-row lambda.max and close CV/BIC fits for 
 			lambda.min = 0.05,
 			nlambda = 20L,
 			add_ridge = TRUE
-		)
+		))
 		expect_equal(f_user$lambda.max, 0.8, tolerance = 1e-10)
 		expect_equal(f_user$lambda.min, 0.8 * 0.05, tolerance = 1e-10)
 	}
@@ -1345,14 +1345,14 @@ test_that("aligned 1 + lambda_ridge / (NT - 1) removes OLS overshoot and applies
 			out
 		},
 		.package = "fetwfe",
-		betwfeWithSimulatedData(
+		suppressWarnings(betwfeWithSimulatedData(
 			sm_sm,
 			q = 1,
 			lambda_selection = "bic",
 			lambda.min = 0.1,
 			nlambda = 10L,
 			add_ridge = TRUE
-		)
+		))
 	)
 	expect_true(any(fit_be$beta_hat != 0))
 	expect_true(all(fit_be$beta_hat[fit_be$treat_inds] == 0))
@@ -1527,14 +1527,14 @@ test_that("fetwfe(add_ridge = TRUE) preserves theta_hat / beta_hat parity on mai
 	sm_ez$pdata[[sm_ez$response]] <- 8 *
 		sm_ez$pdata[[sm_ez$covs[1L]]] +
 		0.1 * sm_ez$pdata[[sm_ez$response]]
-	fit_ez <- fetwfeWithSimulatedData(
+	fit_ez <- suppressWarnings(fetwfeWithSimulatedData(
 		sm_ez,
 		q = 1,
 		lambda_selection = "bic",
 		lambda.min = 0.1,
 		nlambda = 10L,
 		add_ridge = TRUE
-	)
+	))
 	expect_true(any(fit_ez$beta_hat != 0))
 	expect_true(all(fit_ez$beta_hat[fit_ez$treat_inds] == 0))
 	beta_from_theta_ez <- fetwfe:::untransformCoefImproved(

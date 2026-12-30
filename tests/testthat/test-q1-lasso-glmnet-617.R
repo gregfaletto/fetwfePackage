@@ -143,7 +143,11 @@ test_that("C7 validator allows non-monotonic q = 1 lasso model sizes (seed = 109
 		sig_eps_c_sq = 0.05,
 		seed = 1090
 	)
-	fit <- expect_no_error(fetwfeWithSimulatedData(sim, q = 1))
+	fit <- expect_no_error(fetwfeWithSimulatedData(
+		sim,
+		q = 1,
+		lambda.min = 1e-4
+	))
 	expect_no_error(fetwfe:::.validate_fetwfe(fit))
 	# Non-vacuity: confirm this panel actually hits the non-monotonic regime.
 	expect_gt(fit$lambda_star_model_size, fit$lambda.min_model_size)
@@ -172,7 +176,7 @@ test_that("a strong common trend does not cut the q = 1 penalty path short (#617
 	# before treatment effects enter (on BIC, default CV, and 2-fold CV).
 	for (sel in c("bic", "cv")) {
 		fit <- betwfeWithSimulatedData(sim, q = 1, lambda_selection = sel)
-		expect_equal(fit$lambda.min / fit$lambda.max, 1e-4, tolerance = 1e-10)
+		expect_lt(fit$lambda.min / fit$lambda.max, 1e-4)
 		expect_gt(fit$att_hat, 1)
 	}
 	fit_cv2 <- betwfeWithSimulatedData(
@@ -181,11 +185,7 @@ test_that("a strong common trend does not cut the q = 1 penalty path short (#617
 		lambda_selection = "cv",
 		cv_folds = 2L
 	)
-	expect_equal(
-		fit_cv2$lambda.min / fit_cv2$lambda.max,
-		1e-4,
-		tolerance = 1e-10
-	)
+	expect_lt(fit_cv2$lambda.min / fit_cv2$lambda.max, 1e-4)
 	expect_gt(fit_cv2$att_hat, 1)
 	fit <- betwfeWithSimulatedData(
 		sim,
@@ -424,7 +424,7 @@ test_that(".fit_lasso_glmnet_path handles nlambda <= 2, lambda.min = 0, lambda.m
 					nlambda = 10L
 				),
 				paste0(
-					"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
+					"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
 					format(bad_lmin),
 					"."
 				),
@@ -481,7 +481,7 @@ test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and
 				expect_match(
 					conditionMessage(err),
 					paste0(
-						"For q = 1 (lasso), lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
+						"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got ",
 						format(bad_lmin)
 					),
 					fixed = TRUE
@@ -490,21 +490,30 @@ test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and
 		}
 	}
 
-	# Non-regression: q < 1 still enforces lambda.max > lambda.min.
+	# Unified ratio semantics (#491): q < 1 also accepts lambda.max <= lambda.min < 1
+	# and rejects lambda.min >= 1.
+	fit_q05 <- expect_no_error(suppressWarnings(fetwfeWithSimulatedData(
+		sim,
+		q = 0.5,
+		lambda_selection = "bic",
+		lambda.max = 0.05,
+		lambda.min = 0.1
+	)))
+	expect_equal(fit_q05$lambda.max, 0.05, tolerance = 1e-12)
+	expect_equal(fit_q05$lambda.min, 0.005, tolerance = 1e-12)
 	expect_error(
 		fetwfeWithSimulatedData(
 			sim,
 			q = 0.5,
 			lambda_selection = "bic",
-			lambda.max = 0.05,
-			lambda.min = 0.1
+			lambda.max = 10,
+			lambda.min = 1.5
 		),
-		"lambda.max must be > lambda.min",
+		"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got 1.5",
 		fixed = TRUE
 	)
 
-	# Malformed q paired with lambda.min still collects violations cleanly,
-	# and logical TRUE must not trigger the q = 1 ratio branch.
+	# Malformed q paired with lambda.min collects all violations in one error.
 	for (bad_q in list("bad", NA_real_, c(1, 1))) {
 		expect_error(
 			fetwfeWithSimulatedData(
@@ -524,16 +533,21 @@ test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and
 			lambda_selection = "bic",
 			lambda.min = 1.5
 		),
+		"Invalid inputs:",
+		fixed = TRUE
+	)
+	expect_match(
+		conditionMessage(err_true_q),
 		"q must be a single numeric",
 		fixed = TRUE
 	)
-	expect_false(grepl(
-		"For q = 1 (lasso)",
+	expect_match(
 		conditionMessage(err_true_q),
+		"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got 1.5",
 		fixed = TRUE
-	))
+	)
 
-	# Combined violations preserve earlier violations alongside q = 1 lambda.min >= 1.
+	# Combined violations preserve earlier violations alongside lambda.min >= 1.
 	err_combo <- expect_error(
 		fetwfeWithSimulatedData(
 			sim,
@@ -552,7 +566,7 @@ test_that("checkFetwfeInputs accepts q = 1 with lambda.max <= lambda.min < 1 and
 	)
 	expect_match(
 		conditionMessage(err_combo),
-		"For q = 1 (lasso), lambda.min",
+		"lambda.min is the ratio of the smallest to largest penalty and must be in [0, 1); got 1.5",
 		fixed = TRUE
 	)
 })
