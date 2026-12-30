@@ -330,7 +330,7 @@ Fitting FETWFE works the exact same way as before:
 
 fit_mn <- fetwfeWithSimulatedData(sim_mn, verbose = FALSE)
 cat("Estimated overall ATT:", fit_mn$att_hat, "\n")
-#> Estimated overall ATT: 0.1821616
+#> Estimated overall ATT: 0.1822497
 ```
 
 ### Ordered logit DGP

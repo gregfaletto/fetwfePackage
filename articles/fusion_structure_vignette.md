@@ -198,11 +198,11 @@ mse <- function(fit) mean((fit$beta_hat[treat_inds] - true_te)^2)
 errs <- c(cohort = mse(fit_cohort), event_study = mse(fit_event))
 round(errs, 3)
 #>      cohort event_study 
-#>       0.141       0.071
+#>       0.014       0.005
 ```
 
 On this draw, the event-study penalty cuts cell-level recovery error by
-about 49%. Because the true effects follow an event-study pattern,
+about 64%. Because the true effects follow an event-study pattern,
 pooling cohorts at each event time aligns with the truth. The default
 penalty instead fuses initial effects across cohorts and smooths within
 each cohort over time. It doesn’t pool later event times across cohorts
@@ -265,13 +265,12 @@ closely. The default fit lags behind because its within-cohort smoothing
 pulls later effects toward earlier periods within the same cohort
 instead of pooling across cohorts at the same event time.
 
-(Keep in mind that on any single simulated draw, the size and
-occasionally even the direction of this gap can vary. Across draws from
-this event-study-sparse DGP, the event-study penalty beats the default
-on roughly four out of five seeds, and the cell-level MSE above captures
-that advantage more reliably than the aggregated profile. Seed 23 is a
-median draw for that reduction in cell-level MSE, though the visual gap
-between the two curves is wider here than on most draws.)
+(Keep in mind that on any single simulated draw, the size of this gap
+can vary. Across draws from this event-study-sparse DGP, the event-study
+penalty consistently beats the default on cell-level MSE—with typical
+reductions around half—and seed 23 sits moderately above the median
+draw; the cell-level MSE above captures that advantage more reliably
+than the aggregated profile.)
 
 ## When to prefer each
 
@@ -384,7 +383,7 @@ fit_custom <- fetwfeWithSimulatedData(
 
 # A finite, well-formed fit; the custom block was used throughout.
 fit_custom$att_hat
-#> [1] -1.31716
+#> [1] -1.532157
 ```
 
 You can build any custom `D_N` the same way. Decide which differences

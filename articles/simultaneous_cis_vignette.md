@@ -78,20 +78,20 @@ sci <- simultaneousCIs(res_default, family = "event_study", alpha = 0.05)
 print(sci)
 #> Parametric simultaneous (1 - alpha) confidence intervals
 #> Family: event_study, K = 5, alpha = 0.05
-#> Simultaneous critical value: 2.3692 (pointwise 1.9600, Bonferroni 2.5758)
+#> Simultaneous critical value: 2.3689 (pointwise 1.9600, Bonferroni 2.5758)
 #> 
 #>  effect   estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low
 #>      e0  0.0000000           0.0000000            0.0000000        0.0000000
-#>      e1 -0.6696957          -0.9494571           -0.3899343       -0.9011348
-#>      e2 -0.6696957          -0.9494571           -0.3899343       -0.9011348
-#>      e3 -2.9968423          -3.4575670           -2.5361176       -3.3779875
-#>      e4  0.1712946          -0.4057629            0.7483521       -0.3060895
+#>      e1 -0.6567350          -0.9334293           -0.3800407       -0.8856662
+#>      e2 -0.6567350          -0.9334293           -0.3800407       -0.8856662
+#>      e3 -2.9376765          -3.4004770           -2.4748760       -3.3205882
+#>      e4  0.1720189          -0.4049644            0.7490021       -0.3053653
 #>  pointwise_ci_high
 #>          0.0000000
-#>         -0.4382566
-#>         -0.4382566
-#>         -2.6156972
-#>          0.6486788
+#>         -0.4278038
+#>         -0.4278038
+#>         -2.5547648
+#>          0.6494030
 ```
 
 The returned `simultaneous_cis` S3 object has four main slots:
@@ -261,7 +261,7 @@ c(pointwise  = es_boot$pointwise_critical_value,
   bootstrap  = es_boot$critical_value,
   bonferroni = es_boot$bonferroni_critical_value)
 #>  pointwise   analytic  bootstrap bonferroni 
-#>   1.959964   2.369186   2.355706   2.575829
+#>   1.959964   2.368881   2.355248   2.575829
 ```
 
 ### High-dimensional panels ($`p \geq NT`$)
@@ -429,8 +429,8 @@ cbind(
   pointwise_width = fit_pw$catt_df$ci_high - fit_pw$catt_df$ci_low
 )
 #>        estimate         se simul_width pointwise_width
-#> [1,] -0.4098883 0.07754859   0.3463267       0.3039849
-#> [2,] -1.6758998 0.12781952   0.5708332       0.5010433
+#> [1,] -0.3943143 0.07754859   0.3463267       0.3039849
+#> [2,] -1.6489240 0.12781952   0.5708332       0.5010433
 #> [3,]  0.0000000 0.00000000   0.0000000       0.0000000
 ```
 
@@ -550,9 +550,9 @@ res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 # The implicit test: the `selected` and `p_value` columns of catt_df.
 res$catt_df[, c("cohort", "estimate", "se", "p_value", "selected")]
 #>   cohort  estimate         se      p_value selected
-#> 1      2 -1.425064 0.12554417 7.323819e-30     TRUE
+#> 1      2 -1.428494 0.12554417 5.356219e-30     TRUE
 #> 2      3  0.000000 0.00000000           NA    FALSE
-#> 3      4  1.426836 0.09635078 1.285731e-49     TRUE
+#> 3      4  1.430086 0.09635078 7.780852e-50     TRUE
 ```
 
 The true effects are $`(-1.6, 0, 1.333)`$, meaning cohort 3’s true

@@ -175,22 +175,22 @@ summary(res_betwfe)
 #> Summary of Bridge-Penalized Extended Two-Way Fixed Effects
 #> ==========================================================
 #> 
-#> Overall ATT: 3.8014  (SE = 0.1376, p = 4.334e-168, 95% CI = [3.5317, 4.0710])
+#> Overall ATT: 3.7958  (SE = 0.1375, p = 7.237e-168, 95% CI = [3.5264, 4.0652])
 #> Selected: TRUE
 #> 
 #> CATT (preview) [simultaneous 95% CI]:
 #>  cohort estimate        se   ci_low  ci_high       p_value selected
-#>       2 4.503962 0.1823152 4.069185 4.938738 9.625889e-135     TRUE
-#>       3 3.696574 0.1845872 3.256380 4.136769  3.257726e-89     TRUE
-#>       4 3.081179 0.2014584 2.600751 3.561607  8.336552e-53     TRUE
+#>       2 4.495251 0.1822566 4.060614 4.929889 2.577926e-134     TRUE
+#>       3 3.694569 0.1845795 3.254392 4.134747  3.983808e-89     TRUE
+#>       4 3.075438 0.2014359 2.595063 3.555814  1.257519e-52     TRUE
 #> 
 #> Event Study (preview) [simultaneous 95% CI]:
 #>  event_time n_cohorts estimate        se   ci_low  ci_high       p_value
-#>           0         3 3.279529 0.1871671 2.802336 3.756722  9.746701e-69
-#>           1         3 3.731932 0.1723951 3.292401 4.171463 6.410147e-104
-#>           2         3 3.355192 0.2312119 2.765704 3.944680  1.027145e-47
-#>           3         2 4.945313 0.2166565 4.392935 5.497691 2.554480e-115
-#>           4         1 5.783826 0.2320470 5.192210 6.375443 3.963299e-137
+#>           0         3 3.277511 0.1873475 2.799848 3.755175  1.583866e-68
+#>           1         3 3.726559 0.1723290 3.287187 4.165932 1.052398e-103
+#>           2         3 3.347946 0.2312013 2.758472 3.937420  1.605553e-47
+#>           3         2 4.938012 0.2163807 4.386325 5.489699 2.841181e-115
+#>           4         1 5.772642 0.2320014 5.181128 6.364156 1.167587e-136
 #> 
 #> Model Details:
 #>   Units (N)           : 120
@@ -199,7 +199,7 @@ summary(res_betwfe)
 #>   Covariates (d)      : 2
 #>   Features (p)        : 62
 #>   Selected size       : 44
-#>   Lambda*             : 0.0075
+#>   Lambda*             : 0.0072
 ```
 
 Let’s compare
@@ -214,11 +214,11 @@ cat("True ATT:        ", true_tes$att_true, "\n")
 cat("etwfe() ATT:     ", res_etwfe$att_hat, "\n")
 #> etwfe() ATT:      3.88994
 cat("betwfe() ATT:    ", res_betwfe$att_hat, "\n")
-#> betwfe() ATT:     3.801355
+#> betwfe() ATT:     3.795766
 cat("etwfe sq. error: ", (res_etwfe$att_hat - true_tes$att_true)^2, "\n")
 #> etwfe sq. error:  0.0001479292
 cat("betwfe sq. error:", (res_betwfe$att_hat - true_tes$att_true)^2, "\n")
-#> betwfe sq. error: 0.005840399
+#> betwfe sq. error: 0.006725961
 ```
 
 Here the bridge penalty shrinks the estimate toward zero relative to
@@ -312,22 +312,22 @@ summary(res_fetwfe_d0)
 #> Summary of Fused Extended Two-Way Fixed Effects
 #> ================================================
 #> 
-#> Overall ATT: 2.7534  (SE = 0.2601, p = 3.513e-26, 95% CI = [2.2436, 3.2633])
+#> Overall ATT: 2.7475  (SE = 0.2597, p = 3.645e-26, 95% CI = [2.2386, 3.2564])
 #> Selected: TRUE
 #> 
 #> CATT (preview) [simultaneous 95% CI]:
-#>  cohort  estimate        se    ci_low  ci_high       p_value selected
-#>       2 1.5460779 0.1638030 1.1577393 1.934416  3.776355e-21     TRUE
-#>       3 0.9897311 0.1342280 0.6715078 1.307954  3.630429e-13     TRUE
-#>       4 5.9227706 0.1779633 5.5008612 6.344680 7.307312e-243     TRUE
+#>  cohort  estimate        se   ci_low  ci_high       p_value selected
+#>       2 1.5377877 0.1638030 1.149449 1.926126  6.113115e-21     TRUE
+#>       3 0.9909943 0.1342280 0.672771 1.309217  3.381739e-13     TRUE
+#>       4 5.9102995 0.1779633 5.488390 6.332209 7.524457e-242     TRUE
 #> 
 #> Event Study (preview) [simultaneous 95% CI]:
 #>  event_time n_cohorts    estimate        se     ci_low   ci_high      p_value
-#>           0         3  2.63277835 0.1606256  2.2329309 3.0326258 2.225655e-60
-#>           1         3  3.76171316 0.2142821  3.2282977 4.2951286 5.450873e-69
-#>           2         3  3.18831240 0.4108046  2.1656907 4.2109341 2.153833e-14
-#>           3         2 -0.08496388 0.1444714 -0.4445985 0.2746707 9.548291e-01
-#>           4         1 -0.02674359 0.2025556 -0.5309680 0.4774808 9.999513e-01
+#>           0         3  2.62681111 0.1603758  2.2275904 3.0260318 2.697019e-60
+#>           1         3  3.74826511 0.2139135  3.2157740 4.2807562 9.675558e-69
+#>           2         3  3.18396286 0.4102004  2.1628581 4.2050676 2.142730e-14
+#>           3         2 -0.08202224 0.1444565 -0.4416155 0.2775710 9.605300e-01
+#>           4         1 -0.02697723 0.2025556 -0.5311954 0.4772409 9.999491e-01
 #> 
 #> Model Details:
 #>   Units (N)           : 120
@@ -336,7 +336,7 @@ summary(res_fetwfe_d0)
 #>   Covariates (d)      : 0
 #>   Features (p)        : 20
 #>   Selected size       : 12
-#>   Lambda*             : 0.0073
+#>   Lambda*             : 0.0099
 ```
 
 Let’s compare both overall ATT estimates to the truth:
@@ -348,11 +348,11 @@ cat("True ATT:        ", true_tes_d0$att_true, "\n")
 cat("etwfe() ATT:     ", res_etwfe_d0$att_hat, "\n")
 #> etwfe() ATT:      2.810574
 cat("fetwfe() ATT:    ", res_fetwfe_d0$att_hat, "\n")
-#> fetwfe() ATT:     2.753403
+#> fetwfe() ATT:     2.747508
 cat("etwfe sq. error: ", (res_etwfe_d0$att_hat - true_tes_d0$att_true)^2, "\n")
 #> etwfe sq. error:  0.003146414
 cat("fetwfe sq. error:", (res_fetwfe_d0$att_hat - true_tes_d0$att_true)^2, "\n")
-#> fetwfe sq. error: 0.01282862
+#> fetwfe sq. error: 0.01419888
 ```
 
 Two practical differences are worth pointing out here:
@@ -427,11 +427,11 @@ on the same panel:
 
 eventStudy(res_betwfe)
 #>   event_time n_cohorts estimate        se   ci_low  ci_high       p_value
-#> 1          0         3 3.279529 0.1871671 2.802336 3.756722  9.746701e-69
-#> 2          1         3 3.731932 0.1723951 3.292401 4.171463 6.410147e-104
-#> 3          2         3 3.355192 0.2312119 2.765704 3.944680  1.027145e-47
-#> 4          3         2 4.945313 0.2166565 4.392935 5.497691 2.554480e-115
-#> 5          4         1 5.783826 0.2320470 5.192210 6.375443 3.963299e-137
+#> 1          0         3 3.277511 0.1873475 2.799848 3.755175  1.583866e-68
+#> 2          1         3 3.726559 0.1723290 3.287187 4.165932 1.052398e-103
+#> 3          2         3 3.347946 0.2312013 2.758472 3.937420  1.605553e-47
+#> 4          3         2 4.938012 0.2163807 4.386325 5.489699 2.841181e-115
+#> 5          4         1 5.772642 0.2320014 5.181128 6.364156 1.167587e-136
 ```
 
 ``` r

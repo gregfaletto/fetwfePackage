@@ -380,7 +380,7 @@ c(
   cluster = res_cluster$att_se
 )
 #>   default   cluster 
-#> 0.1048014 0.1040976
+#> 0.1038595 0.1031493
 ```
 
 On this simulated panel, the two standard errors are close by
@@ -401,25 +401,25 @@ print(res_cluster)
 #> ===========================================
 #> 
 #> Overall Average Treatment Effect (ATT):
-#>   Estimate:   -0.8299
-#>   Std. Error (cluster-robust): 0.1041
-#>   P-value:    1.557e-15
+#>   Estimate:   -0.8139
+#>   Std. Error (cluster-robust): 0.1031
+#>   P-value:    3.011e-15
 #>   Selected:   TRUE
-#>   95% CI:    [-1.0339, -0.6259]
+#>   95% CI:    [-1.0161, -0.6117]
 #> 
 #> Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:
 #>  cohort   estimate         se     ci_low    ci_high      p_value selected
-#>       2 -0.4098883 0.06057451 -0.5451167 -0.2746598 2.635440e-11     TRUE
-#>       3 -1.6758998 0.13059071 -1.9674346 -1.3843650 1.068251e-37     TRUE
+#>       2 -0.3943143 0.06057451 -0.5295428 -0.2590859 1.507270e-10     TRUE
+#>       3 -1.6489240 0.13059071 -1.9404588 -1.3573892 1.505408e-36     TRUE
 #>       4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE
 #> 
 #> Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:
 #>  event_time n_cohorts   estimate        se     ci_low    ci_high      p_value
 #>           0         3  0.0000000 0.0000000  0.0000000  0.0000000           NA
-#>           1         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08
-#>           2         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08
-#>           3         2 -2.9968423 0.1908233 -3.4485646 -2.5451201 1.402198e-55
-#>           4         1  0.1712946 0.2513507 -0.4237097  0.7662990 8.511056e-01
+#>           1         3 -0.6567350 0.1149008 -0.9286823 -0.3847878 2.817352e-08
+#>           2         3 -0.6567350 0.1149008 -0.9286823 -0.3847878 2.817352e-08
+#>           3         2 -2.9376765 0.1917418 -3.3914911 -2.4838619 5.535648e-53
+#>           4         1  0.1720189 0.2513507 -0.4228782  0.7669159 8.491359e-01
 #> 
 #> Model Details:
 #>   Units (N)           : 120
@@ -428,7 +428,7 @@ print(res_cluster)
 #>   Covariates (d)      : 2
 #>   Features (p)        : 62
 #>   Selected size       : 26
-#>   Lambda*             : 0.0122
+#>   Lambda*             : 0.0177
 ```
 
 The CATT standard errors and confidence intervals in `catt_df` come from

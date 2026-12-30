@@ -82,34 +82,51 @@ data and design matrix.</p></dd>
 
 
 <dt id="arg-lambda-max">lambda.max<a class="anchor" aria-label="anchor" href="#arg-lambda-max"></a></dt>
-<dd><p>(Optional.) Numeric. Used only on the BIC route
-(<code>lambda_selection = "bic"</code>), which selects <code>lambda</code> by BIC over a grid. The
-largest <code>lambda</code> in the grid will be <code>lambda.max</code>. If no <code>lambda.max</code> is
-provided, one will be selected automatically. The model
-will be sparse, and ideally all of the following are true at once: the model
-at <code>lambda.max</code> selects close to 0 features, the model at <code>lambda.min</code>
-selects close to <code>p</code> features, <code>nlambda</code> is large enough so that models are
-considered at every feasible model size, and <code>nlambda</code> is small enough so
-that the computation doesn't become infeasible. You may
-want to manually tweak <code>lambda.max</code>, <code>lambda.min</code>, and <code>nlambda</code> to try
-to achieve these goals, particularly if the selected model size is very
-close to the model corresponding to <code>lambda.max</code> or <code>lambda.min</code>, which could
-indicate that the range of <code>lambda</code> values was too narrow. You can use the
-function outputs <code>lambda.max_model_size</code>, <code>lambda.min_model_size</code>, and
-<code>lambda_star_model_size</code> to try to assess this. Default is NA.</p></dd>
+<dd><p>(Optional.) Positive finite numeric. Applies to both
+<code>lambda_selection = "cv"</code> and <code>lambda_selection = "bic"</code>. The largest
+<code>lambda</code> in the penalty grid will be <code>lambda.max</code>. If <code>NA</code>, one is selected
+automatically from the data. Ideally, the model at <code>lambda.max</code> selects close
+to 0 features, the model at <code>lambda.min</code> selects close to <code>p</code> features, and
+<code>nlambda</code> is large enough that models are considered across feasible sizes
+without making computation infeasible. You can manually adjust <code>lambda.max</code>,
+<code>lambda.min</code>, and <code>nlambda</code> if <code>lambda_star</code> sits at or near a grid endpoint,
+using <code>lambda.max_model_size</code>, <code>lambda.min_model_size</code>, and
+<code>lambda_star_model_size</code> to diagnose the grid. Default is <code>NA</code>.</p></dd>
 
 
 <dt id="arg-lambda-min">lambda.min<a class="anchor" aria-label="anchor" href="#arg-lambda-min"></a></dt>
-<dd><p>(Optional.) Numeric. Used only on the BIC route: the
-smallest penalty considered, as a fraction of <code>lambda.max</code>; with <code>q = 1</code> it
-must be in <code>[0, 1)</code>. See the description of <code>lambda.max</code> for details. Default
-is NA.</p></dd>
+<dd><p>(Optional.) Numeric in <code>[0, 1)</code>. Applies to both
+<code>lambda_selection = "cv"</code> and <code>lambda_selection = "bic"</code>: the smallest
+penalty considered, expressed as a fraction of <code>lambda.max</code> (<code>lambda.min = 0</code>
+requires <code>nlambda &gt;= 2</code>; for <code>0 &lt; q &lt; 1</code> and <code>nlambda &gt;= 3</code>, <code>lambda.min = 0</code>
+places the penultimate penalty at <code>0.001 * lambda.max</code> and then jumps to
+<code>0</code>). When both <code>lambda.min</code> and <code>lambda.max</code> are <code>NA</code> on low-dimensional
+(<code>N * T &gt; p</code>) panels, the default ratio is anchored to the noise scale and
+capped above at the solver baseline (<code>0.001</code> for <code>0 &lt; q &lt; 1</code>, <code>0.0001</code> for
+<code>q = 1</code>) and below at <code>1e-8</code>, so strong common trends do not cut off the grid
+before treatment effects enter; when noise-anchoring widens a <code>0 &lt; q &lt; 1</code>
+automatic grid, a short convergence trial tests two smaller warm-start
+penalties ahead of the returned grid (dropped prior to selection if they
+converge, with fallback to the widened grid without warm-start or the
+baseline ratio when the trial does not converge). On <code>N * T &gt; p</code> panels, supplying
+<code>lambda.max</code> uses the <code>0.001</code> (<code>0 &lt; q &lt; 1</code>) or <code>0.0001</code> (<code>q = 1</code>) baseline
+ratio without automatic widening, and a warning is emitted whenever the
+selected <code>lambda_star</code> equals a positive smallest penalty on a multi-penalty
+grid. On high-dimensional
+(<code>N * T &lt;= p</code>) panels, the baseline ratio (<code>0.05</code> for <code>0 &lt; q &lt; 1</code>, <code>0.01</code> for
+<code>q = 1</code>) is used without automatic widening or a boundary warning; if <code>N * T</code>
+is at or close to <code>p</code> on a strong-trend panel, pass explicit <code>lambda.min</code> and
+<code>nlambda</code>. See <code>lambda.max</code> for details. Default is <code>NA</code>.</p></dd>
 
 
 <dt id="arg-nlambda">nlambda<a class="anchor" aria-label="anchor" href="#arg-nlambda"></a></dt>
-<dd><p>(Optional.) Integer. Used only on the BIC route: the total
-number of <code>lambda</code> penalty parameters considered. See the description of
-<code>lambda.max</code> for details. Default is 100.</p></dd>
+<dd><p>(Optional.) Positive integer. Applies to both
+<code>lambda_selection = "cv"</code> and <code>lambda_selection = "bic"</code>: the total number of
+<code>lambda</code> penalties considered. When <code>nlambda</code> is left at <code>100</code> alongside
+<code>lambda.min = NA</code> and <code>lambda.max = NA</code> on a low-dimensional (<code>N * T &gt; p</code>)
+panel where noise-anchoring widens the grid beyond the baseline ratio, the
+grid length increases proportionally with the log span up to <code>200</code> to keep
+log-spacing uniform; any non-100 <code>nlambda</code> is used verbatim. Default is <code>100</code>.</p></dd>
 
 
 <dt id="arg-q">q<a class="anchor" aria-label="anchor" href="#arg-q"></a></dt>
@@ -283,19 +300,14 @@ variances were provided, and otherwise the REML estimate.</p></dd>
 provided, and otherwise the REML estimate.</p></dd>
 
 <dt>lambda.max</dt>
-<dd><p>The largest <code>lambda</code> of the grid used, which
-is a supplied <code>lambda.max</code> only on the BIC route. (This is returned to help
-with getting a reasonable range of <code>lambda</code> values for grid search.)</p></dd>
+<dd><p>The largest <code>lambda</code> of the grid used (in response units), equal to a supplied <code>lambda.max</code> when provided.</p></dd>
 
 <dt>lambda.max_model_size</dt>
-<dd><p>The number of selected features (excluding the
-always-present intercept) at <code>lambda.max</code>.
+<dd><p>The number of selected features (excluding the always-present intercept) at <code>lambda.max</code>.
 As mentioned above, ideally this value is close to 0.</p></dd>
 
 <dt>lambda.min</dt>
-<dd><p>The smallest <code>lambda</code> of the grid used (in response units),
-which reflects a supplied <code>lambda.min</code> only on the BIC route (scaled by
-<code>lambda.max</code>).</p></dd>
+<dd><p>The smallest <code>lambda</code> of the grid used (in response units), reflecting a supplied <code>lambda.min</code> ratio scaled by <code>lambda.max</code> when provided (or equal to <code>lambda.max</code> when <code>nlambda = 1</code>).</p></dd>
  <dt>lambda.min_model_size</dt>
 <dd><p>The
 number of selected features (excluding the always-present intercept) at

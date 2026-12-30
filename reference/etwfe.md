@@ -104,6 +104,15 @@ etwfe(
   [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
   fits (`add_ridge = FALSE`) are invariant to baseline choice.
 
+  In
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  the penalized cohort and time effects are those of a unit whose
+  covariates are all zero. If zero is far from your data, subtract a
+  fixed value first (for example, `1970` from a birth year); otherwise
+  the estimates can be inaccurate and the fit slow.
+
   If no covariates are provided, the treatment effect estimation will
   proceed, but it will only be valid under unconditional versions of the
   parallel trends and no anticipation assumptions. Default is c().

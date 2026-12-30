@@ -56,7 +56,7 @@
                         <h4 data-toc-skip class="author">Gregory
 Faletto</h4>
             
-            <h4 data-toc-skip class="date">2026-12-27</h4>
+            <h4 data-toc-skip class="date">2026-12-30</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/gregfaletto/fetwfePackage/blob/main/vignettes/inference_vignette.Rmd" class="external-link"><code>vignettes/inference_vignette.Rmd</code></a></small>
       <div class="d-none name"><code>inference_vignette.Rmd</code></div>
@@ -528,7 +528,7 @@ default for your main results.</p>
 <span>  cluster <span class="op">=</span> <span class="va">res_cluster</span><span class="op">$</span><span class="va">att_se</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;   default   cluster </span></span>
-<span><span class="co">#&gt; 0.1048014 0.1040976</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.1038595 0.1031493</span></span></code></pre></div>
 <p>On this simulated panel, the two standard errors are close by
 construction. Because the data-generating process satisfies Assumptions
 F1 and F2, the model-based SE is already valid and the cluster-robust SE
@@ -543,25 +543,25 @@ standard error so you can tell which option produced it:</p>
 <span><span class="co">#&gt; ===========================================</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Overall Average Treatment Effect (ATT):</span></span>
-<span><span class="co">#&gt;   Estimate:   -0.8299</span></span>
-<span><span class="co">#&gt;   Std. Error (cluster-robust): 0.1041</span></span>
-<span><span class="co">#&gt;   P-value:    1.557e-15</span></span>
+<span><span class="co">#&gt;   Estimate:   -0.8139</span></span>
+<span><span class="co">#&gt;   Std. Error (cluster-robust): 0.1031</span></span>
+<span><span class="co">#&gt;   P-value:    3.011e-15</span></span>
 <span><span class="co">#&gt;   Selected:   TRUE</span></span>
-<span><span class="co">#&gt;   95% CI:    [-1.0339, -0.6259]</span></span>
+<span><span class="co">#&gt;   95% CI:    [-1.0161, -0.6117]</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:</span></span>
 <span><span class="co">#&gt;  cohort   estimate         se     ci_low    ci_high      p_value selected</span></span>
-<span><span class="co">#&gt;       2 -0.4098883 0.06057451 -0.5451167 -0.2746598 2.635440e-11     TRUE</span></span>
-<span><span class="co">#&gt;       3 -1.6758998 0.13059071 -1.9674346 -1.3843650 1.068251e-37     TRUE</span></span>
+<span><span class="co">#&gt;       2 -0.3943143 0.06057451 -0.5295428 -0.2590859 1.507270e-10     TRUE</span></span>
+<span><span class="co">#&gt;       3 -1.6489240 0.13059071 -1.9404588 -1.3573892 1.505408e-36     TRUE</span></span>
 <span><span class="co">#&gt;       4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:</span></span>
 <span><span class="co">#&gt;  event_time n_cohorts   estimate        se     ci_low    ci_high      p_value</span></span>
 <span><span class="co">#&gt;           0         3  0.0000000 0.0000000  0.0000000  0.0000000           NA</span></span>
-<span><span class="co">#&gt;           1         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08</span></span>
-<span><span class="co">#&gt;           2         3 -0.6696957 0.1162013 -0.9447706 -0.3946209 2.127210e-08</span></span>
-<span><span class="co">#&gt;           3         2 -2.9968423 0.1908233 -3.4485646 -2.5451201 1.402198e-55</span></span>
-<span><span class="co">#&gt;           4         1  0.1712946 0.2513507 -0.4237097  0.7662990 8.511056e-01</span></span>
+<span><span class="co">#&gt;           1         3 -0.6567350 0.1149008 -0.9286823 -0.3847878 2.817352e-08</span></span>
+<span><span class="co">#&gt;           2         3 -0.6567350 0.1149008 -0.9286823 -0.3847878 2.817352e-08</span></span>
+<span><span class="co">#&gt;           3         2 -2.9376765 0.1917418 -3.3914911 -2.4838619 5.535648e-53</span></span>
+<span><span class="co">#&gt;           4         1  0.1720189 0.2513507 -0.4228782  0.7669159 8.491359e-01</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Model Details:</span></span>
 <span><span class="co">#&gt;   Units (N)           : 120</span></span>
@@ -570,7 +570,7 @@ standard error so you can tell which option produced it:</p>
 <span><span class="co">#&gt;   Covariates (d)      : 2</span></span>
 <span><span class="co">#&gt;   Features (p)        : 62</span></span>
 <span><span class="co">#&gt;   Selected size       : 26</span></span>
-<span><span class="co">#&gt;   Lambda*             : 0.0122</span></span></code></pre></div>
+<span><span class="co">#&gt;   Lambda*             : 0.0177</span></span></code></pre></div>
 <p>The CATT standard errors and confidence intervals in
 <code>catt_df</code> come from the same cluster-robust sandwich, and the
 CATT p-values update along with them.</p>
