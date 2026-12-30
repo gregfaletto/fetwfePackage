@@ -294,15 +294,21 @@ test_that("slow-test parallel helper parses cores and reports errors cleanly", {
 
 	warn_fn <- function(s) {
 		if (identical(s, 102L)) {
-			warning("rep warn")
+			warning("rep warn 1")
+			warning("rep warn 2")
 		}
 		TRUE
 	}
 	res_w1 <- NULL
-	expect_warning(
-		res_w1 <- .run_replicates(seeds_small, warn_fn, mc_cores = 1L),
-		"Replicate 2 (seed 102): rep warn",
-		fixed = TRUE
+	ws1 <- testthat::capture_warnings(
+		res_w1 <- .run_replicates(seeds_small, warn_fn, mc_cores = 1L)
+	)
+	expect_identical(
+		ws1,
+		c(
+			"Replicate 2 (seed 102): rep warn 1",
+			"Replicate 2 (seed 102): rep warn 2"
+		)
 	)
 	expect_identical(res_w1, rep(TRUE, 4L))
 
@@ -385,10 +391,15 @@ test_that("slow-test parallel helper parses cores and reports errors cleanly", {
 			c(TRUE, TRUE)
 		)
 		res_w2 <- NULL
-		expect_warning(
-			res_w2 <- .run_replicates(seeds_small, warn_fn, mc_cores = 2L),
-			"Replicate 2 (seed 102): rep warn",
-			fixed = TRUE
+		ws2 <- testthat::capture_warnings(
+			res_w2 <- .run_replicates(seeds_small, warn_fn, mc_cores = 2L)
+		)
+		expect_identical(
+			ws2,
+			c(
+				"Replicate 2 (seed 102): rep warn 1",
+				"Replicate 2 (seed 102): rep warn 2"
+			)
 		)
 		expect_identical(res_w2, rep(TRUE, 4L))
 		expect_no_warning(
