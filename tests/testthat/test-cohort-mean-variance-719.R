@@ -210,7 +210,7 @@ test_that("the term covers another fusion structure and independent cohort count
 	gap <- eventStudy(fit)$se^2 - eventStudy(.cmv_without(fit))$se^2
 	expect_equal(gap, .cmv_direct(fit, W$event_study), tolerance = 1e-6)
 
-	# Sentinel 4.3: indep_counts also populates variance_components$att_var_3
+	# indep_counts also populates variance_components$att_var_3
 	# and tilde_v_N consistently on etwfe() and betwfe().
 	for (est in list(etwfe, betwfe)) {
 		fit_ind <- .cmv_fit(est, indep_counts = .cmv_sim$indep_counts)
@@ -318,7 +318,7 @@ test_that("debiasedATT() counts the estimated cohort means (#719)", {
 	boot <- fetwfe:::debiasedATT(fit, method = "bootstrap", B = 100, seed = 1)
 	expect_equal(boot$se, db$se, tolerance = 1e-10)
 
-	# Sentinel 4.2: debiasedATT() honors non-default fusion_structure = "event_study"
+	# debiasedATT() honors non-default fusion_structure = "event_study"
 	# when untransforming theta_hat for treatment-interaction betas.
 	fit_es <- .cmv_fit(fetwfe, fusion_structure = "event_study")
 	db_es <- fetwfe:::debiasedATT(fit_es)
@@ -379,7 +379,7 @@ test_that("the bootstrap critical value of debiasedATT() counts the cohort means
 	)
 	expect_equal(sum(passed$psi3^2) / n^2, db$var_means, tolerance = 1e-12)
 
-	# Sentinel 4.1: verify psi2 (cohort-weight channel) also enters the bootstrap
+	# Verify psi2 (cohort-weight channel) also enters the bootstrap
 	# critical value rather than being dropped after the anchor check.
 	psi1_small <- rep(n * sqrt(db$var_reg / fit$N), fit$N)
 	psi2_dom <- replace(numeric(fit$N), 1:5, 100 * n * db$se)
@@ -540,28 +540,72 @@ test_that("print() and summary() name the cohorts with one unit (#719)", {
 	}
 
 	expect_null(fetwfe:::.single_unit_notice_from_fit(.cmv_fit(fetwfe)))
+	# Earlier-version fits without att_var_3 print a refit notice.
+	fit_legacy <- fit
+	fit_legacy$internal$variance_components$att_var_3 <- NULL
+	expect_output(
+		print(fit_legacy),
+		"an earlier version of fetwfe made this fit",
+		fixed = TRUE
+	)
+	expect_output(
+		print(summary(fit_legacy)),
+		"an earlier version of fetwfe made this fit",
+		fixed = TRUE
+	)
+	# No notice when all treatment-covariate interaction betas are zero.
+	fit_zero_int <- fit
+	fit_zero_int$beta_hat[fit_zero_int$treat_int_inds] <- 0
+	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_zero_int))
 	fit$catt_df$se[1L] <- 0
 	expect_null(fetwfe:::.single_unit_notice_from_fit(fit))
 	sim$covs <- character(0)
 	expect_null(fetwfe:::.single_unit_notice_from_fit(.cmv_fit(fetwfe, sim)))
 	# Defensive guards on stripped/mock objects (mirroring .highdim_notice_from_fit).
 	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
-		internal = list(calc_ses = TRUE, X_ints = NULL),
+		internal = list(
+			calc_ses = TRUE,
+			X_ints = NULL,
+			variance_components = list(att_var_3 = 0)
+		),
 		treat_int_inds = 1L,
+		beta_hat = 1,
 		G = 1L,
 		T = 2L
 	)))
 	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
-		internal = list(calc_ses = TRUE, X_ints = matrix(0, 2, 1)),
+		internal = list(
+			calc_ses = TRUE,
+			X_ints = matrix(0, 2, 1),
+			variance_components = list(att_var_3 = 0)
+		),
 		treat_int_inds = 1L,
+		beta_hat = 1,
 		G = "bad",
 		T = 2L
 	)))
 	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
-		internal = list(calc_ses = TRUE, X_ints = matrix(1, 2, 1)),
+		internal = list(
+			calc_ses = TRUE,
+			X_ints = matrix(1, 2, 1),
+			variance_components = list(att_var_3 = 0)
+		),
 		treat_int_inds = 1L,
+		beta_hat = 1,
 		G = 1L,
 		T = "2",
+		catt_df = data.frame(cohort = "2", se = 1)
+	)))
+	expect_null(fetwfe:::.single_unit_notice_from_fit(list(
+		internal = list(
+			calc_ses = TRUE,
+			X_ints = matrix(1, 2, 1),
+			variance_components = list(att_var_3 = 0)
+		),
+		treat_int_inds = 1L,
+		beta_hat = NULL,
+		G = 1L,
+		T = 2L,
 		catt_df = data.frame(cohort = "2", se = 1)
 	)))
 })
@@ -772,7 +816,7 @@ test_that(".population_cohort_means() matches exact 1D integration for gaussian 
 	expect_equal(as.numeric(mu_g), ex_g, tolerance = 1e-3)
 	expect_equal(as.numeric(mu_u), ex_u, tolerance = 1e-3)
 
-	# Sentinel 4.5 + chunked accumulation: d = 10 requires >= 10 primes (> 8 in 2:20)
+	# High-d chunked accumulation: d = 10 requires >= 10 primes (> 8 in 2:20)
 	# and exercises multi-chunk accumulation cleanly with zero NAs.
 	coefs_10d <- genCoefs(
 		G = 2,
@@ -856,4 +900,63 @@ test_that(".population_cohort_means() matches simulated cohorts and draws no ran
 			expect_lt(max(abs(x_bar - mu)), 4 / sqrt(min(table(cohort))))
 		}
 	}
+})
+
+test_that("simulateData() ignores assignment_coefs when assignment_type is 'marginal' (#719)", {
+	cf <- genCoefs(
+		G = 3,
+		T = 5,
+		d = 2,
+		density = 0.5,
+		eff_size = 2,
+		seed = 4,
+		assignment_type = "multinomial",
+		assignment_strength = 1
+	)
+	cf$assignment_type <- "marginal"
+	cf_null <- cf
+	cf_null["assignment_coefs"] <- list(NULL)
+
+	sim_with_coefs <- simulateData(
+		cf,
+		N = 120,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = 5
+	)
+	sim_without_coefs <- simulateData(
+		cf_null,
+		N = 120,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = 5
+	)
+	expect_equal(sim_with_coefs$pdata, sim_without_coefs$pdata)
+
+	# Direct simulateDataCore() route with both arguments supplied.
+	core_with <- simulateDataCore(
+		beta = cf$beta,
+		T = cf$T,
+		G = cf$G,
+		d = cf$d,
+		N = 120,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = 5,
+		assignment_type = "marginal",
+		assignment_coefs = cf$assignment_coefs
+	)
+	core_without <- simulateDataCore(
+		beta = cf$beta,
+		T = cf$T,
+		G = cf$G,
+		d = cf$d,
+		N = 120,
+		sig_eps_sq = 1,
+		sig_eps_c_sq = 1,
+		seed = 5,
+		assignment_type = "marginal",
+		assignment_coefs = NULL
+	)
+	expect_equal(core_with$pdata, core_without$pdata)
 })

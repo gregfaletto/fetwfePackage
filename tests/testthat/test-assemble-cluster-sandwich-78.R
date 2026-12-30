@@ -114,7 +114,7 @@ test_that(".assemble_cluster_robust_sandwich integration parity: betwfe cluster-
 	coefs <- genCoefs(
 		G = 2,
 		T = 5,
-		d = 0,
+		d = 2,
 		density = 0.5,
 		eff_size = 4,
 		seed = 42
@@ -172,7 +172,11 @@ test_that(".assemble_cluster_robust_sandwich integration parity: betwfe cluster-
 		numeric(length(sel_feat_inds_fit))
 	)
 	var_of <- function(psi) sum(psi * (res_helper$sandwich_full %*% psi))
-	catt_ses_ref <- sqrt(apply(psi_mat, 2, var_of))
+	mean_if <- fetwfe:::.fit_mean_if(fit, sel_feat_inds_fit)
+	var_means <- colSums(
+		(mean_if %*% psi_mat[res_helper$treat_block_mask, , drop = FALSE])^2
+	)
+	catt_ses_ref <- sqrt(apply(psi_mat, 2, var_of) + var_means)
 	expect_true(all(catt_ses_ref > 0))
 	expect_equal(unname(fit$catt_ses), catt_ses_ref, tolerance = 1e-10)
 

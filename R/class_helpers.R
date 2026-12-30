@@ -916,9 +916,18 @@
 		!isTRUE(x$internal$calc_ses) ||
 			length(x$treat_int_inds) == 0L ||
 			!is.matrix(x$internal$X_ints) ||
-			!(is.numeric(x$G) && is.numeric(x$T))
+			!(is.numeric(x$G) && is.numeric(x$T)) ||
+			!is.numeric(x$beta_hat) ||
+			all(x$beta_hat[x$treat_int_inds] == 0)
 	) {
 		return(NULL)
+	}
+	if (is.null(x$internal$variance_components$att_var_3)) {
+		return(paste0(
+			"Note: an earlier version of fetwfe made this fit. Its overall and cohort\n",
+			"  standard errors leave out the error in the cohorts' average covariates.\n",
+			"  Refit to update them.\n\n"
+		))
 	}
 	single <- x$catt_df$cohort[which(
 		colSums(x$internal$X_ints[, seq_len(x$G), drop = FALSE]) == x$T &

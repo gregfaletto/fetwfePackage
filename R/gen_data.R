@@ -572,7 +572,11 @@ simulateDataCore <- function(
 			centers = .population_cohort_means(
 				G = G,
 				d = d,
-				assignment_coefs = assignment_coefs,
+				assignment_coefs = if (
+					!identical(assignment_type, "marginal")
+				) {
+					assignment_coefs
+				},
 				distribution = distribution
 			)
 		)
