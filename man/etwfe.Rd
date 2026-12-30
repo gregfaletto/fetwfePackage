@@ -141,21 +141,20 @@ behavior prior to version 1.5.6). The argument has no effect when the input
 already contains never-treated units. Default is \code{TRUE}.}
 
 \item{se_type}{Character; one of \code{"default"}, \code{"conservative"}, or
-\code{"cluster"}. \code{"default"} returns the tight Gaussian variance
-\code{sqrt(att_var_1 + att_var_2)}, using least squares on the GLS-whitened full
-design with no selection step. This is asymptotically exact for the
-package's default cohort sample-proportions estimator and for every
-standard outcome-free influence-function propensity-score estimator
-(multinomial logit, any GLM on \code{W | X}, kernel/series regression of
-\verb{1\{W = g\}} on \code{X}) (shown in a revision of Faletto (2025) in preparation;
-see \code{vignette("inference_vignette")}).
+\code{"cluster"}. \code{"default"} returns the tight Gaussian standard error
+\code{sqrt(att_var_1 + att_var_2 + att_var_3)}, using least squares on the
+GLS-whitened full design with no selection step. The three terms come from
+the noise in the outcome, the estimated cohort weights, and the estimated
+covariate means of the cohorts (0 without covariates; see \code{att_se}). This is
+asymptotically exact for the weights that the package uses, the cohort sample
+proportions \code{hat_pi_g = N_g / N} (shown in a revision of Faletto (2025) in
+preparation; see \code{vignette("inference_vignette")}).
 \code{"conservative"} returns the Cauchy-Schwarz upper bound
-\code{sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))}, which
-arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
-data (Theorems 6.4(c) and C.1(h)); because \code{"default"} is exact for outcome-free
-estimators, \code{"conservative"} is only needed if the propensity-score
-estimator uses outcome residuals (e.g., a Robins-Rotnitzky-augmented
-doubly-robust estimator, which the package does not currently implement).
+\code{sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)} (Theorems 6.4(c) and C.1(h)
+of Faletto (2025); arXiv v4 omits \code{att_var_3}). It is only needed for cohort
+weights whose errors may be correlated with the other two, for example
+weights that use outcome residuals, which the package does not currently
+implement.
 Supplying \code{indep_counts} makes \code{"conservative"} give the same standard error as
 \code{"default"} (Theorem 6.4(b)). \code{"cluster"} is an
 \emph{experimental} unit-clustered Liang-Zeger sandwich SE (see the companion
@@ -163,8 +162,7 @@ vignette \code{inference_vignette} for the formula, the assumptions, and the
 theory-pending caveat). The default value of \code{"default"} corresponds
 to the new tight Gaussian default introduced in version 1.12.0;
 previous versions used the conservative Cauchy-Schwarz formula as the
-default. To recover the prior conservative default behavior, pass
-\code{se_type = "conservative"} without \code{indep_counts}.}
+default.}
 
 \item{ci_type}{Character; one of \code{"simultaneous"} (default) or
 \code{"pointwise"}. Controls the confidence-interval bounds reported for the
@@ -191,8 +189,12 @@ Default is \code{"simultaneous"}.}
 An object of class \code{fetwfe_etwfe} containing the following elements:
 \item{att_hat}{The
 estimated overall average treatment effect for a randomly selected treated
-unit.} \item{att_se}{A standard error for the ATT. If the Gram matrix is not
-invertible, this will be NA.}
+unit.} \item{att_se}{A standard error for the ATT (see \code{se_type}). Its term
+\code{att_var_3} accounts for the estimated covariate means of the cohorts: the
+regression centers the covariates at each cohort's sample means, so the
+estimated effects are averages over the sampled units, while the ATT is an
+average over the population. If the Gram matrix is not invertible, \code{att_se}
+will be NA.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
 \code{att_se} is zero or \code{NA}. Standard post-OLS interpretation; ETWFE does not
@@ -283,9 +285,10 @@ time and cohort dummies, etc. Same value as top-level \code{X_ints}.}
 \code{y_final}.}
 \item{calc_ses}{Logical indicating whether standard errors were
 calculated. Same as top-level \code{calc_ses}.}
-\item{variance_components}{A list exposing the two variance pieces
-(\code{att_var_1}, \code{att_var_2}) plus package-notation counterparts
-(\code{V_1}, \code{V_2}), the unit-scaled variance estimators
+\item{variance_components}{A list exposing the three variance pieces
+(\code{att_var_1}, \code{att_var_2}, \code{att_var_3}; see \code{att_se}) plus
+package-notation counterparts (\code{V_1}, \code{V_2}, \code{V_3}), the unit-scaled
+variance estimators
 (\code{tilde_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat},
 \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}), and the \code{NT}-scaled
 \code{hat_v_N = T * tilde_v_N}. The Wald CI is

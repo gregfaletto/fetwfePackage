@@ -5,8 +5,9 @@
 # distribution (Chernozhukov-Chetverikov-Kato 2013). Scales to large families,
 # is heteroskedasticity/cluster-robust by construction, and extends to the
 # high-dimensional (`p >= NT`) regime (debiased center on an internal q = 1
-# fused-lasso nuisance). For `event_study`, adds an independent per-unit
-# propensity IF channel `F_pi`.
+# fused-lasso nuisance). A second, independent multiplier stream covers the
+# per-unit propensity IF `F_pi` (`event_study`) and the contributions of the
+# estimated cohort covariate means (fits with covariates).
 
 #' Draw multiplier-bootstrap weights
 #'
@@ -325,9 +326,8 @@
 #' = a_k' Sigma_pi a_k / N` -- no factor-of-N/T/NT freedom.
 #'
 #' This channel is perturbed with its OWN independent multiplier stream (`eta`),
-#' separate from the regression channel's (`xi`): the paper's per-unit IF is
-#' `f_i = f_reg,i + f_pi,i` with `Var(f_i) = V_1 + V_2` and ZERO cross-term
-#' (proof of Thm C.1, "Step 5 -- verify the cross-covariance vanishes":
+#' separate from the regression channel's (`xi`): the summands `f_reg,i` and
+#' `f_pi,i` of the paper's per-unit IF have ZERO cross-term (proof of Thm C.1, "Step 5 -- verify the cross-covariance vanishes":
 #' `E[IF^{(beta)}_{(it)} xi_i'] = 0` since `w_{it}` and `xi_i` are both
 #' `(W_i, X_i)`-measurable while the GLS residual is conditionally mean-zero).
 #' A SHARED multiplier would inject the empirical `sum_i F_reg[i,k] F_pi[i,k]`
@@ -429,9 +429,11 @@
 #' Studentized sup-t multiplier-bootstrap critical value
 #'
 #' @description
-#' Given the per-unit regression IF matrix `F` (`N x K`) and, optionally, the
-#' per-unit propensity IF matrix `F_pi` (`N x K`, `event_study` only; mean-zero
-#' by `.build_propensity_if()`), centers each column of `F`
+#' Given the per-unit regression IF matrix `F` (`N x K`) and, optionally, a
+#' matrix `F_pi` with the per-unit rows of the channels that depend on the
+#' cohorts and covariates only (`.build_propensity_if()` for `event_study`, and
+#' below it `.cohort_mean_if()` for a fit with covariates; both mean-zero),
+#' centers each column of `F`
 #' (`F_centered = F - colMeans(F)`, Theorem `debiased.highdim.joint.thm` and
 #' Theorem `thm:mb-validity` Step 2; a no-op on fixed-`p` where OLS normal
 #' equations force `colMeans(F) == 0`), draws `B` multiplier-bootstrap
@@ -440,13 +442,13 @@
 #' `sd_k = sqrt(css_reg_centered_k + css_pi_k)`, and returns the `(1 - alpha)`
 #' quantile as the simultaneous critical value, along with the per-effect
 #' standard errors (using uncentered `css_reg = colSums(F^2)` per Eq.
-#' `debiased.att.se`). The two channels use INDEPENDENT multiplier streams (`xi`
-#' for regression, `eta` for propensity), reproducing the paper's
-#' zero-cross-term `Var(f_i) = V_1 + V_2` (Thm C.1 Step 5). Effects
+#' `debiased.att.se`). The multiplier streams `xi` (regression) and `eta` (one
+#' multiplier per row of `F_pi`) are INDEPENDENT, reproducing the paper's
+#' `Var(f_i) = V_1 + V_2 + V_3` without cross-terms (Thm C.1). Effects
 #' `.band_nondegenerate()` classes degenerate are excluded from the max.
 #'
-#' When `F_pi_mat` is `NULL` (all non-event_study families, both regimes), the
-#' `eta` stream is not drawn.
+#' When `F_pi_mat` is `NULL` (a fit without covariates, families other than
+#' `event_study`), the `eta` stream is not drawn.
 #'
 #' @param var_ref Numeric scalar; the degeneracy reference variance, in variance
 #'   units, which the function scales by `n^2`.
@@ -475,11 +477,12 @@
 	css_reg_centered <- colSums(F_centered^2)
 	css_reg <- colSums(F_mat^2) # uncentered regression sum of squares (Eq. debiased.att.se)
 	css_pi <- if (is.null(F_pi_mat)) {
-		rep(0, K) # no propensity channel (non-event_study families)
+		rep(0, K) # regression channel only
 	} else {
 		colSums(F_pi_mat^2)
 	}
-	# Combined centered sd_k^2 (equals diag(Sigma_1) + diag(Sigma_2) on fixed-p).
+	# Combined centered sd_k^2 (equals diag(Sigma_1 + Sigma_2 + Sigma_3) on
+	# fixed-p).
 	col_ss_centered <- css_reg_centered + css_pi
 	# Degeneracy uses the COMBINED centered column sums, so a propensity-only-
 	# variance effect is not dropped and `sd_k[nondeg] > 0` holds.
@@ -488,12 +491,12 @@
 	nondeg <- .band_nondegenerate(col_ss_centered, n_obs_sq * var_ref, w2)
 	sd_k <- sqrt(col_ss_centered)
 	# Apply cadjust = N/(N-1) to the uncentered regression channel only
-	# (matching analytic cluster Sigma_1, while multinomial Sigma_2 carries no
+	# (matching analytic cluster Sigma_1, while Sigma_2 and Sigma_3 carry no
 	# cadjust), so the event_study bootstrap SE matches the analytic cluster SE
 	# to machine precision. cadjust is deliberately NOT applied to the
 	# studentization (`col_ss_centered` above): `crit` calibrates on the
-	# centered two-channel correlation matrix (matching cov2cor(Sigma_1 +
-	# Sigma_2) on fixed-p), giving an O(1/N) weighting shift vs analytic
+	# centered correlation matrix (matching cov2cor(Sigma_1 + Sigma_2 + Sigma_3)
+	# on fixed-p), giving an O(1/N) weighting shift vs analytic
 	# qmvnorm for event_study (#302). Reused on the high-dim channel for
 	# uniformity (marginally wider than debiasedATT()'s regression SE).
 	cadjust <- N / (N - 1)
@@ -503,7 +506,7 @@
 		Xi <- .draw_multipliers(N, B, multiplier) # N x B
 		G <- crossprod(F_centered[, nondeg, drop = FALSE], Xi) # K_nd x B
 		if (!is.null(F_pi_mat)) {
-			Eta <- .draw_multipliers(N, B, multiplier) # N x B, independent of Xi
+			Eta <- .draw_multipliers(nrow(F_pi_mat), B, multiplier) # independent of Xi
 			G <- G + crossprod(F_pi_mat[, nondeg, drop = FALSE], Eta)
 		}
 		apply(abs(G) / sd_k[nondeg], 2, max) # length-B sup-t sample T_b
@@ -542,17 +545,17 @@
 #' @description
 #' Called by `.simultaneous_cis_impl()` when `method = "bootstrap"`. Builds the
 #' full-design directions of the high-dimensional `fetwfe` regime
-#' (`highdim_spec`) and the `event_study` family's per-effect cohort-weight
-#' Jacobians (`family_spec$J_list`), then returns `.simultaneous_cis_bootstrap()`.
-#' It reads the fitted object only for the high-dimensional directions, and
-#' calls no precondition: the bootstrap route enters through
-#' `simultaneousCIs()`'s methods, which validate the object first.
+#' (`highdim_spec`), the `event_study` family's per-effect cohort-weight
+#' Jacobians (`family_spec$J_list`) and, in the fixed-p regime, the contributions
+#' of the estimated cohort covariate means (`family_spec$mean_if`), then returns
+#' `.simultaneous_cis_bootstrap()`. It calls no precondition: the bootstrap route
+#' enters through `simultaneousCIs()`'s methods, which validate the object first.
 #' @inheritParams .simultaneous_cis_bootstrap
 #' @param x The fitted object.
 #' @param highdim_fetwfe_bootstrap Logical scalar from `.simultaneous_cis_impl()`,
 #'   `TRUE` for a `p >= NT` `fetwfe` fit.
 #' @param family_spec As for `.simultaneous_cis_bootstrap()`; this helper sets
-#'   `J_list`, replacing any it receives.
+#'   `J_list` and `mean_if`, replacing any it receives.
 #' @param psi_tes_mat Numeric `K x num_treats`; row `k` is the contrast that
 #'   picks effect `k` out of the treatment-effect vector.
 #' @param first_inds,cohort_offsets_int The cohort-block starts and cohort
@@ -587,6 +590,8 @@
 	targets <- NULL
 	cell_targets <- NULL
 	a_att <- NULL
+	A_int <- NULL
+	cell_contrasts <- NULL
 	if (highdim_fetwfe_bootstrap) {
 		p <- x$p
 		A <- genFullInvFusionTransformMat(
@@ -601,6 +606,8 @@
 		a_beta_mat <- matrix(0, p, K)
 		a_beta_mat[treat_inds, ] <- t(psi_tes_mat)
 		targets <- crossprod(A, a_beta_mat)
+		A_int <- A[x$treat_int_inds, , drop = FALSE]
+		cell_contrasts <- t(psi_tes_mat)
 		# Per-cell directions `A' e_{treat_inds[j]}` for high-dim event_study Sigma_2.
 		if (identical(family, "event_study")) {
 			E_cells <- matrix(0, p, num_treats)
@@ -653,6 +660,12 @@
 		NULL
 	}
 	family_spec["J_list"] <- list(J_list)
+	# The high-dimensional regime builds its own from the q=1 nuisance.
+	family_spec["mean_if"] <- list(
+		if (!highdim_fetwfe_bootstrap) {
+			.fit_mean_if(x, fit_ctx$sel_feat_inds) %*% family_spec$Psi
+		}
+	)
 	.simultaneous_cis_bootstrap(
 		boot_opts = boot_opts,
 		fit_ctx = fit_ctx,
@@ -661,7 +674,9 @@
 			targets = targets,
 			a_att = a_att,
 			cell_targets = cell_targets,
-			j_cells = j_cells
+			j_cells = j_cells,
+			A_int = A_int,
+			cell_contrasts = cell_contrasts
 		)
 	)
 }
@@ -673,17 +688,17 @@
 #' matrix from the already-resolved selected support + effect contrasts, runs
 #' the multiplier bootstrap, and returns the same `"simultaneous_cis"` S3 object
 #' the analytic path returns, plus `method` / `B` / `seed` / `multiplier`
-#' fields. The regression-channel families (`cohort` / `all_post_treatment` /
-#' `custom`) have zero cohort-probability variance, so `F = F_reg` and
-#' `F_pi = NULL`. The `event_study` family additionally carries the per-unit
-#' propensity IF `F_pi` (`.build_propensity_if()`), perturbed with its own
-#' independent multiplier stream (the two-channel `Sigma = Sigma_1 + Sigma_2`
-#' bootstrap), from `family_spec$J_list`, `fit_ctx$theta_sel`,
-#' `fit_ctx$cohort_probs_overall` and `fit_ctx$G`. The propensity channel
-#' composes regime-agnostically, so high-dim `event_study` (the desparsified
-#' `targets` path) carries `F_pi` too. Each regime's regression IF and band
-#' center come from its own helper, `.simultaneous_bootstrap_regression_highdim()`
-#' or `.simultaneous_bootstrap_regression_fixedp()`.
+#' fields. The regression IF `F_reg` has one multiplier stream. A second,
+#' independent stream covers the two channels that depend on the cohorts and
+#' covariates only (`Sigma = Sigma_1 + Sigma_2 + Sigma_3`): the estimated cohort
+#' covariate means, for every family of a fit with covariates, and the per-unit
+#' propensity IF of the `event_study` family (`.build_propensity_if()`), from
+#' `family_spec$J_list`, `fit_ctx$theta_sel`, `fit_ctx$cohort_probs_overall` and
+#' `fit_ctx$G`. The other families have zero cohort-probability variance. Both
+#' channels apply in either regime. Each regime's regression IF, band center and
+#' cohort-mean contributions come from its own helper,
+#' `.simultaneous_bootstrap_regression_highdim()` or
+#' `.simultaneous_bootstrap_regression_fixedp()`.
 #' @param boot_opts Named list of the bootstrap controls: `alpha` (numeric
 #'   scalar), `B` (integer, from `.validate_boot_args()`), `seed` (`NULL` or a
 #'   single integer), `multiplier` (`"rademacher"`, `"mammen"` or `"webb"`),
@@ -700,26 +715,29 @@
 #'   treatment-effect columns of `X_final`), `sel_feat_inds`,
 #'   `sel_treat_inds_shifted` and `theta_sel` (from
 #'   `.resolve_selected_support()`), `cohort_probs_overall` (numeric; see
-#'   `.build_propensity_if()`) and `var_ref` (numeric scalar; see
-#'   `.simultaneous_bootstrap_crit()`'s `var_ref`).
+#'   `.build_propensity_if()`), `var_ref` (numeric scalar; see
+#'   `.simultaneous_bootstrap_crit()`'s `var_ref`), and `X_ints` and
+#'   `treat_int_inds` (see `.cohort_mean_if()`).
 #' @param family_spec Named list describing the effect family, from
-#'   `.simultaneous_cis_impl()` except `J_list`, which
+#'   `.simultaneous_cis_impl()` except `J_list` and `mean_if`, which
 #'   `.simultaneous_cis_bootstrap_dispatch()` adds: `family` (character), `K`
 #'   (integer, the number of effects), `Psi` (the effect contrasts on the
 #'   selected treatment cells), `estimates` (numeric,
 #'   length `K`; the family's point estimates), `effect_labels` (character,
 #'   length `K`), `pointwise_crit` and `bonferroni_crit` (numeric scalars), `w2`
-#'   (see `.simultaneous_bootstrap_crit()`'s `w2`) and `J_list` (the per-effect
+#'   (see `.simultaneous_bootstrap_crit()`'s `w2`), `J_list` (the per-effect
 #'   cohort-weight Jacobians from `.build_j_list_for_family()`; `NULL` unless
-#'   `family` is `"event_study"` with a non-empty selected support).
+#'   `family` is `"event_study"` with a non-empty selected support) and `mean_if`
+#'   (`N x K`, see `.cohort_mean_if()`; `NULL` in the high-dimensional regime).
 #' @param highdim_spec Named list of the full-design directions of the
 #'   high-dimensional `fetwfe` regime, from
 #'   `.simultaneous_cis_bootstrap_dispatch()`: `targets` (`p x K`), `a_att`
 #'   (length `p`; the overall-ATT direction that `lambda_c = "cv"` selects on),
-#'   `cell_targets` (`p x num_treats`) and `j_cells` (the per-effect
-#'   cohort-weight Jacobians on the identity cell map). Every field is `NULL`
-#'   outside that regime, and `cell_targets` and `j_cells` are `NULL` unless
-#'   `family` is `"event_study"`.
+#'   `cell_targets` (`p x num_treats`), `j_cells` (the per-effect cohort-weight
+#'   Jacobians on the identity cell map), `A_int` (the rows of the fusion map that
+#'   turn `theta` into the treatment-covariate interactions) and `cell_contrasts`
+#'   (`num_treats x K`). Every field is `NULL` outside that regime, and
+#'   `cell_targets` and `j_cells` are `NULL` unless `family` is `"event_study"`.
 #' @keywords internal
 #' @noRd
 .simultaneous_cis_bootstrap <- function(
@@ -760,6 +778,11 @@
 		)
 	} else {
 		NULL
+	}
+	# The channel of the estimated cohort means (Theorem `thm:mb-validity`) is
+	# uncorrelated with the other two, so its rows enter as further summands.
+	if (length(fit_ctx$treat_int_inds) > 0L) {
+		F_pi_mat <- rbind(F_pi_mat, fit_ctx$N * fit_ctx$T * reg$mean_if)
 	}
 
 	.warn_simultaneous_bootstrap_feasibility(
@@ -837,7 +860,8 @@
 #' propensity channel uses.
 #' @inheritParams .simultaneous_cis_bootstrap
 #' @return A list: `F_mat` (`N x K`, attribute `highdim = TRUE`),
-#'   `estimates_used` (the length-`K` debiased band center), `A_db` (`G x K`;
+#'   `estimates_used` (the length-`K` debiased band center), `mean_if` (`N x K`,
+#'   `.cohort_mean_if()` with the q=1 interactions), `A_db` (`G x K`;
 #'   `NULL` unless `family_spec$family` is `"event_study"` and
 #'   `highdim_spec$cell_targets` is non-`NULL`), `cell_diag` (the per-cell
 #'   nodewise diagnostics `feasibility` / `converged` / `lambda_node`; `NULL`
@@ -936,6 +960,15 @@
 	list(
 		F_mat = F_mat,
 		estimates_used = estimates_used,
+		mean_if = .cohort_mean_if(
+			X_ints = fit_ctx$X_ints,
+			beta_int = as.numeric(highdim_spec$A_int %*% theta_q1[-1]),
+			treat_int_inds = fit_ctx$treat_int_inds,
+			omega = highdim_spec$cell_contrasts,
+			N = N,
+			T = T,
+			G = G
+		),
 		A_db = A_db,
 		cell_diag = cell_diag,
 		lambda_c_used = lambda_c_used,
@@ -954,7 +987,8 @@
 #' @return A list with the fields of
 #'   `.simultaneous_bootstrap_regression_highdim()`'s return: `F_mat` (`N x K`,
 #'   attribute `highdim = FALSE`), `estimates_used` (`family_spec$estimates`),
-#'   and `A_db`, `cell_diag`, `lambda_c_used` and `lambda_cv`, each `NULL`.
+#'   `mean_if` (`family_spec$mean_if`), and `A_db`, `cell_diag`, `lambda_c_used`
+#'   and `lambda_cv`, each `NULL`.
 #' @keywords internal
 #' @noRd
 .simultaneous_bootstrap_regression_fixedp <- function(fit_ctx, family_spec) {
@@ -986,6 +1020,7 @@
 	list(
 		F_mat = F_mat,
 		estimates_used = family_spec$estimates,
+		mean_if = family_spec$mean_if,
 		A_db = NULL,
 		cell_diag = NULL,
 		lambda_c_used = NULL,

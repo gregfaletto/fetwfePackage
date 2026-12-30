@@ -34,6 +34,17 @@ library(fetwfe)
 	)
 }
 
+# The fixture has no covariate interactions.
+.unif_cohort_atts <- function(...) {
+	fetwfe:::getCohortATTsFinal(
+		...,
+		X_ints = NULL,
+		beta_hat = NULL,
+		treat_int_inds = integer(0),
+		sig_eps_c_sq = NA_real_
+	)
+}
+
 # Pre-unification getCohortATTsFinalOLS() copy (still calls live helpers; #547).
 .legacy_getCohortATTsFinalOLS <- function(
 	X_final,
@@ -199,7 +210,7 @@ test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) match
 		p = fx$p
 	)
 
-	actual <- fetwfe:::getCohortATTsFinal(
+	actual <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = NULL,
 		treat_inds = fx$treat_inds,
@@ -258,7 +269,7 @@ test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) match
 		y_final = fx$y_final
 	)
 
-	actual <- fetwfe:::getCohortATTsFinal(
+	actual <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = NULL,
 		treat_inds = fx$treat_inds,
@@ -299,7 +310,7 @@ test_that("unified getCohortATTsFinal(fused=FALSE, include_selected=FALSE) match
 
 test_that("getCohortATTsFinal(fused=TRUE, include_selected=TRUE) attaches a `selected` column matching cohort_tes != 0 (FETWFE)", {
 	fx <- .build_unif_fixture()
-	out <- fetwfe:::getCohortATTsFinal(
+	out <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = seq_len(fx$p),
 		treat_inds = fx$treat_inds,
@@ -327,7 +338,7 @@ test_that("getCohortATTsFinal(fused=TRUE, include_selected=TRUE) attaches a `sel
 
 test_that("getCohortATTsFinal(fused=FALSE, include_selected=TRUE) attaches a `selected` column (BETWFE) but no d_inv_treat_sel", {
 	fx <- .build_unif_fixture()
-	out <- fetwfe:::getCohortATTsFinal(
+	out <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = seq_len(fx$p),
 		treat_inds = fx$treat_inds,
@@ -353,7 +364,7 @@ test_that("getCohortATTsFinal(fused=FALSE, include_selected=TRUE) attaches a `se
 test_that("getCohortATTsFinal(fused=TRUE, include_selected=FALSE) omits the `selected` column but still produces d_inv_treat_sel (API-lockdown)", {
 	# No live caller uses this quadrant; pins flag orthogonality.
 	fx <- .build_unif_fixture()
-	out <- fetwfe:::getCohortATTsFinal(
+	out <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = seq_len(fx$p),
 		treat_inds = fx$treat_inds,
@@ -379,7 +390,7 @@ test_that("getCohortATTsFinal(fused=TRUE, include_selected=FALSE) omits the `sel
 test_that("getCohortATTsFinal psi_mat row count tracks the calling convention (OLS vs bridge)", {
 	fx <- .build_unif_fixture()
 
-	out_ols <- fetwfe:::getCohortATTsFinal(
+	out_ols <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = NULL,
 		treat_inds = fx$treat_inds,
@@ -404,7 +415,7 @@ test_that("getCohortATTsFinal psi_mat row count tracks the calling convention (O
 	non_treat_inds <- setdiff(seq_len(fx$p), fx$treat_inds)
 	sel_feat <- sort(c(non_treat_inds, fx$treat_inds[sel_subset]))
 
-	out_bridge <- fetwfe:::getCohortATTsFinal(
+	out_bridge <- .unif_cohort_atts(
 		X_final = fx$X_final,
 		sel_feat_inds = sel_feat,
 		treat_inds = fx$treat_inds,

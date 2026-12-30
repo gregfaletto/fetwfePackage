@@ -247,7 +247,11 @@ checkEtwfeInputs <- function(
 		sel_treat_inds_shifted = seq_len(num_treats_eff),
 		c_names = c_names,
 		tes = tes,
+		X_ints = X_ints,
+		beta_hat = beta_hat_slopes,
+		treat_int_inds = treat_int_inds,
 		sig_eps_sq = sig_eps_sq,
+		sig_eps_c_sq = sig_eps_c_sq,
 		G = G,
 		N = N,
 		T = T,
@@ -267,6 +271,7 @@ checkEtwfeInputs <- function(
 	calc_ses <- res$calc_ses
 	sandwich_full <- res$sandwich_full
 	treat_block_mask <- res$treat_block_mask
+	mean_if <- res$mean_if
 
 	rm(res)
 
@@ -291,7 +296,8 @@ checkEtwfeInputs <- function(
 			calc_ses = calc_ses,
 			se_type = se_type,
 			sandwich_full = sandwich_full,
-			treat_block_mask = treat_block_mask
+			treat_block_mask = treat_block_mask,
+			mean_if = mean_if
 		),
 		in_sample_probs = list(
 			cohort_probs = cohort_probs,
@@ -309,10 +315,12 @@ checkEtwfeInputs <- function(
 	in_sample_att_se_no_prob <- att_pair$in_sample_att_se_no_prob
 	in_sample_att_var_1 <- att_pair$in_sample_att_var_1
 	in_sample_att_var_2 <- att_pair$in_sample_att_var_2
+	in_sample_att_var_3 <- att_pair$in_sample_att_var_3
 	indep_att_hat <- att_pair$indep_att_hat
 	indep_att_se <- att_pair$indep_att_se
 	indep_att_var_1 <- att_pair$indep_att_var_1
 	indep_att_var_2 <- att_pair$indep_att_var_2
+	indep_att_var_3 <- att_pair$indep_att_var_3
 
 	return(list(
 		in_sample_att_hat = in_sample_att_hat,
@@ -320,10 +328,12 @@ checkEtwfeInputs <- function(
 		in_sample_att_se_no_prob = in_sample_att_se_no_prob,
 		in_sample_att_var_1 = in_sample_att_var_1,
 		in_sample_att_var_2 = in_sample_att_var_2,
+		in_sample_att_var_3 = in_sample_att_var_3,
 		indep_att_hat = indep_att_hat,
 		indep_att_se = indep_att_se,
 		indep_att_var_1 = indep_att_var_1,
 		indep_att_var_2 = indep_att_var_2,
+		indep_att_var_3 = indep_att_var_3,
 		catt_hats = cohort_tes,
 		catt_ses = cohort_te_ses,
 		catt_df = cohort_te_df,

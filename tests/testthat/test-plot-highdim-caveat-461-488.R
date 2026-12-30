@@ -48,7 +48,7 @@
 			N = 60,
 			sig_eps_sq = 0.5,
 			sig_eps_c_sq = 0.5,
-			seed = 1002
+			seed = 13
 		),
 		hd_bet_mc = betwfeWithSimulatedData(.phc("sim_mc")),
 		hd_fet_mc = fetwfeWithSimulatedData(.phc("sim_mc")),
@@ -86,12 +86,12 @@
 				d = 12,
 				density = 0.5,
 				eff_size = 2,
-				seed = 55
+				seed = 422
 			),
 			N = 30,
 			sig_eps_sq = 1,
 			sig_eps_c_sq = 0.5,
-			seed = 55
+			seed = 422
 		),
 		degen_bet = betwfeWithSimulatedData(.phc("degen_sim"), q = 0.5),
 		# High-dimensional `gls = FALSE` (`calc_ses = FALSE`) fixture.

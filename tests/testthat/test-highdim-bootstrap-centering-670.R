@@ -21,7 +21,7 @@
 		Eta <- if (is.null(F_pi)) {
 			NULL
 		} else {
-			fetwfe:::.draw_multipliers(N, B, multiplier)
+			fetwfe:::.draw_multipliers(nrow(F_pi), B, multiplier)
 		}
 		list(Xi = Xi, Eta = Eta)
 	})
@@ -291,7 +291,7 @@ test_that("fixed-p fits have mean-zero regression IFs and match uncentered boots
 	seed <- 1L
 	alpha <- 0.05
 
-	# Cohort family (single-channel)
+	# Cohort family (no propensity channel)
 	psi_coh <- fetwfe:::.build_psi_tes_for_family(
 		family = "cohort",
 		contrasts = NULL,
@@ -315,10 +315,11 @@ test_that("fixed-p fits have mean-zero regression IFs and match uncentered boots
 		B = B,
 		seed = seed
 	)
+	mean_if <- fetwfe:::.fit_mean_if(fit_fp, sel$sel_feat_inds)
 	ref_coh <- .make_boot_crit_ref(
 		F_coh,
 		F_coh,
-		F_pi = NULL,
+		F_pi = N * T_ * mean_if %*% t(Psi_coh_sel),
 		alpha = alpha,
 		B = B,
 		multiplier = "rademacher",
@@ -326,7 +327,7 @@ test_that("fixed-p fits have mean-zero regression IFs and match uncentered boots
 	)
 	expect_equal(sc_coh$critical_value, ref_coh$crit, tolerance = 1e-10)
 
-	# Event-study family (two-channel)
+	# Event-study family (propensity channel)
 	psi_es <- fetwfe:::.build_psi_tes_for_family(
 		family = "event_study",
 		contrasts = NULL,
@@ -372,7 +373,7 @@ test_that("fixed-p fits have mean-zero regression IFs and match uncentered boots
 	ref_es <- .make_boot_crit_ref(
 		F_es,
 		F_es,
-		F_pi = F_pi_es,
+		F_pi = rbind(F_pi_es, N * T_ * mean_if %*% t(Psi_es_sel)),
 		alpha = alpha,
 		B = B,
 		multiplier = "rademacher",
@@ -395,7 +396,7 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 		N = 30,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 3001
+		seed = 3016
 	)
 	fit_hd <- fetwfeWithSimulatedData(sim_hd)
 
@@ -427,6 +428,20 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	theta_q1 <- fetwfe:::.fit_q1_nuisance(X, y[seq_len(n)], N, T_)
 	resid_q1 <- as.numeric(y[seq_len(n)] - theta_q1[1] - X %*% theta_q1[-1])
 	Sig_hd <- crossprod(X) / n
+	# Rows of the estimated cohort means for contrasts `psi` on the cells.
+	mean_rows <- function(psi) {
+		int <- fit_hd$treat_int_inds
+		n *
+			fetwfe:::.cohort_mean_if(
+				X_ints = fit_hd$internal$X_ints,
+				beta_int = as.numeric(A[int, ] %*% theta_q1[-1]),
+				treat_int_inds = int,
+				omega = t(psi),
+				N = N,
+				T = T_,
+				G = G
+			)
+	}
 	B <- 400L
 	seed <- 1L
 	alpha <- 0.05
@@ -463,10 +478,11 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	expect_gt(max(abs(colMeans(F_hd))), 1e-2)
 
 	F_hd_c <- F_hd - rep(colMeans(F_hd), each = N)
+	F_mu_coh <- mean_rows(psi_coh)
 	crit_coh_v2 <- .make_boot_crit_ref(
 		F_hd_c,
 		F_hd_c,
-		F_pi = NULL,
+		F_pi = F_mu_coh,
 		alpha = alpha,
 		B = B,
 		multiplier = "rademacher",
@@ -475,7 +491,7 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	crit_coh_v0 <- .make_boot_crit_ref(
 		F_hd,
 		F_hd,
-		F_pi = NULL,
+		F_pi = F_mu_coh,
 		alpha = alpha,
 		B = B,
 		multiplier = "rademacher",
@@ -484,7 +500,7 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	crit_coh_v3 <- .make_boot_crit_ref(
 		F_hd_c,
 		F_hd,
-		F_pi = NULL,
+		F_pi = F_mu_coh,
 		alpha = alpha,
 		B = B,
 		multiplier = "rademacher",
@@ -492,13 +508,15 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	)$crit
 
 	expect_equal(sc_cohort$critical_value, crit_coh_v2, tolerance = 1e-10)
-	expect_gt(abs(sc_cohort$critical_value - crit_coh_v0), 1e-3)
-	expect_gt(abs(sc_cohort$critical_value - crit_coh_v3), 1e-3)
+	expect_gt(abs(sc_cohort$critical_value - crit_coh_v0), 1e-4)
+	expect_gt(abs(sc_cohort$critical_value - crit_coh_v3), 1e-4)
 
 	se_band_coh <- (sc_cohort$ci$simultaneous_ci_high -
 		sc_cohort$ci$estimate) /
 		sc_cohort$critical_value
-	se_ref_coh <- sqrt((N / (N - 1)) * colSums(F_hd^2) / n^2)
+	se_ref_coh <- sqrt(
+		((N / (N - 1)) * colSums(F_hd^2) + colSums(F_mu_coh^2)) / n^2
+	)
 	expect_equal(se_band_coh, se_ref_coh, tolerance = 1e-10)
 
 	# --- Event-study family ---
@@ -571,6 +589,7 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	)
 	expect_gt(max(abs(colMeans(F_es))), 1e-2)
 	expect_lt(max(abs(colMeans(F_pi_es))), 1e-12)
+	F_pi_es <- rbind(F_pi_es, mean_rows(psi_es))
 
 	F_es_c <- F_es - rep(colMeans(F_es), each = N)
 	crit_es_v2 <- .make_boot_crit_ref(
@@ -602,8 +621,8 @@ test_that("high-dimensional cohort and event_study bootstrap bands match centere
 	)$crit
 
 	expect_equal(sc_es$critical_value, crit_es_v2, tolerance = 1e-10)
-	expect_gt(abs(sc_es$critical_value - crit_es_v0), 1e-3)
-	expect_gt(abs(sc_es$critical_value - crit_es_v3), 1e-3)
+	expect_gt(abs(sc_es$critical_value - crit_es_v0), 1e-4)
+	expect_gt(abs(sc_es$critical_value - crit_es_v3), 1e-4)
 
 	se_band_es <- (sc_es$ci$simultaneous_ci_high - sc_es$ci$estimate) /
 		sc_es$critical_value

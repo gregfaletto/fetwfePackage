@@ -45,10 +45,12 @@
 	"in_sample_att_se_no_prob",
 	"in_sample_att_var_1",
 	"in_sample_att_var_2",
+	"in_sample_att_var_3",
 	"indep_att_hat",
 	"indep_att_se",
 	"indep_att_var_1",
 	"indep_att_var_2",
+	"indep_att_var_3",
 	"catt_hats",
 	"catt_ses",
 	"catt_df",
@@ -86,10 +88,12 @@
 	"in_sample_att_se_no_prob",
 	"in_sample_att_var_1",
 	"in_sample_att_var_2",
+	"in_sample_att_var_3",
 	"indep_att_hat",
 	"indep_att_se",
 	"indep_att_var_1",
 	"indep_att_var_2",
+	"indep_att_var_3",
 	"catt_hats",
 	"catt_ses",
 	"catt_df",
@@ -122,7 +126,7 @@
 	"cv_seed_used"
 )
 
-test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected ordering, no theta_hat", {
+test_that("BETWFE intercept-only block (Block 1) shape: 40 fields, expected ordering, no theta_hat", {
 	args <- .make_helper_args()
 	args$beta_hat <- rep(0, args$p)
 	args$message_text <- "No features selected (or only intercept); all treatment effects estimated to be 0."
@@ -130,7 +134,7 @@ test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected orde
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
 	expect_type(res, "list")
-	expect_length(res, 38L)
+	expect_length(res, 40L)
 	expect_identical(names(res), .expected_betwfe_field_order)
 	expect_false("theta_hat" %in% names(res))
 
@@ -180,7 +184,7 @@ test_that("BETWFE no-treatment block (Block 2) shape: caller-applied add_ridge s
 
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
-	expect_length(res, 38L)
+	expect_length(res, 40L)
 	expect_identical(names(res), .expected_betwfe_field_order)
 	expect_false("theta_hat" %in% names(res))
 
@@ -189,7 +193,7 @@ test_that("BETWFE no-treatment block (Block 2) shape: caller-applied add_ridge s
 	expect_identical(unname(res$catt_hats), c(0, 0))
 })
 
-test_that("FETWFE intercept-only block (Block 3) shape: 39 fields, theta_hat between catt_df and beta_hat", {
+test_that("FETWFE intercept-only block (Block 3) shape: 41 fields, theta_hat between catt_df and beta_hat", {
 	args <- .make_helper_args()
 	args$message_text <- "No features selected (or only intercept); all treatment effects estimated to be 0."
 	args$beta_hat <- rep(0, args$p)
@@ -198,13 +202,13 @@ test_that("FETWFE intercept-only block (Block 3) shape: 39 fields, theta_hat bet
 
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
-	expect_length(res, 39L)
+	expect_length(res, 41L)
 	expect_identical(names(res), .expected_fetwfe_field_order)
 
 	expect_true("theta_hat" %in% names(res))
-	expect_identical(which(names(res) == "theta_hat"), 13L)
-	expect_identical(which(names(res) == "beta_hat"), 14L)
-	expect_identical(which(names(res) == "catt_df"), 12L)
+	expect_identical(which(names(res) == "theta_hat"), 15L)
+	expect_identical(which(names(res) == "beta_hat"), 16L)
+	expect_identical(which(names(res) == "catt_df"), 14L)
 
 	expect_identical(res$theta_hat, args$theta_hat)
 	expect_identical(res$beta_hat, rep(0, args$p))
@@ -219,7 +223,7 @@ test_that("FETWFE no-treatment block (Block 4) shape: caller passes untransforme
 
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
-	expect_length(res, 39L)
+	expect_length(res, 41L)
 	expect_identical(names(res), .expected_fetwfe_field_order)
 	expect_identical(res$theta_hat, args$theta_hat)
 	expect_identical(res$beta_hat, args$beta_hat)

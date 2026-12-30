@@ -29,10 +29,9 @@ analytic post-selection band on the selected support (or \code{NA} bounds on a
 \code{gls = FALSE} fit), \emph{not} the uniformly-valid desparsified band. For the
 valid high-dimensional event-study band on a \code{fetwfe()} fit, call
 \code{\link[=simultaneousCIs]{simultaneousCIs()}} with \code{family = "event_study"}, \code{method = "bootstrap"}
-(a desparsified multiplier bootstrap validated near-nominally in
-simulation; shown in a revision of Faletto (2025) in preparation, see
-\code{vignette("inference_vignette")}). No valid high-dimensional band exists for
-the other estimators.}
+(a desparsified multiplier bootstrap; see
+\emph{High-dimensional (\code{p >= NT}) bands} there for the conditions). No valid
+high-dimensional band exists for the other estimators.}
 }
 \value{
 A data frame with class \code{c("eventStudy", "data.frame")} and
@@ -92,22 +91,24 @@ time coding). Weights are cohort-size weights: the sample's cohort shares,
 as in \code{did::aggte(type = "dynamic")}, or the shares in \code{indep_counts} when
 the fit was given them.
 
-Standard errors combine two terms, mirroring the package's existing
+Standard errors combine three terms, mirroring the package's existing
 overall-ATT SE machinery: \code{var_1(e)} from regression-coefficient noise
 (computed via the same \code{gram_inv} machinery the package uses for cohort
-SEs, or the cluster-robust sandwich under \code{se_type = "cluster"}), and
+SEs, or the cluster-robust sandwich under \code{se_type = "cluster"}),
 \code{var_2(e)} from cohort-probability noise (analog of the existing
 \code{getSecondVarTermOLS} / \code{getSecondVarTermDataApp} machinery, with the
-multinomial Jacobian restricted to cohorts valid at event time \code{e}).
-Combined as \code{sqrt(var_1 + var_2)} by default (asymptotically exact
-when cohort probabilities are estimated by the package's default sample
-proportions or another outcome-free influence-function propensity
-estimator; shown in a revision of Faletto (2025) in preparation, see
+multinomial Jacobian restricted to cohorts valid at event time \code{e}), and
+\code{var_3(e)} from the estimated covariate means of the cohorts (0 without
+covariates; see \code{att_se} in \code{\link[=fetwfe]{fetwfe()}}). A cohort with a single unit adds
+nothing to \code{var_3(e)}, so standard errors are too small at event times that
+rest on such a cohort if its effects vary with the covariates.
+Combined as \code{sqrt(var_1 + var_2 + var_3)} by default (asymptotically exact
+for the cohort sample proportions that the package uses as weights; shown in
+a revision of Faletto (2025) in preparation, see
 \code{vignette("inference_vignette")}); the conservative Cauchy-Schwarz bound
-\verb{sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))} is available via
-\code{se_type = "conservative"} (the conservative variance that arXiv v4 of
-Faletto 2025 proves for cohort weights estimated on the same data,
-Theorems 6.4(c) and C.1(h)). When \code{indep_counts} was supplied at fit time, the tight
+\code{sqrt(var_1 + var_3) + sqrt(var_2)} is available via
+\code{se_type = "conservative"} (Theorems 6.4(c) and C.1(h) of Faletto 2025;
+arXiv v4 omits \code{var_3}). When \code{indep_counts} was supplied at fit time, the tight
 formula applies regardless of \code{se_type} (two-sample regime, Theorem 6.4(b)).
 }
 \details{

@@ -84,7 +84,15 @@ test_that("debiasedATT() returns a classed, back-compat 'debiased_att' object (#
 	expect_s3_class(db, "debiased_att")
 	expect_identical(
 		names(db),
-		c("att", "se", "ci_low", "ci_high", "var_reg", "var_weight")
+		c(
+			"att",
+			"se",
+			"ci_low",
+			"ci_high",
+			"var_reg",
+			"var_weight",
+			"var_means"
+		)
 	)
 	expect_true(all(vapply(
 		db,
@@ -113,9 +121,8 @@ test_that("print.debiased_att shows the high-dim diagnostics only in the high-di
 	out_hd <- capture.output(print(db_hd))
 	expect_true(any(grepl("high-dimensional regime", out_hd)))
 	expect_false(any(grepl("EXPERIMENTAL", out_hd)))
-	expect_true(any(grepl("validated near-nominally", out_hd)))
 	expect_true(any(grepl(
-		"overall-ATT coverage validated near-nominally in simulation;",
+		"overall-ATT coverage near nominal in simulations whose effects do",
 		out_hd,
 		fixed = TRUE
 	)))
@@ -156,9 +163,9 @@ test_that("print.simultaneous_cis shows the high-dim diagnostics block only in t
 		out_hd
 	)))
 	expect_false(any(grepl("EXPERIMENTAL", out_hd)))
-	expect_true(any(grepl("family-wise coverage validated", out_hd)))
+	expect_true(any(grepl("family-wise coverage near nominal", out_hd)))
 	expect_true(any(grepl(
-		"family in simulation; diagnostics below]",
+		"effects do not vary with the covariates; diagnostics below]",
 		out_hd,
 		fixed = TRUE
 	)))

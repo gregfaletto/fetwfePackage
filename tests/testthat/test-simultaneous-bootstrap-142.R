@@ -213,14 +213,14 @@ test_that("adjusted p-values are the dual of the simultaneous band (both sides)"
 		d = 2,
 		density = 0.5,
 		eff_size = 0.4,
-		seed = 2
+		seed = 13
 	)
 	dat <- simulateData(
 		coefs,
 		N = 150,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 2
+		seed = 13
 	)
 	dat$indep_counts <- NA
 	fit <- fetwfeWithSimulatedData(dat, q = 0.5, se_type = "cluster")

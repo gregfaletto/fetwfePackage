@@ -23,7 +23,9 @@
 		"sel_treat_inds_shifted",
 		"theta_sel",
 		"cohort_probs_overall",
-		"var_ref"
+		"var_ref",
+		"X_ints",
+		"treat_int_inds"
 	),
 	family_spec = c(
 		"family",
@@ -34,13 +36,22 @@
 		"pointwise_crit",
 		"bonferroni_crit",
 		"w2",
-		"J_list"
+		"J_list",
+		"mean_if"
 	),
-	highdim_spec = c("targets", "a_att", "cell_targets", "j_cells")
+	highdim_spec = c(
+		"targets",
+		"a_att",
+		"cell_targets",
+		"j_cells",
+		"A_int",
+		"cell_contrasts"
+	)
 )
 .bss_reg_fields <- c(
 	"F_mat",
 	"estimates_used",
+	"mean_if",
 	"A_db",
 	"cell_diag",
 	"lambda_c_used",
@@ -69,7 +80,7 @@
 .bss_fp_fit <- fetwfeWithSimulatedData(.bss_fp_sim)
 .bss_fp_etwfe <- etwfeWithSimulatedData(.bss_fp_sim)
 
-# Cached high-dim (p >= NT) fits: seed 1 selects; seed 6 zeroes all treatments.
+# Cached high-dim (p >= NT) fits: seed 1 selects; seed 5 zeroes all treatments.
 .bss_hd_cache <- new.env(parent = emptyenv())
 .bss_hd_fit <- function(seed, add_ridge = FALSE) {
 	key <- paste0("seed", seed, if (add_ridge) "_ridge" else "")
@@ -190,7 +201,9 @@
 			first_inds = offs$first_inds,
 			cohort_probs_overall = fit$cohort_probs_overall,
 			d_inv_treat_sel = diag(num_treats)
-		)
+		),
+		A_int = A[fit$treat_int_inds, , drop = FALSE],
+		cell_contrasts = t(psi_tes_mat)
 	)
 }
 
@@ -297,7 +310,10 @@ test_that("W3: high-dimensional cohort targets and a_att come from the fit's slo
 	expect_equal(rec$highdim_spec[["a_att"]], ref$a_att)
 	expect_null(rec$highdim_spec[["cell_targets"]])
 	expect_null(rec$highdim_spec[["j_cells"]])
+	expect_equal(rec$highdim_spec[["A_int"]], ref$A_int)
+	expect_equal(rec$highdim_spec[["cell_contrasts"]], ref$cell_contrasts)
 	expect_null(rec$family_spec[["J_list"]])
+	expect_null(rec$family_spec[["mean_if"]])
 })
 
 test_that("W4: high-dimensional event_study cell targets and cell Jacobians come from the fit's slots (#614)", {
@@ -315,12 +331,14 @@ test_that("W4: high-dimensional event_study cell targets and cell Jacobians come
 	expect_equal(rec$highdim_spec[["targets"]], ref$targets)
 	expect_equal(rec$highdim_spec[["cell_targets"]], ref$cell_targets)
 	expect_equal(rec$highdim_spec[["j_cells"]], ref$j_cells)
+	expect_equal(rec$highdim_spec[["A_int"]], ref$A_int)
+	expect_equal(rec$highdim_spec[["cell_contrasts"]], ref$cell_contrasts)
 	expect_false(is.null(rec$family_spec[["J_list"]]))
 })
 
 test_that("W5: the #304 empty-support fall-through reaches the worker with the high-dimensional directions (#614)", {
 	skip_on_cran()
-	fit <- .bss_hd_fit(6)
+	fit <- .bss_hd_fit(5)
 	rec <- .bss_record_worker(simultaneousCIs(
 		fit,
 		family = "event_study",
@@ -560,7 +578,7 @@ test_that("C4: the high-dimensional regression helper sets the high-dimensional 
 	}
 })
 
-test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NULL highdim_spec on a fixed-p fit (#614)", {
+test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list, mean_if and an all-NULL highdim_spec on a fixed-p fit (#614)", {
 	captured <- NULL
 	testthat::with_mocked_bindings(
 		simultaneousCIs(
@@ -579,7 +597,7 @@ test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NUL
 	expect_identical(captured$highdim_fetwfe_bootstrap, FALSE)
 	expect_identical(
 		names(captured$family_spec),
-		setdiff(.bss_fields$family_spec, "J_list")
+		setdiff(.bss_fields$family_spec, c("J_list", "mean_if"))
 	)
 
 	received <- NULL
@@ -631,12 +649,15 @@ test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NUL
 	)
 	expect_false(is.null(received$family_spec[["J_list"]]))
 	expect_equal(received$family_spec[["J_list"]], expected_j_list)
-	expect_identical(
-		received$highdim_spec,
-		list(targets = NULL, a_att = NULL, cell_targets = NULL, j_cells = NULL)
+	expect_equal(
+		received$family_spec[["mean_if"]],
+		fetwfe:::.fit_mean_if(captured$x, captured$fit_ctx$sel_feat_inds) %*%
+			captured$family_spec$Psi
 	)
+	expect_identical(names(received$highdim_spec), .bss_fields$highdim_spec)
+	expect_true(all(vapply(received$highdim_spec, is.null, logical(1))))
 
-	# Incoming J_list is replaced rather than duplicated.
+	# Incoming J_list and mean_if are replaced rather than duplicated.
 	received <- NULL
 	testthat::with_mocked_bindings(
 		fetwfe:::.simultaneous_cis_bootstrap_dispatch(
@@ -644,7 +665,10 @@ test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NUL
 			highdim_fetwfe_bootstrap = FALSE,
 			boot_opts = captured$boot_opts,
 			fit_ctx = captured$fit_ctx,
-			family_spec = c(captured$family_spec, list(J_list = "stale")),
+			family_spec = c(
+				captured$family_spec,
+				list(J_list = "stale", mean_if = "stale")
+			),
 			psi_tes_mat = captured$psi_tes_mat,
 			first_inds = captured$first_inds,
 			cohort_offsets_int = captured$cohort_offsets_int,
@@ -663,6 +687,7 @@ test_that("D1: .simultaneous_cis_bootstrap_dispatch() adds J_list and an all-NUL
 	)
 	expect_identical(names(received$family_spec), .bss_fields$family_spec)
 	expect_equal(received$family_spec[["J_list"]], expected_j_list)
+	expect_true(is.matrix(received$family_spec[["mean_if"]]))
 })
 
 test_that("D2: .simultaneous_bootstrap_regression_fixedp() builds F_reg on the zero-padded selected support (#614)", {
@@ -700,6 +725,8 @@ test_that("D2: .simultaneous_bootstrap_regression_fixedp() builds F_reg on the z
 		expect_false(attr(reg$F_mat, "highdim"))
 		expect_identical(names(reg), .bss_reg_fields)
 		expect_identical(reg$estimates_used, fs$estimates)
+		expect_identical(dim(fs$mean_if), c(fc$N, fs$K))
+		expect_identical(reg$mean_if, fs$mean_if)
 		for (fld in c("A_db", "cell_diag", "lambda_c_used", "lambda_cv")) {
 			expect_null(reg[[fld]])
 		}
@@ -765,7 +792,13 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 		sel_treat_inds_shifted = 1:3,
 		theta_sel = c(1, 2, 3),
 		cohort_probs_overall = c(0.3, 0.3, 0.4),
-		var_ref = 1
+		var_ref = 1,
+		X_ints = cbind(
+			c(1, 1, 1, 1, 0, 0),
+			c(0, 0, 0, 0, 1, 1),
+			matrix(cos(seq_len(n * 6L)), n, 6L)
+		),
+		treat_int_inds = 6:8
 	)
 	family_spec <- list(
 		family = "event_study",
@@ -776,8 +809,11 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 		pointwise_crit = 1.96,
 		bonferroni_crit = 2.24,
 		w2 = c(1, 1),
-		J_list = NULL
+		J_list = NULL,
+		mean_if = NULL
 	)
+	A_int <- matrix(sin(seq_len(num_treats * p)), num_treats, p)
+	cell_contrasts <- matrix(c(0.5, 0.5, 0, 0, 0.2, 0.8), num_treats, K)
 	j_cells_g2 <- list(
 		matrix(c(0.5, 0, 0.5, 0, 0, 1), 2L, num_treats),
 		matrix(c(0.2, 0.3, 0, 0.4, 0.1, 0), 2L, num_treats)
@@ -786,7 +822,9 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 		targets = targets,
 		a_att = a_att,
 		cell_targets = cell_targets,
-		j_cells = j_cells_g2
+		j_cells = j_cells_g2,
+		A_int = A_int,
+		cell_contrasts = cell_contrasts
 	)
 
 	run <- function(boot_opts, fit_ctx, family_spec, highdim_spec) {
@@ -916,6 +954,19 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 		reg$estimates_used,
 		colSums(targets * theta_q1[-1]) + colSums(F_mock) / n
 	)
+	# The interactions come from the q=1 nuisance fit, like the band center.
+	expect_equal(
+		reg$mean_if,
+		fetwfe:::.cohort_mean_if(
+			X_ints = fit_ctx$X_ints,
+			beta_int = as.numeric(A_int %*% theta_q1[-1]),
+			treat_int_inds = 6:8,
+			omega = cell_contrasts,
+			N = N,
+			T = T_,
+			G = 2L
+		)
+	)
 	expect_identical(calls$reg_if$targets, targets)
 	expect_identical(calls$cells$cell_targets, cell_targets)
 	expect_identical(calls$cells$theta_q1_slopes, theta_q1[-1])
@@ -975,7 +1026,9 @@ test_that("D3: .simultaneous_bootstrap_regression_highdim() wires the nuisance, 
 			targets = targets,
 			a_att = a_att,
 			cell_targets = NULL,
-			j_cells = NULL
+			j_cells = NULL,
+			A_int = A_int,
+			cell_contrasts = cell_contrasts
 		)
 	)
 	expect_null(out_cohort$calls$cells)

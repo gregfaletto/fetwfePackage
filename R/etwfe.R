@@ -75,21 +75,20 @@
 #' behavior prior to version 1.5.6). The argument has no effect when the input
 #' already contains never-treated units. Default is `TRUE`.
 #' @param se_type Character; one of `"default"`, `"conservative"`, or
-#' `"cluster"`. `"default"` returns the tight Gaussian variance
-#' `sqrt(att_var_1 + att_var_2)`, using least squares on the GLS-whitened full
-#' design with no selection step. This is asymptotically exact for the
-#' package's default cohort sample-proportions estimator and for every
-#' standard outcome-free influence-function propensity-score estimator
-#' (multinomial logit, any GLM on `W | X`, kernel/series regression of
-#' `1{W = g}` on `X`) (shown in a revision of Faletto (2025) in preparation;
-#' see `vignette("inference_vignette")`).
+#' `"cluster"`. `"default"` returns the tight Gaussian standard error
+#' `sqrt(att_var_1 + att_var_2 + att_var_3)`, using least squares on the
+#' GLS-whitened full design with no selection step. The three terms come from
+#' the noise in the outcome, the estimated cohort weights, and the estimated
+#' covariate means of the cohorts (0 without covariates; see `att_se`). This is
+#' asymptotically exact for the weights that the package uses, the cohort sample
+#' proportions `hat_pi_g = N_g / N` (shown in a revision of Faletto (2025) in
+#' preparation; see `vignette("inference_vignette")`).
 #' `"conservative"` returns the Cauchy-Schwarz upper bound
-#' `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which
-#' arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
-#' data (Theorems 6.4(c) and C.1(h)); because `"default"` is exact for outcome-free
-#' estimators, `"conservative"` is only needed if the propensity-score
-#' estimator uses outcome residuals (e.g., a Robins-Rotnitzky-augmented
-#' doubly-robust estimator, which the package does not currently implement).
+#' `sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)` (Theorems 6.4(c) and C.1(h)
+#' of Faletto (2025); arXiv v4 omits `att_var_3`). It is only needed for cohort
+#' weights whose errors may be correlated with the other two, for example
+#' weights that use outcome residuals, which the package does not currently
+#' implement.
 #' Supplying `indep_counts` makes `"conservative"` give the same standard error as
 #' `"default"` (Theorem 6.4(b)). `"cluster"` is an
 #' *experimental* unit-clustered Liang-Zeger sandwich SE (see the companion
@@ -97,8 +96,7 @@
 #' theory-pending caveat). The default value of `"default"` corresponds
 #' to the new tight Gaussian default introduced in version 1.12.0;
 #' previous versions used the conservative Cauchy-Schwarz formula as the
-#' default. To recover the prior conservative default behavior, pass
-#' `se_type = "conservative"` without `indep_counts`.
+#' default.
 #' @param ci_type Character; one of `"simultaneous"` (default) or
 #'   `"pointwise"`. Controls the confidence-interval bounds reported for the
 #'   cohort-specific ATTs (in `catt_df`) and the event-study effects (from
@@ -122,8 +120,12 @@
 #' @return An object of class \code{fetwfe_etwfe} containing the following elements:
 #' \item{att_hat}{The
 #' estimated overall average treatment effect for a randomly selected treated
-#' unit.} \item{att_se}{A standard error for the ATT. If the Gram matrix is not
-#' invertible, this will be NA.}
+#' unit.} \item{att_se}{A standard error for the ATT (see `se_type`). Its term
+#' `att_var_3` accounts for the estimated covariate means of the cohorts: the
+#' regression centers the covariates at each cohort's sample means, so the
+#' estimated effects are averages over the sampled units, while the ATT is an
+#' average over the population. If the Gram matrix is not invertible, `att_se`
+#' will be NA.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the
 #' null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if
 #' `att_se` is zero or `NA`. Standard post-OLS interpretation; ETWFE does not
@@ -214,9 +216,10 @@
 #'       `y_final`.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were
 #'       calculated. Same as top-level `calc_ses`.}
-#'     \item{variance_components}{A list exposing the two variance pieces
-#'       (`att_var_1`, `att_var_2`) plus package-notation counterparts
-#'       (`V_1`, `V_2`), the unit-scaled variance estimators
+#'     \item{variance_components}{A list exposing the three variance pieces
+#'       (`att_var_1`, `att_var_2`, `att_var_3`; see `att_se`) plus
+#'       package-notation counterparts (`V_1`, `V_2`, `V_3`), the unit-scaled
+#'       variance estimators
 #'       (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled
 #'       `hat_v_N = T * tilde_v_N`. The Wald CI is
@@ -484,9 +487,10 @@ etwfe <- function(
 #'       `y_final`.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were
 #'       calculated. Same as top-level `calc_ses`.}
-#'     \item{variance_components}{A list exposing the two variance pieces
-#'       (`att_var_1`, `att_var_2`) plus package-notation counterparts
-#'       (`V_1`, `V_2`), the unit-scaled variance estimators
+#'     \item{variance_components}{A list exposing the three variance pieces
+#'       (`att_var_1`, `att_var_2`, `att_var_3`) plus
+#'       package-notation counterparts (`V_1`, `V_2`, `V_3`), the unit-scaled
+#'       variance estimators
 #'       (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled
 #'       `hat_v_N = T * tilde_v_N`. The Wald CI is

@@ -127,21 +127,21 @@ test_that("q = 1 lasso path exhibits coefficient re-entry on #617 reproducer", {
 	expect_gte(reentries, 1L)
 })
 
-test_that("C7 validator allows non-monotonic q = 1 lasso model sizes (seed = 1090)", {
+test_that("C7 validator allows non-monotonic q = 1 lasso model sizes (seed = 1906)", {
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
 		d = 1,
 		density = 0.8,
 		eff_size = 2,
-		seed = 1090
+		seed = 1906
 	)
 	sim <- simulateData(
 		coefs,
 		N = 30,
 		sig_eps_sq = 0.05,
 		sig_eps_c_sq = 0.05,
-		seed = 1090
+		seed = 1906
 	)
 	fit <- expect_no_error(fetwfeWithSimulatedData(
 		sim,

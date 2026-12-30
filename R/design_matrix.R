@@ -835,11 +835,14 @@ generateFEInts <- function(X_long, cohort_fe, time_fe, N, T, G, d) {
 #' `rowSums(cohort_fe) == 0`), zeroes columns identified by `.const_cols()` to
 #' eliminate `colMeans()` round-off dust at any cohort size, and interacts each
 #' treatment dummy with the centered covariates in level-major order
-#' (`N*T x d*n_treats`, or 0 columns when `d == 0`).
+#' (`N*T x d*n_treats`, or 0 columns when `d == 0`). The simulator passes the
+#' cohorts' population means as `centers` instead.
 #'
 #' @param treat_mat_long,X_long,cohort_fe `N*T`-row treatment-dummy, covariate,
 #'   and cohort-dummy matrices.
 #' @param n_treats,N,T,G,d,N_UNTREATED Integers; counts and panel dimensions.
+#' @param centers `(G + 1) x d` matrix of centers, never-treated units first, or
+#'   `NULL` for the sample means of each cohort.
 #' @return `N*T x d*n_treats` numeric interaction matrix.
 #' @keywords internal
 #' @noRd
@@ -852,7 +855,8 @@ genTreatInts <- function(
 	T,
 	G,
 	d,
-	N_UNTREATED
+	N_UNTREATED,
+	centers = NULL
 ) {
 	if (d == 0) {
 		return(matrix(nrow = N * T, ncol = 0))
@@ -874,33 +878,37 @@ genTreatInts <- function(
 	stopifnot(T >= 2)
 	X_long_treat <- matrix(as.numeric(NA), nrow = N * T, ncol = d * n_treats)
 
-	# First need to center covariates with respect to cohort means
-	X_long_centered <- matrix(as.numeric(NA), nrow = N * T, ncol = d)
-
 	unt_row_inds <- which(rowSums(cohort_fe) == 0)
 
 	stopifnot(length(unt_row_inds) == N_UNTREATED * T)
 
-	group_inds <- c(
-		if (length(unt_row_inds) > 0L) list(unt_row_inds),
-		lapply(seq_len(G), function(g) which(cohort_fe[, g] == 1))
-	)
+	if (is.null(centers)) {
+		X_long_centered <- matrix(as.numeric(NA), nrow = N * T, ncol = d)
+		group_inds <- c(
+			if (length(unt_row_inds) > 0L) list(unt_row_inds),
+			lapply(seq_len(G), function(g) which(cohort_fe[, g] == 1))
+		)
 
-	for (inds in group_inds) {
-		raw_mat <- X_long[inds, , drop = FALSE]
-		new_mat <- scale(raw_mat, center = TRUE, scale = FALSE)
+		for (inds in group_inds) {
+			raw_mat <- X_long[inds, , drop = FALSE]
+			new_mat <- scale(raw_mat, center = TRUE, scale = FALSE)
 
-		stopifnot(all(!is.na(new_mat)))
-		stopifnot(all(is.na(X_long_centered[inds, ])))
+			stopifnot(all(!is.na(new_mat)))
+			stopifnot(all(is.na(X_long_centered[inds, ])))
 
-		# Eq. wooldridge.6.33.model / Eq. catt.t.r.est: zero colMeans() dust on
-		# covariates constant within cohort g.
-		const_cols <- .const_cols(raw_mat)
-		if (any(const_cols)) {
-			new_mat[, const_cols] <- 0
+			# Eq. wooldridge.6.33.model / Eq. catt.t.r.est: zero colMeans() dust on
+			# covariates constant within cohort g.
+			const_cols <- .const_cols(raw_mat)
+			if (any(const_cols)) {
+				new_mat[, const_cols] <- 0
+			}
+
+			X_long_centered[inds, ] <- new_mat
 		}
-
-		X_long_centered[inds, ] <- new_mat
+	} else {
+		stopifnot(nrow(centers) == G + 1L, ncol(centers) == d)
+		cohort_id <- as.integer(cohort_fe %*% seq_len(G)) + 1L
+		X_long_centered <- X_long - centers[cohort_id, , drop = FALSE]
 	}
 	stopifnot(all(!is.na(X_long_centered)))
 

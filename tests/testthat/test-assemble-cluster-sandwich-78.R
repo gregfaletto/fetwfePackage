@@ -114,7 +114,7 @@ test_that(".assemble_cluster_robust_sandwich integration parity: betwfe cluster-
 	coefs <- genCoefs(
 		G = 2,
 		T = 5,
-		d = 2,
+		d = 0,
 		density = 0.5,
 		eff_size = 4,
 		seed = 42

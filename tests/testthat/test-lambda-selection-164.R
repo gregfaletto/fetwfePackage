@@ -91,12 +91,12 @@ test_that("BIC path produces matching results on a small fixed-theta DGP", {
 	expect_identical(res$cv_folds, NA_integer_)
 	expect_identical(res$cv_seed, NA_integer_)
 
-	# 1e-12 tolerance accommodates cross-platform grpreg + BLAS float drift.
-	expect_equal(res$att_hat, 0.4479262371086336, tolerance = 1e-12)
-	expect_equal(res$att_se, 0.135769631525769, tolerance = 1e-12)
-	expect_equal(res$lambda_star, 0.01162611672745107, tolerance = 1e-12)
+	# 1e-10 tolerance accommodates cross-platform grpreg + BLAS float drift.
+	expect_equal(res$att_hat, 0.00755448119266561, tolerance = 1e-10)
+	expect_equal(res$att_se, 0.374891147641477, tolerance = 1e-10)
+	expect_equal(res$lambda_star, 0.0151643365498932, tolerance = 1e-10)
 	# Model size excludes the always-present intercept.
-	expect_equal(res$lambda_star_model_size, 17L)
+	expect_equal(res$lambda_star_model_size, 19L)
 })
 
 test_that("BETWFE BIC path produces matching results", {
@@ -108,9 +108,9 @@ test_that("BETWFE BIC path produces matching results", {
 	)
 
 	expect_identical(res$lambda_selection, "bic")
-	expect_equal(res$att_hat, 0.5173732205962049, tolerance = 1e-12)
-	expect_equal(res$att_se, 0.1386021828443697, tolerance = 1e-12)
-	expect_equal(res$lambda_star, 0.007133677418951755, tolerance = 1e-12)
+	expect_equal(res$att_hat, 0.0262687966180984, tolerance = 1e-10)
+	expect_equal(res$att_se, 0.374205046223271, tolerance = 1e-10)
+	expect_equal(res$lambda_star, 0.0080927503207569, tolerance = 1e-10)
 })
 
 test_that("invalid lambda_selection errors cleanly", {

@@ -16,22 +16,24 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #' as in `did::aggte(type = "dynamic")`, or the shares in `indep_counts` when
 #' the fit was given them.
 #'
-#' Standard errors combine two terms, mirroring the package's existing
+#' Standard errors combine three terms, mirroring the package's existing
 #' overall-ATT SE machinery: `var_1(e)` from regression-coefficient noise
 #' (computed via the same `gram_inv` machinery the package uses for cohort
-#' SEs, or the cluster-robust sandwich under `se_type = "cluster"`), and
+#' SEs, or the cluster-robust sandwich under `se_type = "cluster"`),
 #' `var_2(e)` from cohort-probability noise (analog of the existing
 #' `getSecondVarTermOLS` / `getSecondVarTermDataApp` machinery, with the
-#' multinomial Jacobian restricted to cohorts valid at event time `e`).
-#' Combined as `sqrt(var_1 + var_2)` by default (asymptotically exact
-#' when cohort probabilities are estimated by the package's default sample
-#' proportions or another outcome-free influence-function propensity
-#' estimator; shown in a revision of Faletto (2025) in preparation, see
+#' multinomial Jacobian restricted to cohorts valid at event time `e`), and
+#' `var_3(e)` from the estimated covariate means of the cohorts (0 without
+#' covariates; see `att_se` in [fetwfe()]). A cohort with a single unit adds
+#' nothing to `var_3(e)`, so standard errors are too small at event times that
+#' rest on such a cohort if its effects vary with the covariates.
+#' Combined as `sqrt(var_1 + var_2 + var_3)` by default (asymptotically exact
+#' for the cohort sample proportions that the package uses as weights; shown in
+#' a revision of Faletto (2025) in preparation, see
 #' `vignette("inference_vignette")`); the conservative Cauchy-Schwarz bound
-#' `sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))` is available via
-#' `se_type = "conservative"` (the conservative variance that arXiv v4 of
-#' Faletto 2025 proves for cohort weights estimated on the same data,
-#' Theorems 6.4(c) and C.1(h)). When `indep_counts` was supplied at fit time, the tight
+#' `sqrt(var_1 + var_3) + sqrt(var_2)` is available via
+#' `se_type = "conservative"` (Theorems 6.4(c) and C.1(h) of Faletto 2025;
+#' arXiv v4 omits `var_3`). When `indep_counts` was supplied at fit time, the tight
 #' formula applies regardless of `se_type` (two-sample regime, Theorem 6.4(b)).
 #'
 #' @param x A fitted object of class `"fetwfe"`, `"fetwfe_etwfe"`, or `"betwfe"`.
@@ -54,10 +56,9 @@ utils::globalVariables(c("event_time", "estimate", "ci_low", "ci_high"))
 #'   `gls = FALSE` fit), *not* the uniformly-valid desparsified band. For the
 #'   valid high-dimensional event-study band on a `fetwfe()` fit, call
 #'   [simultaneousCIs()] with `family = "event_study"`, `method = "bootstrap"`
-#'   (a desparsified multiplier bootstrap validated near-nominally in
-#'   simulation; shown in a revision of Faletto (2025) in preparation, see
-#'   `vignette("inference_vignette")`). No valid high-dimensional band exists for
-#'   the other estimators.
+#'   (a desparsified multiplier bootstrap; see
+#'   *High-dimensional (`p >= NT`) bands* there for the conditions). No valid
+#'   high-dimensional band exists for the other estimators.
 #' @details
 #' **High-dimensional (`p >= NT`) bands warn.** When the returned
 #' `"simultaneous"` bounds are the `p >= NT` post-selection fallback rather than
@@ -325,6 +326,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 	calc_ses <- contract$has_valid_ses
 	gram_inv <- NULL
+	mean_if <- NULL
 	sandwich_full <- NULL
 	treat_block_mask <- NULL
 	if (calc_ses && length(sel_treat_inds_shifted) > 0) {
@@ -341,6 +343,9 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 		)
 		gram_inv <- gs$gram_inv
 		calc_ses <- gs$calc_ses
+		if (calc_ses) {
+			mean_if <- .fit_mean_if(x, sel_feat_inds)
+		}
 		sandwich_full <- gs$sandwich_full
 		treat_block_mask <- gs$treat_block_mask
 	} else {
@@ -416,7 +421,7 @@ eventStudy <- function(x, alpha = NULL, ci_type = NULL) {
 
 		# Theorem 6.4(c') / (c).
 		ses[k] <- sqrt(.combine_att_variance(
-			var_1_e,
+			var_1_e + .cohort_mean_var(mean_if, psi_e_theta),
 			var_2_e,
 			is_indep,
 			se_type

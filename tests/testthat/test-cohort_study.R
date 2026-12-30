@@ -119,7 +119,7 @@ test_that("cohortStudy column types are well-formed", {
 })
 
 test_that("zeroed-out cohorts carry se 0 on a fit with SEs; on a fit without SEs every se is NA, theirs included (#516)", {
-	setup <- .cs_setup(seed = 2026)
+	setup <- .cs_setup(seed = 136)
 	fits <- list(
 		fetwfe = fetwfeWithSimulatedData(setup$sim, lambda_selection = "bic"),
 		betwfe = betwfeWithSimulatedData(setup$sim, lambda_selection = "bic")

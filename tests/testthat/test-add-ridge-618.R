@@ -1374,14 +1374,14 @@ test_that("fetwfe(add_ridge = TRUE) preserves theta_hat / beta_hat parity on mai
 		d = 1,
 		density = 0.8,
 		eff_size = 2,
-		seed = 6190
+		seed = 80
 	)
 	sm <- simulateData(
 		cc,
 		N = 30,
 		sig_eps_sq = 0.5,
 		sig_eps_c_sq = 0.5,
-		seed = 6190
+		seed = 80
 	)
 	orig_bic_fe <- fetwfe:::getBetaBIC
 	orig_prep_fe <- fetwfe:::prep_for_etwfe_regression

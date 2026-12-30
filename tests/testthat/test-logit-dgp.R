@@ -4,7 +4,7 @@ library(fetwfe)
 # Cohort-assignment DGPs (marginal, multinomial, ordered) and
 # assignment_interactions support.
 
-test_that("marginal DGP: matches v1.13.x at default assignment_type", {
+test_that("marginal DGP: default assignment_type gives the pinned draws", {
 	coefs <- genCoefs(
 		G = 3,
 		T = 5,
@@ -28,7 +28,7 @@ test_that("marginal DGP: matches v1.13.x at default assignment_type", {
 	expect_identical(sim$indep_counts, c(24L, 30L, 19L, 27L))
 	expect_equal(
 		sim$pdata$y[1:3],
-		c(1.249801325615, -3.167719220623, -3.455029448642),
+		c(1.45227160187008, -2.9652489443683, -3.25255917238695),
 		tolerance = 1e-9
 	)
 })

@@ -171,6 +171,10 @@ test_that("simultaneousCIs warns once and returns a collapsed band (#470)", {
 			".simultaneous_cis_impl",
 			1
 		),
+		# No contribution of the cohort means, so the floored part is all there is.
+		.fit_mean_if = function(x, sel_feat_inds) {
+			matrix(0, 0, sum(sel_feat_inds %in% x$treat_inds))
+		},
 		.package = "fetwfe"
 	)
 

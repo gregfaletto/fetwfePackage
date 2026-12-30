@@ -49,7 +49,25 @@ skip_on_cran()
 	pd <- dat$pdata
 	N_T <- length(unique(pd[[dat$unit_var]][pd[[dat$treatment]] == 1]))
 	var_weight <- sum(cp * (fit$catt_hats - fit$att_hat)^2) / N_T
-	c(att = tau, se = sqrt(se_theta_sq + var_weight))
+	# Estimated cohort means, from the raw covariates of each cohort.
+	rho <- matrix(fit$beta_hat[fit$treat_int_inds], nrow = fit$d)
+	cells <- rep(seq_len(fit$G), times = (Tt - 1):(Tt - fit$G))
+	start <- tapply(
+		ifelse(pd[[dat$treatment]] == 1, pd[[dat$time_var]], Inf),
+		pd[[dat$unit_var]],
+		min
+	)
+	units <- pd[!duplicated(pd[[dat$unit_var]]), ]
+	start <- start[as.character(units[[dat$unit_var]])]
+	x <- as.matrix(units[, dat$covs])
+	var_means <- 0
+	for (g in seq_len(fit$G)) {
+		x_g <- x[start == g + 1, , drop = FALSE]
+		rho_g <- rowMeans(rho[, cells == g, drop = FALSE])
+		var_means <- var_means +
+			cp[[g]]^2 * sum(rho_g * (stats::cov(x_g) %*% rho_g)) / nrow(x_g)
+	}
+	c(att = tau, se = sqrt(se_theta_sq + var_weight + var_means))
 }
 
 .make_fit <- function(fusion_structure = "cohort", q = 0.5, seed = 7) {
@@ -171,14 +189,22 @@ test_that("debiasedATT return shape and Wald interval", {
 	db <- debiasedATT(f$fit, alpha = 0.05)
 	expect_identical(
 		names(db),
-		c("att", "se", "ci_low", "ci_high", "var_reg", "var_weight")
+		c(
+			"att",
+			"se",
+			"ci_low",
+			"ci_high",
+			"var_reg",
+			"var_weight",
+			"var_means"
+		)
 	)
 	expect_true(all(vapply(
 		db,
 		function(x) is.numeric(x) && length(x) == 1L,
 		NA
 	)))
-	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
+	expect_equal(db$se, sqrt(db$var_reg + db$var_weight + db$var_means))
 	z <- stats::qnorm(0.975)
 	expect_equal(db$ci_low, db$att - z * db$se)
 	expect_equal(db$ci_high, db$att + z * db$se)
@@ -198,7 +224,7 @@ test_that("debiasedATT generalizes to event-study fits (fusion_structure threade
 	expect_identical(f$fit$fusion_structure, "event_study")
 	db <- expect_no_error(debiasedATT(f$fit))
 	expect_true(is.finite(db$att) && is.finite(db$se) && db$se > 0)
-	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
+	expect_equal(db$se, sqrt(db$var_reg + db$var_weight + db$var_means))
 	# The cohort loading would violate the identity on this fit.
 	a_theta_wrong <- .ref_a_theta(f$fit)
 	expect_gt(
@@ -233,7 +259,7 @@ test_that("debiasedATT handles a custom fusion_matrix fit (#236)", {
 	expect_false(is.null(fit_custom$internal$d_inv_treat))
 	db <- expect_no_error(debiasedATT(fit_custom))
 	expect_true(is.finite(db$att) && is.finite(db$se) && db$se > 0)
-	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
+	expect_equal(db$se, sqrt(db$var_reg + db$var_weight + db$var_means))
 })
 
 test_that("debiasedATTWithSimulatedData matches debiasedATT on the same fit", {

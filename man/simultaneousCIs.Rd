@@ -57,12 +57,12 @@ better to large effect families and is heteroskedasticity/cluster-robust by
 construction (it always reports cluster-robust per-unit standard errors,
 regardless of the fit's \code{se_type}). \code{method = "bootstrap"} supports all four
 families (for \code{"twfeCovs"} fits, only \code{"cohort"} and \code{"custom"} are
-defined). For \code{family = "event_study"} the bootstrap additionally perturbs
-the per-unit cohort-probability (propensity) influence function with its own
-independent multiplier stream -- a two-channel bootstrap matching the
-analytic variance \code{Sigma = Sigma_1 + Sigma_2} (the event-study family is the
-one whose \code{Sigma_2} is non-zero, because each event-time effect pools across
-cohorts weighted by the estimated cohort probabilities). When the (full)
+defined). A second, independent multiplier stream perturbs the per-unit
+influence functions of the estimated cohort probabilities (for
+\code{family = "event_study"}) and of the estimated covariate means of the
+cohorts (for fits with covariates), matching the analytic variance
+\code{Sigma = Sigma_1 + Sigma_2 + Sigma_3} (see \emph{Joint covariance} in Details).
+When the (full)
 design is \strong{high-dimensional (\code{p >= NT})} -- where the analytic Gram inverse
 need not exist -- the bootstrap uses the full-design \strong{desparsified}
 construction, with per-effect nodewise directions. This desparsified
@@ -76,7 +76,10 @@ revision of Faletto (2025) in preparation; see
 simulation anchor in \code{vignette("simultaneous_cis_vignette")}, the band
 sibling of the scalar result (~0.94); the cohort and
 all-post-treatment families use the same construction but were not
-separately simulated. As with the scalar, validity rests on the sparsity /
+separately simulated. The treatment effects in these simulations do not vary
+with the covariates. If they do, the lasso shrinks the estimated interactions
+toward zero, so \code{Sigma_3} is estimated too small and the band can
+under-cover. As with the scalar, validity rests on the sparsity /
 restricted-eigenvalue primitives (assumed, not proved), so inspect the
 returned \code{feasibility} / \code{converged} diagnostics. The
 desparsified path covers all
@@ -210,11 +213,18 @@ reaches (\code{K <= T - 1}); \code{"cohort"} to one effect per treated cohort
 contrasts. For \code{"twfeCovs"} fits, only \code{"cohort"} and \code{"custom"} are
 supported.
 
-\strong{Joint covariance.} The \verb{K x K} covariance \code{Sigma = Sigma_1 + Sigma_2} is
+\strong{Joint covariance.} The \verb{K x K} covariance
+\code{Sigma = Sigma_1 + Sigma_2 + Sigma_3} is
 reconstructed at call time from the fit's stored slots (design matrix,
 selected support, \code{theta_hat} / \code{beta_hat}, \code{cohort_probs_overall},
-\code{sig_eps_sq}). \code{Sigma_1} is the regression-coefficient piece and \code{Sigma_2}
-the cohort-probability piece, generalizing the package's per-point variance
+\code{sig_eps_sq}). \code{Sigma_1} is the regression-coefficient piece. \code{Sigma_2} is
+the cohort-probability piece, which is non-zero only for
+\code{family = "event_study"}, whose effects pool across cohorts weighted by the
+estimated cohort probabilities. \code{Sigma_3} is the piece from the estimated
+covariate means of the cohorts, which is 0 without covariates (see \code{att_se} in
+\code{\link[=fetwfe]{fetwfe()}}). A cohort with a single unit adds nothing to \code{Sigma_3}, so the
+intervals for its effects are too narrow if they vary with the covariates.
+The three pieces generalize the package's per-point variance
 machinery (the same machinery \code{eventStudy()} uses). By construction
 \code{sqrt(diag(Sigma))} equals the package's existing per-point standard errors
 for the corresponding effects. The \code{Sigma} blocks are not persisted on the
@@ -234,9 +244,10 @@ its \code{NA} adjusted p-value is the signal.
 \strong{High-dimensional (\code{p >= NT}) bands.} One route out of the four is
 uniformly valid: a \code{fetwfe()} fit under
 \code{method = "bootstrap"}. That is the full-design desparsified multiplier
-bootstrap band, whose family-wise coverage is validated near-nominally in
-simulation (shown in a revision of Faletto (2025) in preparation; see
-\code{vignette("inference_vignette")}).
+bootstrap band, whose family-wise coverage is near nominal in simulations
+whose treatment effects do not vary with the covariates (shown in a revision
+of Faletto (2025) in preparation; see \code{vignette("inference_vignette")}; the
+\code{method} entry says what can happen if they do).
 
 Every other \code{p >= NT} combination returns the fixed-\code{p} \strong{post-selection}
 band on the selected support instead, and that band is not valid there: a
@@ -282,10 +293,9 @@ band is built from the empirical per-unit influence function.
 guarantees joint asymptotic normality (for fixed-weight and two-sample
 cohort-weight linear combinations, scalar results are Theorems 6.4(a)--(b)
 and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
-device), and the package's default cohort sample-proportions estimator
-satisfies the outcome-free influence-function condition under which
-regression and propensity-score noise are asymptotically orthogonal (shown
-in a revision of Faletto (2025) in preparation; see
+device). For the cohort sample proportions that the package uses as weights,
+the errors behind \code{Sigma_1}, \code{Sigma_2} and \code{Sigma_3} are asymptotically
+uncorrelated (shown in a revision of Faletto (2025) in preparation; see
 \code{vignette("inference_vignette")}).
 
 \strong{Conservative fallback.} The function falls back to Bonferroni-corrected

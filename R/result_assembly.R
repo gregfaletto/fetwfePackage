@@ -113,10 +113,12 @@
 		in_sample_att_se_no_prob = ret_se,
 		in_sample_att_var_1 = ret_var,
 		in_sample_att_var_2 = ret_var,
+		in_sample_att_var_3 = ret_var,
 		indep_att_hat = 0,
 		indep_att_se = ret_se,
 		indep_att_var_1 = ret_var,
 		indep_att_var_2 = ret_var,
+		indep_att_var_3 = ret_var,
 		catt_hats = setNames(rep(0, G), c_names),
 		catt_ses = setNames(rep(ret_se, G), c_names),
 		catt_df = catt_df_to_ret,
@@ -155,10 +157,12 @@
 		"in_sample_att_se_no_prob",
 		"in_sample_att_var_1",
 		"in_sample_att_var_2",
+		"in_sample_att_var_3",
 		"indep_att_hat",
 		"indep_att_se",
 		"indep_att_var_1",
 		"indep_att_var_2",
+		"indep_att_var_3",
 		"catt_hats",
 		"catt_ses",
 		"catt_df",
@@ -222,6 +226,7 @@
 		att_se <- res$indep_att_se
 		att_var_1 <- res$indep_att_var_1
 		att_var_2 <- res$indep_att_var_2
+		att_var_3 <- res$indep_att_var_3
 		cohort_probs <- res$indep_cohort_probs
 		cohort_probs_overall <- res$indep_cohort_probs_overall
 		# Preserve cohort-year labels on unnamed indep vectors (.fit_cohort_labels()).
@@ -240,6 +245,7 @@
 		att_se <- res$in_sample_att_se
 		att_var_1 <- res$in_sample_att_var_1
 		att_var_2 <- res$in_sample_att_var_2
+		att_var_3 <- res$in_sample_att_var_3
 		cohort_probs <- res$cohort_probs
 		cohort_probs_overall <- res$cohort_probs_overall
 	}
@@ -249,13 +255,15 @@
 		att_se = att_se,
 		att_var_1 = att_var_1,
 		att_var_2 = att_var_2,
+		att_var_3 = att_var_3,
 		cohort_probs = cohort_probs,
 		cohort_probs_overall = cohort_probs_overall
 	)
 }
 
-#' Map finite-sample variance pieces (`att_var_1`, `att_var_2`) to paper-notation
-#' slots (`V_1 = N * att_var_1`, `V_2 = N * att_var_2`, `tilde_v_N = hat_v_N / T`,
+#' Map finite-sample variance pieces (`att_var_1`, `att_var_2`, `att_var_3`) to
+#' paper-notation slots (`V_1 = N * att_var_1`, `V_2 = N * att_var_2`,
+#' `V_3 = N * att_var_3` (Eq. `v.mu.est.def`), `tilde_v_N = hat_v_N / T`,
 #' giving `att_se = sqrt(tilde_v_N / N)` in Eq. `conf.int.form`'s Wald interval;
 #' `tilde_v_N_C` Eq. `v.n.r.t.att.const`, `tilde_v_N_C_pi_hat`
 #' Eq. `v.n.r.t.att.rand`, `tilde_v_N_C_pi_hat_cons` Eq. `v.n.r.t.att.rand.cons`,
@@ -266,17 +274,20 @@
 .build_variance_components <- function(
 	att_var_1,
 	att_var_2,
+	att_var_3,
 	N,
 	T,
 	se_type,
 	indep_counts_used
 ) {
-	if (is.na(att_var_1) || is.na(att_var_2)) {
+	if (is.na(att_var_1) || is.na(att_var_2) || is.na(att_var_3)) {
 		return(list(
 			att_var_1 = NA_real_,
 			att_var_2 = NA_real_,
+			att_var_3 = NA_real_,
 			V_1 = NA_real_,
 			V_2 = NA_real_,
+			V_3 = NA_real_,
 			tilde_v_N = NA_real_,
 			hat_v_N = NA_real_,
 			tilde_v_N_C = NA_real_,
@@ -289,13 +300,14 @@
 	}
 
 	# Tight Gaussian (Theorem 6.4(c')) and Cauchy-Schwarz bound (Theorem 6.4(c)).
-	att_var_tight <- att_var_1 + att_var_2
-	att_var_cons <- att_var_1 +
+	att_var_fixed <- att_var_1 + att_var_3
+	att_var_tight <- att_var_fixed + att_var_2
+	att_var_cons <- att_var_fixed +
 		att_var_2 +
-		2 * sqrt(att_var_1 * att_var_2)
+		2 * sqrt(att_var_fixed * att_var_2)
 
 	att_var_headline <- .combine_att_variance(
-		att_var_1,
+		att_var_fixed,
 		att_var_2,
 		indep_counts_used,
 		se_type
@@ -303,17 +315,20 @@
 
 	V_1 <- N * att_var_1
 	V_2 <- N * att_var_2
+	V_3 <- N * att_var_3
 	tilde_v_N <- N * att_var_headline
 	hat_v_N <- T * tilde_v_N
 
 	list(
 		att_var_1 = att_var_1,
 		att_var_2 = att_var_2,
+		att_var_3 = att_var_3,
 		V_1 = V_1,
 		V_2 = V_2,
+		V_3 = V_3,
 		tilde_v_N = tilde_v_N,
 		hat_v_N = hat_v_N,
-		tilde_v_N_C = N * att_var_1,
+		tilde_v_N_C = N * att_var_fixed,
 		tilde_v_N_C_pi_hat = N * att_var_tight,
 		tilde_v_N_C_pi_hat_cons = N * att_var_cons,
 		tilde_v_N_cons = N * att_var_cons,
@@ -417,6 +432,7 @@
 	variance_components <- .build_variance_components(
 		att_var_1 = att_branch$att_var_1,
 		att_var_2 = att_branch$att_var_2,
+		att_var_3 = att_branch$att_var_3,
 		N = res$N,
 		T = res$T,
 		se_type = se_type,
@@ -531,6 +547,7 @@
 	variance_components <- .build_variance_components(
 		att_var_1 = att_branch$att_var_1,
 		att_var_2 = att_branch$att_var_2,
+		att_var_3 = att_branch$att_var_3,
 		N = res$N,
 		T = res$T,
 		se_type = se_type,

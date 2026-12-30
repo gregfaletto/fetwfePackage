@@ -14,16 +14,19 @@
 #' per-time disaggregation), so its finest granularity is already
 #' [cohortStudy()].
 #'
-#' Standard errors are the per-cell regression standard errors, recomputed at
-#' call time from the fit's stored design (the same Gram-matrix machinery
-#' [eventStudy()] uses; nothing is added to the fitted object). Under
-#' `se_type = "default"` or `"conservative"` they are
-#' \eqn{\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}}{sqrt(sigma_eps^2 * psi' G^(-1) psi / (N T))};
-#' on a fit made with `se_type = "cluster"` the cluster-robust sandwich is used
-#' instead, as in [eventStudy()]. Because each cell is a single cohort-time
-#' parameter, the cohort-probability sampling variance that contributes to
-#' [eventStudy()]'s pooled standard errors is identically zero here, so a
-#' cell's SE is a single coefficient's regression SE.
+#' Standard errors are recomputed at call time from the fit's stored design (the
+#' same machinery [eventStudy()] uses; nothing is added to the fitted object).
+#' Under `se_type = "default"` or `"conservative"` they are
+#' \eqn{\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT) + v_3}}{sqrt(sigma_eps^2 * psi' G^(-1) psi / (N T) + v_3)},
+#' where \eqn{v_3} is the variance from the estimated covariate means of the
+#' cohorts (0 without covariates; see `att_se` in [fetwfe()]). The standard
+#' errors of a cohort with a single unit leave out the error in that cohort's
+#' average covariates, so they are too small if its effects vary with the
+#' covariates. On a fit made with `se_type = "cluster"` the cluster-robust
+#' sandwich replaces the first term, as in [eventStudy()]. Because each cell is a
+#' single cohort-time parameter, the cohort-probability sampling variance that
+#' contributes to [eventStudy()]'s pooled standard errors is identically zero
+#' here.
 #'
 #' Confidence intervals and p-values are \emph{pointwise} \eqn{1 - \alpha} Wald
 #' quantities (`estimate +/- z * se`). For simultaneous (family-wise) bands
@@ -176,6 +179,7 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 
 	calc_ses <- contract$has_valid_ses
 	gram_inv <- NULL
+	mean_if <- NULL
 	sandwich_full <- NULL
 	treat_block_mask <- NULL
 	if (calc_ses && length(sel_treat_inds_shifted) > 0) {
@@ -192,6 +196,9 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 		)
 		gram_inv <- gs$gram_inv
 		calc_ses <- gs$calc_ses
+		if (calc_ses) {
+			mean_if <- .fit_mean_if(x, sel_feat_inds)
+		}
 		sandwich_full <- gs$sandwich_full
 		treat_block_mask <- gs$treat_block_mask
 	} else {
@@ -254,7 +261,7 @@ cohortTimeATTs <- function(result, alpha = NULL) {
 			}
 
 			ses[row] <- sqrt(.combine_att_variance(
-				var_1,
+				var_1 + .cohort_mean_var(mean_if, psi_cell),
 				0,
 				is_indep,
 				se_type

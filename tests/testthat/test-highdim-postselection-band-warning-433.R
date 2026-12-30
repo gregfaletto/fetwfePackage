@@ -24,7 +24,7 @@
 			N = 60,
 			sig_eps_sq = 0.5,
 			sig_eps_c_sq = 0.5,
-			seed = 1001
+			seed = 17
 		),
 		hd_betwfe = betwfeWithSimulatedData(.hpb433("sim")),
 		hd_fetwfe = fetwfeWithSimulatedData(.hpb433("sim")),
@@ -57,12 +57,12 @@
 				d = 12,
 				density = 0.5,
 				eff_size = 2,
-				seed = 55
+				seed = 422
 			),
 			N = 30,
 			sig_eps_sq = 1,
 			sig_eps_c_sq = 0.5,
-			seed = 55
+			seed = 422
 		),
 		degen_betwfe = betwfeWithSimulatedData(.hpb433("degen_sim"), q = 0.5),
 		# High-dim `gls = FALSE` (`p = 274 > N*T = 192`, `calc_ses = FALSE`;
@@ -371,20 +371,20 @@ test_that("the p >= NT band's numbers are pinned", {
 	expect_identical(sc$K, 4L)
 	expect_equal(
 		sc$ci$estimate,
-		c(0, 2.01500871635, 2.60933589078, 5.22095655966),
+		c(-2.20745504378, 1.70151575038, 4.2711443154, 7.63427154249),
 		tolerance = 1e-8
 	)
 	expect_equal(
 		sc$ci$simultaneous_ci_low,
-		c(0, 0.971242896101, 1.48965920209, 4.63923078707),
+		c(-3.94196582441, -1.32612722398, 1.52481061594, 1.05461900892),
 		tolerance = 1e-8
 	)
 	expect_equal(
 		sc$ci$simultaneous_ci_high,
-		c(0, 3.05877453659, 3.72901257946, 5.80268233224),
+		c(-0.472944263157, 4.72915872475, 7.01747801487, 14.2139240761),
 		tolerance = 1e-8
 	)
-	expect_equal(sc$critical_value, 2.34815908927, tolerance = 1e-8)
+	expect_equal(sc$critical_value, 2.44554997868, tolerance = 1e-8)
 	# Non-vacuity: pin is a simultaneous quantity, not a disguised Wald interval.
 	expect_gt(sc$critical_value, sc$pointwise_critical_value)
 })
