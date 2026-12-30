@@ -152,15 +152,23 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 	os_type = .Platform$OS.type
 ) {
 	worker_fn <- function(seed_i) {
-		tryCatch(
-			fn(seed_i),
-			error = function(e) {
-				structure(
-					list(message = conditionMessage(e)),
-					class = "fetwfe_replicate_error"
-				)
+		warns <- character(0)
+		val <- withCallingHandlers(
+			tryCatch(
+				fn(seed_i),
+				error = function(e) {
+					structure(
+						list(message = conditionMessage(e)),
+						class = "fetwfe_replicate_error"
+					)
+				}
+			),
+			warning = function(w) {
+				warns <<- c(warns, conditionMessage(w))
+				invokeRestart("muffleWarning")
 			}
 		)
+		list(value = val, warnings = warns)
 	}
 	res_list <- if (mc_cores > 1L && identical(os_type, "unix")) {
 		parallel::mclapply(
@@ -172,8 +180,16 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 	} else {
 		lapply(seeds, worker_fn)
 	}
+	out <- logical(length(res_list))
 	for (i in seq_along(res_list)) {
-		x <- res_list[[i]]
+		entry <- res_list[[i]]
+		for (w_msg in entry$warnings) {
+			warning(
+				sprintf("Replicate %d (seed %s): %s", i, seeds[i], w_msg),
+				call. = FALSE
+			)
+		}
+		x <- entry$value
 		if (inherits(x, "fetwfe_replicate_error")) {
 			stop(
 				sprintf(
@@ -196,15 +212,28 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 				call. = FALSE
 			)
 		}
+		out[i] <- x
 	}
-	if (length(res_list) == 0L) {
-		logical(0)
-	} else {
-		unlist(res_list, use.names = FALSE)
-	}
+	out
 }
 
 test_that("slow-test parallel helper parses cores and reports errors cleanly", {
+	old_cores <- Sys.getenv("FETWFE_SLOW_TESTS_CORES", unset = NA_character_)
+	on.exit(
+		{
+			if (is.na(old_cores)) {
+				Sys.unsetenv("FETWFE_SLOW_TESTS_CORES")
+			} else {
+				Sys.setenv(FETWFE_SLOW_TESTS_CORES = old_cores)
+			}
+		},
+		add = TRUE
+	)
+	Sys.unsetenv("FETWFE_SLOW_TESTS_CORES")
+	expect_identical(.parse_slow_test_cores(), 1L)
+	Sys.setenv(FETWFE_SLOW_TESTS_CORES = "4")
+	expect_identical(.parse_slow_test_cores(), 4L)
+
 	expect_identical(.parse_slow_test_cores(""), 1L)
 	expect_identical(.parse_slow_test_cores("   "), 1L)
 	expect_identical(.parse_slow_test_cores("4"), 4L)
@@ -213,10 +242,15 @@ test_that("slow-test parallel helper parses cores and reports errors cleanly", {
 	for (bad in list("0", "-1", "abc", "2.5", "999999999999")) {
 		expect_error(
 			.parse_slow_test_cores(bad),
-			"positive integer",
+			sprintf("positive integer; got '%s'.", bad),
 			fixed = TRUE
 		)
 	}
+	expect_error(
+		.parse_slow_test_cores(1L),
+		"non-NA character",
+		fixed = TRUE
+	)
 	expect_error(
 		.parse_slow_test_cores(NA_character_),
 		"non-NA character",
@@ -258,6 +292,21 @@ test_that("slow-test parallel helper parses cores and reports errors cleanly", {
 		c(FALSE, FALSE)
 	)
 
+	warn_fn <- function(s) {
+		if (identical(s, 102L)) {
+			warning("rep warn")
+		}
+		TRUE
+	}
+	expect_identical(
+		expect_warning(
+			.run_replicates(seeds_small, warn_fn, mc_cores = 1L),
+			"Replicate 2 (seed 102): rep warn",
+			fixed = TRUE
+		),
+		rep(TRUE, 4L)
+	)
+
 	boom_fn <- function(s) {
 		if (identical(s, 104L)) {
 			stop("boom")
@@ -293,8 +342,33 @@ test_that("slow-test parallel helper parses cores and reports errors cleanly", {
 			fixed = TRUE
 		)
 	)
+	expect_no_warning(
+		expect_error(
+			.run_replicates(
+				seeds_small,
+				function(s) if (identical(s, 102L)) 1L else TRUE,
+				mc_cores = 1L
+			),
+			"Replicate 2 (seed 102) returned invalid result: 1L",
+			fixed = TRUE
+		)
+	)
+	expect_no_warning(
+		expect_error(
+			.run_replicates(
+				seeds_small,
+				function(s) if (identical(s, 103L)) c(TRUE, FALSE) else TRUE,
+				mc_cores = 1L
+			),
+			"Replicate 3 (seed 103) returned invalid result: c(TRUE, FALSE)",
+			fixed = TRUE
+		)
+	)
 
-	if (identical(.Platform$OS.type, "unix")) {
+	if (
+		identical(Sys.getenv("NOT_CRAN"), "true") &&
+			identical(.Platform$OS.type, "unix")
+	) {
 		expect_identical(
 			.run_replicates(seeds_small, det_fn, mc_cores = 2L),
 			c(TRUE, FALSE, TRUE, FALSE)
@@ -310,6 +384,14 @@ test_that("slow-test parallel helper parses cores and reports errors cleanly", {
 				mc_cores = 2L
 			),
 			c(TRUE, TRUE)
+		)
+		expect_identical(
+			expect_warning(
+				.run_replicates(seeds_small, warn_fn, mc_cores = 2L),
+				"Replicate 2 (seed 102): rep warn",
+				fixed = TRUE
+			),
+			rep(TRUE, 4L)
 		)
 		expect_no_warning(
 			expect_error(
