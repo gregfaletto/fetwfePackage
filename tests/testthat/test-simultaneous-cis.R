@@ -110,6 +110,217 @@ test_that("simultaneousCIs critical value: pointwise < simultaneous < Bonferroni
 	expect_equal(unname(implied_se), unname(es$se), tolerance = 1e-10)
 })
 
+.parse_slow_test_cores <- function(
+	raw = Sys.getenv("FETWFE_SLOW_TESTS_CORES", unset = "")
+) {
+	if (!is.character(raw) || length(raw) != 1L || is.na(raw)) {
+		stop(
+			"FETWFE_SLOW_TESTS_CORES must be a single non-NA character string.",
+			call. = FALSE
+		)
+	}
+	trimmed <- trimws(raw)
+	if (!nzchar(trimmed)) {
+		return(1L)
+	}
+	if (!grepl("^[0-9]+$", trimmed)) {
+		stop(
+			sprintf(
+				"FETWFE_SLOW_TESTS_CORES must be a positive integer; got '%s'.",
+				raw
+			),
+			call. = FALSE
+		)
+	}
+	parsed <- suppressWarnings(as.integer(trimmed))
+	if (is.na(parsed) || parsed < 1L) {
+		stop(
+			sprintf(
+				"FETWFE_SLOW_TESTS_CORES must be a positive integer; got '%s'.",
+				raw
+			),
+			call. = FALSE
+		)
+	}
+	parsed
+}
+
+.run_replicates <- function(
+	seeds,
+	fn,
+	mc_cores = 1L,
+	os_type = .Platform$OS.type
+) {
+	worker_fn <- function(seed_i) {
+		tryCatch(
+			fn(seed_i),
+			error = function(e) {
+				structure(
+					list(message = conditionMessage(e)),
+					class = "fetwfe_replicate_error"
+				)
+			}
+		)
+	}
+	res_list <- if (mc_cores > 1L && identical(os_type, "unix")) {
+		parallel::mclapply(
+			seeds,
+			worker_fn,
+			mc.cores = mc_cores,
+			mc.preschedule = TRUE
+		)
+	} else {
+		lapply(seeds, worker_fn)
+	}
+	for (i in seq_along(res_list)) {
+		x <- res_list[[i]]
+		if (inherits(x, "fetwfe_replicate_error")) {
+			stop(
+				sprintf(
+					"Replicate %d (seed %s) failed: %s",
+					i,
+					seeds[i],
+					x$message
+				),
+				call. = FALSE
+			)
+		}
+		if (!(is.logical(x) && length(x) == 1L && !is.na(x))) {
+			stop(
+				sprintf(
+					"Replicate %d (seed %s) returned invalid result: %s",
+					i,
+					seeds[i],
+					paste(deparse(x), collapse = " ")
+				),
+				call. = FALSE
+			)
+		}
+	}
+	if (length(res_list) == 0L) {
+		logical(0)
+	} else {
+		unlist(res_list, use.names = FALSE)
+	}
+}
+
+test_that("slow-test parallel helper parses cores and reports errors cleanly", {
+	expect_identical(.parse_slow_test_cores(""), 1L)
+	expect_identical(.parse_slow_test_cores("   "), 1L)
+	expect_identical(.parse_slow_test_cores("4"), 4L)
+	expect_identical(.parse_slow_test_cores(" 2 "), 2L)
+
+	for (bad in list("0", "-1", "abc", "2.5", "999999999999")) {
+		expect_error(
+			.parse_slow_test_cores(bad),
+			"positive integer",
+			fixed = TRUE
+		)
+	}
+	expect_error(
+		.parse_slow_test_cores(NA_character_),
+		"non-NA character",
+		fixed = TRUE
+	)
+	expect_error(
+		.parse_slow_test_cores(c("1", "2")),
+		"non-NA character",
+		fixed = TRUE
+	)
+
+	seeds_small <- c(101L, 102L, 103L, 104L)
+	det_fn <- function(s) (s %% 2L) == 1L
+	expect_identical(
+		.run_replicates(seeds_small, det_fn, mc_cores = 1L),
+		c(TRUE, FALSE, TRUE, FALSE)
+	)
+	expect_identical(
+		.run_replicates(integer(0), det_fn, mc_cores = 1L),
+		logical(0)
+	)
+
+	parent_pid <- Sys.getpid()
+	expect_identical(
+		.run_replicates(
+			1:2,
+			function(s) Sys.getpid() != parent_pid,
+			mc_cores = 1L
+		),
+		c(FALSE, FALSE)
+	)
+	expect_identical(
+		.run_replicates(
+			1:2,
+			function(s) Sys.getpid() != parent_pid,
+			mc_cores = 4L,
+			os_type = "windows"
+		),
+		c(FALSE, FALSE)
+	)
+
+	boom_fn <- function(s) {
+		if (identical(s, 104L)) {
+			stop("boom")
+		}
+		TRUE
+	}
+	expect_no_warning(
+		expect_error(
+			.run_replicates(seeds_small, boom_fn, mc_cores = 1L),
+			"Replicate 4 (seed 104) failed: boom",
+			fixed = TRUE
+		)
+	)
+	expect_no_warning(
+		expect_error(
+			.run_replicates(
+				seeds_small,
+				function(s) if (identical(s, 103L)) NULL else TRUE,
+				mc_cores = 1L
+			),
+			"Replicate 3 (seed 103) returned invalid result: NULL",
+			fixed = TRUE
+		)
+	)
+	expect_no_warning(
+		expect_error(
+			.run_replicates(
+				seeds_small,
+				function(s) if (identical(s, 102L)) NA else TRUE,
+				mc_cores = 1L
+			),
+			"Replicate 2 (seed 102) returned invalid result: NA",
+			fixed = TRUE
+		)
+	)
+
+	if (identical(.Platform$OS.type, "unix")) {
+		expect_identical(
+			.run_replicates(seeds_small, det_fn, mc_cores = 2L),
+			c(TRUE, FALSE, TRUE, FALSE)
+		)
+		expect_identical(
+			.run_replicates(integer(0), det_fn, mc_cores = 2L),
+			logical(0)
+		)
+		expect_identical(
+			.run_replicates(
+				1:2,
+				function(s) Sys.getpid() != parent_pid,
+				mc_cores = 2L
+			),
+			c(TRUE, TRUE)
+		)
+		expect_no_warning(
+			expect_error(
+				.run_replicates(seeds_small, boom_fn, mc_cores = 2L),
+				"Replicate 4 (seed 104) failed: boom",
+				fixed = TRUE
+			)
+		)
+	}
+})
+
 # N = 500 keeps finite-sample shrinkage bias small so the band isolates FWER.
 test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	skip_on_cran()
@@ -142,15 +353,13 @@ test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 	event_times <- 0:(T_ - 2L)
 
 	seeds <- seq(101L, 600L)
-	covered <- logical(length(seeds))
-
-	for (i in seq_along(seeds)) {
+	run_one_rep <- function(seed_i) {
 		sim_i <- simulateData(
 			coefs_master,
 			N = N_,
 			sig_eps_sq = 1,
 			sig_eps_c_sq = 0.5,
-			seed = seeds[i]
+			seed = seed_i
 		)
 		fit_i <- fetwfeWithSimulatedData(sim_i)
 		sci_i <- simultaneousCIs(fit_i, family = "event_study", alpha = 0.05)
@@ -173,11 +382,14 @@ test_that("simultaneousCIs achieves ~nominal simultaneous coverage", {
 			)
 		}
 
-		covered[i] <- all(
+		all(
 			truth_e >= sci_i$ci$simultaneous_ci_low &
 				truth_e <= sci_i$ci$simultaneous_ci_high
 		)
 	}
+
+	mc_cores <- .parse_slow_test_cores()
+	covered <- .run_replicates(seeds, run_one_rep, mc_cores = mc_cores)
 
 	coverage <- mean(covered)
 	# [0.90, 0.99] leaves headroom for finite-sample shrinkage bias at N = 500

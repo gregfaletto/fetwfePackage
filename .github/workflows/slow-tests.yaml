@@ -1,0 +1,78 @@
+# Dedicated workflow for slow Monte Carlo coverage tests (#721).
+# Runs in parallel with R-CMD-check.yaml so ubuntu-latest (release) stays fast
+# without altering R-CMD-check.yaml's matrix or branch-protection contexts.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+name: slow-tests.yaml
+
+permissions: read-all
+
+jobs:
+  slow-tests:
+    runs-on: ubuntu-latest
+
+    name: Slow Monte Carlo coverage tests (ubuntu-latest, release)
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      TESTTHAT_PARALLEL: false
+      FETWFE_SLOW_TESTS: true
+      FETWFE_SLOW_TESTS_CORES: 4
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      VECLIB_MAXIMUM_THREADS: 1
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: 'release'
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      - name: Install package with tests
+        shell: bash
+        run: R CMD INSTALL --install-tests --no-multiarch --with-keep.source .
+
+      - name: Run slow Monte Carlo coverage test and verify execution
+        shell: bash
+        run: |
+          Rscript --vanilla -e '
+            res <- testthat::test_package(
+              "fetwfe",
+              filter = "^simultaneous-cis$",
+              stop_on_failure = TRUE
+            )
+            df <- as.data.frame(res)
+            required_cols <- c("test", "failed", "error", "warning", "skipped", "passed")
+            if (!all(required_cols %in% names(df))) {
+              stop("Unexpected testthat results schema")
+            }
+            if (!identical(sum(df$warning), 0L)) {
+              stop(sprintf("Unexpected testthat warnings: %s", sum(df$warning)))
+            }
+            if (!identical(any(df$skipped), FALSE)) {
+              stop("Unexpected skipped test in test-simultaneous-cis.R")
+            }
+            target <- df[
+              df$test == "simultaneousCIs achieves ~nominal simultaneous coverage",
+              ,
+              drop = FALSE
+            ]
+            if (
+              !identical(nrow(target), 1L) ||
+                !identical(target$skipped, FALSE) ||
+                !isTRUE(target$passed >= 2L)
+            ) {
+              stop("Slow Monte Carlo coverage test did not execute its assertions")
+            }
+          '
