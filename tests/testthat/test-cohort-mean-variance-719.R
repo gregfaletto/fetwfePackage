@@ -5,6 +5,18 @@ library(fetwfe)
 # standard error against a plain-loop evaluation of Eqs. `omega.def`,
 # `varphi.def` and `v.mu.est.def`, and the simulator's population centering.
 
+# Sum over cohorts of phi_g' Cov(x | cohort g) phi_g / N_g, with phi_g in column
+# g of `phi`.
+.cmv_cov_term <- function(x, cohort_of, phi) {
+	v <- 0
+	for (g in seq_len(ncol(phi))) {
+		units <- which(cohort_of == g)
+		S_g <- stats::cov(x[units, , drop = FALSE])
+		v <- v + sum(phi[, g] * (S_g %*% phi[, g])) / length(units)
+	}
+	v
+}
+
 # Squared-standard-error scale; one value per row of `W` (weights on the cells).
 .cmv_direct <- function(fit, W) {
 	N <- fit$N
@@ -41,9 +53,7 @@ library(fetwfe)
 		S <- which(fit$beta_hat != 0)
 	}
 	X_S <- X %*% D_inv[, S, drop = FALSE]
-	unit_rows <- seq.int(1L, N * T, by = T)
-	cohort_of <- drop(Z[unit_rows, seq_len(G), drop = FALSE] %*% seq_len(G))
-	x <- Z[unit_rows, G + T - 1L + seq_len(d), drop = FALSE]
+	units <- .cmv_units(fit)
 	rho <- matrix(fit$beta_hat[fit$treat_int_inds], nrow = d)
 	cell_cohort <- .cmv_cell_cohort(fit)
 
@@ -54,20 +64,19 @@ library(fetwfe)
 			a[ti] <- W[k, ]
 			alpha <- crossprod(D_inv, a)[S]
 			omega <- crossprod(X[, ti], X_S %*% solve(crossprod(X_S), alpha))
-			v <- 0
-			for (g in seq_len(G)) {
-				cells <- which(cell_cohort == g)
-				phi_g <- rho[, cells, drop = FALSE] %*% omega[cells]
-				units <- which(cohort_of == g)
-				v <- v +
-					sum(
-						phi_g * (stats::cov(x[units, , drop = FALSE]) %*% phi_g)
-					) /
-						length(units)
-			}
-			v
+			phi <- t(rowsum(drop(omega) * t(rho), cell_cohort))
+			.cmv_cov_term(units$x, units$cohort_of, phi)
 		},
 		numeric(1L)
+	)
+}
+
+# Covariates and cohort number (0 for never treated) of each unit.
+.cmv_units <- function(fit) {
+	Z <- fit$internal$X_ints[seq.int(1L, fit$N * fit$T, by = fit$T), ]
+	list(
+		x = Z[, fit$G + fit$T - 1L + seq_len(fit$d), drop = FALSE],
+		cohort_of = drop(Z[, seq_len(fit$G)] %*% seq_len(fit$G))
 	)
 }
 
@@ -271,22 +280,20 @@ test_that("debiasedATT() counts the estimated cohort means (#719)", {
 	fit <- .cmv_fit(fetwfe)
 	db <- fetwfe:::debiasedATT(fit)
 	W <- .cmv_weights(fit)
-	unit_rows <- seq.int(1L, fit$N * fit$T, by = fit$T)
-	Z <- fit$internal$X_ints[unit_rows, ]
-	x <- Z[, fit$G + fit$T - 1L + seq_len(fit$d)]
+	units <- .cmv_units(fit)
 	rho_bar <- tcrossprod(
 		matrix(fit$beta_hat[fit$treat_int_inds], nrow = fit$d),
 		W$cohort
 	)
-	direct <- 0
-	for (g in seq_len(fit$G)) {
-		units <- Z[, g] == 1
-		direct <- direct +
-			fit$cohort_probs[[g]]^2 *
-				sum(rho_bar[, g] * (stats::cov(x[units, ]) %*% rho_bar[, g])) /
-				sum(units)
-	}
-	expect_equal(db$var_means, direct, tolerance = 1e-8)
+	expect_equal(
+		db$var_means,
+		.cmv_cov_term(
+			units$x,
+			units$cohort_of,
+			sweep(rho_bar, 2L, fit$cohort_probs, "*")
+		),
+		tolerance = 1e-8
+	)
 	expect_equal(
 		db$se^2,
 		db$var_reg + db$var_weight + db$var_means,
@@ -324,6 +331,17 @@ test_that("the bootstrap critical value of debiasedATT() counts the cohort means
 	five <- replace(numeric(fit$N), 1:5, 100 * n * db$se)
 	expect_gt(crit(five), 2.1)
 	expect_lt(crit(NULL), 2.1)
+
+	passed <- NULL
+	testthat::with_mocked_bindings(
+		fetwfe:::debiasedATT(fit, method = "bootstrap", B = 100, seed = 1),
+		.debiased_att_wild_boot = function(...) {
+			passed <<- list(...)
+			list(crit = 2, ci_low = 0, ci_high = 0)
+		},
+		.package = "fetwfe"
+	)
+	expect_equal(sum(passed$psi3^2) / n^2, db$var_means, tolerance = 1e-12)
 })
 
 test_that("a panel with more parameters than rows gets the same term (#719)", {
@@ -360,20 +378,12 @@ test_that("a panel with more parameters than rows gets the same term (#719)", {
 		d_inv_treat = fit$internal$d_inv_treat
 	)
 	rho <- matrix((D_inv %*% theta[-1L])[fit$treat_int_inds], nrow = fit$d)
-	unit_rows <- seq.int(1L, fit$N * fit$T, by = fit$T)
-	Z <- fit$internal$X_ints[unit_rows, ]
-	x <- Z[, fit$G + fit$T - 1L + seq_len(fit$d)]
+	units <- .cmv_units(fit)
 	co <- .cmv_cell_cohort(fit)
 	direct <- function(W) {
 		apply(W, 1L, function(w) {
-			v <- 0
-			for (g in seq_len(fit$G)) {
-				phi_g <- rho[, co == g, drop = FALSE] %*% w[co == g]
-				units <- Z[, g] == 1
-				v <- v +
-					sum(phi_g * (stats::cov(x[units, ]) %*% phi_g)) / sum(units)
-			}
-			v
+			phi <- t(rowsum(w * t(rho), co))
+			.cmv_cov_term(units$x, units$cohort_of, phi)
 		})
 	}
 	W <- .cmv_weights(fit)
@@ -448,6 +458,32 @@ test_that("a cohort with one unit adds nothing to the term (#719)", {
 	expect_equal(out[, 2L], c(0, -1, 1, 0, 0) / sqrt(2))
 })
 
+test_that("print() and summary() name the cohorts with one unit (#719)", {
+	sim <- .cmv_sim
+	pdata <- sim$pdata
+	treated <- pdata[[sim$treatment]] == 1
+	start <- tapply(
+		pdata[[sim$time_var]][treated],
+		pdata[[sim$unit_var]][treated],
+		min
+	)
+	extra <- names(start)[start == min(start)][-1L]
+	sim$pdata <- pdata[!pdata[[sim$unit_var]] %in% extra, ]
+	note <- paste0("Note: only one unit in cohort\\(s\\) ", min(start), "\\. ")
+	for (est in list(betwfe, fetwfe)) {
+		fit <- .cmv_fit(est, sim)
+		expect_gt(fit$catt_df$se[1L], 0)
+		expect_output(print(fit), note)
+		expect_output(print(summary(fit)), note)
+	}
+
+	expect_null(fetwfe:::.single_unit_notice_from_fit(.cmv_fit(fetwfe)))
+	fit$catt_df$se[1L] <- 0
+	expect_null(fetwfe:::.single_unit_notice_from_fit(fit))
+	sim$covs <- character(0)
+	expect_null(fetwfe:::.single_unit_notice_from_fit(.cmv_fit(fetwfe, sim)))
+})
+
 test_that("simulateData() centers the interactions at the population means (#719)", {
 	for (assignment_type in c("marginal", "multinomial")) {
 		coefs <- genCoefs(
@@ -505,6 +541,99 @@ test_that("simulateData() centers the interactions at the population means (#719
 		)
 		expect_equal(pd$y, y - mean(y), tolerance = 1e-8)
 	}
+
+	# Verify simulateData() forwards `distribution = "uniform"` to
+	# `.population_cohort_means()` rather than hardcoding `"gaussian"`.
+	coefs_u <- genCoefs(
+		G = 2,
+		T = 3,
+		d = 1,
+		density = 0.5,
+		eff_size = 2,
+		seed = 11,
+		assignment_type = "multinomial",
+		assignment_strength = 1.5
+	)
+	seen_dist <- NULL
+	orig_pop_means <- fetwfe:::.population_cohort_means
+	testthat::with_mocked_bindings(
+		simulateData(
+			coefs_u,
+			N = 40,
+			sig_eps_sq = 1,
+			sig_eps_c_sq = 0,
+			distribution = "uniform",
+			seed = 11
+		),
+		.population_cohort_means = function(
+			G,
+			d,
+			assignment_coefs,
+			distribution,
+			...
+		) {
+			seen_dist <<- distribution
+			orig_pop_means(G, d, assignment_coefs, distribution, ...)
+		},
+		.package = "fetwfe"
+	)
+	expect_identical(seen_dist, "uniform")
+})
+
+test_that(".population_cohort_means() matches exact 1D integration for gaussian and uniform covariates (#719)", {
+	coefs_1d <- genCoefs(
+		G = 2,
+		T = 3,
+		d = 1,
+		density = 0.5,
+		eff_size = 2,
+		seed = 11,
+		assignment_type = "multinomial",
+		assignment_strength = 1.5
+	)
+	exact_1d <- function(dist) {
+		lo <- if (dist == "gaussian") -Inf else -sqrt(3)
+		hi <- if (dist == "gaussian") Inf else sqrt(3)
+		dens <- if (dist == "gaussian") {
+			stats::dnorm
+		} else {
+			function(x) rep(1 / (2 * sqrt(3)), length(x))
+		}
+		vapply(
+			seq_len(3L),
+			function(col) {
+				p_fn <- function(x) {
+					fetwfe:::.compute_cohort_prob_matrix(
+						matrix(x, ncol = 1L),
+						coefs_1d$assignment_coefs
+					)[, col] *
+						dens(x)
+				}
+				num <- stats::integrate(function(x) x * p_fn(x), lo, hi)$value
+				den <- stats::integrate(p_fn, lo, hi)$value
+				num / den
+			},
+			numeric(1L)
+		)
+	}
+	mu_g <- fetwfe:::.population_cohort_means(
+		2L,
+		1L,
+		coefs_1d$assignment_coefs,
+		"gaussian"
+	)
+	mu_u <- fetwfe:::.population_cohort_means(
+		2L,
+		1L,
+		coefs_1d$assignment_coefs,
+		"uniform"
+	)
+	ex_g <- exact_1d("gaussian")
+	ex_u <- exact_1d("uniform")
+	# Confirm the two distributions are genuinely separated (well beyond 1e-3).
+	expect_gt(max(abs(ex_g - ex_u)), 0.02)
+	expect_equal(as.numeric(mu_g), ex_g, tolerance = 1e-3)
+	expect_equal(as.numeric(mu_u), ex_u, tolerance = 1e-3)
 })
 
 test_that(".population_cohort_means() matches simulated cohorts and draws no random numbers (#719)", {

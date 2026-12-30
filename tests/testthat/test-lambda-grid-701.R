@@ -1950,7 +1950,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 })
 
 test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and one-unit cohorts with strong common trends (#701)", {
-	# T = 8, N = 200, seed = 45, trend = 80: error <= 0.6 SEs with warm-start (> 9 SEs without).
+	# T = 8, N = 200, seed = 45, trend = 80: error < 2 SEs with warm-start (> 3 SEs without).
 	cf8 <- genCoefs(
 		G = 4L,
 		T = 8L,
@@ -2014,7 +2014,7 @@ test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and on
 	expect_lt(abs(be8_ridge$att_hat - true_att8), 2 * be8_ridge$att_se)
 
 	# T = 12, N = 100, density = 0.2, eff_size = 1, seed = 9, trend = 80:
-	# error <= 0.4 SEs with warm-start (> 10 SEs without).
+	# error < 2 SEs with warm-start (> 10 SEs without).
 	cf12 <- genCoefs(
 		G = 4L,
 		T = 12L,

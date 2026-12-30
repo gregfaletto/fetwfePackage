@@ -739,12 +739,15 @@ debiasedATT <- function(
 		A = matrix(a_att_G, nrow = G, ncol = 1L),
 		caller = "debiasedATT()"
 	))
-	if (abs(sum(psi2^2) / n^2 - var_weight) > 1e-6 * max(1, abs(var_weight))) {
+	if (
+		abs(sum(psi2^2) / n^2 - var_weight) > 1e-6 * max(1, abs(var_weight)) ||
+			abs(sum(psi3^2) / n^2 - var_means) > 1e-6 * max(1, abs(var_means))
+	) {
 		stop(
-			"debiasedATT(): internal wild-bootstrap V2 influence-function anchor ",
-			"failed (the per-unit cohort-weight IF does not reproduce ",
-			"`var_weight`). This should not happen for a supported fit; please ",
-			"report it.",
+			"debiasedATT(): internal wild-bootstrap V2/V3 influence-function ",
+			"anchor failed (the per-unit cohort-weight or cohort-mean IF does ",
+			"not reproduce `var_weight` / `var_means`). This should not happen ",
+			"for a supported fit; please report it.",
 			call. = FALSE
 		)
 	}
@@ -757,9 +760,9 @@ debiasedATT <- function(
 		))
 	}
 	psi2 <- c(psi2, psi3)
-	# INVARIANT: `psi1` is in fit-unit order and `psi2` in cohort-block order,
-	# so they index different physical units -- `xi` and `eta` MUST stay
-	# independent (making the statistic order-invariant).
+	# INVARIANT: `xi` and `eta` MUST stay independent. Both parts of `psi2`
+	# depend on the cohorts and covariates only, so they are uncorrelated with
+	# the regression channel `psi1`.
 	draw_boot <- function() {
 		xi <- .draw_multipliers(N, B, multiplier)
 		eta <- .draw_multipliers(length(psi2), B, multiplier)

@@ -94,12 +94,12 @@
   in the population too rarely whenever those effects vary with the covariates,
   no matter how many units the panel had. Estimates do not change, and neither
   do results without covariates or from `twfeCovs()`. A cohort with a single
-  unit adds nothing to this term, because its error cannot be estimated. The
-  term for the overall effect is `att_var_3` in `internal$variance_components`.
-  Fits saved by earlier versions keep their old standard errors for the overall
-  and cohort effects, while `eventStudy()`, `cohortTimeATTs()`, and
-  `simultaneousCIs()` compute new ones from them, so refit rather than reload
-  (#719).
+  unit adds nothing to this term, because its error cannot be estimated;
+  `print()` and `summary()` name such cohorts in a note. The term for the
+  overall effect is `att_var_3` in `internal$variance_components`. Fits saved by
+  earlier versions keep their old standard errors for the overall and cohort
+  effects, while `eventStudy()`, `cohortTimeATTs()`, and `simultaneousCIs()`
+  compute new ones from them, so refit rather than reload (#719).
 
 - `simulateData()` and `simulateDataCore()` now center the covariates in the
   treatment interactions at each cohort's population mean instead of its sample

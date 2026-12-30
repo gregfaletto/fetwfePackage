@@ -240,8 +240,6 @@ test_that("betwfe p >= NT under method = 'bootstrap' still warns (#308 fold-in)"
 })
 
 # Fit-time silence: verify the band was built and returned (`!is.null(band)`).
-# On this fixture only one cohort has positive variance, so the cohort band
-# takes the `sum(nondeg) <= 1` bypass (equal to pointwise bounds).
 test_that("a fit-time simultaneous band on a p >= NT fit is silent (#433)", {
 	skip_on_cran()
 
@@ -260,7 +258,7 @@ test_that("a fit-time simultaneous band on a p >= NT fit is silent (#433)", {
 	)
 	expect_false(is.null(band))
 	expect_length(band$ci_low, nrow(fit$catt_df))
-	# Row-order consistency check (weak here since bounds equal pointwise).
+	# Row-order consistency check.
 	expect_equal(fit$catt_df$ci_low, band$ci_low)
 	expect_equal(fit$catt_df$ci_high, band$ci_high)
 })
@@ -359,8 +357,7 @@ test_that("a degenerate p >= NT fit keeps only its #304 warning (#433)", {
 	}
 })
 
-# Numeric pin on `event_study` (avoids the `sum(nondeg) <= 1` bypass that
-# `cohort` hits on this fixture); tolerance 1e-8 for qmvnorm / Gram inversion.
+# Numeric pin on `event_study`; tolerance 1e-8 for qmvnorm / Gram inversion.
 test_that("the p >= NT band's numbers are pinned", {
 	skip_on_cran()
 

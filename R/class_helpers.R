@@ -902,6 +902,38 @@
 	)
 }
 
+#' @title The caveat for cohorts with one unit, resolved from a fit
+#' @description Names the cohorts whose reported standard errors leave out the
+#'   error in the cohort's average covariates (see `.cohort_mean_if()`).
+#'   `print()` and `summary()` show it under the CATT preview.
+#' @param x A fitted estimator object (never a `summary.*` list).
+#' @return A length-1 character ready to `cat()`, or `NULL` when no notice
+#'   applies.
+#' @keywords internal
+#' @noRd
+.single_unit_notice_from_fit <- function(x) {
+	if (!isTRUE(x$internal$calc_ses) || length(x$treat_int_inds) == 0L) {
+		return(NULL)
+	}
+	single <- x$catt_df$cohort[which(
+		colSums(x$internal$X_ints[, seq_len(x$G), drop = FALSE]) == x$T &
+			x$catt_df$se > 0
+	)]
+	if (length(single) == 0L) {
+		return(NULL)
+	}
+	text <- paste0(
+		"Note: only one unit in cohort(s) ",
+		paste(single, collapse = ", "),
+		". Their standard errors leave out the error in the cohort's average ",
+		"covariates and can be too small."
+	)
+	paste0(
+		paste(strwrap(text, width = 80, exdent = 2), collapse = "\n"),
+		"\n\n"
+	)
+}
+
 #' @title High-dimensional post-selection caveat formatted for a plot caption
 #' @description Adapts `.highdim_notice_from_fit()` for `ggplot2::labs()` by
 #'   stripping continuation-line indentation and trailing newlines (#461).
@@ -1151,6 +1183,10 @@
 	if (!is.null(highdim_notice)) {
 		cat(highdim_notice)
 	}
+	single_unit_notice <- .single_unit_notice_from_fit(x)
+	if (!is.null(single_unit_notice)) {
+		cat(single_unit_notice)
+	}
 
 	# Event-study effects: let `eventStudy()` errors propagate rather than
 	# swallowing them (#174); `include_event_study = FALSE` for `twfeCovs`.
@@ -1286,7 +1322,8 @@
 		catt_band_applied = isTRUE(object$catt_band_applied),
 		# Resolved here while the fit is still in hand (`summary.<class>` has
 		# no top-level p / N / T or `calc_ses`).
-		highdim_band_notice = .highdim_notice_from_fit(object)
+		highdim_band_notice = .highdim_notice_from_fit(object),
+		single_unit_notice = .single_unit_notice_from_fit(object)
 	)
 
 	keep <- c(
@@ -1301,7 +1338,8 @@
 		"ci_type",
 		"catt_band_applied",
 		# Whitelist (`out[keep]` silently drops any field not listed here).
-		"highdim_band_notice"
+		"highdim_band_notice",
+		"single_unit_notice"
 	)
 	out <- out[keep]
 
@@ -1393,6 +1431,9 @@
 	# here); `is.null()` guards absent/NULL notice.
 	if (!is.null(x$highdim_band_notice)) {
 		cat(x$highdim_band_notice)
+	}
+	if (!is.null(x$single_unit_notice)) {
+		cat(x$single_unit_notice)
 	}
 
 	# Cached by `.summary_estimator_output()`; NULL means empty (e.g., G = 0) or

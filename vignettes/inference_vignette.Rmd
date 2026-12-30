@@ -137,7 +137,7 @@ $$
 
 Here $\widehat{\omega}_{gt}$ is the change in the estimated ATT if every outcome of cohort $g$ at time $t$ rises by one unit, given the selected support. For `etwfe()`, which doesn't select, it's the weight of cohort $g$ and time $t$ in the ATT.
 
-$\widehat{\text{Var}}_3$ is large if the estimated effects vary strongly with the covariates and a cohort has few units. It's 0 without covariates, when no interaction between treatment and covariates survives selection, and for `twfeCovs()`, whose model has no such interactions. A cohort with a single unit also contributes 0, because one unit can't show how much the covariates vary within its cohort. So the standard error of that cohort's effect leaves this error out.
+$\widehat{\text{Var}}_3$ is large if the estimated effects vary strongly with the covariates and a cohort has few units. It's 0 without covariates, when no interaction between treatment and covariates survives selection, and for `twfeCovs()`, whose model has no such interactions. A cohort with a single unit also contributes 0, because one unit can't show how much the covariates vary within its cohort. So the standard error of that cohort's effect leaves this error out, and `print()` and `summary()` name the cohort in a note.
 
 The package stores $\widehat{\text{Var}}_3$ as `result$internal$variance_components$att_var_3`, and its unit-scaled package counterpart as `result$internal$variance_components$V_3`, with `V_3 = N * att_var_3`.
 

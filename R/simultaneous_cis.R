@@ -1692,8 +1692,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @title Conservative (Cauchy-Schwarz) combined standard error
 #' @description `sqrt(v1 + v2 + 2 * sqrt(v1 * v2))` (equivalently
 #'   `sqrt(v1) + sqrt(v2)`), matching the conservative overall-ATT SE.
-#' @param v1,v2 Non-negative numeric vectors of length `K` (`diag(Sigma_1)`,
-#'   `diag(Sigma_2)`).
+#' @param v1,v2 Non-negative numeric vectors of length `K`
+#'   (`diag(Sigma_1) + diag(Sigma_3)`, `diag(Sigma_2)`).
 #' @return Numeric vector of length `K`.
 #' @keywords internal
 #' @noRd

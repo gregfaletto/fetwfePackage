@@ -34,7 +34,8 @@
 #'       `betwfe()`, `0` for a cohort the bridge penalty zeroed out
 #'       (`selected = FALSE`). The standard error of a cohort with a single
 #'       unit leaves out the error in that cohort's average covariates, so it
-#'       is too small if the effect varies with the covariates.}
+#'       is too small if the effect varies with the covariates; `print()` and
+#'       `summary()` on the fitted object name such cohorts in a note.}
 #'     \item{ci_low, ci_high}{Numeric; the stored lower and upper
 #'       confidence-interval bounds, reflecting the fit's `ci_type` --
 #'       simultaneous (family-wise) by default, or pointwise `1 - alpha`

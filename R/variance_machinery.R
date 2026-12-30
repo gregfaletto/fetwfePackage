@@ -650,7 +650,7 @@ getPsiGUnfused <- function(
 #'                     \widehat{\pi}_{g\mid\tau},}
 #' a weighted mean of cohort-specific ATTs with weights
 #' \(\widehat{\pi}_{g\mid\tau}=N_g/N_\tau\).
-#' The variance has **two additive pieces**
+#' The variance has **three pieces**
 #'
 #' * *Term 1* - randomness from \(\widehat\theta\):
 #'   \(\sigma^{2}(NT)^{-1}\psi_{\text{att}}^{\!\top}\widehat G^{-1}\psi_{\text{att}}\)
@@ -659,7 +659,9 @@ getPsiGUnfused <- function(
 #' * *Term 2* - randomness from \(\widehat\pi\) itself.
 #'   It equals \(N^{-1}\theta_{\text{sel}}^{\!\top}J^{\!\top}
 #'   \widehat\Sigma_\pi J\theta_{\text{sel}}\); Details say how it combines
-#'   with Term 1.
+#'   with the other terms.
+#' * *Term 3* - randomness from the estimated cohort covariate means
+#'   (`mean_if`), added to Term 1.
 #' @param sig_eps_sq Numeric scalar; variance of the idiosyncratic error term.
 #' @param N Integer; total number of units.
 #' @param T Integer; total number of time periods.
@@ -861,9 +863,9 @@ getTeResults2 <- function(
 #' @description Single-sources the ATT-pair tail shared by the three estimator
 #'   cores (`fetwfe_core`, `betwfe_core`, `.ols_estimator_core`): call the
 #'   treatment-effect function once in-sample (`indep_probs = FALSE`), pull the
-#'   five in-sample ATT fields, then — when independent count data is available —
+#'   in-sample ATT fields, then — when independent count data is available —
 #'   call it again with the independent cohort probabilities (`indep_probs =
-#'   TRUE`) for the four independent fields, else `NA`-fill them. The two cores
+#'   TRUE`) for the independent fields, else `NA`-fill them. The two cores
 #'   using `getTeResultsOLS()` and the one using `getTeResults2()` differ only in
 #'   the treatment-effect function and its per-function arguments, so the
 #'   function is named by `te_fn_name` and its arguments are threaded through

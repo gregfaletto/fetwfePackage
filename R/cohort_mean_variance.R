@@ -97,7 +97,7 @@
 #' @inheritParams .cell_weight_map
 #' @inheritParams .cohort_mean_if
 #' @param beta_hat Numeric; coefficients in the original coordinates.
-#' @param x A fitted estimator object.
+#' @param x A validated fitted estimator object.
 #' @return An `N` x (number of selected treatment coefficients) matrix.
 #' @keywords internal
 #' @noRd

@@ -72,7 +72,7 @@ In any single draw the fused and debiased point estimates can be close, so the v
 | Debiased (`debiasedATT()` with `lambda_c = "cv"`) | **≈ 94%** |
 | Fused plug-in (pointwise)               | ≈ 77%                  |
 
-The fused interval under-covers because of the post-selection non-uniformity; the debiased interval is near-nominal --- the direct simulation confirmation of **Theorem `debiased.highdim.thm`**, robust across the penalty values studied (a CV selector below the theory scale and a fixed constant above it, bracketing the default `1.0`). The per-direction `converged` / `feasibility` diagnostics above remain worth a glance to confirm the nodewise directions are well-behaved on your own fit.
+The fused interval under-covers because of the post-selection non-uniformity; the debiased interval is near-nominal --- the direct simulation confirmation of **Theorem `debiased.highdim.thm`**, robust across the penalty values studied (a CV selector below the theory scale and a fixed constant above it, bracketing the default `1.0`). In that design, the treatment effects don't vary with the covariates. If yours do, the lasso shrinks the estimated interactions toward zero, and the interval can be too narrow. The per-direction `converged` / `feasibility` diagnostics above remain worth a glance to confirm the nodewise directions are well-behaved on your own fit.
 
 ## An asymptotic alternative: the wild bootstrap
 
@@ -103,7 +103,7 @@ sc_hd <- simultaneousCIs(
 sc_hd$regime
 ```
 
-Both regimes are now simulation-validated: **Theorem `debiased.highdim.thm`** covers the **scalar overall-ATT** (`debiasedATT()`, ≈0.94), and **Theorem `debiased.highdim.joint.thm`** covers the **family-wise band** (`simultaneousCIs(method = "bootstrap")`) --- family-wise coverage ≈0.92 over the event-study family ($K = 7$), tighter than Bonferroni --- both at the $p > NT$ anchor of Faletto (2025). Like the scalar, the band is validated at a single high-dimensional anchor and rests on the sparsity / restricted-eigenvalue assumptions (assumed, not proved); the cohort and all-post-treatment families are covered by the same theorem but were not separately simulated.
+Both regimes are now simulation-validated: **Theorem `debiased.highdim.thm`** covers the **scalar overall-ATT** (`debiasedATT()`, ≈0.94), and **Theorem `debiased.highdim.joint.thm`** covers the **family-wise band** (`simultaneousCIs(method = "bootstrap")`) --- family-wise coverage ≈0.92 over the event-study family ($K = 7$), tighter than Bonferroni --- both at the $p > NT$ anchor of Faletto (2025). In both simulations, the treatment effects don't vary with the covariates; if yours do, the intervals and bands can be too narrow. Like the scalar, the band is validated at a single high-dimensional anchor and rests on the sparsity / restricted-eigenvalue assumptions (assumed, not proved); the cohort and all-post-treatment families are covered by the same theorem but were not separately simulated.
 
 ## Controlled high-dimensional truth
 

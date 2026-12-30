@@ -179,7 +179,8 @@
 #' average treatment effects within each cohort, named by cohort. `NA` when
 #' `calc_ses` is `FALSE`, for example when `q = 1`. The standard error of a
 #' cohort with a single unit leaves out the error in that cohort's average
-#' covariates, so it is too small if the effect varies with the covariates.}
+#' covariates, so it is too small if the effect varies with the covariates;
+#' `print()` and `summary()` name such cohorts in a note.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each
 #' cohort conditional on being treated, which was used in calculating `att_hat`.
 #' If `indep_counts` was provided, `cohort_probs` was calculated from that;
@@ -567,7 +568,8 @@ betwfe <- function(
 #' average treatment effects within each cohort, named by cohort. `NA` when
 #' `calc_ses` is `FALSE`, for example when `q = 1`. The standard error of a
 #' cohort with a single unit leaves out the error in that cohort's average
-#' covariates, so it is too small if the effect varies with the covariates.}
+#' covariates, so it is too small if the effect varies with the covariates;
+#' `print()` and `summary()` name such cohorts in a note.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each
 #' cohort conditional on being treated, which was used in calculating `att_hat`.
 #' If `indep_counts` was provided, `cohort_probs` was calculated from that;

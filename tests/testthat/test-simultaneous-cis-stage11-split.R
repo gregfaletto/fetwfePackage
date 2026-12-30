@@ -288,6 +288,7 @@ test_that(".simultaneous_cis_analytic_conservative() computes Cauchy-Schwarz Bon
 		)
 	)
 	expect_equal(res_deg$ses, expected_ses_deg)
+	expect_identical(res_deg$crit, bonf_2)
 	expect_equal(
 		res_deg$adjusted_p_values[1L],
 		pmin(

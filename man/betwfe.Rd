@@ -301,7 +301,8 @@ effects for each cohort.} \item{catt_ses}{A vector containing the
 average treatment effects within each cohort, named by cohort. \code{NA} when
 \code{calc_ses} is \code{FALSE}, for example when \code{q = 1}. The standard error of a
 cohort with a single unit leaves out the error in that cohort's average
-covariates, so it is too small if the effect varies with the covariates.}
+covariates, so it is too small if the effect varies with the covariates;
+\code{print()} and \code{summary()} name such cohorts in a note.}
 \item{cohort_probs}{A vector of the estimated probabilities of being in each
 cohort conditional on being treated, which was used in calculating \code{att_hat}.
 If \code{indep_counts} was provided, \code{cohort_probs} was calculated from that;
