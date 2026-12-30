@@ -193,8 +193,10 @@ unit.} \item{att_se}{A standard error for the ATT (see \code{se_type}). Its term
 \code{att_var_3} accounts for the estimated covariate means of the cohorts: the
 regression centers the covariates at each cohort's sample means, so the
 estimated effects are averages over the sampled units, while the ATT is an
-average over the population. If the Gram matrix is not invertible, \code{att_se}
-will be NA.}
+average over the population. In cohorts with few units, this term also picks
+up noise in the estimated interactions, so the standard errors of \code{etwfe()}
+can be up to about 40\% too large. If the Gram matrix is not invertible,
+\code{att_se} will be NA.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
 \code{att_se} is zero or \code{NA}. Standard post-OLS interpretation; ETWFE does not

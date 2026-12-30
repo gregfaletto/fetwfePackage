@@ -282,9 +282,11 @@ unit.} \item{att_se}{A standard error for the ATT (see \code{se_type}). Its term
 regression centers the covariates at each cohort's sample means, so the
 estimated effects are averages over the sampled units, while the ATT is an
 average over the population. A cohort with a single unit contributes 0 to
-this term, because the spread of its covariates cannot be estimated. \code{NA} when
-standard errors were not computed (\code{calc_ses} is \code{FALSE}), for example when
-\code{q = 1}.}
+this term, because the spread of its covariates cannot be estimated. In
+finite samples with heterogeneous covariate effects, imperfect selection by
+\code{betwfe()} can leave interval coverage slightly below nominal even when
+\code{p < NT}. \code{NA} when standard errors were not computed (\code{calc_ses} is
+\code{FALSE}), for example when \code{q = 1}.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
 \code{att_se} is zero or \code{NA} (e.g., under the bridge solver's selected-out

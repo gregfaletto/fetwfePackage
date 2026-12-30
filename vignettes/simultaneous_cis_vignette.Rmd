@@ -173,7 +173,7 @@ Because the tidiers pass the fitted object's bounds through untouched, `broom::t
 
 In applied work, you often want to know whether a cohort's treatment effect is distinguishable from zero—and whether you can actually conclude that it is zero. For `fetwfe()` and `betwfe()`, the estimator gives you an answer directly (`etwfe()` and `twfeCovs()` don't return a `selected` column). Because the bridge penalty has **restriction selection consistency** (Theorem 6.2 of Faletto 2025), the `selected` flag on `catt_df` serves as an **implicit hypothesis test** of $H_0: \tau_{\text{ATT}}(g) = 0$ with no extra computation:
 
-* `selected = TRUE` (estimate $\neq 0$) is the asymptotic analog of **rejecting $H_0$**: the effect is nonzero.
+* `selected = TRUE` (estimate $\neq 0$) is the asymptotic analog of **rejecting $H_0$**: the effect is nonzero. Caution: if a cohort's effect varies with the covariates, `fetwfe()` and `betwfe()` often keep the cohort (`selected = TRUE`) even when its average effect in the population is zero, because its average effect at the sampled covariates is not zero. Use the confidence interval or p-value to judge whether the average effect differs from zero.
 * `selected = FALSE` (estimate equal to $0$) is the asymptotic analog of **failing to reject $H_0$**—and under Theorem 6.2, it supports the stronger conclusion that the true effect is zero with probability tending to one.
 
 When the penalty zeros out a cohort on a fit with standard errors, `catt_df` reports `estimate == 0`, `se == 0`, and `p_value == NA` by construction. There's no Wald p-value to check, because the `selected` flag gives the zero-effect conclusion directly. (You can also read a shorter introduction under "Testing the zero-effect null" in `vignette("fetwfe", package = "fetwfe")`.)
@@ -192,7 +192,7 @@ This implicit test depends on selection consistency, which Faletto (2025) proves
 
 ## A worked example with known truth
 
-The easiest way to see the implicit test in action is on simulated data where we know the truth. We'll draw coefficients so that the middle treated cohort has a true average treatment effect of zero while its two neighbors are nonzero, then check whether `fetwfe()` zeros out that exact cohort. `getTes()` returns the true per-cohort effects for comparison.
+The easiest way to see the implicit test in action is on simulated data where we know the truth. We'll draw coefficients so that the middle treated cohort has a true average treatment effect of zero—and no treatment-covariate interactions, so its effect does not vary with the covariates—while its two neighbors are nonzero, then check whether `fetwfe()` zeros out that exact cohort. `getTes()` returns the true per-cohort effects for comparison.
 
 ```{r implicit-test-demo, message = FALSE}
 # Known truth: cohort 3 (the middle treated cohort) has a true effect of

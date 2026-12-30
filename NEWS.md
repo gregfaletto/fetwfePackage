@@ -92,14 +92,18 @@
   covariates, at which these functions center the treatment interactions. They
   used to leave it out, so the intervals covered the average treatment effects
   in the population too rarely whenever those effects vary with the covariates,
-  no matter how many units the panel had. Estimates do not change, and neither
-  do results without covariates or from `twfeCovs()`. A cohort with a single
-  unit adds nothing to this term, because its error cannot be estimated;
-  `print()` and `summary()` name such cohorts in a note. The term for the
-  overall effect is `att_var_3` in `internal$variance_components`. Fits saved by
-  earlier versions keep their old standard errors for the overall and cohort
-  effects, while `eventStudy()`, `cohortTimeATTs()`, and `simultaneousCIs()`
-  compute new ones from them, so refit rather than reload (#719).
+  no matter how many units the panel had. Standard errors never get smaller and
+  can become several times larger when treatment effects vary strongly with the
+  covariates, so anyone who reported results from a fit with covariates should
+  refit. Estimates do not change, and neither do results without covariates or
+  from `twfeCovs()`. A cohort with a single unit adds nothing to this term,
+  because its error cannot be estimated; `print()` and `summary()` name such
+  cohorts in a note. The term for the overall effect is `att_var_3` in
+  `internal$variance_components`. Fits saved by earlier versions keep their old
+  standard errors for the overall and cohort effects, while `eventStudy()`,
+  `cohortTimeATTs()`, and `simultaneousCIs()` compute new ones from them, so
+  `print()` and `summary()` now note earlier-version fits and advise refitting
+  rather than reloading (#719).
 
 - `simulateData()` and `simulateDataCore()` now center the covariates in the
   treatment interactions at each cohort's population mean instead of its sample
