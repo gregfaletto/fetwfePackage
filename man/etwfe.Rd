@@ -195,7 +195,7 @@ regression centers the covariates at each cohort's sample means, so the
 estimated effects are averages over the sampled units, while the ATT is an
 average over the population. In cohorts with few units, this term also picks
 up noise in the estimated interactions, so the standard errors of \code{etwfe()}
-can be up to about 40\% too large. If the Gram matrix is not invertible,
+are too large on average, by up to about 40\% in the smallest cohorts. If the Gram matrix is not invertible,
 \code{att_se} will be NA.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
