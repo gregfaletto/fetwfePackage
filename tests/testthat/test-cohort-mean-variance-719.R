@@ -556,10 +556,22 @@ test_that("print() and summary() name the cohorts with one unit (#719)", {
 	fit_legacy_no_se <- fit_legacy
 	fit_legacy_no_se$internal$calc_ses <- FALSE
 	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_legacy_no_se))
-	# No notice when all treatment-covariate interaction betas are zero.
+	# Legacy fits whose interactions or cohort SEs are all zero need no refit notice.
+	fit_legacy_zero_int <- .cmv_fit(fetwfe)
+	fit_legacy_zero_int$internal$variance_components$att_var_3 <- NULL
+	fit_legacy_zero_int$beta_hat[fit_legacy_zero_int$treat_int_inds] <- 0
+	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_legacy_zero_int))
+	fit_legacy_zero_se <- fit_legacy
+	fit_legacy_zero_se$catt_df$se[] <- 0
+	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_legacy_zero_se))
+	fit_legacy_na_se <- fit_legacy
+	fit_legacy_na_se$catt_df$se[] <- 0
+	fit_legacy_na_se$catt_df$se[1L] <- NA_real_
+	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_legacy_na_se))
+	# One-unit cohort caveat still appears when all interaction betas are zero.
 	fit_zero_int <- fit
 	fit_zero_int$beta_hat[fit_zero_int$treat_int_inds] <- 0
-	expect_null(fetwfe:::.single_unit_notice_from_fit(fit_zero_int))
+	expect_match(fetwfe:::.single_unit_notice_from_fit(fit_zero_int), note)
 	fit$catt_df$se[1L] <- 0
 	expect_null(fetwfe:::.single_unit_notice_from_fit(fit))
 	sim$covs <- character(0)
@@ -962,8 +974,9 @@ test_that("simulateData() ignores assignment_coefs when assignment_type is 'marg
 		assignment_coefs = NULL
 	)
 	expect_equal(core_with$pdata, core_without$pdata)
+})
 
-	# Softmax row-max stabilization stays immune to a "na.rm" column name.
+test_that(".compute_cohort_prob_matrix() ignores a 'na.rm' column name in row maxima (#719)", {
 	X_named <- matrix(c(1, 1), nrow = 2, ncol = 1)
 	coefs_named <- matrix(c(1000, 0), nrow = 1, ncol = 2)
 	colnames(coefs_named) <- c("na.rm", "g2")

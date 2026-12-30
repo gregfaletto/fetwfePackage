@@ -904,9 +904,10 @@
 
 #' @title Cohort-mean variance caveat resolved from a fit
 #' @description Returns either the earlier-version refit notice (when
-#'   `internal$variance_components$att_var_3` is absent) or the one-unit cohort
-#'   caveat (see `.cohort_mean_if()`). Returns `NULL` when standard errors were
-#'   not computed or all estimated treatment-covariate interactions are zero.
+#'   `internal$variance_components$att_var_3` is absent on a fit with nonzero
+#'   estimated treatment-covariate interactions and positive cohort SEs) or the
+#'   one-unit cohort caveat (see `.cohort_mean_if()`). Returns `NULL` when
+#'   standard errors were not computed or neither notice applies.
 #'   `print()` and `summary()` show it under the CATT preview.
 #' @param x A fitted estimator object (never a `summary.*` list).
 #' @return A length-1 character ready to `cat()`, or `NULL` when no notice
@@ -919,12 +920,15 @@
 			length(x$treat_int_inds) == 0L ||
 			!is.matrix(x$internal$X_ints) ||
 			!(is.numeric(x$G) && is.numeric(x$T)) ||
-			!is.numeric(x$beta_hat) ||
-			all(x$beta_hat[x$treat_int_inds] == 0)
+			!is.numeric(x$beta_hat)
 	) {
 		return(NULL)
 	}
-	if (is.null(x$internal$variance_components$att_var_3)) {
+	if (
+		is.null(x$internal$variance_components$att_var_3) &&
+			any(x$beta_hat[x$treat_int_inds] != 0) &&
+			any(x$catt_df$se > 0, na.rm = TRUE)
+	) {
 		return(paste0(
 			"Note: an earlier version of fetwfe made this fit. Its overall and cohort\n",
 			"  standard errors leave out the error in the cohorts' average covariates.\n",
