@@ -126,11 +126,11 @@
 #' estimated effects are averages over the sampled units, while the ATT is an
 #' average over the population. Because `att_var_3` is a plug-in quadratic form
 #' in the estimated interactions, in small cohorts it also picks up
-#' finite-sample estimation noise from those interactions, making `etwfe()`
-#' standard errors conservative (wider on average by up to about 40% in the
-#' smallest cohorts, leaving intervals valid with the extra width vanishing as
-#' cohort sizes grow). If the Gram matrix is not invertible,
-#' `att_se` will be NA.}
+#' finite-sample estimation noise from those interactions; this biases
+#' `att_var_3` upward (widening `etwfe()` standard errors on average by up to
+#' about 40% in the smallest cohorts when treatment effects do not vary
+#' strongly with the covariates), with this upward bias vanishing as cohort
+#' sizes grow. If the Gram matrix is not invertible, `att_se` will be NA.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the
 #' null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if
 #' `att_se` is zero or `NA`. Standard post-OLS interpretation; ETWFE does not
@@ -138,8 +138,9 @@
 #' \item{catt_hats}{A named vector containing the
 #' estimated average treatment effects for each cohort.} \item{catt_ses}{A
 #' vector containing the (asymptotically exact) standard errors for
-#' the estimated average treatment effects within each cohort, named by cohort.
-#' If the Gram matrix is not invertible, the entries are NA.}
+#' the estimated average treatment effects within each cohort, named by cohort
+#' (see `att_se` for the small-cohort plug-in behavior of the cohort-mean
+#' variance term). If the Gram matrix is not invertible, the entries are NA.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each
 #' cohort conditional on being treated, which was used in calculating `att_hat`.
 #' If `indep_counts` was provided, `cohort_probs` was calculated from that;
