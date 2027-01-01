@@ -193,9 +193,17 @@ unit.} \item{att_se}{A standard error for the ATT (see \code{se_type}). Its term
 \code{att_var_3} accounts for the estimated covariate means of the cohorts: the
 regression centers the covariates at each cohort's sample means, so the
 estimated effects are averages over the sampled units, while the ATT is an
-average over the population. In cohorts with few units, this term also picks
-up noise in the estimated interactions, so the standard errors of \code{etwfe()}
-are too large on average, by up to about 40\% in the smallest cohorts. If the Gram matrix is not invertible,
+average over the population. Because \code{att_var_3} is a plug-in quadratic form
+in the estimated interactions, it also picks up their finite-sample
+estimation noise. Under \code{se_type = "default"} or \code{"conservative"}, when
+treatment effects vary little with the covariates, this biases the standard
+error of a cohort's effect upward (wider by up to about 40\% on average when
+a cohort has barely more units than there are covariates). When treatment
+effects vary strongly with the covariates, normal intervals for cohorts with
+few units instead under-cover (from estimating the cohort's covariate
+variance on few degrees of freedom). With \code{se_type = "cluster"}, intervals
+for cohorts with few units under-cover in both regimes. These finite-sample
+errors vanish as cohort sizes grow. If the Gram matrix is not invertible,
 \code{att_se} will be NA.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
@@ -204,8 +212,10 @@ perform selection.}
 \item{catt_hats}{A named vector containing the
 estimated average treatment effects for each cohort.} \item{catt_ses}{A
 vector containing the (asymptotically exact) standard errors for
-the estimated average treatment effects within each cohort, named by cohort.
-If the Gram matrix is not invertible, the entries are NA.}
+the estimated average treatment effects within each cohort, named by cohort
+(can overstate or understate finite-sample uncertainty when a cohort has few
+units or barely more units than covariates; see \code{att_se}). If the Gram
+matrix is not invertible, the entries are NA.}
 \item{cohort_probs}{A vector of the estimated probabilities of being in each
 cohort conditional on being treated, which was used in calculating \code{att_hat}.
 If \code{indep_counts} was provided, \code{cohort_probs} was calculated from that;
