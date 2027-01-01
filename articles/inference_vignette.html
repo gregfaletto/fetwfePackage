@@ -349,17 +349,29 @@ and time
 in the ATT.</p>
 <p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
 is large if the estimated effects vary strongly with the covariates and
-a cohort has few units. In cohorts with few units, this term also picks
-up noise in the estimated interactions, so the standard errors of
-<code><a href="../reference/etwfe.html">etwfe()</a></code> are too large on average, by up to about 40% in the
-smallest cohorts, even when treatment effects do not vary with the
-covariates. The term is 0 without covariates, when no interaction
-between treatment and covariates survives selection, and for
-<code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>, whose model has no such interactions. A cohort
-with a single unit also contributes 0, because one unit can’t show how
-much the covariates vary within its cohort. So the standard error of
-that cohort’s effect leaves this error out, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> name the cohort in a note.</p>
+a cohort has few units. Because
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
+is a plug-in quadratic form in the estimated interactions, it also picks
+up their finite-sample estimation noise. For unpenalized
+<code><a href="../reference/etwfe.html">etwfe()</a></code> under <code>se_type = "default"</code> or
+<code>"conservative"</code>, when treatment effects vary little with the
+covariates (including when they do not vary with the covariates at all),
+this biases the standard error of a cohort’s effect upward (wider by up
+to about 40% on average when a cohort has barely more units than there
+are covariates). When treatment effects vary strongly with the
+covariates, normal intervals for cohorts with few units instead
+under-cover (from estimating the cohort’s covariate variance on few
+degrees of freedom). With <code>se_type = "cluster"</code>, intervals
+for cohorts with few units under-cover in both regimes. These
+finite-sample errors vanish as cohort sizes grow.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
+is 0 without covariates, when no interaction between treatment and
+covariates survives selection, and for <code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>, whose
+model has no such interactions. A cohort with a single unit also
+contributes 0, because one unit can’t show how much the covariates vary
+within its cohort. So the standard error of that cohort’s effect leaves
+this error out, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> name
+the cohort in a note.</p>
 <p>The package stores
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
 as <code>result$internal$variance_components$att_var_3</code>, and its
@@ -666,7 +678,7 @@ p-values update along with them.</p>
 <p>By default, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> choose
 the penalty <code>lambda</code> using 10-fold cross-validation (via
 <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, and
-<code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the <code>q = 1</code> lasso). You
+<code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the <code>q = 1</code> lasso). You
 can also opt into BIC selection over the same solver’s lambda grid by
 passing <code>lambda_selection = "bic"</code>.</p>
 <p>In moderate dimensions, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> with BIC tracks CV

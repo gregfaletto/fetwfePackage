@@ -292,7 +292,7 @@ betwfe(
   `"cv"` (10-fold cross-validation via
   [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
   for `0 < q < 1`, or
-  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
+  [`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
   for the `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the
   solver's lambda grid; the prior default for v1.12.0 and earlier).
   `"cv"` is the default and recommended choice (on `betwfe()`, CV
@@ -766,12 +766,12 @@ if (requireNamespace("bacondecomp", quietly = TRUE) &&
 #> No covariates provided; skipping covariate processing.
 #> Getting omega sqrt inverse estimate...
 #> Done! Time to estimate noise variances:
-#> 0.0454673767089844
+#> 0.0555515289306641
 #> Time to get sqrt inverse matrix:
-#> 0.00031280517578125
+#> 0.000399112701416016
 #> Estimating bridge regression with 10-fold CV...
 #> Done! Time for estimation:
-#> 0.196700096130371
+#> 0.202948808670044
 #> No treatment features selected; all treatment effects estimated to be 0.
 #> [1] 0
 #> [1] 0 0

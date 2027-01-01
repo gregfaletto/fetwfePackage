@@ -257,11 +257,19 @@ An object of class `fetwfe_etwfe` containing the following elements:
   accounts for the estimated covariate means of the cohorts: the
   regression centers the covariates at each cohort's sample means, so
   the estimated effects are averages over the sampled units, while the
-  ATT is an average over the population. In cohorts with few units, this
-  term also picks up noise in the estimated interactions, so the
-  standard errors of `etwfe()` are too large on average, by up to about
-  40% in the smallest cohorts. If the Gram matrix is not invertible,
-  `att_se` will be NA.
+  ATT is an average over the population. Because `att_var_3` is a
+  plug-in quadratic form in the estimated interactions, it also picks up
+  their finite-sample estimation noise. Under `se_type = "default"` or
+  `"conservative"`, when treatment effects vary little with the
+  covariates, this biases the standard error of a cohort's effect upward
+  (wider by up to about 40% on average when a cohort has barely more
+  units than there are covariates). When treatment effects vary strongly
+  with the covariates, normal intervals for cohorts with few units
+  instead under-cover (from estimating the cohort's covariate variance
+  on few degrees of freedom). With `se_type = "cluster"`, intervals for
+  cohorts with few units under-cover in both regimes. These
+  finite-sample errors vanish as cohort sizes grow. If the Gram matrix
+  is not invertible, `att_se` will be NA.
 
 - att_p_value:
 
@@ -279,7 +287,9 @@ An object of class `fetwfe_etwfe` containing the following elements:
 
   A vector containing the (asymptotically exact) standard errors for the
   estimated average treatment effects within each cohort, named by
-  cohort. If the Gram matrix is not invertible, the entries are NA.
+  cohort (can overstate or understate finite-sample uncertainty when a
+  cohort has few units or barely more units than covariates; see
+  `att_se`). If the Gram matrix is not invertible, the entries are NA.
 
 - cohort_probs:
 

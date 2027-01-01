@@ -223,14 +223,23 @@ which doesn’t select, it’s the weight of cohort $`g`$ and time $`t`$ in
 the ATT.
 
 $`\widehat{\text{Var}}_3`$ is large if the estimated effects vary
-strongly with the covariates and a cohort has few units. In cohorts with
-few units, this term also picks up noise in the estimated interactions,
-so the standard errors of
+strongly with the covariates and a cohort has few units. Because
+$`\widehat{\text{Var}}_3`$ is a plug-in quadratic form in the estimated
+interactions, it also picks up their finite-sample estimation noise. For
+unpenalized
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
-are too large on average, by up to about 40% in the smallest cohorts,
-even when treatment effects do not vary with the covariates. The term is
-0 without covariates, when no interaction between treatment and
-covariates survives selection, and for
+under `se_type = "default"` or `"conservative"`, when treatment effects
+vary little with the covariates (including when they do not vary with
+the covariates at all), this biases the standard error of a cohort’s
+effect upward (wider by up to about 40% on average when a cohort has
+barely more units than there are covariates). When treatment effects
+vary strongly with the covariates, normal intervals for cohorts with few
+units instead under-cover (from estimating the cohort’s covariate
+variance on few degrees of freedom). With `se_type = "cluster"`,
+intervals for cohorts with few units under-cover in both regimes. These
+finite-sample errors vanish as cohort sizes grow.
+$`\widehat{\text{Var}}_3`$ is 0 without covariates, when no interaction
+between treatment and covariates survives selection, and for
 [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md),
 whose model has no such interactions. A cohort with a single unit also
 contributes 0, because one unit can’t show how much the covariates vary
@@ -506,9 +515,9 @@ and
 choose the penalty `lambda` using 10-fold cross-validation (via
 [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
 for `0 < q < 1`, and
-[`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html) for
-the `q = 1` lasso). You can also opt into BIC selection over the same
-solver’s lambda grid by passing `lambda_selection = "bic"`.
+[`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
+for the `q = 1` lasso). You can also opt into BIC selection over the
+same solver’s lambda grid by passing `lambda_selection = "bic"`.
 
 In moderate dimensions,
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
