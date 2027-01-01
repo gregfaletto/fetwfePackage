@@ -18,8 +18,13 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
-      # Use 4 parallel testthat workers on CI runners; leave FETWFE_SLOW_TESTS unset.
+      # Use 4 parallel testthat workers on CI runners; leave FETWFE_SLOW_TESTS
+      # unset and pin BLAS/OpenMP to 1 thread per worker (#721).
       TESTTHAT_CPUS: 4
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      VECLIB_MAXIMUM_THREADS: 1
 
     steps:
       - uses: actions/checkout@v6
