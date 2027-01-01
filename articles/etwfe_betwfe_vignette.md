@@ -117,21 +117,21 @@ summary(res_etwfe)
 #> Summary of Extended Two-Way Fixed Effects
 #> ========================================
 #> 
-#> Overall ATT: 3.8899  (SE = 0.1791, p = 1.498e-104, 95% CI = [3.5388, 4.2410])
+#> Overall ATT: 3.9115  (SE = 0.2638, p = 9.578e-50, 95% CI = [3.3945, 4.4285])
 #> 
 #> CATT (preview) [simultaneous 95% CI]:
 #>  cohort estimate        se   ci_low  ci_high      p_value
-#>       2 4.658986 0.2422635 4.083908 5.234063 2.034096e-82
-#>       3 3.773047 0.2080983 3.279070 4.267023 1.811603e-73
-#>       4 3.104032 0.2240861 2.572104 3.635960 1.237808e-43
+#>       2 4.528005 0.3515410 3.689180 5.366830 5.799863e-38
+#>       3 3.806603 0.3292735 3.020912 4.592295 6.524326e-31
+#>       4 3.293563 0.5480081 1.985941 4.601185 5.558221e-09
 #> 
 #> Event Study (preview) [simultaneous 95% CI]:
 #>  event_time n_cohorts estimate        se   ci_low  ci_high      p_value
-#>           0         3 3.368180 0.1994002 2.865330 3.871030 5.191193e-64
-#>           1         3 3.855024 0.1926492 3.369199 4.340850 4.453268e-89
-#>           2         3 3.447353 0.2684186 2.770452 4.124255 9.391175e-38
-#>           3         2 5.046964 0.2749486 4.353595 5.740333 2.954337e-75
-#>           4         1 5.864494 0.3432443 4.998895 6.730092 1.903702e-65
+#>           0         3 3.498276 0.2805113 2.789472 4.207080 1.073729e-35
+#>           1         3 4.085389 0.3061273 3.311858 4.858920 1.260058e-40
+#>           2         3 3.450104 0.3757892 2.500550 4.399659 4.272769e-20
+#>           3         2 4.782416 0.4172837 3.728012 5.836820 2.075287e-30
+#>           4         1 5.316447 0.5145688 4.016220 6.616674 5.057685e-25
 #> 
 #> Model Details:
 #>   Units (N)           : 120
@@ -148,9 +148,9 @@ Let’s compare the estimated overall ATT to the truth:
 cat("True ATT:     ", true_tes$att_true, "\n")
 #> True ATT:      3.877778
 cat("Estimated ATT:", res_etwfe$att_hat, "\n")
-#> Estimated ATT: 3.88994
+#> Estimated ATT: 3.911521
 cat("Squared error:", (res_etwfe$att_hat - true_tes$att_true)^2, "\n")
-#> Squared error: 0.0001479292
+#> Squared error: 0.001138611
 ```
 
 ## `betwfe()`: ETWFE with a bridge penalty
@@ -175,22 +175,22 @@ summary(res_betwfe)
 #> Summary of Bridge-Penalized Extended Two-Way Fixed Effects
 #> ==========================================================
 #> 
-#> Overall ATT: 3.7958  (SE = 0.1375, p = 7.237e-168, 95% CI = [3.5264, 4.0652])
+#> Overall ATT: 3.8183  (SE = 0.2303, p = 9.259e-62, 95% CI = [3.3671, 4.2696])
 #> Selected: TRUE
 #> 
 #> CATT (preview) [simultaneous 95% CI]:
-#>  cohort estimate        se   ci_low  ci_high       p_value selected
-#>       2 4.495251 0.1822566 4.060614 4.929889 2.577926e-134     TRUE
-#>       3 3.694569 0.1845795 3.254392 4.134747  3.983808e-89     TRUE
-#>       4 3.075438 0.2014359 2.595063 3.555814  1.257519e-52     TRUE
+#>  cohort estimate        se   ci_low  ci_high      p_value selected
+#>       2 4.364723 0.3717603 3.477214 5.252233 7.883791e-32     TRUE
+#>       3 3.728641 0.2505269 3.130554 4.326728 4.237525e-50     TRUE
+#>       4 3.267140 0.4888127 2.100188 4.434091 6.982814e-11     TRUE
 #> 
 #> Event Study (preview) [simultaneous 95% CI]:
-#>  event_time n_cohorts estimate        se   ci_low  ci_high       p_value
-#>           0         3 3.277511 0.1873475 2.799848 3.755175  1.583866e-68
-#>           1         3 3.726559 0.1723290 3.287187 4.165932 1.052398e-103
-#>           2         3 3.347946 0.2312013 2.758472 3.937420  1.605553e-47
-#>           3         2 4.938012 0.2163807 4.386325 5.489699 2.841181e-115
-#>           4         1 5.772642 0.2320014 5.181128 6.364156 1.167587e-136
+#>  event_time n_cohorts estimate        se   ci_low  ci_high      p_value
+#>           0         3 3.409010 0.2566239 2.758985 4.059035 2.863796e-40
+#>           1         3 3.958301 0.2663557 3.283625 4.632977 5.907137e-50
+#>           2         3 3.351891 0.3648655 2.427691 4.276091 4.052666e-20
+#>           3         2 4.673167 0.3763426 3.719896 5.626438 2.104920e-35
+#>           4         1 5.223855 0.4875129 3.988991 6.458719 8.626212e-27
 #> 
 #> Model Details:
 #>   Units (N)           : 120
@@ -212,13 +212,13 @@ against both the truth and
 cat("True ATT:        ", true_tes$att_true, "\n")
 #> True ATT:         3.877778
 cat("etwfe() ATT:     ", res_etwfe$att_hat, "\n")
-#> etwfe() ATT:      3.88994
+#> etwfe() ATT:      3.911521
 cat("betwfe() ATT:    ", res_betwfe$att_hat, "\n")
-#> betwfe() ATT:     3.795766
+#> betwfe() ATT:     3.818347
 cat("etwfe sq. error: ", (res_etwfe$att_hat - true_tes$att_true)^2, "\n")
-#> etwfe sq. error:  0.0001479292
+#> etwfe sq. error:  0.001138611
 cat("betwfe sq. error:", (res_betwfe$att_hat - true_tes$att_true)^2, "\n")
-#> betwfe sq. error: 0.006725961
+#> betwfe sq. error: 0.003532067
 ```
 
 Here the bridge penalty shrinks the estimate toward zero relative to
@@ -362,11 +362,14 @@ Two practical differences are worth pointing out here:
   estimators run faster, and under `add_ridge = FALSE`,
   [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
   only needs at least one unit per cohort instead of `d + 1`.
-- **Why overall `att_se` changes here vs. in real data.** Both simulated
-  demos pass the same known noise variances, `sig_eps_sq = 1` and
-  `sig_eps_c_sq = 1`, and the cohort-specific CATT standard errors are
-  nearly identical. The overall `att_se` is larger in the `d = 0` demo
-  only because this
+- **Why the standard errors change here vs. in real data.** Both
+  simulated demos pass the same known noise variances, `sig_eps_sq = 1`
+  and `sig_eps_c_sq = 1`. The cohort-specific CATT standard errors are
+  smaller in the `d = 0` demo, because without covariates there are no
+  estimated covariate means to account for (the variance term
+  `att_var_3`; see
+  [`?etwfe`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)).
+  The overall `att_se` is larger in the `d = 0` demo anyway. This
   [`genCoefs()`](https://gregfaletto.github.io/fetwfePackage/reference/genCoefs.md)
   draw has wider dispersion across the cohort ATTs, which increases the
   cohort-weight (propensity-score) variance term `att_var_2`. In real
@@ -395,8 +398,9 @@ average treatment effect at each event time on the y-axis, complete with
 confidence intervals. Event-time weights are proportional to cohort
 sizes (see
 [`?eventStudy`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)),
-and the variance combines a regression coefficient term and a cohort
-probability term just like the overall ATT standard error.
+and the variance combines the same terms as the overall ATT standard
+error: one for the regression coefficients, one for the cohort
+probabilities, and one for the estimated covariate means of the cohorts.
 
 Here are the event-time estimates and plot for
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md):
@@ -405,11 +409,11 @@ Here are the event-time estimates and plot for
 
 eventStudy(res_etwfe)
 #>   event_time n_cohorts estimate        se   ci_low  ci_high      p_value
-#> 1          0         3 3.368180 0.1994002 2.865330 3.871030 5.191193e-64
-#> 2          1         3 3.855024 0.1926492 3.369199 4.340850 4.453268e-89
-#> 3          2         3 3.447353 0.2684186 2.770452 4.124255 9.391175e-38
-#> 4          3         2 5.046964 0.2749486 4.353595 5.740333 2.954337e-75
-#> 5          4         1 5.864494 0.3432443 4.998895 6.730092 1.903702e-65
+#> 1          0         3 3.498276 0.2805113 2.789472 4.207080 1.073729e-35
+#> 2          1         3 4.085389 0.3061273 3.311858 4.858920 1.260058e-40
+#> 3          2         3 3.450104 0.3757892 2.500550 4.399659 4.272769e-20
+#> 4          3         2 4.782416 0.4172837 3.728012 5.836820 2.075287e-30
+#> 5          4         1 5.316447 0.5145688 4.016220 6.616674 5.057685e-25
 ```
 
 ``` r
@@ -426,12 +430,12 @@ on the same panel:
 ``` r
 
 eventStudy(res_betwfe)
-#>   event_time n_cohorts estimate        se   ci_low  ci_high       p_value
-#> 1          0         3 3.277511 0.1873475 2.799848 3.755175  1.583866e-68
-#> 2          1         3 3.726559 0.1723290 3.287187 4.165932 1.052398e-103
-#> 3          2         3 3.347946 0.2312013 2.758472 3.937420  1.605553e-47
-#> 4          3         2 4.938012 0.2163807 4.386325 5.489699 2.841181e-115
-#> 5          4         1 5.772642 0.2320014 5.181128 6.364156 1.167587e-136
+#>   event_time n_cohorts estimate        se   ci_low  ci_high      p_value
+#> 1          0         3 3.409010 0.2566239 2.758985 4.059035 2.863796e-40
+#> 2          1         3 3.958301 0.2663557 3.283625 4.632977 5.907137e-50
+#> 3          2         3 3.351891 0.3648655 2.427691 4.276091 4.052666e-20
+#> 4          3         2 4.673167 0.3763426 3.719896 5.626438 2.104920e-35
+#> 5          4         1 5.223855 0.4875129 3.988991 6.458719 8.626212e-27
 ```
 
 ``` r
@@ -458,9 +462,9 @@ same information stored in `res$catt_df`):
 
 cohortStudy(res_etwfe)
 #>   cohort estimate        se   ci_low  ci_high      p_value
-#> 1      2 4.658986 0.2422635 4.083908 5.234063 2.034096e-82
-#> 2      3 3.773047 0.2080983 3.279070 4.267023 1.811603e-73
-#> 3      4 3.104032 0.2240861 2.572104 3.635960 1.237808e-43
+#> 1      2 4.528005 0.3515410 3.689180 5.366830 5.799863e-38
+#> 2      3 3.806603 0.3292735 3.020912 4.592295 6.524326e-31
+#> 3      4 3.293563 0.5480081 1.985941 4.601185 5.558221e-09
 ```
 
 Both

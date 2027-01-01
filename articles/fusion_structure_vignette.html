@@ -267,9 +267,9 @@ Let’s compute the mean squared error against the known truth:</p>
 <span><span class="va">errs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>cohort <span class="op">=</span> <span class="fu">mse</span><span class="op">(</span><span class="va">fit_cohort</span><span class="op">)</span>, event_study <span class="op">=</span> <span class="fu">mse</span><span class="op">(</span><span class="va">fit_event</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">errs</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      cohort event_study </span></span>
-<span><span class="co">#&gt;       0.014       0.005</span></span></code></pre></div>
+<span><span class="co">#&gt;       0.085       0.066</span></span></code></pre></div>
 <p>On this draw, the event-study penalty cuts cell-level recovery error
-by about 64%. Because the true effects follow an event-study pattern,
+by about 22%. Because the true effects follow an event-study pattern,
 pooling cohorts at each event time aligns with the truth. The default
 penalty instead fuses initial effects across cohorts and smooths within
 each cohort over time. It doesn’t pool later event times across cohorts
@@ -325,11 +325,11 @@ closely. The default fit lags behind because its within-cohort smoothing
 pulls later effects toward earlier periods within the same cohort
 instead of pooling across cohorts at the same event time.</p>
 <p>(Keep in mind that on any single simulated draw, the size of this gap
-can vary. Across draws from this event-study-sparse DGP, the event-study
-penalty consistently beats the default on cell-level MSE—with typical
-reductions around half—and seed 23 sits moderately above the median
-draw; the cell-level MSE above captures that advantage more reliably
-than the aggregated profile.)</p>
+can vary. Across 40 draws from this event-study-sparse DGP, the
+event-study penalty had the lower cell-level MSE in 35, with a median
+reduction of about a quarter. Seed 23 is close to the median draw. The
+cell-level MSE above captures that advantage more reliably than the
+aggregated profile.)</p>
 </div>
 <div class="section level2">
 <h2 id="when-to-prefer-each">When to prefer each<a class="anchor" aria-label="anchor" href="#when-to-prefer-each"></a>
@@ -449,7 +449,7 @@ a custom <code>D_N</code> to <code><a href="../reference/fetwfeWithSimulatedData
 <span></span>
 <span><span class="co"># A finite, well-formed fit; the custom block was used throughout.</span></span>
 <span><span class="va">fit_custom</span><span class="op">$</span><span class="va">att_hat</span></span>
-<span><span class="co">#&gt; [1] -1.532157</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] -1.509631</span></span></code></pre></div>
 <p>You can build any custom <code>D_N</code> the same way. Decide which
 differences you want to penalize, assemble the forward-differences
 matrix in cohort-major order, and pass it as

@@ -9,6 +9,9 @@ gen_ints = FALSE the returned design matrix has no interactions; the response is
 same in both cases. Moreover, the covariates are generated according to the
 specified distribution: by default, covariates are drawn from a normal distribution;
 if distribution = &quot;uniform&quot;, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).
+In the interactions between treatment and covariates, the covariates are centered at their
+population means in each cohort, so the average treatment effects in the population are the
+ones that getTes() returns.
 When \(d = 0\) (i.e. no covariates), no covariate-related columns or interactions are
 generated.
 See the simulation studies section of Faletto (2025) for details."><meta property="og:description" content="Generates a random panel data set for simulation studies of the fused extended two-way fixed
@@ -21,6 +24,9 @@ gen_ints = FALSE the returned design matrix has no interactions; the response is
 same in both cases. Moreover, the covariates are generated according to the
 specified distribution: by default, covariates are drawn from a normal distribution;
 if distribution = &quot;uniform&quot;, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).
+In the interactions between treatment and covariates, the covariates are centered at their
+population means in each cohort, so the average treatment effects in the population are the
+ones that getTes() returns.
 When \(d = 0\) (i.e. no covariates), no covariate-related columns or interactions are
 generated.
 See the simulation studies section of Faletto (2025) for details."></head><body>
@@ -70,7 +76,10 @@ interactions between covariates and fixed effects and treatment indicators). Whe
 <code>gen_ints = FALSE</code> the returned design matrix has no interactions; the response is the
 same in both cases. Moreover, the covariates are generated according to the
 specified <code>distribution</code>: by default, covariates are drawn from a normal distribution;
-if <code>distribution = "uniform"</code>, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).</p>
+if <code>distribution = "uniform"</code>, they are drawn uniformly from \([-\sqrt{3}, \sqrt{3}]\).
+In the interactions between treatment and covariates, the covariates are centered at their
+population means in each cohort, so the average treatment effects in the population are the
+ones that <code><a href="getTes.html">getTes()</a></code> returns.</p>
 <p>When \(d = 0\) (i.e. no covariates), no covariate-related columns or interactions are
 generated.</p>
 <p>See the simulation studies section of Faletto (2025) for details.</p>

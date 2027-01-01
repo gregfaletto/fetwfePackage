@@ -113,7 +113,10 @@ every cohort when the fit computed no standard errors (<code>calc_ses</code> is
 <code>FALSE</code>, for example when the Gram matrix is singular), a cohort the
 bridge penalty zeroed out included. Otherwise, for <code><a href="fetwfe.html">fetwfe()</a></code> /
 <code><a href="betwfe.html">betwfe()</a></code>, <code>0</code> for a cohort the bridge penalty zeroed out
-(<code>selected = FALSE</code>).</p></dd>
+(<code>selected = FALSE</code>). The standard error of a cohort with a single
+unit leaves out the error in that cohort's average covariates, so it
+is too small if the effect varies with the covariates; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> on the fitted object name such cohorts in a note.</p></dd>
 
 <dt>ci_low, ci_high</dt>
 <dd><p>Numeric; the stored lower and upper

@@ -326,31 +326,31 @@ summary(result)
     ## Summary of Fused Extended Two-Way Fixed Effects
     ## ================================================
     ## 
-    ## Overall ATT: 30.1447  (SE = 4.1834, p = 5.77e-13, 95% CI = [21.9455, 38.3440])
+    ## Overall ATT: 30.1447  (SE = 4.1834, p = 5.772e-13, 95% CI = [21.9454, 38.3441])
     ## Selected: TRUE
     ## 
     ## CATT (preview) [simultaneous 95% CI]:
     ##  cohort estimate        se   ci_low  ci_high p_value selected
-    ##       7 58.47380 0.2058408 57.98467 58.96293       0     TRUE
-    ##      11 13.51282 0.2327565 12.95973 14.06591       0     TRUE
-    ##      12 19.80008 0.1791872 19.37428 20.22588       0     TRUE
+    ##       7 58.47380 0.2058408 57.98461 58.96299       0     TRUE
+    ##      11 13.51282 0.2327565 12.95966 14.06598       0     TRUE
+    ##      12 19.80008 0.1818839 19.36782 20.23234       0     TRUE
     ## 
     ## Event Study (preview) [simultaneous 95% CI]:
-    ##  event_time n_cohorts   estimate        se     ci_low    ci_high      p_value
-    ##           0         3   0.000000 0.0000000   0.000000   0.000000           NA
-    ##           1         3   6.264086 0.5329726   4.849129   7.679044 6.806629e-32
-    ##           2         3  11.431751 1.0211204   8.720839  14.142663 4.299350e-29
-    ##           3         3  17.999813 1.5641837  13.847155  22.152472 1.209606e-30
-    ##           4         3  22.850303 1.9925418  17.560423  28.140184 1.912067e-30
-    ##           5         3  29.039506 2.5747846  22.203863  35.875148 1.677287e-29
-    ##           6         3  34.069159 2.9439809  26.253359  41.884959 5.681642e-31
-    ##           7         3  39.991666 3.6016546  30.429847  49.553485 1.203658e-28
-    ##           8         3  46.442259 4.0638017  35.653514  57.231005 3.020358e-30
-    ##           9         2  59.292932 8.3568019  37.106956  81.478909 6.530887e-12
-    ##          10         1  89.962675 0.5271335  88.563220  91.362131 0.000000e+00
-    ##          11         1  97.971849 0.4904118  96.669884  99.273815 0.000000e+00
-    ##          12         1 108.046157 0.4904118 106.744191 109.348122 0.000000e+00
-    ##          13         1 117.289182 0.5411248 115.852582 118.725783 0.000000e+00
+    ##  event_time n_cohorts   estimate        se     ci_low   ci_high      p_value
+    ##           0         3   0.000000 0.0000000   0.000000   0.00000           NA
+    ##           1         3   6.264086 0.5329726   4.849073   7.67910 6.806629e-32
+    ##           2         3  11.431751 1.0211204   8.720732  14.14277 4.299350e-29
+    ##           3         3  17.999813 1.5641837  13.846990  22.15264 1.209606e-30
+    ##           4         3  22.850303 1.9925418  17.560213  28.14039 1.912067e-30
+    ##           5         3  29.039506 2.5747846  22.203592  35.87542 1.677287e-29
+    ##           6         3  34.069159 2.9439809  26.253049  41.88527 5.681642e-31
+    ##           7         3  39.991666 3.6016546  30.429468  49.55386 1.203658e-28
+    ##           8         3  46.442259 4.0662269  35.646647  57.23787 3.266890e-30
+    ##           9         2  59.292932 8.3568019  37.106076  81.47979 6.530887e-12
+    ##          10         1  89.962675 0.5271335  88.563164  91.36219 0.000000e+00
+    ##          11         1  97.971849 0.4904118  96.669832  99.27387 0.000000e+00
+    ##          12         1 108.046157 0.4904118 106.744140 109.34817 0.000000e+00
+    ##          13         1 117.289182 0.5411248 115.852525 118.72584 0.000000e+00
     ## 
     ## Model Details:
     ##   Units (N)           : 30
@@ -421,67 +421,71 @@ summary(res)
     ## Summary of Fused Extended Two-Way Fixed Effects
     ## ================================================
     ## 
-    ## Overall ATT: -0.0567  (SE = 0.0182, p = 0.001792, 95% CI = [-0.0923, -0.0211])
+    ## Overall ATT: -0.0567  (SE = 0.0254, p = 0.02564, 95% CI = [-0.1065, -0.0069])
     ## Selected: TRUE
     ## 
     ## CATT (preview) [simultaneous 95% CI]:
-    ##  cohort    estimate          se       ci_low      ci_high      p_value selected
-    ##    1969  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-    ##    1970 -0.42881038 0.046109477 -0.554505266 -0.303115488 1.406682e-20     TRUE
-    ##    1971 -0.02542304 0.019784920 -0.079356926  0.028510847 8.272240e-01     TRUE
-    ##    1972 -0.01338821 0.009353596 -0.038886208  0.012109782 7.299130e-01     TRUE
-    ##    1973 -0.06021773 0.013019753 -0.095709701 -0.024725749 2.995271e-05     TRUE
-    ##    1974 -0.02710123 0.012968828 -0.062454379  0.008251928 2.565183e-01     TRUE
-    ##    1975  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-    ##    1976 -0.06525143 0.063546142 -0.238478841  0.107975978 9.437875e-01     TRUE
-    ##    1977 -0.11875293 0.024160053 -0.184613469 -0.052892382 7.093204e-06     TRUE
-    ##    1980  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-    ##    1984  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-    ##    1985  0.14381234 0.050853587  0.005184961  0.282439718 3.676481e-02     TRUE
+    ##  cohort    estimate          se       ci_low     ci_high    p_value selected
+    ##    1969  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+    ##    1970 -0.42881038 0.304625577 -1.259511703 0.401890949 0.74975159     TRUE
+    ##    1971 -0.02542304 0.031177103 -0.110441706 0.059595628 0.98617215     TRUE
+    ##    1972 -0.01338821 0.009687594 -0.039805880 0.013029455 0.76757612     TRUE
+    ##    1973 -0.06021773 0.023968337 -0.125578386 0.005142936 0.09194178     TRUE
+    ##    1974 -0.02710123 0.013259709 -0.063259902 0.009057451 0.28410794     TRUE
+    ##    1975  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+    ##    1976 -0.06525143 0.063956556 -0.239658308 0.109155445 0.94695055     TRUE
+    ##    1977 -0.11875293 0.068241858 -0.304845644 0.067339793 0.49437837     TRUE
+    ##    1980  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+    ##    1984  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+    ##    1985  0.14381234 0.050996956  0.004745754 0.282878924 0.03776203     TRUE
+    ## 
+    ## Note: only one unit in cohort(s) 1976, 1985. Their standard errors (and any
+    ##   overall or event-study standard errors that include them) leave out the error
+    ##   in those cohorts' average covariates and can be too small.
     ## 
     ## Event Study (preview) [simultaneous 95% CI]:
-    ##  event_time n_cohorts      estimate          se       ci_low      ci_high
-    ##           0        12  0.0000000000 0.000000000  0.000000000  0.000000000
-    ##           1        12  0.0033610550 0.004142695 -0.007688979  0.014411089
-    ##           2        12  0.0033610550 0.004142695 -0.007688979  0.014411089
-    ##           3        12 -0.0063878668 0.008934971 -0.030220601  0.017444867
-    ##           4        12 -0.0005576368 0.010913740 -0.029668449  0.028553176
-    ##           5        12 -0.0005576368 0.010913740 -0.029668449  0.028553176
-    ##           6        12 -0.0005576368 0.010913740 -0.029668449  0.028553176
-    ##           7        12 -0.0145862548 0.012286319 -0.047358221  0.018185711
-    ##           8        12 -0.0471257129 0.022197129 -0.106333321  0.012081895
-    ##           9        12 -0.0471257129 0.022197129 -0.106333321  0.012081895
-    ##          10        12 -0.0711842494 0.023545292 -0.133987885 -0.008380613
-    ##          11        12 -0.0711842494 0.023545292 -0.133987885 -0.008380613
-    ##          12        11 -0.0791537705 0.022649387 -0.139567713 -0.018739828
-    ##          13        10 -0.0814153068 0.023183331 -0.143253465 -0.019577148
-    ##          14        10 -0.0814153068 0.023183331 -0.143253465 -0.019577148
-    ##          15        10 -0.0814153068 0.023183331 -0.143253465 -0.019577148
-    ##          16        10 -0.0814153068 0.023183331 -0.143253465 -0.019577148
-    ##          17         9 -0.1074099006 0.024312388 -0.172259654 -0.042560147
-    ##          18         9 -0.1074099006 0.024312388 -0.172259654 -0.042560147
-    ##          19         9 -0.1180900721 0.029883329 -0.197799498 -0.038380646
-    ##       p_value
-    ##            NA
-    ##  9.439705e-01
-    ##  9.439705e-01
-    ##  9.710297e-01
-    ##  1.000000e+00
-    ##  1.000000e+00
-    ##  1.000000e+00
-    ##  7.428506e-01
-    ##  1.797356e-01
-    ##  1.797356e-01
-    ##  1.840383e-02
-    ##  1.840383e-02
-    ##  4.225004e-03
-    ##  3.973222e-03
-    ##  3.973222e-03
-    ##  3.973222e-03
-    ##  3.973222e-03
-    ##  7.344121e-05
-    ##  7.344121e-05
-    ##  6.723343e-04
+    ##  event_time n_cohorts      estimate          se      ci_low      ci_high
+    ##           0        12  0.0000000000 0.000000000  0.00000000  0.000000000
+    ##           1        12  0.0033610550 0.004147347 -0.00762745  0.014349559
+    ##           2        12  0.0033610550 0.004147347 -0.00762745  0.014349559
+    ##           3        12 -0.0063878668 0.009186399 -0.03072747  0.017951736
+    ##           4        12 -0.0005576368 0.011118629 -0.03001673  0.028901458
+    ##           5        12 -0.0005576368 0.011118629 -0.03001673  0.028901458
+    ##           6        12 -0.0005576368 0.011118629 -0.03001673  0.028901458
+    ##           7        12 -0.0145862548 0.013857763 -0.05130276  0.022130249
+    ##           8        12 -0.0471257129 0.031644540 -0.13096874  0.036717318
+    ##           9        12 -0.0471257129 0.031644540 -0.13096874  0.036717318
+    ##          10        12 -0.0711842494 0.033353355 -0.15955483  0.017186331
+    ##          11        12 -0.0711842494 0.033353355 -0.15955483  0.017186331
+    ##          12        11 -0.0791537705 0.033241054 -0.16722680  0.008919264
+    ##          13        10 -0.0814153068 0.034113780 -0.17180065  0.008970039
+    ##          14        10 -0.0814153068 0.034113780 -0.17180065  0.008970039
+    ##          15        10 -0.0814153068 0.034113780 -0.17180065  0.008970039
+    ##          16        10 -0.0814153068 0.034113780 -0.17180065  0.008970039
+    ##          17         9 -0.1074099006 0.035732630 -0.20208443 -0.012735370
+    ##          18         9 -0.1074099006 0.035732630 -0.20208443 -0.012735370
+    ##          19         9 -0.1180900721 0.042985390 -0.23198098 -0.004199166
+    ##     p_value
+    ##          NA
+    ##  0.93671624
+    ##  0.93671624
+    ##  0.97024620
+    ##  1.00000000
+    ##  1.00000000
+    ##  1.00000000
+    ##  0.81789662
+    ##  0.51721398
+    ##  0.51721398
+    ##  0.16917737
+    ##  0.16917737
+    ##  0.09719064
+    ##  0.09595420
+    ##  0.09595420
+    ##  0.09595420
+    ##  0.09595420
+    ##  0.01833742
+    ##  0.01833742
+    ##  0.03856737
     ##   ... + 8 more event times.
     ## 
     ## Model Details:
@@ -511,7 +515,7 @@ high_att <- 100 * (res$att_hat + qnorm(1 - 0.05 / 2) * res$att_se)
 c(low_att, high_att)
 ```
 
-    ## [1] -9.225419 -2.110490
+    ## [1] -10.6459863  -0.6899228
 
 ``` r
 
@@ -527,24 +531,26 @@ catt_df_pct[["ci_high"]] <- 100 * catt_df_pct[["ci_high"]]
 catt_df_pct
 ```
 
-    ##    cohort   estimate        se      ci_low     ci_high      p_value selected
-    ## 1    1969   0.000000 0.0000000   0.0000000   0.0000000           NA    FALSE
-    ## 2    1970 -42.881038 4.6109477 -55.4505266 -30.3115488 1.406682e-20     TRUE
-    ## 3    1971  -2.542304 1.9784920  -7.9356926   2.8510847 8.272240e-01     TRUE
-    ## 4    1972  -1.338821 0.9353596  -3.8886208   1.2109782 7.299130e-01     TRUE
-    ## 5    1973  -6.021773 1.3019753  -9.5709701  -2.4725749 2.995271e-05     TRUE
-    ## 6    1974  -2.710123 1.2968828  -6.2454379   0.8251928 2.565183e-01     TRUE
-    ## 7    1975   0.000000 0.0000000   0.0000000   0.0000000           NA    FALSE
-    ## 8    1976  -6.525143 6.3546142 -23.8478841  10.7975978 9.437875e-01     TRUE
-    ## 9    1977 -11.875293 2.4160053 -18.4613469  -5.2892382 7.093204e-06     TRUE
-    ## 10   1980   0.000000 0.0000000   0.0000000   0.0000000           NA    FALSE
-    ## 11   1984   0.000000 0.0000000   0.0000000   0.0000000           NA    FALSE
-    ## 12   1985  14.381234 5.0853587   0.5184961  28.2439718 3.676481e-02     TRUE
+    ##    cohort   estimate         se       ci_low    ci_high    p_value selected
+    ## 1    1969   0.000000  0.0000000    0.0000000  0.0000000         NA    FALSE
+    ## 2    1970 -42.881038 30.4625577 -125.9511703 40.1890949 0.74975159     TRUE
+    ## 3    1971  -2.542304  3.1177103  -11.0441706  5.9595628 0.98617215     TRUE
+    ## 4    1972  -1.338821  0.9687594   -3.9805880  1.3029455 0.76757612     TRUE
+    ## 5    1973  -6.021773  2.3968337  -12.5578386  0.5142936 0.09194178     TRUE
+    ## 6    1974  -2.710123  1.3259709   -6.3259902  0.9057451 0.28410794     TRUE
+    ## 7    1975   0.000000  0.0000000    0.0000000  0.0000000         NA    FALSE
+    ## 8    1976  -6.525143  6.3956556  -23.9658308 10.9155445 0.94695055     TRUE
+    ## 9    1977 -11.875293  6.8241858  -30.4845644  6.7339793 0.49437837     TRUE
+    ## 10   1980   0.000000  0.0000000    0.0000000  0.0000000         NA    FALSE
+    ## 11   1984   0.000000  0.0000000    0.0000000  0.0000000         NA    FALSE
+    ## 12   1985  14.381234  5.0996956    0.4745754 28.2878924 0.03776203     TRUE
 
 FETWFE estimates that adopting a unilateral divorce law is associated
-with a decline in the elasticity-scaled female suicide rate, with a 95%
-confidence interval that excludes zero. The sign and order of magnitude
-match Stevenson and Wolfers (2006), who found that these reforms reduced
+with a decline in the elasticity-scaled female suicide rate. With
+`cv_folds = 3` (used here to keep the vignette fast), the 95% confidence
+interval excludes zero; with the default `cv_folds = 10` (as in the
+README), it includes zero. The sign and order of magnitude match
+Stevenson and Wolfers (2006), who found that these reforms reduced
 female suicide. Unlike a fully fused fit, FETWFE’s selection step
 retains heterogeneous cohort effects here: several adoption cohorts are
 pruned to exactly zero while the rest carry nonzero, varying estimates,
@@ -586,31 +592,55 @@ For
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 with `0 < q < 1`, the `selected` flag gives you something stronger than
 a standard confidence interval test. Under the restriction selection
-consistency theorem (Theorem 6.2 of Faletto 2025), whenever the true
-`tau_ATT(g, t) = 0`, the estimator returns exactly 0 with probability
-tending to 1. (Theorem 6.2 requires `0 < q < 1`. It doesn’t apply to the
-`q = 1` lasso, even though the package still returns a `selected`
-column.) When `selected = FALSE` for a cohort under `0 < q < 1`, the
-asymptotic conclusion is that the true effect is zero—a stronger
-statement than what a standard CI gives you. The package reports this as
-an asymptotic 100% confidence interval of `{0}` and sets `p_value` to
-`NA`, because `selected` already gives you the zero-effect conclusion.
+consistency theorem (Theorem 6.2 of Faletto 2025), whenever
+`tau_ATT(g, t)` and all the penalized differences that add up to it are
+zero, the estimator returns exactly 0 with probability tending to 1.
+(Theorem 6.2 requires `0 < q < 1`. It doesn’t apply to the `q = 1`
+lasso, even though the package still returns a `selected` column.) When
+`selected = FALSE` for a cohort under `0 < q < 1`, the asymptotic
+conclusion is that the true effect is zero—a stronger statement than
+what a standard CI gives you. The package reports this as an asymptotic
+100% confidence interval of `{0}` and sets `p_value` to `NA`, because
+`selected` already gives you the zero-effect conclusion. Caution:
+`selected = TRUE` doesn’t show that the average effect is nonzero.
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+and
+[`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+often keep a cohort whose average effect is zero, for example if its
+effect varies with the covariates.
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+can also keep it if an earlier cohort has a nonzero effect, because it
+shrinks the differences between the cohorts’ effects, not the effects
+themselves. The interval and p-value are a better guide, but those from
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+can also wrongly point to an effect, most of all in small samples: the
+penalty pulls the estimate toward the neighboring cohorts’ effects, and
+the standard error doesn’t count that. As a check, compare with
+[`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+which has no penalty. It needs more units than covariates in every
+cohort and in the never-treated group.
 
 ``` r
 
-set.seed(2026)
-sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
-# sim was built without a seed, so draw from the ambient generator (seeded
-# just above); seed = NA selects the ambient generator silently.
-dat <- simulateData(sim, N = 120, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = NA)
+# Cohort 3 has a true average effect of zero and its effect does not vary with covariates.
+sim <- genCoefs(G = 3, T = 6, d = 2, density = 0.2, eff_size = 2, seed = 523)
+dat <- simulateData(sim, N = 120, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 523)
 res_demo <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 res_demo$catt_df
 ```
 
-    ##   cohort   estimate         se     ci_low   ci_high      p_value selected
-    ## 1      2 -0.3943143 0.07754859 -0.5674777 -0.221151 7.362566e-07     TRUE
-    ## 2      3 -1.6489240 0.12781952 -1.9343406 -1.363507 4.477189e-38     TRUE
-    ## 3      4  0.0000000 0.00000000  0.0000000  0.000000           NA    FALSE
+    ##   cohort  estimate         se    ci_low  ci_high      p_value selected
+    ## 1      2 0.7896993 0.13692624 0.4834753 1.095923 1.610710e-08     TRUE
+    ## 2      3 0.0000000 0.00000000 0.0000000 0.000000           NA    FALSE
+    ## 3      4 0.8286004 0.09790884 0.6096355 1.047565 2.606351e-17     TRUE
+
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+sets cohort 3 to zero here because cohort 2’s effect is zero in its
+first treated period. Cohort 2’s true effects by period are 0, 0, 0, 2,
+and 2, or 0.8 on average. If its effect were 0.8 in every period,
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+would keep cohort 3 in this example, though with a p-value far above
+0.05.
 
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
 applies bridge regression directly to the coefficients instead of the
@@ -630,10 +660,12 @@ column still follows the same `ci_type` convention described above.
 
 Keep in mind that the asymptotic 100% CI of `{0}` is an `N -> infinity`
 result. In small samples, it’s better to read `selected` and `p_value`
-together instead of relying on either one alone. Even when
-`selected = TRUE`, the standard CI can still cover zero—the selection
-step didn’t prune the cohort, while the interval reflects estimation
-uncertainty around the magnitude.
+together instead of relying on either one alone (keeping the
+shrinkage-bias caution above in mind for
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
+Even when `selected = TRUE`, the standard CI can still cover zero—the
+selection step didn’t prune the cohort, while the interval reflects
+estimation uncertainty around the magnitude.
 
 ### Per-cohort, per-event-time, and per-(cohort, time) accessors
 
@@ -654,24 +686,24 @@ cs <- cohortStudy(res_demo)
 cs
 ```
 
-    ##   cohort   estimate         se     ci_low   ci_high      p_value selected
-    ## 1      2 -0.3943143 0.07754859 -0.5674777 -0.221151 7.362566e-07     TRUE
-    ## 2      3 -1.6489240 0.12781952 -1.9343406 -1.363507 4.477189e-38     TRUE
-    ## 3      4  0.0000000 0.00000000  0.0000000  0.000000           NA    FALSE
+    ##   cohort  estimate         se    ci_low  ci_high      p_value selected
+    ## 1      2 0.7896993 0.13692624 0.4834753 1.095923 1.610710e-08     TRUE
+    ## 2      3 0.0000000 0.00000000 0.0000000 0.000000           NA    FALSE
+    ## 3      4 0.8286004 0.09790884 0.6096355 1.047565 2.606351e-17     TRUE
 
 ``` r
 
 broom::tidy(cs)
 ```
 
-    ##       term   estimate  std.error  statistic      p.value   conf.low conf.high
-    ## 1 cohort_2 -0.3943143 0.07754859  -5.084739 7.362566e-07 -0.5674777 -0.221151
-    ## 2 cohort_3 -1.6489240 0.12781952 -12.900408 4.477189e-38 -1.9343406 -1.363507
-    ## 3 cohort_4  0.0000000 0.00000000         NA           NA  0.0000000  0.000000
+    ##       term  estimate  std.error statistic      p.value  conf.low conf.high
+    ## 1 cohort_2 0.7896993 0.13692624  5.767334 1.610710e-08 0.4834753  1.095923
+    ## 2 cohort_3 0.0000000 0.00000000        NA           NA 0.0000000  0.000000
+    ## 3 cohort_4 0.8286004 0.09790884  8.462978 2.606351e-17 0.6096355  1.047565
     ##   selected
     ## 1     TRUE
-    ## 2     TRUE
-    ## 3    FALSE
+    ## 2    FALSE
+    ## 3     TRUE
 
 [`cohortStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortStudy.md)
 returns the same rows and columns as `res$catt_df`, adding an extra
@@ -698,16 +730,15 @@ cta <- cohortTimeATTs(res_demo)
 head(cta)
 ```
 
-    ##   cohort time   estimate        se     ci_low   ci_high      p_value selected
-    ## 1      2    2  0.0000000 0.0000000  0.0000000  0.000000           NA    FALSE
-    ## 2      2    3  0.0000000 0.0000000  0.0000000  0.000000           NA    FALSE
-    ## 3      2    4  0.0000000 0.0000000  0.0000000  0.000000           NA    FALSE
-    ## 4      2    5 -2.1435906 0.2435678 -2.6209747 -1.666206 1.358495e-18     TRUE
-    ## 5      2    6  0.1720189 0.2435678 -0.3053653  0.649403 4.800350e-01     TRUE
-    ## 6      3    3  0.0000000 0.0000000  0.0000000  0.000000           NA    FALSE
+    ##   cohort time estimate        se   ci_low  ci_high      p_value selected
+    ## 1      2    2 0.000000 0.0000000 0.000000 0.000000           NA    FALSE
+    ## 2      2    3 0.000000 0.0000000 0.000000 0.000000           NA    FALSE
+    ## 3      2    4 0.000000 0.0000000 0.000000 0.000000           NA    FALSE
+    ## 4      2    5 1.974248 0.3423156 1.303322 2.645175 8.053549e-09     TRUE
+    ## 5      2    6 1.974248 0.3423156 1.303322 2.645175 8.053549e-09     TRUE
+    ## 6      3    3 0.000000 0.0000000 0.000000 0.000000           NA    FALSE
 
-Its standard errors are the per-cell regression standard errors,
-recomputed from the fit the same way
+Its standard errors are recomputed from the fit the same way
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
 computes them. Since each cell is a single coefficient, the
 cohort-probability sampling variance that enters
@@ -725,19 +756,19 @@ here too (`term = "cohort_<g>_time_<t>"`). If you want simultaneous
 head(broom::tidy(cta))
 ```
 
-    ##              term time   estimate std.error  statistic      p.value   conf.low
-    ## 1 cohort_2_time_2    2  0.0000000 0.0000000         NA           NA  0.0000000
-    ## 2 cohort_2_time_3    3  0.0000000 0.0000000         NA           NA  0.0000000
-    ## 3 cohort_2_time_4    4  0.0000000 0.0000000         NA           NA  0.0000000
-    ## 4 cohort_2_time_5    5 -2.1435906 0.2435678 -8.8007957 1.358495e-18 -2.6209747
-    ## 5 cohort_2_time_6    6  0.1720189 0.2435678  0.7062462 4.800350e-01 -0.3053653
-    ## 6 cohort_3_time_3    3  0.0000000 0.0000000         NA           NA  0.0000000
+    ##              term time estimate std.error statistic      p.value conf.low
+    ## 1 cohort_2_time_2    2 0.000000 0.0000000        NA           NA 0.000000
+    ## 2 cohort_2_time_3    3 0.000000 0.0000000        NA           NA 0.000000
+    ## 3 cohort_2_time_4    4 0.000000 0.0000000        NA           NA 0.000000
+    ## 4 cohort_2_time_5    5 1.974248 0.3423156  5.767334 8.053549e-09 1.303322
+    ## 5 cohort_2_time_6    6 1.974248 0.3423156  5.767334 8.053549e-09 1.303322
+    ## 6 cohort_3_time_3    3 0.000000 0.0000000        NA           NA 0.000000
     ##   conf.high selected
     ## 1  0.000000    FALSE
     ## 2  0.000000    FALSE
     ## 3  0.000000    FALSE
-    ## 4 -1.666206     TRUE
-    ## 5  0.649403     TRUE
+    ## 4  2.645175     TRUE
+    ## 5  2.645175     TRUE
     ## 6  0.000000    FALSE
 
 ### Plotting the effects
@@ -784,10 +815,10 @@ tidy_res
 ```
 
     ##        term estimate std.error  statistic      p.value conf.low conf.high
-    ## 1       ATT 30.14474 4.1833895   7.205818 5.769623e-13 21.94545  38.34404
-    ## 2  Cohort 7 58.47380 0.2058408 284.072885 0.000000e+00 57.98467  58.96293
-    ## 3 Cohort 11 13.51282 0.2327565  58.055593 0.000000e+00 12.95973  14.06591
-    ## 4 Cohort 12 19.80008 0.1791872 110.499452 0.000000e+00 19.37428  20.22588
+    ## 1       ATT 30.14474 4.1834186   7.205768 5.771746e-13 21.94540  38.34409
+    ## 2  Cohort 7 58.47380 0.2058408 284.072885 0.000000e+00 57.98461  58.96299
+    ## 3 Cohort 11 13.51282 0.2327565  58.055593 0.000000e+00 12.95966  14.06598
+    ## 4 Cohort 12 19.80008 0.1818839 108.861131 0.000000e+00 19.36782  20.23234
     ##   selected
     ## 1     TRUE
     ## 2     TRUE

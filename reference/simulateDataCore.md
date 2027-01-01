@@ -13,7 +13,11 @@ response is the same in both cases. Moreover, the covariates are
 generated according to the specified `distribution`: by default,
 covariates are drawn from a normal distribution; if
 `distribution = "uniform"`, they are drawn uniformly from \\\[-\sqrt{3},
-\sqrt{3}\]\\.
+\sqrt{3}\]\\. In the interactions between treatment and covariates, the
+covariates are centered at their population means in each cohort, so the
+average treatment effects in the population are the ones that
+[`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
+returns.
 
 When \\d = 0\\ (i.e. no covariates), no covariate-related columns or
 interactions are generated.

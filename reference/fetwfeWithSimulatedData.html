@@ -177,7 +177,7 @@ the simulator's independent cohort counts (<code>simulated_obj$indep_counts</cod
 <dt id="arg-lambda-selection">lambda_selection<a class="anchor" aria-label="anchor" href="#arg-lambda-selection"></a></dt>
 <dd><p>Character; method for selecting the
 penalty parameter <code>lambda</code>. Either <code>"cv"</code> (10-fold cross-validation via
-<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
+<code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the
 <code>q = 1</code> lasso; the v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's
 lambda grid; the prior default for v1.12.0 and earlier).
 <code>"cv"</code> is the default and recommended choice; on the
@@ -312,7 +312,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>A named vector containing the estimated average treatment effects for each cohort.</p></dd>
 
 <dt>catt_ses</dt>
-<dd><p>A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q = 1</code> or <code>gls = FALSE</code>.</p></dd>
+<dd><p>A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort. <code>NA</code> when <code>calc_ses</code> is <code>FALSE</code>, for example when <code>q = 1</code> or <code>gls = FALSE</code>. The standard error of a cohort with a single unit leaves out the error in that cohort's average covariates, so it is too small if the effect varies with the covariates; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> name such cohorts in a note. The cohorts' intervals can cover far too rarely even if <code>p &lt; NT</code>, most of all in small samples, mainly because the penalty pulls the cohorts' effects toward each other and the standard errors do not count that bias.</p></dd>
 
 <dt>cohort_probs</dt>
 <dd><p>A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating <code>att_hat</code>. If <code>indep_counts</code> was provided, <code>cohort_probs</code> was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in <code>pdata</code>.</p></dd>
@@ -354,7 +354,7 @@ its estimates depend on the units of the response (#490).</p></dd>
 <dd><p>The number of selected features (excluding the always-present intercept) in the chosen model. If this value is close to <code>lambda.max_model_size</code> or <code>lambda.min_model_size</code>, that could suggest that the range of <code>lambda</code> values should be expanded.</p></dd>
 
 <dt>lambda_selection</dt>
-<dd><p>Character scalar; either <code>"cv"</code> (cross-validation via <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code> or <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for <code>q = 1</code>; v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's lambda grid; the prior default). Mirrors the <code>lambda_selection</code> argument the user passed.</p></dd>
+<dd><p>Character scalar; either <code>"cv"</code> (cross-validation via <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code> or <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for <code>q = 1</code>; v1.13.0+ default) or <code>"bic"</code> (BIC over the solver's lambda grid; the prior default). Mirrors the <code>lambda_selection</code> argument the user passed.</p></dd>
 
 <dt>cv_folds</dt>
 <dd><p>Integer scalar; the <code>cv_folds</code> value used when <code>lambda_selection = "cv"</code>, <code>NA_integer_</code> when <code>lambda_selection = "bic"</code>.</p></dd>
@@ -454,7 +454,7 @@ internally).</p></dd>
 <dd><p>Logical indicating whether standard errors were calculated.</p></dd>
 
 <dt>variance_components</dt>
-<dd><p>A list exposing the two variance pieces (<code>att_var_1</code>, <code>att_var_2</code>) plus their package-notation counterparts (<code>V_1</code>, <code>V_2</code>), the unit-scaled variance estimators (<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>, <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled <code>hat_v_N = T * tilde_v_N</code>. The Wald CI is <code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (equivalently <code>sqrt(hat_v_N / (N * T))</code>, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).</p></dd>
+<dd><p>A list exposing the three variance pieces (<code>att_var_1</code>, <code>att_var_2</code>, <code>att_var_3</code>) plus their package-notation counterparts (<code>V_1</code>, <code>V_2</code>, <code>V_3</code>), the unit-scaled variance estimators (<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>, <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled <code>hat_v_N = T * tilde_v_N</code>. The Wald CI is <code>[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]</code> (equivalently <code>sqrt(hat_v_N / (N * T))</code>, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).</p></dd>
 
 <dt>first_year</dt>
 <dd><p>Integer or numeric scalar; the first (earliest) <code>time_var</code> value in the panel after <code>idCohorts()</code> processing. Consumed by <code><a href="eventStudy.html">eventStudy()</a></code> to map <code>cohort_probs</code>' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).</p></dd>

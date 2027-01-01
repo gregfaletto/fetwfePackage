@@ -103,7 +103,7 @@ round(c(
     CI_high = res$att_hat + qnorm(0.975) * res$att_se
 ), 4)
 #>     ATT      SE  CI_low CI_high 
-#> -0.0432  0.0167 -0.0760 -0.0105
+#> -0.0432  0.0239 -0.0902  0.0037
 ```
 
 (Calling `summary(res)` prints the full report, including the overall
@@ -121,20 +121,26 @@ treatment, including cohorts that FETWFE fused to zero
 ``` r
 
 cohortStudy(res)
-#>    cohort    estimate         se       ci_low     ci_high      p_value selected
-#> 1    1969  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 2    1970 -0.40204880 0.04596785 -0.520118455 -0.28397915 2.204528e-18     TRUE
-#> 3    1971  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 4    1972  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 5    1973 -0.04892446 0.01270294 -0.081552312 -0.01629660 5.869352e-04     TRUE
-#> 6    1974  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 7    1975  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 8    1976 -0.09061206 0.04389973 -0.203369713  0.02214559 1.799992e-01     TRUE
-#> 9    1977 -0.10164620 0.02396477 -0.163200344 -0.04009205 1.110026e-04     TRUE
-#> 10   1980  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 11   1984  0.00000000 0.00000000  0.000000000  0.00000000           NA    FALSE
-#> 12   1985  0.13795002 0.05071797  0.007679531  0.26822050 3.218714e-02     TRUE
+#>    cohort    estimate         se       ci_low    ci_high    p_value selected
+#> 1    1969  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 2    1970 -0.40204880 0.29581815 -1.161993141 0.35789554 0.61559558     TRUE
+#> 3    1971  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 4    1972  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 5    1973 -0.04892446 0.02283780 -0.107593810 0.00974490 0.15079829     TRUE
+#> 6    1974  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 7    1975  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 8    1976 -0.09061206 0.04413842 -0.204001785 0.02277767 0.18491866     TRUE
+#> 9    1977 -0.10164620 0.06382665 -0.265614154 0.06232176 0.44540959     TRUE
+#> 10   1980  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 11   1984  0.00000000 0.00000000  0.000000000 0.00000000         NA    FALSE
+#> 12   1985  0.13795002 0.05087020  0.007266626 0.26863341 0.03300939     TRUE
 ```
+
+(The selected 1976 and 1985 cohorts are single states. One state can’t
+show how much the covariates vary within its cohort, so their standard
+errors don’t count that variation and are too small if the effect varies
+with the covariates; `print(res)` and `summary(res)` name such cohorts
+in a note.)
 
 You can plot the event-study estimates and their confidence intervals
 directly with [`plot()`](https://rdrr.io/r/graphics/plot.default.html),

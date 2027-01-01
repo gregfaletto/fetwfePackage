@@ -97,13 +97,13 @@ a quick look:
 ``` r
 
 head(sim_data$pdata)
-#>   time   unit treatment            y       cov1      cov2
-#> 1    1 unit01         0  0.001990395  0.4061679 0.1262211
-#> 2    2 unit01         0 -0.019280260  0.4061679 0.1262211
-#> 3    3 unit01         0 -1.424784613  0.4061679 0.1262211
-#> 4    4 unit01         0 -0.737871496  0.4061679 0.1262211
-#> 5    1 unit02         0  0.203581047 -0.5242428 0.8761651
-#> 6    2 unit02         0  0.213280262 -0.5242428 0.8761651
+#>   time   unit treatment           y       cov1      cov2
+#> 1    1 unit01         0  0.02251541  0.4061679 0.1262211
+#> 2    2 unit01         0  0.00124475  0.4061679 0.1262211
+#> 3    3 unit01         0 -1.40425960  0.4061679 0.1262211
+#> 4    4 unit01         0 -0.71734649  0.4061679 0.1262211
+#> 5    1 unit02         0  0.22410606 -0.5242428 0.8761651
+#> 6    2 unit02         0  0.23380527 -0.5242428 0.8761651
 ```
 
 ### Run the FETWFE estimator on simulated data
@@ -130,20 +130,20 @@ summary(result)
 #> Summary of Fused Extended Two-Way Fixed Effects
 #> ================================================
 #> 
-#> Overall ATT: 0.0859  (SE = 0.1437, p = 0.5498, 95% CI = [-0.1957, 0.3676])
+#> Overall ATT: 0.0345  (SE = 0.1724, p = 0.8415, 95% CI = [-0.3034, 0.3723])
 #> Selected: TRUE
 #> 
 #> CATT (preview) [simultaneous 95% CI]:
 #>  cohort   estimate        se     ci_low   ci_high      p_value selected
-#>       2 -1.4252263 0.1972001 -1.8662427 -0.984210 9.853110e-13     TRUE
-#>       3  0.9672374 0.1264333  0.6844833  1.249992 3.996803e-14     TRUE
+#>       2 -1.4250606 0.1972001 -1.8660821 -0.984039 9.912071e-13     TRUE
+#>       3  0.8370976 0.2921440  0.1837421  1.490453 8.313310e-03     TRUE
 #>       4  0.0000000 0.0000000  0.0000000  0.000000           NA    FALSE
 #> 
 #> Event Study (preview) [simultaneous 95% CI]:
 #>  event_time n_cohorts   estimate        se     ci_low   ci_high      p_value
 #>           0         3  0.0000000 0.0000000  0.0000000  0.000000           NA
-#>           1         2  0.5302285 0.4095228 -0.3832882  1.443745 3.459737e-01
-#>           2         1 -2.1378395 0.2958002 -2.7976768 -1.478002 9.853110e-13
+#>           1         2  0.3597862 0.5203876 -0.8021944  1.521767 7.352670e-01
+#>           2         1 -2.1375908 0.2958002 -2.7980871 -1.477095 9.912071e-13
 #> 
 #> Model Details:
 #>   Units (N)           : 60
@@ -152,7 +152,7 @@ summary(result)
 #>   Covariates (d)      : 2
 #>   Features (p)        : 38
 #>   Selected size       : 4
-#>   Lambda*             : 0.0647
+#>   Lambda*             : 0.0649
 ```
 
 ### Extract true treatment effects
@@ -160,7 +160,10 @@ summary(result)
 To evaluate the estimate, call
 [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
 on the original coefficient object. It returns both the true overall ATT
-and the true cohort-specific effects:
+and the true cohort-specific effects. These are averages over the
+population that
+[`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
+draws from, so they don’t depend on which units end up in your panel:
 
 ``` r
 
@@ -183,7 +186,7 @@ From there, it’s easy to compute evaluation metrics like squared error:
 squared_error <- (result$att_hat - true_tes$att_true)^2
 
 cat("Squared error of ATT estimate:", squared_error, "\n")
-#> Squared error of ATT estimate: 0.03883019
+#> Squared error of ATT estimate: 0.02119197
 ```
 
 ### Combining the workflow in one pipeline
@@ -330,7 +333,7 @@ Fitting FETWFE works the exact same way as before:
 
 fit_mn <- fetwfeWithSimulatedData(sim_mn, verbose = FALSE)
 cat("Estimated overall ATT:", fit_mn$att_hat, "\n")
-#> Estimated overall ATT: 0.1822497
+#> Estimated overall ATT: 0.207249
 ```
 
 ### Ordered logit DGP

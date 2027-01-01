@@ -15,25 +15,29 @@ weights: the sample's cohort shares, as in
 `did::aggte(type = "dynamic")`, or the shares in `indep_counts` when the
 fit was given them.
 
-Standard errors combine two terms, mirroring the package's existing
+Standard errors combine three terms, mirroring the package's existing
 overall-ATT SE machinery: `var_1(e)` from regression-coefficient noise
 (computed via the same `gram_inv` machinery the package uses for cohort
-SEs, or the cluster-robust sandwich under `se_type = "cluster"`), and
+SEs, or the cluster-robust sandwich under `se_type = "cluster"`),
 `var_2(e)` from cohort-probability noise (analog of the existing
 `getSecondVarTermOLS` / `getSecondVarTermDataApp` machinery, with the
-multinomial Jacobian restricted to cohorts valid at event time `e`).
-Combined as `sqrt(var_1 + var_2)` by default (asymptotically exact when
-cohort probabilities are estimated by the package's default sample
-proportions or another outcome-free influence-function propensity
-estimator; shown in a revision of Faletto (2025) in preparation, see
+multinomial Jacobian restricted to cohorts valid at event time `e`), and
+`var_3(e)` from the estimated covariate means of the cohorts (0 without
+covariates; see `att_se` in
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
+A cohort with a single unit adds nothing to `var_3(e)`, so standard
+errors are too small at event times that rest on such a cohort if its
+effects vary with the covariates. Combined as
+`sqrt(var_1 + var_2 + var_3)` by default (asymptotically exact for the
+cohort sample proportions that the package uses as weights; shown in a
+revision of Faletto (2025) in preparation, see
 [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md));
 the conservative Cauchy-Schwarz bound
-`sqrt(var_1 + var_2 + 2 sqrt(var_1 * var_2))` is available via
-`se_type = "conservative"` (the conservative variance that arXiv v4 of
-Faletto 2025 proves for cohort weights estimated on the same data,
-Theorems 6.4(c) and C.1(h)). When `indep_counts` was supplied at fit
-time, the tight formula applies regardless of `se_type` (two-sample
-regime, Theorem 6.4(b)).
+`sqrt(var_1 + var_3) + sqrt(var_2)` is available via
+`se_type = "conservative"` (Theorems 6.4(c) and C.1(h) of Faletto 2025;
+arXiv v4 omits `var_3`). When `indep_counts` was supplied at fit time,
+the tight formula applies regardless of `se_type` (two-sample regime,
+Theorem 6.4(b)).
 
 ## Usage
 
@@ -74,10 +78,9 @@ eventStudy(x, alpha = NULL, ci_type = NULL)
   fit, call
   [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
   with `family = "event_study"`, `method = "bootstrap"` (a desparsified
-  multiplier bootstrap validated near-nominally in simulation; shown in
-  a revision of Faletto (2025) in preparation, see
-  [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
-  No valid high-dimensional band exists for the other estimators.
+  multiplier bootstrap; see *High-dimensional (`p >= NT`) bands* there
+  for the conditions). No valid high-dimensional band exists for the
+  other estimators.
 
 ## Value
 

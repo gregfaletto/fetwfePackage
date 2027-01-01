@@ -22,7 +22,8 @@ nodewise (desparsified-lasso) relaxed inverse (Theorem
 debiased.highdim.thm of Faletto (2025)). The point estimate, SE formula,
 and return value are otherwise identical — &quot;one estimator, two regimes.&quot;
 The high-dimensional overall-ATT interval is uniformly valid under that
-theorem, and its coverage is validated near-nominally in simulation (0.94 at
+theorem, and its coverage is near nominal in simulations whose treatment
+effects do not vary with the covariates (0.94 at
 the p &amp;gt;= NT anchor of Faletto (2025), robust across the nodewise penalty
 scales studied); see Assumptions."><meta property="og:description" content="Computes a debiased estimate of the overall average treatment effect on the
 treated (ATT) from a fitted fetwfe() object, together with a
@@ -47,7 +48,8 @@ nodewise (desparsified-lasso) relaxed inverse (Theorem
 debiased.highdim.thm of Faletto (2025)). The point estimate, SE formula,
 and return value are otherwise identical — &quot;one estimator, two regimes.&quot;
 The high-dimensional overall-ATT interval is uniformly valid under that
-theorem, and its coverage is validated near-nominally in simulation (0.94 at
+theorem, and its coverage is near nominal in simulations whose treatment
+effects do not vary with the covariates (0.94 at
 the p &amp;gt;= NT anchor of Faletto (2025), robust across the nodewise penalty
 scales studied); see Assumptions."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -110,7 +112,8 @@ nodewise (desparsified-lasso) relaxed inverse (<strong>Theorem
 <code>debiased.highdim.thm</code></strong> of Faletto (2025)). The point estimate, SE formula,
 and return value are otherwise identical — "one estimator, two regimes."
 The high-dimensional overall-ATT interval is <strong>uniformly valid</strong> under that
-theorem, and its coverage is validated near-nominally in simulation (0.94 at
+theorem, and its coverage is near nominal in simulations whose treatment
+effects do not vary with the covariates (0.94 at
 the <code>p &gt;= NT</code> anchor of Faletto (2025), robust across the nodewise penalty
 scales studied); see Assumptions.</p>
     </div>
@@ -151,7 +154,7 @@ Defaults to the <code>alpha</code> stored on the fit.</p></dd>
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
 <dd><p>How to form the confidence interval. <code>"analytic"</code> (default)
-uses the two-channel unit-clustered sandwich SE with a Gaussian critical
+uses the three-channel unit-clustered SE with a Gaussian critical
 value. <code>"bootstrap"</code> replaces the Gaussian critical value with a
 studentized score / influence-function <strong>wild cluster bootstrap</strong> (#360),
 <strong>floored at the Gaussian quantile</strong> so the interval is never narrower than
@@ -239,7 +242,7 @@ and a <code>tidy</code> method) with elements:</p><dl><dt>att</dt>
 
 <dt>se</dt>
 <dd><p>Numeric scalar; the uniformly-valid standard error,
-<code>sqrt(var_reg + var_weight)</code>.</p></dd>
+<code>sqrt(var_reg + var_weight + var_means)</code>.</p></dd>
 
 <dt>ci_low, ci_high</dt>
 <dd><p>Numeric; the <code>1 - alpha</code> interval. With
@@ -258,11 +261,17 @@ of <code>qnorm(1 - alpha/2)</code>.</p></dd>
 <code>se^2</code> — the fit's plug-in propensity variance (<code>att_var_2</code>), which
 carries the correct single- or two-sample (<code>indep_counts</code>) formula.</p></dd>
 
+<dt>var_means</dt>
+<dd><p>Numeric; the cohort-mean channel's contribution to
+<code>se^2</code>, from the sampling noise in the covariate means of the cohorts (0
+without covariates).</p></dd>
 
-</dl><p><code>var_reg</code> and <code>var_weight</code> are the two <strong><code>se^2</code>-scale</strong> (unit-scale)
-components, so <code>se = sqrt(var_reg + var_weight)</code>. They are <em>not</em> the paper's
-CLT-scale variances <code>V_1^full</code> / <code>V_2</code> from Theorem <code>debiased.att.thm</code>, which
-are larger by a factor on the order of <code>NT</code>.</p>
+
+</dl><p><code>var_reg</code>, <code>var_weight</code> and <code>var_means</code> are the three <strong><code>se^2</code>-scale</strong>
+(unit-scale) components, so <code>se = sqrt(var_reg + var_weight + var_means)</code>.
+They are <em>not</em> the paper's CLT-scale variances <code>V_1^full</code> / <code>V_2</code> /
+<code>V_3^full</code> from Theorem <code>debiased.att.thm</code>, which are larger by a factor on
+the order of <code>NT</code>.</p>
 <p>For high-dimensional (<code>p &gt;= NT</code>) fits the list additionally contains
 <code>feasibility</code> (<code>= ||Sigma v - a||_inf</code>, the nodewise KKT certificate, which
 should be <code>&lt;= lambda_node</code>), <code>converged</code> (the coordinate-descent flag),
@@ -278,10 +287,12 @@ default adds none of these, so its <code><a href="https://rdrr.io/r/base/names.h
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The standard error has two channels that <strong>add</strong> under marginal cohort
+    <p>The standard error has three channels that <strong>add</strong> under marginal cohort
 assignment / Assumption (Psi-IF): a regression (outcome) channel,
-per-unit-clustered, and a cohort-weight channel for the sampling noise in the
-estimated cohort weights. See <em>Assumptions</em> below.</p>
+per-unit-clustered; a cohort-weight channel for the sampling noise in the
+estimated cohort weights; and a cohort-mean channel for the sampling noise in
+the covariate means at which the treatment interactions are centered (0
+without covariates; see <code>att_se</code> in <code><a href="fetwfe.html">fetwfe()</a></code>). See <em>Assumptions</em> below.</p>
 <p>The cohort-weight channel is the fit's own plug-in propensity variance
 (<code>att_var_2</code>), the same quantity <code>fit$att_se</code> uses — so it automatically
 carries the correct single-sample formula and, for <code>indep_counts</code> fits, the
@@ -304,11 +315,11 @@ panels such as <code><a href="https://rdrr.io/pkg/bacondecomp/man/divorce.html" 
 
 <p>The uniformly-valid SE relies on the hypotheses of paper Theorem
 <code>debiased.att.thm</code>:</p><ul><li><p><strong>Marginal cohort assignment / (Psi-IF).</strong> Cohort membership is
-independent of the outcome noise, so the regression and cohort-weight
-variance channels are uncorrelated and add. The package's default cohort
-weight estimator (sample proportions) satisfies this. Under <em>confounded</em>
+independent of the outcome noise, so the regression channel is
+uncorrelated with the other two, and the channels add. The package's default
+cohort weight estimator (sample proportions) satisfies this. Under <em>confounded</em>
 assignment (cohort membership correlated with treatment-effect
-heterogeneity) the two channels correlate and the additive SE can
+heterogeneity) the channels correlate and the additive SE can
 mis-state uncertainty; a combined per-unit score is then required (not yet
 implemented).</p></li>
 <li><p><strong>Correctly specified conditional mean</strong> of the outcome.
@@ -345,9 +356,12 @@ equation <code>debiased.highdim.v</code> (the same estimate and SE, only <code>v
 sparse cones, <code>||v*||_1 = O(1)</code>, and a bounded limiting variance
 <code>a' Sigma_theta^(-1) a</code>. The high-dimensional branch realizes <strong>Theorem
 <code>debiased.highdim.thm</code></strong> (Faletto 2025) with the theory-scaled penalty; its
-overall-ATT interval is <strong>uniformly valid</strong>, with coverage validated
-near-nominally in simulation (0.94 at the <code>p &gt;= NT</code> anchor, robust across
-the nodewise penalty scales studied). Inspect the returned <code>feasibility</code> /
+overall-ATT interval is <strong>uniformly valid</strong>, with coverage near nominal in
+simulations whose treatment effects do not vary with the covariates (0.94
+at the <code>p &gt;= NT</code> anchor, robust across the nodewise penalty scales
+studied). If the effects do vary with the covariates, the lasso shrinks the
+estimated interactions toward zero, so <code>var_means</code> is too small and the
+interval can under-cover. Inspect the returned <code>feasibility</code> /
 <code>converged</code> diagnostics to confirm the per-fit nodewise directions are
 well-behaved.</p></li>
 </ul><p>The two regimes use different nuisances. The <strong>fixed-<code>p</code></strong> branch uses the

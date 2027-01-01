@@ -213,21 +213,20 @@ already contains never-treated units. Default is <code>TRUE</code>.</p></dd>
 
 <dt id="arg-se-type">se_type<a class="anchor" aria-label="anchor" href="#arg-se-type"></a></dt>
 <dd><p>Character; one of <code>"default"</code>, <code>"conservative"</code>, or
-<code>"cluster"</code>. <code>"default"</code> returns the tight Gaussian variance
-<code>sqrt(att_var_1 + att_var_2)</code>, using least squares on the GLS-whitened full
-design with no selection step. This is asymptotically exact for the
-package's default cohort sample-proportions estimator and for every
-standard outcome-free influence-function propensity-score estimator
-(multinomial logit, any GLM on <code>W | X</code>, kernel/series regression of
-<code>1{W = g}</code> on <code>X</code>) (shown in a revision of Faletto (2025) in preparation;
-see <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).
+<code>"cluster"</code>. <code>"default"</code> returns the tight Gaussian standard error
+<code>sqrt(att_var_1 + att_var_2 + att_var_3)</code>, using least squares on the
+GLS-whitened full design with no selection step. The three terms come from
+the noise in the outcome, the estimated cohort weights, and the estimated
+covariate means of the cohorts (0 without covariates; see <code>att_se</code>). This is
+asymptotically exact for the weights that the package uses, the cohort sample
+proportions <code>hat_pi_g = N_g / N</code> (shown in a revision of Faletto (2025) in
+preparation; see <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).
 <code>"conservative"</code> returns the Cauchy-Schwarz upper bound
-<code>sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))</code>, which
-arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
-data (Theorems 6.4(c) and C.1(h)); because <code>"default"</code> is exact for outcome-free
-estimators, <code>"conservative"</code> is only needed if the propensity-score
-estimator uses outcome residuals (e.g., a Robins-Rotnitzky-augmented
-doubly-robust estimator, which the package does not currently implement).
+<code>sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)</code> (Theorems 6.4(c) and C.1(h)
+of Faletto (2025); arXiv v4 omits <code>att_var_3</code>). It is only needed for cohort
+weights whose errors may be correlated with the other two, for example
+weights that use outcome residuals, which the package does not currently
+implement.
 Supplying <code>indep_counts</code> makes <code>"conservative"</code> give the same standard error as
 <code>"default"</code> (Theorem 6.4(b)). <code>"cluster"</code> is an
 <em>experimental</em> unit-clustered Liang-Zeger sandwich SE (see the companion
@@ -235,8 +234,7 @@ vignette <code>inference_vignette</code> for the formula, the assumptions, and t
 theory-pending caveat). The default value of <code>"default"</code> corresponds
 to the new tight Gaussian default introduced in version 1.12.0;
 previous versions used the conservative Cauchy-Schwarz formula as the
-default. To recover the prior conservative default behavior, pass
-<code>se_type = "conservative"</code> without <code>indep_counts</code>.</p></dd>
+default.</p></dd>
 
 
 <dt id="arg-ci-type">ci_type<a class="anchor" aria-label="anchor" href="#arg-ci-type"></a></dt>
@@ -270,8 +268,14 @@ Default is <code>"simultaneous"</code>.</p></dd>
 estimated overall average treatment effect for a randomly selected treated
 unit.</p></dd>
  <dt>att_se</dt>
-<dd><p>A standard error for the ATT. If the Gram matrix is not
-invertible, this will be NA.</p></dd>
+<dd><p>A standard error for the ATT (see <code>se_type</code>). Its term
+<code>att_var_3</code> accounts for the estimated covariate means of the cohorts: the
+regression centers the covariates at each cohort's sample means, so the
+estimated effects are averages over the sampled units, while the ATT is an
+average over the population. In cohorts with few units, this term also picks
+up noise in the estimated interactions, so the standard errors of <code>etwfe()</code>
+are too large on average, by up to about 40% in the smallest cohorts. If the Gram matrix is not invertible,
+<code>att_se</code> will be NA.</p></dd>
 
 <dt>att_p_value</dt>
 <dd><p>A two-sided p-value for the overall ATT against the
@@ -435,9 +439,10 @@ time and cohort dummies, etc. Same value as top-level <code>X_ints</code>.</p></
 calculated. Same as top-level <code>calc_ses</code>.</p></dd>
 
 <dt>variance_components</dt>
-<dd><p>A list exposing the two variance pieces
-(<code>att_var_1</code>, <code>att_var_2</code>) plus package-notation counterparts
-(<code>V_1</code>, <code>V_2</code>), the unit-scaled variance estimators
+<dd><p>A list exposing the three variance pieces
+(<code>att_var_1</code>, <code>att_var_2</code>, <code>att_var_3</code>; see <code>att_se</code>) plus
+package-notation counterparts (<code>V_1</code>, <code>V_2</code>, <code>V_3</code>), the unit-scaled
+variance estimators
 (<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>,
 <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled
 <code>hat_v_N = T * tilde_v_N</code>. The Wald CI is

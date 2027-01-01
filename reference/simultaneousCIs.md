@@ -97,17 +97,16 @@ simultaneousCIs(
   heteroskedasticity/cluster-robust by construction (it always reports
   cluster-robust per-unit standard errors, regardless of the fit's
   `se_type`). `method = "bootstrap"` supports all four families (for
-  `"twfeCovs"` fits, only `"cohort"` and `"custom"` are defined). For
-  `family = "event_study"` the bootstrap additionally perturbs the
-  per-unit cohort-probability (propensity) influence function with its
-  own independent multiplier stream – a two-channel bootstrap matching
-  the analytic variance `Sigma = Sigma_1 + Sigma_2` (the event-study
-  family is the one whose `Sigma_2` is non-zero, because each event-time
-  effect pools across cohorts weighted by the estimated cohort
-  probabilities). When the (full) design is **high-dimensional
-  (`p >= NT`)** – where the analytic Gram inverse need not exist – the
-  bootstrap uses the full-design **desparsified** construction, with
-  per-effect nodewise directions. This desparsified `p >= NT` band path
+  `"twfeCovs"` fits, only `"cohort"` and `"custom"` are defined). A
+  second, independent multiplier stream perturbs the per-unit influence
+  functions of the estimated cohort probabilities (for
+  `family = "event_study"`) and of the estimated covariate means of the
+  cohorts (for fits with covariates), matching the analytic variance
+  `Sigma = Sigma_1 + Sigma_2 + Sigma_3` (see *Joint covariance* in
+  Details). When the (full) design is **high-dimensional (`p >= NT`)** –
+  where the analytic Gram inverse need not exist – the bootstrap uses
+  the full-design **desparsified** construction, with per-effect
+  nodewise directions. This desparsified `p >= NT` band path
   ([`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   fits only) generalizes the scalar debiased construction — whose
   overall-ATT coverage is validated near-nominally in simulation — to a
@@ -120,23 +119,27 @@ simultaneousCIs(
   [`vignette("simultaneous_cis_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/simultaneous_cis_vignette.md),
   the band sibling of the scalar result (~0.94); the cohort and
   all-post-treatment families use the same construction but were not
-  separately simulated. As with the scalar, validity rests on the
-  sparsity / restricted-eigenvalue primitives (assumed, not proved), so
-  inspect the returned `feasibility` / `converged` diagnostics. The
-  desparsified path covers all four families (a high-dimensional
-  `family = "event_study"` fit additionally carries the propensity
-  channel `F_pi`). In the high-dimensional regime the band is centered
-  on the **debiased** estimate (the high-dimensional FETWFE theory
-  correction), not the post-selection bridge estimate; fixed-p bands
-  center on the fit's own effect estimates. Because this desparsified
-  bootstrap band is built from the empirical per-unit influence function
-  – needing neither GLS whitening nor `sig_eps_sq` – it also accepts a
-  high-dimensional **`gls = FALSE`** fetwfe fit (`calc_ses = FALSE`).
-  `method = "analytic"` still requires valid analytic SEs (a `q < 1`,
-  `gls = TRUE`, rank-satisfied fit). **Which method is valid at
-  `p >= NT` is a property of the function rather than of this argument
-  alone; see the "High-dimensional (`p >= NT`) bands" paragraph of
-  Details, which also documents the warning such a call emits.**
+  separately simulated. The treatment effects in these simulations do
+  not vary with the covariates. If they do, the lasso shrinks the
+  estimated interactions toward zero, so `Sigma_3` is estimated too
+  small and the band can under-cover. As with the scalar, validity rests
+  on the sparsity / restricted-eigenvalue primitives (assumed, not
+  proved), so inspect the returned `feasibility` / `converged`
+  diagnostics. The desparsified path covers all four families (a
+  high-dimensional `family = "event_study"` fit additionally carries the
+  propensity channel `F_pi`). In the high-dimensional regime the band is
+  centered on the **debiased** estimate (the high-dimensional FETWFE
+  theory correction), not the post-selection bridge estimate; fixed-p
+  bands center on the fit's own effect estimates. Because this
+  desparsified bootstrap band is built from the empirical per-unit
+  influence function – needing neither GLS whitening nor `sig_eps_sq` –
+  it also accepts a high-dimensional **`gls = FALSE`** fetwfe fit
+  (`calc_ses = FALSE`). `method = "analytic"` still requires valid
+  analytic SEs (a `q < 1`, `gls = TRUE`, rank-satisfied fit). **Which
+  method is valid at `p >= NT` is a property of the function rather than
+  of this argument alone; see the "High-dimensional (`p >= NT`) bands"
+  paragraph of Details, which also documents the warning such a call
+  emits.**
 
 - B:
 
@@ -264,13 +267,20 @@ cohort (`K = G`); `"all_post_treatment"` to one effect per `(g, t)` cell
 user-supplied contrasts. For `"twfeCovs"` fits, only `"cohort"` and
 `"custom"` are supported.
 
-**Joint covariance.** The `K x K` covariance `Sigma = Sigma_1 + Sigma_2`
-is reconstructed at call time from the fit's stored slots (design
-matrix, selected support, `theta_hat` / `beta_hat`,
-`cohort_probs_overall`, `sig_eps_sq`). `Sigma_1` is the
-regression-coefficient piece and `Sigma_2` the cohort-probability piece,
-generalizing the package's per-point variance machinery (the same
-machinery
+**Joint covariance.** The `K x K` covariance
+`Sigma = Sigma_1 + Sigma_2 + Sigma_3` is reconstructed at call time from
+the fit's stored slots (design matrix, selected support, `theta_hat` /
+`beta_hat`, `cohort_probs_overall`, `sig_eps_sq`). `Sigma_1` is the
+regression-coefficient piece. `Sigma_2` is the cohort-probability piece,
+which is non-zero only for `family = "event_study"`, whose effects pool
+across cohorts weighted by the estimated cohort probabilities. `Sigma_3`
+is the piece from the estimated covariate means of the cohorts, which is
+0 without covariates (see `att_se` in
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
+A cohort with a single unit adds nothing to `Sigma_3`, so the intervals
+for its effects are too narrow if they vary with the covariates. The
+three pieces generalize the package's per-point variance machinery (the
+same machinery
 [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md)
 uses). By construction `sqrt(diag(Sigma))` equals the package's existing
 per-point standard errors for the corresponding effects. The `Sigma`
@@ -293,10 +303,11 @@ adjusted p-value is the signal.
 uniformly valid: a
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 fit under `method = "bootstrap"`. That is the full-design desparsified
-multiplier bootstrap band, whose family-wise coverage is validated
-near-nominally in simulation (shown in a revision of Faletto (2025) in
-preparation; see
-[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+multiplier bootstrap band, whose family-wise coverage is near nominal in
+simulations whose treatment effects do not vary with the covariates
+(shown in a revision of Faletto (2025) in preparation; see
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md);
+the `method` entry says what can happen if they do).
 
 Every other `p >= NT` combination returns the fixed-`p`
 **post-selection** band on the selected support instead, and that band
@@ -355,10 +366,10 @@ influence function.
 guarantees joint asymptotic normality (for fixed-weight and two-sample
 cohort-weight linear combinations, scalar results are Theorems
 6.4(a)–(b) and D.2(b) of Faletto 2025; joint normality follows by the
-Cramer-Wold device), and the package's default cohort sample-proportions
-estimator satisfies the outcome-free influence-function condition under
-which regression and propensity-score noise are asymptotically
-orthogonal (shown in a revision of Faletto (2025) in preparation; see
+Cramer-Wold device). For the cohort sample proportions that the package
+uses as weights, the errors behind `Sigma_1`, `Sigma_2` and `Sigma_3`
+are asymptotically uncorrelated (shown in a revision of Faletto (2025)
+in preparation; see
 [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
 
 **Conservative fallback.** The function falls back to
@@ -493,19 +504,19 @@ simultaneous band by default, or pointwise Wald intervals when
   print(sci)
 #> Parametric simultaneous (1 - alpha) confidence intervals
 #> Family: event_study, K = 5, alpha = 0.05
-#> Simultaneous critical value: 2.4508 (pointwise 1.9600, Bonferroni 2.5758)
+#> Simultaneous critical value: 2.4517 (pointwise 1.9600, Bonferroni 2.5758)
 #> 
 #>  effect estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low
-#>      e0 0.000000           0.0000000             0.000000         0.000000
-#>      e1 1.344442           0.9871502             1.701733         1.058702
-#>      e2 3.211125           2.8024962             3.619755         2.884329
-#>      e3 3.779014           3.0772675             4.480760         3.217801
-#>      e4 5.759966           5.3189458             6.200987         5.407266
+#>      e0 0.000000           0.0000000             0.000000        0.0000000
+#>      e1 1.157021           0.6975648             1.616476        0.7897129
+#>      e2 3.361833           2.8341985             3.889468        2.9400204
+#>      e3 3.804253           2.9751566             4.633349        3.1414394
+#>      e4 5.709415           4.7953975             6.623433        4.9787121
 #>  pointwise_ci_high
 #>           0.000000
-#>           1.630181
-#>           3.537921
-#>           4.340226
-#>           6.112667
+#>           1.524328
+#>           3.783646
+#>           4.467066
+#>           6.440118
 # }
 ```

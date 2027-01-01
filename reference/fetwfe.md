@@ -272,36 +272,31 @@ fetwfe(
 - se_type:
 
   Character; one of `"default"`, `"conservative"`, or `"cluster"`.
-  `"default"` returns the tight Gaussian variance
-  `sqrt(att_var_1 + att_var_2)`, which is asymptotically exact when
-  cohort probabilities are estimated by the package's default cohort
-  sample-proportions estimator (`hat_pi_g = N_g / N`) or any other
-  standard outcome-free influence-function propensity-score estimator
-  (multinomial logit, any GLM on `W | X`, kernel/series regression of
-  `1{W = g}` on `X`) (shown in a revision of Faletto (2025) in
-  preparation; see
+  `"default"` returns the tight Gaussian standard error
+  `sqrt(att_var_1 + att_var_2 + att_var_3)`, with one term each for the
+  noise in the outcome, the estimated cohort weights, and the estimated
+  covariate means of the cohorts (0 without covariates; see `att_se`).
+  It is asymptotically exact for the weights that the package uses, the
+  cohort sample proportions `hat_pi_g = N_g / N` (shown in a revision of
+  Faletto (2025) in preparation; see
   [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
   `"conservative"` returns the Cauchy-Schwarz upper bound
-  `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which
-  arXiv v4 of Faletto (2025) proves for cohort weights estimated on the
-  same data (Theorems 6.4(c) and C.1(h)); because `"default"` is exact
-  for outcome-free estimators, `"conservative"` is only needed if the
-  propensity-score estimator uses outcome residuals and may correlate
-  with the regression noise (e.g., a Robins-Rotnitzky-augmented
-  doubly-robust estimator, which the package does not currently
-  implement). Supplying `indep_counts` makes `"conservative"` give the
-  same standard error as `"default"` (matching the two-sample regime of
-  Theorem 6.4(b)). `"cluster"` is an *experimental* unit-clustered
-  Liang-Zeger sandwich SE on the bridge-selected support (see the
-  companion vignette `inference_vignette` for the formula, the
-  assumptions, and the theory-pending caveat); only meaningful when
-  `q < 1` (the bridge oracle property is required), and the SE is `NA`
-  regardless of `se_type` whenever `calc_ses` is `FALSE` (see `att_se`).
-  The default value of `"default"` corresponds to the new tight Gaussian
-  default introduced in version 1.12.0; previous versions used the
-  conservative Cauchy-Schwarz formula as the default. To recover the
-  prior conservative default behavior, pass `se_type = "conservative"`
-  without `indep_counts`.
+  `sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)` (Theorems 6.4(c) and
+  C.1(h) of Faletto (2025); arXiv v4 omits `att_var_3`). It is only
+  needed for cohort weights whose errors may be correlated with the
+  other two, for example weights that use outcome residuals, which the
+  package does not currently implement. Supplying `indep_counts` makes
+  `"conservative"` give the same standard error as `"default"` (matching
+  the two-sample regime of Theorem 6.4(b)). `"cluster"` is an
+  *experimental* unit-clustered Liang-Zeger sandwich SE on the
+  bridge-selected support (see the companion vignette
+  `inference_vignette` for the formula, the assumptions, and the
+  theory-pending caveat); only meaningful when `q < 1` (the bridge
+  oracle property is required), and the SE is `NA` regardless of
+  `se_type` whenever `calc_ses` is `FALSE` (see `att_se`). The default
+  value of `"default"` corresponds to the new tight Gaussian default
+  introduced in version 1.12.0; previous versions used the conservative
+  Cauchy-Schwarz formula as the default.
 
 - lambda_selection:
 
@@ -309,7 +304,7 @@ fetwfe(
   `"cv"` (10-fold cross-validation via
   [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
   for `0 < q < 1`, or
-  [`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
+  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
   for the `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the
   solver's lambda grid; the prior default for v1.12.0 and earlier).
   `"cv"` is the default and recommended choice; on the
@@ -451,23 +446,28 @@ An object of class `fetwfe` containing the following elements:
 - att_se:
 
   A standard error for the ATT. Under the default `se_type = "default"`,
-  the SE is the tight Gaussian variance `sqrt(att_var_1 + att_var_2)`.
-  This is asymptotically exact when cohort probabilities are estimated
-  by the package's default cohort sample-proportions estimator
-  `hat_pi_g = N_g / N` (or by multinomial logit, any GLM on `W | X`, or
-  kernel/series regression of `1{W = g}` on `X`), because the regression
-  and propensity-score noise terms are asymptotically orthogonal (shown
-  in a revision of Faletto (2025) in preparation; see
+  it is `sqrt(att_var_1 + att_var_2 + att_var_3)`. The first term comes
+  from the noise in the outcome and the second from the estimated cohort
+  weights. The third comes from the estimated covariate means of the
+  cohorts. The regression centers the covariates at each cohort's sample
+  means, so the estimated effects are averages over the sampled units,
+  while the ATT is an average over the population. `att_var_3` accounts
+  for this difference. It is larger the more the estimated effects vary
+  with the covariates, and it is 0 without covariates. A cohort with a
+  single unit contributes 0 to it, because the spread of its covariates
+  cannot be estimated. The standard error is asymptotically exact for
+  the package's cohort sample proportions `hat_pi_g = N_g / N`, because
+  the three errors are asymptotically uncorrelated (shown in a revision
+  of Faletto (2025) in preparation; see
   [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
-  Under `se_type = "conservative"` (or in version \<= 1.11.7 by
-  default), the SE is the Cauchy-Schwarz upper bound
-  `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which
-  arXiv v4 of Faletto (2025) proves for cohort weights estimated on the
-  same data (Theorems 6.4(c) and C.1(h)). When `indep_counts` is
-  provided, `"conservative"` gives the same `att_se` as `"default"`
-  (Theorem 6.4(b)), and `"cluster"` still uses the cluster-robust
-  sandwich for `att_var_1`. `NA` when standard errors were not computed
-  (`calc_ses` is `FALSE`), for example when `q = 1` or `gls = FALSE`.
+  Under `se_type = "conservative"`, the SE is the Cauchy-Schwarz upper
+  bound `sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)` (Theorems 6.4(c)
+  and C.1(h) of Faletto (2025); arXiv v4 omits `att_var_3`). When
+  `indep_counts` is provided, `"conservative"` gives the same `att_se`
+  as `"default"` (Theorem 6.4(b)), and `"cluster"` still uses the
+  cluster-robust sandwich for `att_var_1`. `NA` when standard errors
+  were not computed (`calc_ses` is `FALSE`), for example when `q = 1` or
+  `gls = FALSE`.
 
 - att_p_value:
 
@@ -495,7 +495,15 @@ An object of class `fetwfe` containing the following elements:
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
   each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for
-  example when `q = 1` or `gls = FALSE`.
+  example when `q = 1` or `gls = FALSE`. The standard error of a cohort
+  with a single unit leaves out the error in that cohort's average
+  covariates, so it is too small if the effect varies with the
+  covariates; [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) name such cohorts
+  in a note. The cohorts' intervals can cover far too rarely even if
+  `p < NT`, most of all in small samples, mainly because the penalty
+  pulls the cohorts' effects toward each other and the standard errors
+  do not count that bias.
 
 - cohort_probs:
 
@@ -589,7 +597,7 @@ An object of class `fetwfe` containing the following elements:
   Character scalar; either `"cv"` (cross-validation via
   [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
   for `0 < q < 1` or
-  [`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
+  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
   for `q = 1`; v1.13.0+ default) or `"bic"` (BIC over the solver's
   lambda grid; the prior default). Mirrors the `lambda_selection`
   argument the user passed.
@@ -769,8 +777,9 @@ An object of class `fetwfe` containing the following elements:
 
   variance_components
 
-  :   A list exposing the two variance pieces (`att_var_1`, `att_var_2`)
-      plus their package-notation counterparts (`V_1`, `V_2`), the
+  :   A list exposing the three variance pieces (`att_var_1`,
+      `att_var_2`, `att_var_3`; see `att_se`) plus their
+      package-notation counterparts (`V_1`, `V_2`, `V_3`), the
       unit-scaled variance estimators (`tilde_v_N`, `tilde_v_N_C`,
       `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
       `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`.
@@ -874,7 +883,8 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
       cv_folds = 3)
 
   # FETWFE estimates a negative overall ATT on the elasticity-scaled female
-  # suicide rate, with a 95% confidence interval that excludes zero.
+  # suicide rate (with cv_folds = 3 for speed here, the 95% CI excludes zero;
+  # with the default cv_folds = 10 as in the README, it includes zero).
   # The selection step retains heterogeneous cohort effects (several cohorts
   # are pruned to exactly zero), rather than fusing to a single common effect.
   print(res, max_cohorts = Inf)
@@ -886,49 +896,53 @@ if (requireNamespace("bacondecomp", quietly = TRUE)) {
 #> 
 #> Overall Average Treatment Effect (ATT):
 #>   Estimate:   -0.0567
-#>   Std. Error: 0.0182
-#>   P-value:    0.001792
+#>   Std. Error: 0.0254
+#>   P-value:    0.02564
 #>   Selected:   TRUE
-#>   95% CI:    [-0.0923, -0.0211]
+#>   95% CI:    [-0.1065, -0.0069]
 #> 
 #> Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:
-#>  cohort    estimate          se       ci_low      ci_high      p_value selected
-#>    1969  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1970 -0.42881038 0.046109477 -0.554505266 -0.303115488 1.406682e-20     TRUE
-#>    1971 -0.02542304 0.019784920 -0.079356926  0.028510847 8.272240e-01     TRUE
-#>    1972 -0.01338821 0.009353596 -0.038886208  0.012109782 7.299130e-01     TRUE
-#>    1973 -0.06021773 0.013019753 -0.095709701 -0.024725749 2.995271e-05     TRUE
-#>    1974 -0.02710123 0.012968828 -0.062454379  0.008251928 2.565183e-01     TRUE
-#>    1975  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1976 -0.06525143 0.063546142 -0.238478841  0.107975978 9.437875e-01     TRUE
-#>    1977 -0.11875293 0.024160053 -0.184613469 -0.052892382 7.093204e-06     TRUE
-#>    1980  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1984  0.00000000 0.000000000  0.000000000  0.000000000           NA    FALSE
-#>    1985  0.14381234 0.050853587  0.005184961  0.282439718 3.676481e-02     TRUE
+#>  cohort    estimate          se       ci_low     ci_high    p_value selected
+#>    1969  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+#>    1970 -0.42881038 0.304625577 -1.259511703 0.401890949 0.74975159     TRUE
+#>    1971 -0.02542304 0.031177103 -0.110441706 0.059595628 0.98617215     TRUE
+#>    1972 -0.01338821 0.009687594 -0.039805880 0.013029455 0.76757612     TRUE
+#>    1973 -0.06021773 0.023968337 -0.125578386 0.005142936 0.09194178     TRUE
+#>    1974 -0.02710123 0.013259709 -0.063259902 0.009057451 0.28410794     TRUE
+#>    1975  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+#>    1976 -0.06525143 0.063956556 -0.239658308 0.109155445 0.94695055     TRUE
+#>    1977 -0.11875293 0.068241858 -0.304845644 0.067339793 0.49437837     TRUE
+#>    1980  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+#>    1984  0.00000000 0.000000000  0.000000000 0.000000000         NA    FALSE
+#>    1985  0.14381234 0.050996956  0.004745754 0.282878924 0.03776203     TRUE
+#> 
+#> Note: only one unit in cohort(s) 1976, 1985. Their standard errors (and any
+#>   overall or event-study standard errors that include them) leave out the error
+#>   in those cohorts' average covariates and can be too small.
 #> 
 #> Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:
-#>  event_time n_cohorts      estimate          se       ci_low    ci_high
-#>           0        12  0.0000000000 0.000000000  0.000000000 0.00000000
-#>           1        12  0.0033610550 0.004142695 -0.007688979 0.01441109
-#>           2        12  0.0033610550 0.004142695 -0.007688979 0.01441109
-#>           3        12 -0.0063878668 0.008934971 -0.030220601 0.01744487
-#>           4        12 -0.0005576368 0.010913740 -0.029668449 0.02855318
-#>           5        12 -0.0005576368 0.010913740 -0.029668449 0.02855318
-#>           6        12 -0.0005576368 0.010913740 -0.029668449 0.02855318
-#>           7        12 -0.0145862548 0.012286319 -0.047358221 0.01818571
-#>           8        12 -0.0471257129 0.022197129 -0.106333321 0.01208189
-#>           9        12 -0.0471257129 0.022197129 -0.106333321 0.01208189
+#>  event_time n_cohorts      estimate          se      ci_low    ci_high
+#>           0        12  0.0000000000 0.000000000  0.00000000 0.00000000
+#>           1        12  0.0033610550 0.004147347 -0.00762745 0.01434956
+#>           2        12  0.0033610550 0.004147347 -0.00762745 0.01434956
+#>           3        12 -0.0063878668 0.009186399 -0.03072747 0.01795174
+#>           4        12 -0.0005576368 0.011118629 -0.03001673 0.02890146
+#>           5        12 -0.0005576368 0.011118629 -0.03001673 0.02890146
+#>           6        12 -0.0005576368 0.011118629 -0.03001673 0.02890146
+#>           7        12 -0.0145862548 0.013857763 -0.05130276 0.02213025
+#>           8        12 -0.0471257129 0.031644540 -0.13096874 0.03671732
+#>           9        12 -0.0471257129 0.031644540 -0.13096874 0.03671732
 #>    p_value
 #>         NA
-#>  0.9439705
-#>  0.9439705
-#>  0.9710297
+#>  0.9367162
+#>  0.9367162
+#>  0.9702462
 #>  1.0000000
 #>  1.0000000
 #>  1.0000000
-#>  0.7428506
-#>  0.1797356
-#>  0.1797356
+#>  0.8178966
+#>  0.5172140
+#>  0.5172140
 #>   ... and 18 more event times.
 #> 
 #> Model Details:

@@ -173,12 +173,12 @@ better to large effect families and is heteroskedasticity/cluster-robust by
 construction (it always reports cluster-robust per-unit standard errors,
 regardless of the fit's <code>se_type</code>). <code>method = "bootstrap"</code> supports all four
 families (for <code>"twfeCovs"</code> fits, only <code>"cohort"</code> and <code>"custom"</code> are
-defined). For <code>family = "event_study"</code> the bootstrap additionally perturbs
-the per-unit cohort-probability (propensity) influence function with its own
-independent multiplier stream – a two-channel bootstrap matching the
-analytic variance <code>Sigma = Sigma_1 + Sigma_2</code> (the event-study family is the
-one whose <code>Sigma_2</code> is non-zero, because each event-time effect pools across
-cohorts weighted by the estimated cohort probabilities). When the (full)
+defined). A second, independent multiplier stream perturbs the per-unit
+influence functions of the estimated cohort probabilities (for
+<code>family = "event_study"</code>) and of the estimated covariate means of the
+cohorts (for fits with covariates), matching the analytic variance
+<code>Sigma = Sigma_1 + Sigma_2 + Sigma_3</code> (see <em>Joint covariance</em> in Details).
+When the (full)
 design is <strong>high-dimensional (<code>p &gt;= NT</code>)</strong> – where the analytic Gram inverse
 need not exist – the bootstrap uses the full-design <strong>desparsified</strong>
 construction, with per-effect nodewise directions. This desparsified
@@ -192,7 +192,10 @@ revision of Faletto (2025) in preparation; see
 simulation anchor in <code><a href="../articles/simultaneous_cis_vignette.html">vignette("simultaneous_cis_vignette")</a></code>, the band
 sibling of the scalar result (~0.94); the cohort and
 all-post-treatment families use the same construction but were not
-separately simulated. As with the scalar, validity rests on the sparsity /
+separately simulated. The treatment effects in these simulations do not vary
+with the covariates. If they do, the lasso shrinks the estimated interactions
+toward zero, so <code>Sigma_3</code> is estimated too small and the band can
+under-cover. As with the scalar, validity rests on the sparsity /
 restricted-eigenvalue primitives (assumed, not proved), so inspect the
 returned <code>feasibility</code> / <code>converged</code> diagnostics. The
 desparsified path covers all
@@ -326,11 +329,18 @@ reaches (<code>K &lt;= T - 1</code>); <code>"cohort"</code> to one effect per tr
 (<code>K = num_treats</code>); <code>"custom"</code> to the <code>K = nrow(contrasts)</code> user-supplied
 contrasts. For <code>"twfeCovs"</code> fits, only <code>"cohort"</code> and <code>"custom"</code> are
 supported.</p>
-<p><strong>Joint covariance.</strong> The <code>K x K</code> covariance <code>Sigma = Sigma_1 + Sigma_2</code> is
+<p><strong>Joint covariance.</strong> The <code>K x K</code> covariance
+<code>Sigma = Sigma_1 + Sigma_2 + Sigma_3</code> is
 reconstructed at call time from the fit's stored slots (design matrix,
 selected support, <code>theta_hat</code> / <code>beta_hat</code>, <code>cohort_probs_overall</code>,
-<code>sig_eps_sq</code>). <code>Sigma_1</code> is the regression-coefficient piece and <code>Sigma_2</code>
-the cohort-probability piece, generalizing the package's per-point variance
+<code>sig_eps_sq</code>). <code>Sigma_1</code> is the regression-coefficient piece. <code>Sigma_2</code> is
+the cohort-probability piece, which is non-zero only for
+<code>family = "event_study"</code>, whose effects pool across cohorts weighted by the
+estimated cohort probabilities. <code>Sigma_3</code> is the piece from the estimated
+covariate means of the cohorts, which is 0 without covariates (see <code>att_se</code> in
+<code><a href="fetwfe.html">fetwfe()</a></code>). A cohort with a single unit adds nothing to <code>Sigma_3</code>, so the
+intervals for its effects are too narrow if they vary with the covariates.
+The three pieces generalize the package's per-point variance
 machinery (the same machinery <code><a href="eventStudy.html">eventStudy()</a></code> uses). By construction
 <code>sqrt(diag(Sigma))</code> equals the package's existing per-point standard errors
 for the corresponding effects. The <code>Sigma</code> blocks are not persisted on the
@@ -348,9 +358,10 @@ its <code>NA</code> adjusted p-value is the signal.</p>
 <p><strong>High-dimensional (<code>p &gt;= NT</code>) bands.</strong> One route out of the four is
 uniformly valid: a <code><a href="fetwfe.html">fetwfe()</a></code> fit under
 <code>method = "bootstrap"</code>. That is the full-design desparsified multiplier
-bootstrap band, whose family-wise coverage is validated near-nominally in
-simulation (shown in a revision of Faletto (2025) in preparation; see
-<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).</p>
+bootstrap band, whose family-wise coverage is near nominal in simulations
+whose treatment effects do not vary with the covariates (shown in a revision
+of Faletto (2025) in preparation; see <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>; the
+<code>method</code> entry says what can happen if they do).</p>
 <p>Every other <code>p &gt;= NT</code> combination returns the fixed-<code>p</code> <strong>post-selection</strong>
 band on the selected support instead, and that band is not valid there: a
 #308 coverage study measures it at roughly 0.09 against 0.95 nominal, <strong>even
@@ -390,10 +401,9 @@ band is built from the empirical per-unit influence function.</p>
 guarantees joint asymptotic normality (for fixed-weight and two-sample
 cohort-weight linear combinations, scalar results are Theorems 6.4(a)–(b)
 and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
-device), and the package's default cohort sample-proportions estimator
-satisfies the outcome-free influence-function condition under which
-regression and propensity-score noise are asymptotically orthogonal (shown
-in a revision of Faletto (2025) in preparation; see
+device). For the cohort sample proportions that the package uses as weights,
+the errors behind <code>Sigma_1</code>, <code>Sigma_2</code> and <code>Sigma_3</code> are asymptotically
+uncorrelated (shown in a revision of Faletto (2025) in preparation; see
 <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>).</p>
 <p><strong>Conservative fallback.</strong> The function falls back to Bonferroni-corrected
 pointwise CIs only when the fit was made with <code>se_type = "conservative"</code>
@@ -506,20 +516,20 @@ intervals when <code>ci_type = "pointwise"</code>).</p></div>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">sci</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Parametric simultaneous (1 - alpha) confidence intervals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Family: event_study, K = 5, alpha = 0.05</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Simultaneous critical value: 2.4508 (pointwise 1.9600, Bonferroni 2.5758)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Simultaneous critical value: 2.4517 (pointwise 1.9600, Bonferroni 2.5758)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  effect estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      e0 0.000000           0.0000000             0.000000         0.000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      e1 1.344442           0.9871502             1.701733         1.058702</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      e2 3.211125           2.8024962             3.619755         2.884329</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      e3 3.779014           3.0772675             4.480760         3.217801</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      e4 5.759966           5.3189458             6.200987         5.407266</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      e0 0.000000           0.0000000             0.000000        0.0000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      e1 1.157021           0.6975648             1.616476        0.7897129</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      e2 3.361833           2.8341985             3.889468        2.9400204</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      e3 3.804253           2.9751566             4.633349        3.1414394</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      e4 5.709415           4.7953975             6.623433        4.9787121</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  pointwise_ci_high</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>           0.000000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           1.630181</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           3.537921</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           4.340226</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           6.112667</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           1.524328</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           3.783646</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           4.467066</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           6.440118</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

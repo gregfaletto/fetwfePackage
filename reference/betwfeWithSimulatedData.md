@@ -145,7 +145,7 @@ betwfeWithSimulatedData(
   `"cv"` (10-fold cross-validation via
   [`grpreg::cv.grpreg`](https://pbreheny.github.io/grpreg/reference/cv.grpreg.html)
   for `0 < q < 1`, or
-  [`glmnet::cv.glmnet`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
+  [`glmnet::cv.glmnet`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
   for the `q = 1` lasso; the v1.13.0+ default) or `"bic"` (BIC over the
   solver's lambda grid; the prior default for v1.12.0 and earlier).
   `"cv"` is the default and recommended choice (on
@@ -249,7 +249,12 @@ An object of class `betwfe` containing the following elements:
   A vector containing the (asymptotically exact, non-conservative)
   standard errors for the estimated average treatment effects within
   each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for
-  example when `q = 1`.
+  example when `q = 1`. The standard error of a cohort with a single
+  unit leaves out the error in that cohort's average covariates, so it
+  is too small if the effect varies with the covariates;
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) name such cohorts
+  in a note.
 
 - cohort_probs:
 
@@ -507,12 +512,12 @@ An object of class `betwfe` containing the following elements:
 
   variance_components
 
-  :   A list exposing the two variance pieces (`att_var_1`, `att_var_2`)
-      plus package-notation counterparts (`V_1`, `V_2`), the unit-scaled
-      variance estimators (`tilde_v_N`, `tilde_v_N_C`,
-      `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`,
-      `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`.
-      The Wald CI is
+  :   A list exposing the three variance pieces (`att_var_1`,
+      `att_var_2`, `att_var_3`) plus package-notation counterparts
+      (`V_1`, `V_2`, `V_3`), the unit-scaled variance estimators
+      (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
+      `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled
+      `hat_v_N = T * tilde_v_N`. The Wald CI is
       `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]`
       (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto
       2025). New in v1.12.0 (issue \#141 + \#146).

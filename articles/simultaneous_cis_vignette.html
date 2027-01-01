@@ -134,20 +134,20 @@ correction needed.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">sci</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Parametric simultaneous (1 - alpha) confidence intervals</span></span>
 <span><span class="co">#&gt; Family: event_study, K = 5, alpha = 0.05</span></span>
-<span><span class="co">#&gt; Simultaneous critical value: 2.3689 (pointwise 1.9600, Bonferroni 2.5758)</span></span>
+<span><span class="co">#&gt; Simultaneous critical value: 2.4875 (pointwise 1.9600, Bonferroni 2.5758)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  effect   estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low</span></span>
-<span><span class="co">#&gt;      e0  0.0000000           0.0000000            0.0000000        0.0000000</span></span>
-<span><span class="co">#&gt;      e1 -0.6567350          -0.9334293           -0.3800407       -0.8856662</span></span>
-<span><span class="co">#&gt;      e2 -0.6567350          -0.9334293           -0.3800407       -0.8856662</span></span>
-<span><span class="co">#&gt;      e3 -2.9376765          -3.4004770           -2.4748760       -3.3205882</span></span>
-<span><span class="co">#&gt;      e4  0.1720189          -0.4049644            0.7490021       -0.3053653</span></span>
+<span><span class="co">#&gt;      e0  0.5305840          -0.1830623            1.2442303      -0.03172525</span></span>
+<span><span class="co">#&gt;      e1 -0.5988872          -1.6346010            0.4368266      -1.41496575</span></span>
+<span><span class="co">#&gt;      e2 -0.3743393          -1.5114124            0.7627338      -1.27028272</span></span>
+<span><span class="co">#&gt;      e3 -3.6261058          -5.1624157           -2.0897959      -4.83662322</span></span>
+<span><span class="co">#&gt;      e4  0.4891180          -0.5459237            1.5241597      -0.32643096</span></span>
 <span><span class="co">#&gt;  pointwise_ci_high</span></span>
-<span><span class="co">#&gt;          0.0000000</span></span>
-<span><span class="co">#&gt;         -0.4278038</span></span>
-<span><span class="co">#&gt;         -0.4278038</span></span>
-<span><span class="co">#&gt;         -2.5547648</span></span>
-<span><span class="co">#&gt;          0.6494030</span></span></code></pre></div>
+<span><span class="co">#&gt;          1.0928933</span></span>
+<span><span class="co">#&gt;          0.2171914</span></span>
+<span><span class="co">#&gt;          0.5216041</span></span>
+<span><span class="co">#&gt;         -2.4155884</span></span>
+<span><span class="co">#&gt;          1.3046670</span></span></code></pre></div>
 <p>The returned <code>simultaneous_cis</code> S3 object has four main
 slots:</p>
 <ul>
@@ -265,7 +265,7 @@ adds Monte Carlo noise.</p>
 <span>  bootstrap  <span class="op">=</span> <span class="va">sci_boot</span><span class="op">$</span><span class="va">critical_value</span>,</span>
 <span>  bonferroni <span class="op">=</span> <span class="va">sci_boot</span><span class="op">$</span><span class="va">bonferroni_critical_value</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  pointwise   analytic  bootstrap bonferroni </span></span>
-<span><span class="co">#&gt;   1.959964   2.479436   2.374132   2.865260</span></span></code></pre></div>
+<span><span class="co">#&gt;   1.959964   2.609750   2.481746   2.865260</span></span></code></pre></div>
 <p>There are two main reasons to use the bootstrap:</p>
 <ul>
 <li>
@@ -279,7 +279,7 @@ event-time grid. The bootstrap scales linearly in
 <strong>It is heteroskedasticity- and cluster-robust by
 construction.</strong> Its per-unit influence matrix
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>
-reproduces the cluster-robust joint covariance
+for the regression noise reproduces the cluster-robust joint covariance
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi></mrow><mo stretchy="false" form="prefix">(</mo><mi>F</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mi>T</mi><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\mathrm{crossprod}(F)/(NT)^2</annotation></semantics></math>
 matches it up to the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">N/(N-1)</annotation></semantics></math>
@@ -295,12 +295,13 @@ RNG.</p>
 the fitted object (all four for <code><a href="../reference/fetwfe.html">fetwfe()</a></code>,
 <code><a href="../reference/betwfe.html">betwfe()</a></code>, and <code><a href="../reference/etwfe.html">etwfe()</a></code>, and
 <code>"cohort"</code> and <code>"custom"</code> for
-<code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>). For <code>family = "event_study"</code>, the
-bootstrap perturbs a second, independent multiplier stream over a
-per-unit propensity influence function alongside the regression stream.
-This two-channel bootstrap reproduces the analytic variance
-decomposition
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Σ</mi><mo>=</mo><msub><mi mathvariant="normal">Σ</mi><mn>1</mn></msub><mo>+</mo><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">\Sigma = \Sigma_1 + \Sigma_2</annotation></semantics></math>.</p>
+<code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>). Alongside the regression stream, the bootstrap
+draws a second, independent multiplier stream. It perturbs the per-unit
+influence functions of the estimated cohort weights (for
+<code>family = "event_study"</code>) and of the estimated covariate
+means of the cohorts (for fits with covariates). This reproduces the
+analytic variance decomposition
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Σ</mi><mo>=</mo><msub><mi mathvariant="normal">Σ</mi><mn>1</mn></msub><mo>+</mo><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub><mo>+</mo><msub><mi mathvariant="normal">Σ</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">\Sigma = \Sigma_1 + \Sigma_2 + \Sigma_3</annotation></semantics></math>.</p>
 <p>Event-study estimates are the family with a nonzero propensity term
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\Sigma_2</annotation></semantics></math>,
 because each event-time effect pools across cohorts treated by that
@@ -308,12 +309,17 @@ event time using estimated cohort weights. Without
 <code>indep_counts</code>, those weights are the sample proportions
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>π</mi><mo accent="true">̂</mo></mover><mi>g</mi></msub><mo>=</mo><msub><mi>N</mi><mi>g</mi></msub><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">\hat\pi_g = N_g / N</annotation></semantics></math>,
 whose per-unit influence function is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ξ</mi><mi>i</mi></msub><mo>=</mo><msub><mi>e</mi><msub><mi>W</mi><mi>i</mi></msub></msub><mo>−</mo><mover><mi>π</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\xi_i = e_{W_i} - \hat\pi</annotation></semantics></math>.
-Because sample proportions depend only on treatment assignments and not
-on outcome noise, the two channels are asymptotically uncorrelated
-(shown in a revision of Faletto (2025) in preparation; see
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ξ</mi><mi>i</mi></msub><mo>=</mo><msub><mi>e</mi><msub><mi>W</mi><mi>i</mi></msub></msub><mo>−</mo><mover><mi>π</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\xi_i = e_{W_i} - \hat\pi</annotation></semantics></math>.</p>
+<p>The term
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>3</mn></msub><annotation encoding="application/x-tex">\Sigma_3</annotation></semantics></math>
+comes from centering the covariates at each cohort’s sample means. It’s
+zero without covariates, and <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>
+explains it. Neither the cohort shares nor the covariate means depend on
+outcome noise, and the errors in a cohort’s covariate means average to
+zero whatever the shares are. So the three errors are asymptotically
+uncorrelated (shown in a revision of Faletto (2025) in preparation; see
 <code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>). Their variances add with
-no cross-term, and that’s why the two multiplier streams are drawn
+no cross-term, and that’s why the multipliers are drawn
 independently.</p>
 <p>On a <code>se_type = "cluster"</code> fit, the event-study bootstrap
 per-effect standard errors match the analytic ones to machine precision.
@@ -321,10 +327,8 @@ The analytic and bootstrap critical values still agree asymptotically
 and differ slightly in finite samples for the reasons above, plus an
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mi>/</mi><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(1/N)</annotation></semantics></math><code>cadjust</code> weighting difference between
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\Sigma_1</annotation></semantics></math>
-and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\Sigma_2</annotation></semantics></math>.
-The chunk below runs on the non-<code>cluster</code> fit
-<code>res_default</code>:</p>
+and the other terms. The chunk below runs on the
+non-<code>cluster</code> fit <code>res_default</code>:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">es_boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simultaneousCIs.html">simultaneousCIs</a></span><span class="op">(</span><span class="va">res_default</span>, family <span class="op">=</span> <span class="st">"event_study"</span>,</span>
 <span>                           method <span class="op">=</span> <span class="st">"bootstrap"</span>, B <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -333,7 +337,7 @@ The chunk below runs on the non-<code>cluster</code> fit
 <span>  bootstrap  <span class="op">=</span> <span class="va">es_boot</span><span class="op">$</span><span class="va">critical_value</span>,</span>
 <span>  bonferroni <span class="op">=</span> <span class="va">es_boot</span><span class="op">$</span><span class="va">bonferroni_critical_value</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  pointwise   analytic  bootstrap bonferroni </span></span>
-<span><span class="co">#&gt;   1.959964   2.368881   2.355248   2.575829</span></span></code></pre></div>
+<span><span class="co">#&gt;   1.959964   2.487459   2.342977   2.575829</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="high-dimensional-panels-p-geq-nt">High-dimensional panels
@@ -356,10 +360,10 @@ shown in a revision of Faletto (2025) in preparation; see
 simultaneous bands when
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>≥</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p \geq NT</annotation></semantics></math>.
 It works for <code>family = "event_study"</code> too, adding the
-per-unit propensity channel for the two-channel
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="normal">Σ</mi><mn>1</mn></msub><mo>+</mo><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">\Sigma_1 + \Sigma_2</annotation></semantics></math>
-bootstrap. In the high-dimensional regime, the band is <strong>centered
-on the debiased estimate</strong> instead of the post-selection bridge
+per-unit propensity channel for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\Sigma_2</annotation></semantics></math>.
+In the high-dimensional regime, the band is <strong>centered on the
+debiased estimate</strong> instead of the post-selection bridge
 estimate, which would otherwise introduce selection bias. You can
 generate
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&gt;</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p &gt; NT</annotation></semantics></math>
@@ -371,9 +375,13 @@ for <code><a href="../reference/fetwfe.html">fetwfe()</a></code> fits: both the 
 achieve near-nominal coverage at the studied
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&gt;</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p &gt; NT</annotation></semantics></math>
 design (shown in a revision of Faletto (2025) in preparation; see
-<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>). Both of those runs used
-<code>lambda_c = "cv"</code>, while the package default uses the fixed
-theory scale <code>lambda_c = 1.0</code>.</p>
+<code><a href="../articles/inference_vignette.html">vignette("inference_vignette")</a></code>). In that design, the
+treatment effects don’t vary with the covariates. If yours do, the lasso
+shrinks the estimated interactions toward zero, so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Σ</mi><mn>3</mn></msub><annotation encoding="application/x-tex">\Sigma_3</annotation></semantics></math>
+comes out too small and the intervals can be too narrow. Both of those
+runs used <code>lambda_c = "cv"</code>, while the package default uses
+the fixed theory scale <code>lambda_c = 1.0</code>.</p>
 <p>You can tune the nodewise penalty
 <code>lambda_node = lambda_c * max(|a|) * sqrt(log(p) / N)</code>
 through <code>lambda_c</code>. If <code>lambda_c</code> is too small,
@@ -502,10 +510,10 @@ multiplicity adjustment. For the bounds, the only change is swapping
 <span>  simul_width <span class="op">=</span> <span class="va">fit_sim</span><span class="op">$</span><span class="va">catt_df</span><span class="op">$</span><span class="va">ci_high</span> <span class="op">-</span> <span class="va">fit_sim</span><span class="op">$</span><span class="va">catt_df</span><span class="op">$</span><span class="va">ci_low</span>,</span>
 <span>  pointwise_width <span class="op">=</span> <span class="va">fit_pw</span><span class="op">$</span><span class="va">catt_df</span><span class="op">$</span><span class="va">ci_high</span> <span class="op">-</span> <span class="va">fit_pw</span><span class="op">$</span><span class="va">catt_df</span><span class="op">$</span><span class="va">ci_low</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt;        estimate         se simul_width pointwise_width</span></span>
-<span><span class="co">#&gt; [1,] -0.3943143 0.07754859   0.3463267       0.3039849</span></span>
-<span><span class="co">#&gt; [2,] -1.6489240 0.12781952   0.5708332       0.5010433</span></span>
-<span><span class="co">#&gt; [3,]  0.0000000 0.00000000   0.0000000       0.0000000</span></span></code></pre></div>
+<span><span class="co">#&gt;        estimate        se simul_width pointwise_width</span></span>
+<span><span class="co">#&gt; [1,] -0.2932887 0.1043793   0.4984099       0.4091592</span></span>
+<span><span class="co">#&gt; [2,] -2.3716746 0.5865013   2.8005374       2.2990428</span></span>
+<span><span class="co">#&gt; [3,]  1.8250140 0.8023860   3.8313849       3.1452955</span></span></code></pre></div>
 <p>Because the tidiers pass the fitted object’s bounds through
 untouched, <code>broom::tidy(fit)</code>’s cohort rows,
 <code>summary(fit)</code>, <code>cohortStudy(fit)</code>, and
@@ -529,21 +537,31 @@ error.</p>
 <p>In applied work, you often want to know whether a cohort’s treatment
 effect is distinguishable from zero—and whether you can actually
 conclude that it is zero. For <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and
-<code><a href="../reference/betwfe.html">betwfe()</a></code>, the estimator gives you an answer directly
-(<code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/twfeCovs.html">twfeCovs()</a></code> don’t return a
-<code>selected</code> column). Because the bridge penalty has
-<strong>restriction selection consistency</strong> (Theorem 6.2 of
-Faletto 2025), the <code>selected</code> flag on <code>catt_df</code>
-serves as an <strong>implicit hypothesis test</strong> of
+<code><a href="../reference/betwfe.html">betwfe()</a></code>, the estimator gives you an answer directly when
+it zeros a cohort out (<code><a href="../reference/etwfe.html">etwfe()</a></code> and <code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>
+don’t return a <code>selected</code> column). Because the bridge penalty
+has <strong>restriction selection consistency</strong> (Theorem 6.2 of
+Faletto 2025), <code>selected = FALSE</code> on <code>catt_df</code>
+provides a selection-based conclusion of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>H</mi><mn>0</mn></msub><mo>:</mo><msub><mi>τ</mi><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="prefix">(</mo><mi>g</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">H_0: \tau_{\text{ATT}}(g) = 0</annotation></semantics></math>
 with no extra computation:</p>
 <ul>
 <li>
 <code>selected = TRUE</code> (estimate
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\neq 0</annotation></semantics></math>)
-is the asymptotic analog of <strong>rejecting
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>H</mi><mn>0</mn></msub><annotation encoding="application/x-tex">H_0</annotation></semantics></math></strong>:
-the effect is nonzero.</li>
+means the estimator kept the cohort. Caution:
+<code>selected = TRUE</code> doesn’t show that the average effect is
+nonzero. <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> often keep a
+cohort whose average effect is zero, for example if its effect varies
+with the covariates. <code><a href="../reference/fetwfe.html">fetwfe()</a></code> can also keep it if an
+earlier cohort has a nonzero effect, because it shrinks the differences
+between the cohorts’ effects, not the effects themselves. The interval
+and p-value are a better guide, but those from <code><a href="../reference/fetwfe.html">fetwfe()</a></code> can
+also wrongly point to an effect, most of all in small samples: the
+penalty pulls the estimate toward the neighboring cohorts’ effects, and
+the standard error doesn’t count that. As a check, compare with
+<code><a href="../reference/etwfe.html">etwfe()</a></code>, which has no penalty. It needs more units than
+covariates in every cohort and in the never-treated group.</li>
 <li>
 <code>selected = FALSE</code> (estimate equal to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>)
@@ -573,41 +591,40 @@ tell you anything about the truth if it did. All an unregularized
 estimator can say is that the confidence interval contains
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>.
 You fail to reject the null, and you can’t accept it.</p>
-<p>Selection consistency changes that. Under Theorem 6.2,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>β</mi><mo accent="true">̂</mo></mover><mi>j</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\hat\beta_j = 0</annotation></semantics></math>
+<p>Selection consistency changes that. Theorem 6.2 applies to the fused
+differences that the bridge penalty acts on: each zero difference is
+estimated as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>
 exactly with probability tending to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>
-when the true effect is zero, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>β</mi><mo accent="true">̂</mo></mover><mi>j</mi></msub><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\hat\beta_j \neq 0</annotation></semantics></math>
-with probability tending to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>
-when the true effect is nonzero. So seeing
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>β</mi><mo accent="true">̂</mo></mover><mi>j</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\hat\beta_j = 0</annotation></semantics></math>
-is informative. If
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="prefix">(</mo><mi>g</mi><mo>,</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tau_{\text{ATT}}(g,t) = 0</annotation></semantics></math>,
-then
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>,
+and each nonzero one as nonzero with probability tending to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>.
+That carries over to an effect
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="prefix">(</mo><mi>g</mi><mo>,</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tau_{\text{ATT}}(g,t) = 0</annotation></semantics></math>
+whenever all penalized differences that add up to it are zero, giving
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">lim</mi><mo>⁡</mo></mrow><mrow><mi>N</mi><mo>→</mo><mi>∞</mi></mrow></msub><mi>P</mi><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="prefix">(</mo><mi>g</mi><mo>,</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lim_{N\to\infty} P(\hat\tau_{\text{ATT}}(g,t) = 0) = 1</annotation></semantics></math>,
 which Faletto (2025) calls “stronger than convergence in probability to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>.”</p>
-<p>It helps to be clear about which part of the theory does which job. A
-conventional Wald statistic <strong>can’t</strong> test the zero null
-here. When the true effect is zero, the statistic isn’t asymptotically
-normal (it converges in probability to
+<p>It helps to be clear about which part of the theory does which job.
+When the penalty sets an effect to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>,
+a conventional Wald statistic <strong>can’t</strong> test the zero null
+because the estimate isn’t asymptotically normal (it converges in
+probability to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>
 even after scaling by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>N</mi></msqrt><annotation encoding="application/x-tex">\sqrt{N}</annotation></semantics></math>).
-There’s no valid Wald test of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>H</mi><mn>0</mn></msub><mo>:</mo><mi>τ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">H_0: \tau = 0</annotation></semantics></math>,
-and you use selection consistency and the <code>selected</code> flag
-instead. The other half of the theory handles the effects the estimator
-retains. When an effect is truly nonzero, FETWFE is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>N</mi></msqrt><annotation encoding="application/x-tex">\sqrt{N}</annotation></semantics></math>);
+there’s no valid Wald test there, and you use selection consistency and
+<code>selected = FALSE</code> instead. When the estimator keeps an
+effect (<code>selected = TRUE</code>), use the confidence interval or
+p-value, keeping the finite-sample shrinkage caution above in mind. On
+the selected support, FETWFE is
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>N</mi></msqrt><annotation encoding="application/x-tex">\sqrt{N}</annotation></semantics></math>-consistent
-and asymptotically Gaussian on the selected support (the oracle property
-of Theorem 6.3), giving the Wald confidence intervals and p-values of
-Theorem 6.4 documented in
+and asymptotically Gaussian (the oracle property of Theorem 6.3), giving
+the Wald confidence intervals and p-values of Theorem 6.4 documented in
 <code><a href="../articles/inference_vignette.html">vignette("inference_vignette", package = "fetwfe")</a></code>. So on a
 fit with standard errors, <code>selected = TRUE</code> cohorts get the
-usual valid CIs and finite p-values, while <code>selected = FALSE</code>
+usual CIs and finite p-values, while <code>selected = FALSE</code>
 cohorts carry the stronger selection-based zero-effect conclusion.</p>
 </div>
 <div class="section level3">
@@ -621,8 +638,8 @@ The package default
 satisfies that condition. For
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">q = 1</annotation></semantics></math>
 (the lasso), selection consistency of FETWFE isn’t proven, and the
-implicit test framing doesn’t apply. Read <code>selected</code> as a
-zero-effect test only when
+implicit test framing doesn’t apply. Read <code>selected = FALSE</code>
+as evidence of a zero effect only when
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>&lt;</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">q &lt; 1</annotation></semantics></math>.</p>
 </div>
 <div class="section level3">
@@ -630,36 +647,42 @@ zero-effect test only when
 </h3>
 <p>The easiest way to see the implicit test in action is on simulated
 data where we know the truth. We’ll draw coefficients so that the middle
-treated cohort has a true average treatment effect of zero while its two
-neighbors are nonzero, then check whether <code><a href="../reference/fetwfe.html">fetwfe()</a></code> zeros
-out that exact cohort. <code><a href="../reference/getTes.html">getTes()</a></code> returns the true per-cohort
-effects for comparison.</p>
+treated cohort has a true average treatment effect of zero—and no
+treatment-covariate interactions, so its effect does not vary with the
+covariates—while its two neighbors are nonzero, then check whether
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> zeros out that exact cohort. <code><a href="../reference/getTes.html">getTes()</a></code>
+returns the true per-cohort effects for comparison.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Known truth: cohort 3 (the middle treated cohort) has a true effect of</span></span>
 <span><span class="co"># exactly zero; cohorts 2 and 4 are nonzero.</span></span>
-<span><span class="va">coefs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/genCoefs.html">genCoefs</a></span><span class="op">(</span>G <span class="op">=</span> <span class="fl">3</span>, T <span class="op">=</span> <span class="fl">6</span>, d <span class="op">=</span> <span class="fl">2</span>, density <span class="op">=</span> <span class="fl">0.2</span>, eff_size <span class="op">=</span> <span class="fl">2</span>, seed <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">coefs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/genCoefs.html">genCoefs</a></span><span class="op">(</span>G <span class="op">=</span> <span class="fl">3</span>, T <span class="op">=</span> <span class="fl">6</span>, d <span class="op">=</span> <span class="fl">2</span>, density <span class="op">=</span> <span class="fl">0.2</span>, eff_size <span class="op">=</span> <span class="fl">2</span>, seed <span class="op">=</span> <span class="fl">523</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/getTes.html">getTes</a></span><span class="op">(</span><span class="va">coefs</span><span class="op">)</span><span class="op">$</span><span class="va">actual_cohort_tes</span></span>
-<span><span class="co">#&gt; [1] -1.600000  0.000000  1.333333</span></span>
+<span><span class="co">#&gt; [1] 0.8000000 0.0000000 0.6666667</span></span>
 <span></span>
-<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateData.html">simulateData</a></span><span class="op">(</span><span class="va">coefs</span>, N <span class="op">=</span> <span class="fl">120</span>, sig_eps_sq <span class="op">=</span> <span class="fl">1</span>, sig_eps_c_sq <span class="op">=</span> <span class="fl">0.5</span>, seed <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateData.html">simulateData</a></span><span class="op">(</span><span class="va">coefs</span>, N <span class="op">=</span> <span class="fl">120</span>, sig_eps_sq <span class="op">=</span> <span class="fl">1</span>, sig_eps_c_sq <span class="op">=</span> <span class="fl">0.5</span>, seed <span class="op">=</span> <span class="fl">523</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetwfeWithSimulatedData.html">fetwfeWithSimulatedData</a></span><span class="op">(</span><span class="va">dat</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># The implicit test: the `selected` and `p_value` columns of catt_df.</span></span>
 <span><span class="va">res</span><span class="op">$</span><span class="va">catt_df</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cohort"</span>, <span class="st">"estimate"</span>, <span class="st">"se"</span>, <span class="st">"p_value"</span>, <span class="st">"selected"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   cohort  estimate         se      p_value selected</span></span>
-<span><span class="co">#&gt; 1      2 -1.428494 0.12554417 5.356219e-30     TRUE</span></span>
-<span><span class="co">#&gt; 2      3  0.000000 0.00000000           NA    FALSE</span></span>
-<span><span class="co">#&gt; 3      4  1.430086 0.09635078 7.780852e-50     TRUE</span></span></code></pre></div>
+<span><span class="co">#&gt; 1      2 0.7896993 0.13692624 1.610710e-08     TRUE</span></span>
+<span><span class="co">#&gt; 2      3 0.0000000 0.00000000           NA    FALSE</span></span>
+<span><span class="co">#&gt; 3      4 0.8286004 0.09790884 2.606351e-17     TRUE</span></span></code></pre></div>
 <p>The true effects are
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mn>1.6</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>1.333</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(-1.6, 0, 1.333)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>0.8</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0.667</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(0.8, 0, 0.667)</annotation></semantics></math>,
 meaning cohort 3’s true effect is zero. <code><a href="../reference/fetwfe.html">fetwfe()</a></code> selects
 out cohort 3 (returning <code>selected = FALSE</code>, an estimate of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>,
-and <code>p_value = NA</code>) and recovers cohorts 2 and 4 with
+and <code>p_value = NA</code>) and keeps cohorts 2 and 4 with
 <code>selected = TRUE</code> and finite standard errors and p-values.
-Under the mapping above, cohort 3 is “fail to reject (and conclude
-zero)” while cohorts 2 and 4 are “reject.” The estimator’s selection
-verdict matches the known truth.</p>
+Under the convention above, cohort 3 carries the selection-based
+zero-effect conclusion while cohorts 2 and 4 are evaluated through their
+confidence intervals and p-values, matching the known truth.
+<code><a href="../reference/fetwfe.html">fetwfe()</a></code> sets cohort 3 to zero here because cohort 2’s
+effect is zero in its first treated period. Cohort 2’s true effects by
+period are 0, 0, 0, 2, and 2, or 0.8 on average. If its effect were 0.8
+in every period, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> would keep cohort 3 in this
+example, though with a p-value far above 0.05.</p>
 </div>
 <div class="section level3">
 <h3 id="scope-the-post-treatment-zero-effect-test">Scope: the post-treatment zero-effect test<a class="anchor" aria-label="anchor" href="#scope-the-post-treatment-zero-effect-test"></a>

@@ -27,9 +27,10 @@ by a nodewise (desparsified-lasso) relaxed inverse (**Theorem
 `debiased.highdim.thm`** of Faletto (2025)). The point estimate, SE
 formula, and return value are otherwise identical — "one estimator, two
 regimes." The high-dimensional overall-ATT interval is **uniformly
-valid** under that theorem, and its coverage is validated near-nominally
-in simulation (0.94 at the `p >= NT` anchor of Faletto (2025), robust
-across the nodewise penalty scales studied); see Assumptions.
+valid** under that theorem, and its coverage is near nominal in
+simulations whose treatment effects do not vary with the covariates
+(0.94 at the `p >= NT` anchor of Faletto (2025), robust across the
+nodewise penalty scales studied); see Assumptions.
 
 ## Usage
 
@@ -75,7 +76,7 @@ debiasedATT(
 - method:
 
   How to form the confidence interval. `"analytic"` (default) uses the
-  two-channel unit-clustered sandwich SE with a Gaussian critical value.
+  three-channel unit-clustered SE with a Gaussian critical value.
   `"bootstrap"` replaces the Gaussian critical value with a studentized
   score / influence-function **wild cluster bootstrap** (#360),
   **floored at the Gaussian quantile** so the interval is never narrower
@@ -170,7 +171,7 @@ a `tidy` method) with elements:
 - se:
 
   Numeric scalar; the uniformly-valid standard error,
-  `sqrt(var_reg + var_weight)`.
+  `sqrt(var_reg + var_weight + var_means)`.
 
 - ci_low, ci_high:
 
@@ -191,9 +192,16 @@ a `tidy` method) with elements:
   fit's plug-in propensity variance (`att_var_2`), which carries the
   correct single- or two-sample (`indep_counts`) formula.
 
-`var_reg` and `var_weight` are the two **`se^2`-scale** (unit-scale)
-components, so `se = sqrt(var_reg + var_weight)`. They are *not* the
-paper's CLT-scale variances `V_1^full` / `V_2` from Theorem
+- var_means:
+
+  Numeric; the cohort-mean channel's contribution to `se^2`, from the
+  sampling noise in the covariate means of the cohorts (0 without
+  covariates).
+
+`var_reg`, `var_weight` and `var_means` are the three **`se^2`-scale**
+(unit-scale) components, so
+`se = sqrt(var_reg + var_weight + var_means)`. They are *not* the
+paper's CLT-scale variances `V_1^full` / `V_2` / `V_3^full` from Theorem
 `debiased.att.thm`, which are larger by a factor on the order of `NT`.
 
 For high-dimensional (`p >= NT`) fits the list additionally contains
@@ -214,10 +222,14 @@ default adds none of these, so its
 
 ## Details
 
-The standard error has two channels that **add** under marginal cohort
+The standard error has three channels that **add** under marginal cohort
 assignment / Assumption (Psi-IF): a regression (outcome) channel,
-per-unit-clustered, and a cohort-weight channel for the sampling noise
-in the estimated cohort weights. See *Assumptions* below.
+per-unit-clustered; a cohort-weight channel for the sampling noise in
+the estimated cohort weights; and a cohort-mean channel for the sampling
+noise in the covariate means at which the treatment interactions are
+centered (0 without covariates; see `att_se` in
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)).
+See *Assumptions* below.
 
 The cohort-weight channel is the fit's own plug-in propensity variance
 (`att_var_2`), the same quantity `fit$att_se` uses — so it automatically
@@ -244,11 +256,11 @@ The uniformly-valid SE relies on the hypotheses of paper Theorem
 `debiased.att.thm`:
 
 - **Marginal cohort assignment / (Psi-IF).** Cohort membership is
-  independent of the outcome noise, so the regression and cohort-weight
-  variance channels are uncorrelated and add. The package's default
-  cohort weight estimator (sample proportions) satisfies this. Under
-  *confounded* assignment (cohort membership correlated with
-  treatment-effect heterogeneity) the two channels correlate and the
+  independent of the outcome noise, so the regression channel is
+  uncorrelated with the other two, and the channels add. The package's
+  default cohort weight estimator (sample proportions) satisfies this.
+  Under *confounded* assignment (cohort membership correlated with
+  treatment-effect heterogeneity) the channels correlate and the
   additive SE can mis-state uncertainty; a combined per-unit score is
   then required (not yet implemented).
 
@@ -291,10 +303,14 @@ The uniformly-valid SE relies on the hypotheses of paper Theorem
   `a' Sigma_theta^(-1) a`. The high-dimensional branch realizes
   **Theorem `debiased.highdim.thm`** (Faletto 2025) with the
   theory-scaled penalty; its overall-ATT interval is **uniformly
-  valid**, with coverage validated near-nominally in simulation (0.94 at
-  the `p >= NT` anchor, robust across the nodewise penalty scales
-  studied). Inspect the returned `feasibility` / `converged` diagnostics
-  to confirm the per-fit nodewise directions are well-behaved.
+  valid**, with coverage near nominal in simulations whose treatment
+  effects do not vary with the covariates (0.94 at the `p >= NT` anchor,
+  robust across the nodewise penalty scales studied). If the effects do
+  vary with the covariates, the lasso shrinks the estimated interactions
+  toward zero, so `var_means` is too small and the interval can
+  under-cover. Inspect the returned `feasibility` / `converged`
+  diagnostics to confirm the per-fit nodewise directions are
+  well-behaved.
 
 The two regimes use different nuisances. The **fixed-`p`** branch uses
 the fit's bridge (`q < 1`) `theta_hat`: Theorem `debiased.att.thm` needs

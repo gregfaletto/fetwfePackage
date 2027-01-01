@@ -198,11 +198,11 @@ mse <- function(fit) mean((fit$beta_hat[treat_inds] - true_te)^2)
 errs <- c(cohort = mse(fit_cohort), event_study = mse(fit_event))
 round(errs, 3)
 #>      cohort event_study 
-#>       0.014       0.005
+#>       0.085       0.066
 ```
 
 On this draw, the event-study penalty cuts cell-level recovery error by
-about 64%. Because the true effects follow an event-study pattern,
+about 22%. Because the true effects follow an event-study pattern,
 pooling cohorts at each event time aligns with the truth. The default
 penalty instead fuses initial effects across cohorts and smooths within
 each cohort over time. It doesn’t pool later event times across cohorts
@@ -266,11 +266,11 @@ pulls later effects toward earlier periods within the same cohort
 instead of pooling across cohorts at the same event time.
 
 (Keep in mind that on any single simulated draw, the size of this gap
-can vary. Across draws from this event-study-sparse DGP, the event-study
-penalty consistently beats the default on cell-level MSE—with typical
-reductions around half—and seed 23 sits moderately above the median
-draw; the cell-level MSE above captures that advantage more reliably
-than the aggregated profile.)
+can vary. Across 40 draws from this event-study-sparse DGP, the
+event-study penalty had the lower cell-level MSE in 35, with a median
+reduction of about a quarter. Seed 23 is close to the median draw. The
+cell-level MSE above captures that advantage more reliably than the
+aggregated profile.)
 
 ## When to prefer each
 
@@ -383,7 +383,7 @@ fit_custom <- fetwfeWithSimulatedData(
 
 # A finite, well-formed fit; the custom block was used throughout.
 fit_custom$att_hat
-#> [1] -1.532157
+#> [1] -1.509631
 ```
 
 You can build any custom `D_N` the same way. Decide which differences

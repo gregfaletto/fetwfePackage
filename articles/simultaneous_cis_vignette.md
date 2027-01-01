@@ -78,20 +78,20 @@ sci <- simultaneousCIs(res_default, family = "event_study", alpha = 0.05)
 print(sci)
 #> Parametric simultaneous (1 - alpha) confidence intervals
 #> Family: event_study, K = 5, alpha = 0.05
-#> Simultaneous critical value: 2.3689 (pointwise 1.9600, Bonferroni 2.5758)
+#> Simultaneous critical value: 2.4875 (pointwise 1.9600, Bonferroni 2.5758)
 #> 
 #>  effect   estimate simultaneous_ci_low simultaneous_ci_high pointwise_ci_low
-#>      e0  0.0000000           0.0000000            0.0000000        0.0000000
-#>      e1 -0.6567350          -0.9334293           -0.3800407       -0.8856662
-#>      e2 -0.6567350          -0.9334293           -0.3800407       -0.8856662
-#>      e3 -2.9376765          -3.4004770           -2.4748760       -3.3205882
-#>      e4  0.1720189          -0.4049644            0.7490021       -0.3053653
+#>      e0  0.5305840          -0.1830623            1.2442303      -0.03172525
+#>      e1 -0.5988872          -1.6346010            0.4368266      -1.41496575
+#>      e2 -0.3743393          -1.5114124            0.7627338      -1.27028272
+#>      e3 -3.6261058          -5.1624157           -2.0897959      -4.83662322
+#>      e4  0.4891180          -0.5459237            1.5241597      -0.32643096
 #>  pointwise_ci_high
-#>          0.0000000
-#>         -0.4278038
-#>         -0.4278038
-#>         -2.5547648
-#>          0.6494030
+#>          1.0928933
+#>          0.2171914
+#>          0.5216041
+#>         -2.4155884
+#>          1.3046670
 ```
 
 The returned `simultaneous_cis` S3 object has four main slots:
@@ -197,7 +197,7 @@ c(pointwise  = sci_boot$pointwise_critical_value,
   bootstrap  = sci_boot$critical_value,
   bonferroni = sci_boot$bonferroni_critical_value)
 #>  pointwise   analytic  bootstrap bonferroni 
-#>   1.959964   2.479436   2.374132   2.865260
+#>   1.959964   2.609750   2.481746   2.865260
 ```
 
 There are two main reasons to use the bootstrap:
@@ -207,12 +207,12 @@ There are two main reasons to use the bootstrap:
   $`\times`$ event-time grid. The bootstrap scales linearly in
   $`B \cdot K`$.
 - **It is heteroskedasticity- and cluster-robust by construction.** Its
-  per-unit influence matrix $`F`$ reproduces the cluster-robust joint
-  covariance ($`\mathrm{crossprod}(F)/(NT)^2`$ matches it up to the
-  $`N/(N-1)`$ small-sample factor). On a `se_type = "cluster"` fit, the
-  bootstrap per-effect standard errors match the analytic ones exactly,
-  and on a default fit the bootstrap still gives the cluster-robust
-  band.
+  per-unit influence matrix $`F`$ for the regression noise reproduces
+  the cluster-robust joint covariance ($`\mathrm{crossprod}(F)/(NT)^2`$
+  matches it up to the $`N/(N-1)`$ small-sample factor). On a
+  `se_type = "cluster"` fit, the bootstrap per-effect standard errors
+  match the analytic ones exactly, and on a default fit the bootstrap
+  still gives the cluster-robust band.
 
 Pass an integer `seed` if you want reproducible draws. With
 `seed = NULL`, the bootstrap draws from your ambient RNG.
@@ -225,31 +225,37 @@ and
 [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
 and `"cohort"` and `"custom"` for
 [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)).
-For `family = "event_study"`, the bootstrap perturbs a second,
-independent multiplier stream over a per-unit propensity influence
-function alongside the regression stream. This two-channel bootstrap
-reproduces the analytic variance decomposition
-$`\Sigma = \Sigma_1 + \Sigma_2`$.
+Alongside the regression stream, the bootstrap draws a second,
+independent multiplier stream. It perturbs the per-unit influence
+functions of the estimated cohort weights (for `family = "event_study"`)
+and of the estimated covariate means of the cohorts (for fits with
+covariates). This reproduces the analytic variance decomposition
+$`\Sigma = \Sigma_1 + \Sigma_2 + \Sigma_3`$.
 
 Event-study estimates are the family with a nonzero propensity term
 $`\Sigma_2`$, because each event-time effect pools across cohorts
 treated by that event time using estimated cohort weights. Without
 `indep_counts`, those weights are the sample proportions
 $`\hat\pi_g = N_g / N`$, whose per-unit influence function is
-$`\xi_i = e_{W_i} - \hat\pi`$. Because sample proportions depend only on
-treatment assignments and not on outcome noise, the two channels are
-asymptotically uncorrelated (shown in a revision of Faletto (2025) in
-preparation; see
+$`\xi_i = e_{W_i} - \hat\pi`$.
+
+The term $`\Sigma_3`$ comes from centering the covariates at each
+cohort’s sample means. It’s zero without covariates, and
+[`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)
+explains it. Neither the cohort shares nor the covariate means depend on
+outcome noise, and the errors in a cohort’s covariate means average to
+zero whatever the shares are. So the three errors are asymptotically
+uncorrelated (shown in a revision of Faletto (2025) in preparation; see
 [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
-Their variances add with no cross-term, and that’s why the two
-multiplier streams are drawn independently.
+Their variances add with no cross-term, and that’s why the multipliers
+are drawn independently.
 
 On a `se_type = "cluster"` fit, the event-study bootstrap per-effect
 standard errors match the analytic ones to machine precision. The
 analytic and bootstrap critical values still agree asymptotically and
 differ slightly in finite samples for the reasons above, plus an
-$`O(1/N)`$`cadjust` weighting difference between $`\Sigma_1`$ and
-$`\Sigma_2`$. The chunk below runs on the non-`cluster` fit
+$`O(1/N)`$`cadjust` weighting difference between $`\Sigma_1`$ and the
+other terms. The chunk below runs on the non-`cluster` fit
 `res_default`:
 
 ``` r
@@ -261,7 +267,7 @@ c(pointwise  = es_boot$pointwise_critical_value,
   bootstrap  = es_boot$critical_value,
   bonferroni = es_boot$bonferroni_critical_value)
 #>  pointwise   analytic  bootstrap bonferroni 
-#>   1.959964   2.368881   2.355248   2.575829
+#>   1.959964   2.487459   2.342977   2.575829
 ```
 
 ### High-dimensional panels ($`p \geq NT`$)
@@ -281,11 +287,10 @@ shown in a revision of Faletto (2025) in preparation; see
 [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)),
 and it’s the only route to simultaneous bands when $`p \geq NT`$. It
 works for `family = "event_study"` too, adding the per-unit propensity
-channel for the two-channel $`\Sigma_1 + \Sigma_2`$ bootstrap. In the
-high-dimensional regime, the band is **centered on the debiased
-estimate** instead of the post-selection bridge estimate, which would
-otherwise introduce selection bias. You can generate $`p > NT`$ panels
-to experiment with using
+channel for $`\Sigma_2`$. In the high-dimensional regime, the band is
+**centered on the debiased estimate** instead of the post-selection
+bridge estimate, which would otherwise introduce selection bias. You can
+generate $`p > NT`$ panels to experiment with using
 [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
 (see
 [`?simulateData`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)).
@@ -297,6 +302,9 @@ family-wise event-study band (coverage 0.920) achieve near-nominal
 coverage at the studied $`p > NT`$ design (shown in a revision of
 Faletto (2025) in preparation; see
 [`vignette("inference_vignette")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md)).
+In that design, the treatment effects don’t vary with the covariates. If
+yours do, the lasso shrinks the estimated interactions toward zero, so
+$`\Sigma_3`$ comes out too small and the intervals can be too narrow.
 Both of those runs used `lambda_c = "cv"`, while the package default
 uses the fixed theory scale `lambda_c = 1.0`.
 
@@ -428,10 +436,10 @@ cbind(
   simul_width = fit_sim$catt_df$ci_high - fit_sim$catt_df$ci_low,
   pointwise_width = fit_pw$catt_df$ci_high - fit_pw$catt_df$ci_low
 )
-#>        estimate         se simul_width pointwise_width
-#> [1,] -0.3943143 0.07754859   0.3463267       0.3039849
-#> [2,] -1.6489240 0.12781952   0.5708332       0.5010433
-#> [3,]  0.0000000 0.00000000   0.0000000       0.0000000
+#>        estimate        se simul_width pointwise_width
+#> [1,] -0.2932887 0.1043793   0.4984099       0.4091592
+#> [2,] -2.3716746 0.5865013   2.8005374       2.2990428
+#> [3,]  1.8250140 0.8023860   3.8313849       3.1452955
 ```
 
 Because the tidiers pass the fitted object’s bounds through untouched,
@@ -458,17 +466,35 @@ conclude that it is zero. For
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 and
 [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
-the estimator gives you an answer directly
+the estimator gives you an answer directly when it zeros a cohort out
 ([`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
 and
 [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
 don’t return a `selected` column). Because the bridge penalty has
-**restriction selection consistency** (Theorem 6.2 of Faletto 2025), the
-`selected` flag on `catt_df` serves as an **implicit hypothesis test**
-of $`H_0: \tau_{\text{ATT}}(g) = 0`$ with no extra computation:
+**restriction selection consistency** (Theorem 6.2 of Faletto 2025),
+`selected = FALSE` on `catt_df` provides a selection-based conclusion of
+$`H_0: \tau_{\text{ATT}}(g) = 0`$ with no extra computation:
 
-- `selected = TRUE` (estimate $`\neq 0`$) is the asymptotic analog of
-  **rejecting $`H_0`$**: the effect is nonzero.
+- `selected = TRUE` (estimate $`\neq 0`$) means the estimator kept the
+  cohort. Caution: `selected = TRUE` doesn’t show that the average
+  effect is nonzero.
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  often keep a cohort whose average effect is zero, for example if its
+  effect varies with the covariates.
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  can also keep it if an earlier cohort has a nonzero effect, because it
+  shrinks the differences between the cohorts’ effects, not the effects
+  themselves. The interval and p-value are a better guide, but those
+  from
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  can also wrongly point to an effect, most of all in small samples: the
+  penalty pulls the estimate toward the neighboring cohorts’ effects,
+  and the standard error doesn’t count that. As a check, compare with
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  which has no penalty. It needs more units than covariates in every
+  cohort and in the never-treated group.
 - `selected = FALSE` (estimate equal to $`0`$) is the asymptotic analog
   of **failing to reject $`H_0`$**—and under Theorem 6.2, it supports
   the stronger conclusion that the true effect is zero with probability
@@ -491,30 +517,31 @@ happens, and it wouldn’t tell you anything about the truth if it did.
 All an unregularized estimator can say is that the confidence interval
 contains $`0`$. You fail to reject the null, and you can’t accept it.
 
-Selection consistency changes that. Under Theorem 6.2,
-$`\hat\beta_j = 0`$ exactly with probability tending to $`1`$ when the
-true effect is zero, and $`\hat\beta_j \neq 0`$ with probability tending
-to $`1`$ when the true effect is nonzero. So seeing $`\hat\beta_j = 0`$
-is informative. If $`\tau_{\text{ATT}}(g,t) = 0`$, then
+Selection consistency changes that. Theorem 6.2 applies to the fused
+differences that the bridge penalty acts on: each zero difference is
+estimated as $`0`$ exactly with probability tending to $`1`$, and each
+nonzero one as nonzero with probability tending to $`1`$. That carries
+over to an effect $`\tau_{\text{ATT}}(g,t) = 0`$ whenever all penalized
+differences that add up to it are zero, giving
 $`\lim_{N\to\infty} P(\hat\tau_{\text{ATT}}(g,t) = 0) = 1`$, which
 Faletto (2025) calls “stronger than convergence in probability to
 $`0`$.”
 
-It helps to be clear about which part of the theory does which job. A
-conventional Wald statistic **can’t** test the zero null here. When the
-true effect is zero, the statistic isn’t asymptotically normal (it
-converges in probability to $`0`$ even after scaling by $`\sqrt{N}`$).
-There’s no valid Wald test of $`H_0: \tau = 0`$, and you use selection
-consistency and the `selected` flag instead. The other half of the
-theory handles the effects the estimator retains. When an effect is
-truly nonzero, FETWFE is $`\sqrt{N}`$-consistent and asymptotically
-Gaussian on the selected support (the oracle property of Theorem 6.3),
-giving the Wald confidence intervals and p-values of Theorem 6.4
-documented in
+It helps to be clear about which part of the theory does which job. When
+the penalty sets an effect to $`0`$, a conventional Wald statistic
+**can’t** test the zero null because the estimate isn’t asymptotically
+normal (it converges in probability to $`0`$ even after scaling by
+$`\sqrt{N}`$); there’s no valid Wald test there, and you use selection
+consistency and `selected = FALSE` instead. When the estimator keeps an
+effect (`selected = TRUE`), use the confidence interval or p-value,
+keeping the finite-sample shrinkage caution above in mind. On the
+selected support, FETWFE is $`\sqrt{N}`$-consistent and asymptotically
+Gaussian (the oracle property of Theorem 6.3), giving the Wald
+confidence intervals and p-values of Theorem 6.4 documented in
 [`vignette("inference_vignette", package = "fetwfe")`](https://gregfaletto.github.io/fetwfePackage/articles/inference_vignette.md).
 So on a fit with standard errors, `selected = TRUE` cohorts get the
-usual valid CIs and finite p-values, while `selected = FALSE` cohorts
-carry the stronger selection-based zero-effect conclusion.
+usual CIs and finite p-values, while `selected = FALSE` cohorts carry
+the stronger selection-based zero-effect conclusion.
 
 ### The `q < 1` caveat
 
@@ -522,15 +549,16 @@ This implicit test depends on selection consistency, which Faletto
 (2025) proves **only for the bridge exponent $`q \in (0, 1)`$**. The
 package default $`q = 0.5`$ satisfies that condition. For $`q = 1`$ (the
 lasso), selection consistency of FETWFE isn’t proven, and the implicit
-test framing doesn’t apply. Read `selected` as a zero-effect test only
-when $`q < 1`$.
+test framing doesn’t apply. Read `selected = FALSE` as evidence of a
+zero effect only when $`q < 1`$.
 
 ### A worked example with known truth
 
 The easiest way to see the implicit test in action is on simulated data
 where we know the truth. We’ll draw coefficients so that the middle
-treated cohort has a true average treatment effect of zero while its two
-neighbors are nonzero, then check whether
+treated cohort has a true average treatment effect of zero—and no
+treatment-covariate interactions, so its effect does not vary with the
+covariates—while its two neighbors are nonzero, then check whether
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 zeros out that exact cohort.
 [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
@@ -540,30 +568,37 @@ returns the true per-cohort effects for comparison.
 
 # Known truth: cohort 3 (the middle treated cohort) has a true effect of
 # exactly zero; cohorts 2 and 4 are nonzero.
-coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.2, eff_size = 2, seed = 3)
+coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.2, eff_size = 2, seed = 523)
 getTes(coefs)$actual_cohort_tes
-#> [1] -1.600000  0.000000  1.333333
+#> [1] 0.8000000 0.0000000 0.6666667
 
-dat <- simulateData(coefs, N = 120, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 3)
+dat <- simulateData(coefs, N = 120, sig_eps_sq = 1, sig_eps_c_sq = 0.5, seed = 523)
 res <- fetwfeWithSimulatedData(dat, verbose = FALSE)
 
 # The implicit test: the `selected` and `p_value` columns of catt_df.
 res$catt_df[, c("cohort", "estimate", "se", "p_value", "selected")]
 #>   cohort  estimate         se      p_value selected
-#> 1      2 -1.428494 0.12554417 5.356219e-30     TRUE
-#> 2      3  0.000000 0.00000000           NA    FALSE
-#> 3      4  1.430086 0.09635078 7.780852e-50     TRUE
+#> 1      2 0.7896993 0.13692624 1.610710e-08     TRUE
+#> 2      3 0.0000000 0.00000000           NA    FALSE
+#> 3      4 0.8286004 0.09790884 2.606351e-17     TRUE
 ```
 
-The true effects are $`(-1.6, 0, 1.333)`$, meaning cohort 3’s true
-effect is zero.
+The true effects are $`(0.8, 0, 0.667)`$, meaning cohort 3’s true effect
+is zero.
 [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
 selects out cohort 3 (returning `selected = FALSE`, an estimate of
-$`0`$, and `p_value = NA`) and recovers cohorts 2 and 4 with
+$`0`$, and `p_value = NA`) and keeps cohorts 2 and 4 with
 `selected = TRUE` and finite standard errors and p-values. Under the
-mapping above, cohort 3 is “fail to reject (and conclude zero)” while
-cohorts 2 and 4 are “reject.” The estimator’s selection verdict matches
-the known truth.
+convention above, cohort 3 carries the selection-based zero-effect
+conclusion while cohorts 2 and 4 are evaluated through their confidence
+intervals and p-values, matching the known truth.
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+sets cohort 3 to zero here because cohort 2’s effect is zero in its
+first treated period. Cohort 2’s true effects by period are 0, 0, 0, 2,
+and 2, or 0.8 on average. If its effect were 0.8 in every period,
+[`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+would keep cohort 3 in this example, though with a p-value far above
+0.05.
 
 ### Scope: the post-treatment zero-effect test
 

@@ -84,39 +84,50 @@ uses the tight Gaussian variance, building on the asymptotic normality
 results of Faletto (2025, <a href="https://arxiv.org/abs/2312.05985" class="external-link">arXiv:2312.05985</a>). Under the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><mi>N</mi><mi>T</mi></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{NT}</annotation></semantics></math>-scaling
 used in Faletto (2025), we can write the combined ATT variance as the
-sum of two pieces,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msubsup><mi>σ</mi><mi>ε</mi><mn>2</mn></msubsup><mspace width="0.167em"></mspace><msup><mi>𝛂</mi><mi>⊤</mi></msup><msup><mi>𝚺</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><mi>𝛂</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>V</mi><mn>2</mn></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msub><mi>v</mi><mi>ψ</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>𝛃</mi><mn>0</mn></msub><mo>,</mo><mi>𝒮</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+sum of three pieces,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msubsup><mi>σ</mi><mi>ε</mi><mn>2</mn></msubsup><mspace width="0.167em"></mspace><msup><mi>𝛂</mi><mi>⊤</mi></msup><msup><mi>𝚺</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><mi>𝛂</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>V</mi><mn>2</mn></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msub><mi>v</mi><mi>ψ</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>𝛃</mi><mn>0</mn></msub><mo>,</mo><mi>𝒮</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>V</mi><mn>3</mn></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msub><mi>v</mi><mi>μ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>𝛂</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
 V_1 \;=\; \sigma_\varepsilon^2 \, \boldsymbol{\alpha}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{\alpha},
 \qquad
-V_2 \;=\; v_\psi(\boldsymbol{\beta}_0, \mathcal{S}).
+V_2 \;=\; v_\psi(\boldsymbol{\beta}_0, \mathcal{S}),
+\qquad
+V_3 \;=\; v_\mu(\boldsymbol{\alpha}).
 </annotation></semantics></math></p>
 <p>Here
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>1</mn></msub><annotation encoding="application/x-tex">V_1</annotation></semantics></math>
 is the regression coefficient variance contribution from Kock (2013),
-and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>2</mn></msub><annotation encoding="application/x-tex">V_2</annotation></semantics></math>
-is the propensity score variance contribution. When cohort probabilities
-are estimated from the same sample using sample proportions (or another
-outcome-free influence-function propensity score estimator), the
-regression and propensity-score noise terms are asymptotically
-orthogonal, so the same-data confidence interval is asymptotically
-Gaussian with variance
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2</annotation></semantics></math>—matching
-the independent-data variance in Theorem 6.4(b) of Faletto (2025).</p>
+is the propensity score variance contribution, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>3</mn></msub><annotation encoding="application/x-tex">V_3</annotation></semantics></math>
+is the contribution of the estimated covariate means of the cohorts.
+Without covariates,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>3</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">V_3 = 0</annotation></semantics></math>.
+When cohort probabilities are estimated from the same sample using
+sample proportions, the three errors are asymptotically uncorrelated, so
+the same-data confidence interval is asymptotically Gaussian with
+variance
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub><mo>+</mo><msub><mi>V</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2 + V_3</annotation></semantics></math>.
+That’s also the variance with cohort weights from an independent
+sample.</p>
 <p>Not everything the package relies on is in the arXiv version of the
 paper yet. In arXiv v4 of Faletto (2025), Theorem 6.4(b) shows that the
 variance is exactly
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2</annotation></semantics></math>
 when the cohort weights come from an independent sample. When the
 weights are estimated on the same data, Theorems 6.4(c) and C.1(h) give
-the conservative bound below. Three results the package relies on come
-from a revision of the paper. Since that revision is in preparation, the
-package’s documentation states them without theorem numbers:</p>
+the conservative bound below, also without
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>3</mn></msub><annotation encoding="application/x-tex">V_3</annotation></semantics></math>.
+Four results the package relies on come from a revision of the paper.
+Since that revision is in preparation, the package’s documentation
+states them without theorem numbers:</p>
 <ul>
+<li>The variance
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>3</mn></msub><annotation encoding="application/x-tex">V_3</annotation></semantics></math>.
+The theorems in arXiv v4 center the covariates at their population means
+in each cohort, while the regression has to use the sample means.</li>
 <li>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2</annotation></semantics></math>
-is also exact for weights estimated on the same data by an outcome-free
-estimator. That’s why it’s the default.</li>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub><mo>+</mo><msub><mi>V</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2 + V_3</annotation></semantics></math>
+is also exact for weights estimated on the same data by the cohort
+sample proportions. That’s why it’s the default.</li>
 <li>The theory and simulations behind the high-dimensional
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>≥</mo><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">p \geq NT</annotation></semantics></math>)
 debiased interval and bootstrap bands.</li>
@@ -130,29 +141,29 @@ for the event-study fusion penalty.</li>
 variance estimator
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>v</mi><mo accent="true">̂</mo></mover><mi>N</mi></msub><annotation encoding="application/x-tex">\hat{v}_N</annotation></semantics></math>
 (which converges in probability to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2</annotation></semantics></math>)
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub><mo>+</mo><msub><mi>V</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2 + V_3</annotation></semantics></math>)
 is scaled by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">NT</annotation></semantics></math>,
 matching the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><mi>N</mi><mi>T</mi></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{NT}</annotation></semantics></math>-scaled
 asymptotic distribution. On the fitted object, the package stores
 unit-scaled counterparts under
-<code>result$internal$variance_components</code>: <code>V_1</code> and
-<code>V_2</code> correspond to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">V_1 / T</annotation></semantics></math>
-and
+<code>result$internal$variance_components</code>: <code>V_1</code>,
+<code>V_2</code>, and <code>V_3</code> correspond to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">V_1 / T</annotation></semantics></math>,
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>2</mn></msub><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">V_2 / T</annotation></semantics></math>,
-with <code>V_1 = N * att_var_1</code> and
-<code>V_2 = N * att_var_2</code>, and their sum is the unit-scaled
-variance estimator
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>3</mn></msub><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">V_3 / T</annotation></semantics></math>,
+with <code>V_1 = N * att_var_1</code> and so on, and their sum is the
+unit-scaled variance estimator
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>v</mi><mo accent="true">̃</mo></mover><mi>N</mi></msub><mo>:=</mo><msub><mover><mi>v</mi><mo accent="true">̂</mo></mover><mi>N</mi></msub><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">\tilde{v}_N := \hat{v}_N / T</annotation></semantics></math>.
 That gives
-<code>(V_1 + V_2) / N = att_var_1 + att_var_2 = att_se^2</code>.
+<code>(V_1 + V_2 + V_3) / N = att_var_1 + att_var_2 + att_var_3 = att_se^2</code>.
 Concretely, the package returns</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mtext mathvariant="normal">SE</mtext><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><mo>+</mo><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub></mrow></msqrt><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mi>v</mi><mo accent="true">̃</mo></mover><mi>N</mi></msub><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mi>N</mi></mrow></msqrt><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mi>v</mi><mo accent="true">̂</mo></mover><mi>N</mi></msub><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo>,</mo></mrow><annotation encoding="application/x-tex">
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mtext mathvariant="normal">SE</mtext><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><mo>+</mo><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub><mo>+</mo><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub></mrow></msqrt><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mi>v</mi><mo accent="true">̃</mo></mover><mi>N</mi></msub><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mi>N</mi></mrow></msqrt><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mi>v</mi><mo accent="true">̂</mo></mover><mi>N</mi></msub><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo>,</mo></mrow><annotation encoding="application/x-tex">
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})
 \;=\;
-\sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_2}
+\sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_2 + \widehat{\text{Var}}_3}
 \;=\;
 \sqrt{\tilde{v}_N \,/\, N}
 \;=\;
@@ -172,10 +183,11 @@ is</p>
 \,\right].
 </annotation></semantics></math></p>
 <p>The per-cohort standard errors in <code>catt_ses</code> use only the
-first variance piece, described in the regression coefficient variance
-section below, and the <code>catt_df</code> intervals are built from
-them. Under the default <code>ci_type = "simultaneous"</code>, those
-bounds come from the cohort-family simultaneous band instead of
+first and the third variance piece, because a cohort’s own effect
+doesn’t depend on the cohort weights, and the <code>catt_df</code>
+intervals are built from them. Under the default
+<code>ci_type = "simultaneous"</code>, those bounds come from the
+cohort-family simultaneous band instead of
 <code>estimate ± z * se</code>.</p>
 <div class="section level3">
 <h3 id="which-propensity-score-estimators-satisfy-the-orthogonality-condition">Which propensity score estimators satisfy the orthogonality
@@ -207,6 +219,12 @@ Gaussian CI is asymptotically exact.</li>
 on
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝐗</mi><annotation encoding="application/x-tex">\boldsymbol{X}</annotation></semantics></math>.</li>
 </ul>
+<p>If the weights depend on the covariates, as they do for every
+estimator on this list but the first, their errors can be correlated
+with the errors in the cohort means. Then
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>2</mn></msub><mo>+</mo><msub><mi>V</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">V_2 + V_3</annotation></semantics></math>
+is not enough, and a covariance between the two has to be added. For the
+sample proportions this covariance is zero.</p>
 <p>The condition fails for <strong>Robins-Rotnitzky-style augmented
 doubly-robust estimators</strong>, which inject outcome residuals into
 the propensity weights. The package doesn’t ship an estimator of that
@@ -217,26 +235,29 @@ kind and doesn’t yet accept user-supplied propensity weights.</p>
 (<code>se_type = "conservative"</code>)<a class="anchor" aria-label="anchor" href="#the-conservative-fallback-se_type-conservative"></a>
 </h3>
 <p>You can pass <code>se_type = "conservative"</code> to switch
-<code>att_se</code> to the Cauchy-Schwarz upper bound, which arXiv v4 of
-Faletto (2025) proves for cohort weights estimated on the same data
-(Theorems 6.4(c) and C.1(h)):</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mtext mathvariant="normal">SE</mtext><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><mo>+</mo><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub><mo>+</mo><mn>2</mn><msqrt><mrow><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><mspace width="0.167em"></mspace><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub></mrow></msqrt></mrow></msqrt><mi>.</mi></mrow><annotation encoding="application/x-tex">
+<code>att_se</code> to the Cauchy-Schwarz upper bound (Theorems 6.4(c)
+and C.1(h) of Faletto (2025), with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>3</mn></msub><annotation encoding="application/x-tex">V_3</annotation></semantics></math>
+added):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mtext mathvariant="normal">SE</mtext><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">ATT</mtext></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><msqrt><mrow><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><mo>+</mo><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub></mrow></msqrt><mo>+</mo><msqrt><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub></msqrt><mi>.</mi></mrow><annotation encoding="application/x-tex">
 \widehat{\text{SE}}(\hat{\tau}_{\text{ATT}})
 \;=\;
-\sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_2 + 2\sqrt{\widehat{\text{Var}}_1\,\widehat{\text{Var}}_2}}.
+\sqrt{\widehat{\text{Var}}_1 + \widehat{\text{Var}}_3} + \sqrt{\widehat{\text{Var}}_2}.
 </annotation></semantics></math></p>
-<p>Because <code>"default"</code> is exact for outcome-free estimators
-(see the note above), <code>"conservative"</code> is only needed when a
-cohort weight estimator uses outcome residuals and may correlate with
-regression noise, or if you want to compare against the conservative
-Cauchy-Schwarz bound directly (see <code><a href="../reference/fetwfe.html">?fetwfe</a></code>).</p>
+<p>Because <code>"default"</code> is exact for the sample proportions
+that the package uses as weights (see the note above), you only need
+<code>"conservative"</code> if you want to compare against the
+Cauchy-Schwarz bound. The bound holds however the errors in the cohort
+weights are correlated with the other two, so it would also cover
+weights that use outcome residuals (see <code><a href="../reference/fetwfe.html">?fetwfe</a></code>).</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="the-two-variance-components">The two variance components<a class="anchor" aria-label="anchor" href="#the-two-variance-components"></a>
+<h2 id="the-three-variance-components">The three variance components<a class="anchor" aria-label="anchor" href="#the-three-variance-components"></a>
 </h2>
-<p>Both pieces of the combined ATT variance are estimated during fitting
-and stored under <code>result$internal$variance_components</code>.</p>
+<p>All three pieces of the combined ATT variance are estimated during
+fitting and stored under
+<code>result$internal$variance_components</code>.</p>
 <div class="section level3">
 <h3 id="regression-coefficient-variance-v_1">Regression coefficient variance
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>1</mn></msub><annotation encoding="application/x-tex">V_1</annotation></semantics></math>)<a class="anchor" aria-label="anchor" href="#regression-coefficient-variance-v_1"></a>
@@ -255,8 +276,9 @@ is the scaled Gram matrix of the centered design
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>S</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\widehat{S}</annotation></semantics></math>,
 and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ψ</mi><mtext mathvariant="normal">att</mtext></msub><annotation encoding="application/x-tex">\psi_{\text{att}}</annotation></semantics></math>
-encodes the cohort-weighted ATT contrast. The per-cohort standard errors
-in <code>catt_ses</code> have the same form, with a cohort selector
+encodes the cohort-weighted ATT contrast. The regression piece of the
+per-cohort standard errors in <code>catt_ses</code> has the same form,
+with a cohort selector
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ψ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\psi_g</annotation></semantics></math>
 in place of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ψ</mi><mtext mathvariant="normal">att</mtext></msub><annotation encoding="application/x-tex">\psi_{\text{att}}</annotation></semantics></math>.</p>
@@ -284,17 +306,79 @@ unit-scaled package counterpart as
 <code>V_2 = N * att_var_2</code>.</p>
 </div>
 <div class="section level3">
+<h3 id="cohort-mean-variance-v_3">Cohort mean variance
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mn>3</mn></msub><annotation encoding="application/x-tex">V_3</annotation></semantics></math>)<a class="anchor" aria-label="anchor" href="#cohort-mean-variance-v_3"></a>
+</h3>
+<p>The regression interacts the treatment dummies with covariates that
+are centered at each cohort’s sample means
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>X</mi><mo accent="true">¯</mo></mover><mi>g</mi></msub><annotation encoding="application/x-tex">\overline{X}_g</annotation></semantics></math>.
+So the estimated effect of cohort
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+at time
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+is an average over the units in the sample. The average over the
+population differs from it by
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>X</mi><mo accent="true">¯</mo></mover><mi>g</mi></msub><mo>−</mo><msub><mi>μ</mi><mi>g</mi></msub><msup><mo stretchy="false" form="postfix">)</mo><mi>⊤</mi></msup><msub><mi>ρ</mi><mrow><mi>g</mi><mi>t</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(\overline{X}_g - \mu_g)^\top \rho_{gt}</annotation></semantics></math>,
+where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>μ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\mu_g</annotation></semantics></math>
+contains the cohort’s population means and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ρ</mi><mrow><mi>g</mi><mi>t</mi></mrow></msub><annotation encoding="application/x-tex">\rho_{gt}</annotation></semantics></math>
+says how the effect changes with the covariates. This difference is of
+order
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><msqrt><mi>N</mi></msqrt></mrow><annotation encoding="application/x-tex">1/\sqrt{N}</annotation></semantics></math>,
+the same order as the other two errors, so it matters no matter how many
+units you have. The package estimates its variance by</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><munder><mo>∑</mo><mi>g</mi></munder><mfrac><mn>1</mn><mrow><msub><mi>N</mi><mi>g</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>N</mi><mi>g</mi></msub><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mi>i</mi><mo>:</mo><mspace width="0.167em"></mspace><msub><mi>W</mi><mi>i</mi></msub><mo>=</mo><mi>g</mi></mrow></munder><msup><mrow><mo stretchy="true" form="prefix">(</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><msub><mover><mi>X</mi><mo accent="true">¯</mo></mover><mi>g</mi></msub><msup><mo stretchy="false" form="postfix">)</mo><mi>⊤</mi></msup><msub><mover><mi>φ</mi><mo accent="true">̂</mo></mover><mi>g</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="2.0em"></mspace><msub><mover><mi>φ</mi><mo accent="true">̂</mo></mover><mi>g</mi></msub><mspace width="0.278em"></mspace><mo>=</mo><mspace width="0.278em"></mspace><munder><mo>∑</mo><mi>t</mi></munder><msub><mover><mi>ω</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>t</mi></mrow></msub><mspace width="0.167em"></mspace><msub><mover><mi>ρ</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>t</mi></mrow></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\widehat{\text{Var}}_3
+\;=\;
+\sum_{g} \frac{1}{N_g (N_g - 1)} \sum_{i:\, W_i = g} \left( (X_i - \overline{X}_g)^\top \widehat{\varphi}_g \right)^2,
+\qquad
+\widehat{\varphi}_g \;=\; \sum_{t} \widehat{\omega}_{gt} \, \widehat{\rho}_{gt}.
+</annotation></semantics></math></p>
+<p>Here
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>ω</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>t</mi></mrow></msub><annotation encoding="application/x-tex">\widehat{\omega}_{gt}</annotation></semantics></math>
+is the change in the estimated ATT if every outcome of cohort
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+at time
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+rises by one unit, given the selected support. For <code><a href="../reference/etwfe.html">etwfe()</a></code>,
+which doesn’t select, it’s the weight of cohort
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+and time
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+in the ATT.</p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
+is large if the estimated effects vary strongly with the covariates and
+a cohort has few units. In cohorts with few units, this term also picks
+up noise in the estimated interactions, so the standard errors of
+<code><a href="../reference/etwfe.html">etwfe()</a></code> are too large on average, by up to about 40% in the
+smallest cohorts, even when treatment effects do not vary with the
+covariates. The term is 0 without covariates, when no interaction
+between treatment and covariates survives selection, and for
+<code><a href="../reference/twfeCovs.html">twfeCovs()</a></code>, whose model has no such interactions. A cohort
+with a single unit also contributes 0, because one unit can’t show how
+much the covariates vary within its cohort. So the standard error of
+that cohort’s effect leaves this error out, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> name the cohort in a note.</p>
+<p>The package stores
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
+as <code>result$internal$variance_components$att_var_3</code>, and its
+unit-scaled package counterpart as
+<code>result$internal$variance_components$V_3</code>, with
+<code>V_3 = N * att_var_3</code>.</p>
+</div>
+<div class="section level3">
 <h3 id="combined-variance-tilde_v_n-and-the-papers-catalog">Combined variance: <code>tilde_v_N</code> and the paper’s
 catalog<a class="anchor" aria-label="anchor" href="#combined-variance-tilde_v_n-and-the-papers-catalog"></a>
 </h3>
 <p>The unit-scaled total variance
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>v</mi><mo accent="true">̃</mo></mover><mi>N</mi></msub><mo>=</mo><mi>N</mi><mo>⋅</mo><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>T</mi><mo accent="true">̂</mo></mover><mi>N</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde{v}_N = N \cdot \widehat{\text{Var}}(\hat{T}_N)</annotation></semantics></math>
 is stored as <code>result$internal$variance_components$tilde_v_N</code>.
-Using the unit-scaled package slots <code>V_1</code> and
-<code>V_2</code>, <code>tilde_v_N</code> equals <code>V_1 + V_2</code>
-under <code>se_type = "default"</code> and
+Using the unit-scaled package slots <code>V_1</code>, <code>V_2</code>,
+and <code>V_3</code>, <code>tilde_v_N</code> equals
+<code>V_1 + V_2 + V_3</code> under <code>se_type = "default"</code> and
 <code>se_type = "cluster"</code>, and equals
-<code>V_1 + V_2 + 2 * sqrt(V_1 * V_2)</code> under
+<code>(sqrt(V_1 + V_3) + sqrt(V_2))^2</code> under
 <code>se_type = "conservative"</code> (without
 <code>indep_counts</code>; see below). The
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">NT</annotation></semantics></math>-scaled
@@ -341,6 +425,8 @@ conservative (Cauchy-Schwarz)</td>
 </tr>
 </tbody>
 </table>
+<p>All four include <code>V_3</code>, which the formulas in arXiv v4
+leave out.</p>
 <p>By default, <code>att_se</code> comes from
 <code>tilde_v_N_C_pi_hat</code> via
 <code>sqrt(tilde_v_N_C_pi_hat / N)</code>. Setting
@@ -421,11 +507,8 @@ regression coefficient variance
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_1</annotation></semantics></math>
 (<code>att_var_1</code>, unit-scaled <code>V_1</code>) with a
 <strong>unit-clustered Liang-Zeger CR1 sandwich</strong> on the support
-defined below. The propensity score variance
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_2</annotation></semantics></math>
-(<code>att_var_2</code>, unit-scaled <code>V_2</code>) and the additive
-combination
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2</annotation></semantics></math>
+defined below. The other two variances and the additive combination
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mn>1</mn></msub><mo>+</mo><msub><mi>V</mi><mn>2</mn></msub><mo>+</mo><msub><mi>V</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">V_1 + V_2 + V_3</annotation></semantics></math>
 don’t change—only the regression coefficient piece switches.</p>
 <div class="section level3">
 <h3 id="the-cr1-sandwich-formula">The CR1 sandwich formula<a class="anchor" aria-label="anchor" href="#the-cr1-sandwich-formula"></a>
@@ -461,23 +544,24 @@ small-sample adjustment. Centering the columns of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>X</mi><mover><mi>S</mi><mo accent="true">̂</mo></mover></msub><annotation encoding="application/x-tex">X_{\widehat{S}}</annotation></semantics></math>
 absorbs the intercept so this sandwich matches
 <code>sandwich::vcovCL(cadjust = TRUE, type = "HC0")</code>.</p>
-<p>The CATT standard error for cohort
+<p>The regression coefficient variance of the ATT is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>ψ</mi><mtext mathvariant="normal">att</mtext><mi>⊤</mi></msubsup><msub><mi>V</mi><mtext mathvariant="normal">CR</mtext></msub><msub><mi>ψ</mi><mtext mathvariant="normal">att</mtext></msub></mrow><annotation encoding="application/x-tex">\psi_{\text{att}}^\top V_{\text{CR}} \psi_{\text{att}}</annotation></semantics></math>,
+replacing
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_1</annotation></semantics></math>
+(<code>att_var_1</code>, with <code>V_1 = N * att_var_1</code>). For the
+CATT of cohort
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
-is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><msubsup><mi>ψ</mi><mi>g</mi><mi>⊤</mi></msubsup><msub><mi>V</mi><mtext mathvariant="normal">CR</mtext></msub><msub><mi>ψ</mi><mi>g</mi></msub></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{\psi_g^\top V_{\text{CR}} \psi_g}</annotation></semantics></math>,
+it’s
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>ψ</mi><mi>g</mi><mi>⊤</mi></msubsup><msub><mi>V</mi><mtext mathvariant="normal">CR</mtext></msub><msub><mi>ψ</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">\psi_g^\top V_{\text{CR}} \psi_g</annotation></semantics></math>,
 with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ψ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\psi_g</annotation></semantics></math>
 zero-padded to all of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>S</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\widehat{S}</annotation></semantics></math>.
-The ATT regression coefficient variance is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>ψ</mi><mtext mathvariant="normal">att</mtext><mi>⊤</mi></msubsup><msub><mi>V</mi><mtext mathvariant="normal">CR</mtext></msub><msub><mi>ψ</mi><mtext mathvariant="normal">att</mtext></msub></mrow><annotation encoding="application/x-tex">\psi_{\text{att}}^\top V_{\text{CR}} \psi_{\text{att}}</annotation></semantics></math>,
-replacing
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>1</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_1</annotation></semantics></math>
-(<code>att_var_1</code>, with <code>V_1 = N * att_var_1</code>). Because
-the propensity score piece
+Because
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>2</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_2</annotation></semantics></math>
-depends only on empirical cohort proportions and doesn’t involve
-regression residuals, it doesn’t change.</p>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mtext mathvariant="normal">Var</mtext><mo accent="true">̂</mo></mover><mn>3</mn></msub><annotation encoding="application/x-tex">\widehat{\text{Var}}_3</annotation></semantics></math>
+don’t involve regression residuals, they don’t change.</p>
 <p>For <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code>,
 <code>se_type = "cluster"</code> requires <code>q &lt; 1</code>, since
 the formula relies on the bridge oracle property. When
@@ -528,7 +612,7 @@ default for your main results.</p>
 <span>  cluster <span class="op">=</span> <span class="va">res_cluster</span><span class="op">$</span><span class="va">att_se</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;   default   cluster </span></span>
-<span><span class="co">#&gt; 0.1038595 0.1031493</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.3944849 0.3944028</span></span></code></pre></div>
 <p>On this simulated panel, the two standard errors are close by
 construction. Because the data-generating process satisfies Assumptions
 F1 and F2, the model-based SE is already valid and the cluster-robust SE
@@ -543,25 +627,25 @@ standard error so you can tell which option produced it:</p>
 <span><span class="co">#&gt; ===========================================</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Overall Average Treatment Effect (ATT):</span></span>
-<span><span class="co">#&gt;   Estimate:   -0.8139</span></span>
-<span><span class="co">#&gt;   Std. Error (cluster-robust): 0.1031</span></span>
-<span><span class="co">#&gt;   P-value:    3.011e-15</span></span>
+<span><span class="co">#&gt;   Estimate:   -0.5751</span></span>
+<span><span class="co">#&gt;   Std. Error (cluster-robust): 0.3944</span></span>
+<span><span class="co">#&gt;   P-value:    0.1448</span></span>
 <span><span class="co">#&gt;   Selected:   TRUE</span></span>
-<span><span class="co">#&gt;   95% CI:    [-1.0161, -0.6117]</span></span>
+<span><span class="co">#&gt;   95% CI:    [-1.3482, 0.1979]</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cohort Average Treatment Effects (CATT) [simultaneous 95% CI]:</span></span>
-<span><span class="co">#&gt;  cohort   estimate         se     ci_low    ci_high      p_value selected</span></span>
-<span><span class="co">#&gt;       2 -0.3943143 0.06057451 -0.5295428 -0.2590859 1.507270e-10     TRUE</span></span>
-<span><span class="co">#&gt;       3 -1.6489240 0.13059071 -1.9404588 -1.3573892 1.505408e-36     TRUE</span></span>
-<span><span class="co">#&gt;       4  0.0000000 0.00000000  0.0000000  0.0000000           NA    FALSE</span></span>
+<span><span class="co">#&gt;  cohort   estimate         se      ci_low     ci_high      p_value selected</span></span>
+<span><span class="co">#&gt;       2 -0.2932887 0.09287904 -0.51503357 -0.07154387 0.0047617830     TRUE</span></span>
+<span><span class="co">#&gt;       3 -2.3716746 0.58765270 -3.77467103 -0.96867820 0.0001632098     TRUE</span></span>
+<span><span class="co">#&gt;       4  1.8250140 0.79867144 -0.08178084  3.73180894 0.0654196037     TRUE</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Event-Study Average Treatment Effects (per event time) [simultaneous 95% CI]:</span></span>
 <span><span class="co">#&gt;  event_time n_cohorts   estimate        se     ci_low    ci_high      p_value</span></span>
-<span><span class="co">#&gt;           0         3  0.0000000 0.0000000  0.0000000  0.0000000           NA</span></span>
-<span><span class="co">#&gt;           1         3 -0.6567350 0.1149008 -0.9286823 -0.3847878 2.817352e-08</span></span>
-<span><span class="co">#&gt;           2         3 -0.6567350 0.1149008 -0.9286823 -0.3847878 2.817352e-08</span></span>
-<span><span class="co">#&gt;           3         2 -2.9376765 0.1917418 -3.3914911 -2.4838619 5.535648e-53</span></span>
-<span><span class="co">#&gt;           4         1  0.1720189 0.2513507 -0.4228782  0.7669159 8.491359e-01</span></span>
+<span><span class="co">#&gt;           0         3  0.5305840 0.2866345 -0.1823243  1.2434924 2.196129e-01</span></span>
+<span><span class="co">#&gt;           1         3 -0.5988872 0.4140574 -1.6287178  0.4309434 4.424569e-01</span></span>
+<span><span class="co">#&gt;           2         3 -0.3743393 0.4580327 -1.5135438  0.7648652 8.559152e-01</span></span>
+<span><span class="co">#&gt;           3         2 -3.6261058 0.6172371 -5.1612784 -2.0909333 1.281161e-08</span></span>
+<span><span class="co">#&gt;           4         1  0.4891180 0.4210551 -0.5581169  1.5363529 6.384310e-01</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Model Details:</span></span>
 <span><span class="co">#&gt;   Units (N)           : 120</span></span>
@@ -569,11 +653,11 @@ standard error so you can tell which option produced it:</p>
 <span><span class="co">#&gt;   Treated cohorts (G) : 3</span></span>
 <span><span class="co">#&gt;   Covariates (d)      : 2</span></span>
 <span><span class="co">#&gt;   Features (p)        : 62</span></span>
-<span><span class="co">#&gt;   Selected size       : 26</span></span>
-<span><span class="co">#&gt;   Lambda*             : 0.0177</span></span></code></pre></div>
+<span><span class="co">#&gt;   Selected size       : 29</span></span>
+<span><span class="co">#&gt;   Lambda*             : 0.0116</span></span></code></pre></div>
 <p>The CATT standard errors and confidence intervals in
-<code>catt_df</code> come from the same cluster-robust sandwich, and the
-CATT p-values update along with them.</p>
+<code>catt_df</code> use the same cluster-robust sandwich, and the CATT
+p-values update along with them.</p>
 </div>
 </div>
 <div class="section level2">
@@ -582,7 +666,7 @@ CATT p-values update along with them.</p>
 <p>By default, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> and <code><a href="../reference/betwfe.html">betwfe()</a></code> choose
 the penalty <code>lambda</code> using 10-fold cross-validation (via
 <code><a href="https://pbreheny.github.io/grpreg/reference/cv.grpreg.html" class="external-link">grpreg::cv.grpreg</a></code> for <code>0 &lt; q &lt; 1</code>, and
-<code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the <code>q = 1</code> lasso). You
+<code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet</a></code> for the <code>q = 1</code> lasso). You
 can also opt into BIC selection over the same solver’s lambda grid by
 passing <code>lambda_selection = "bic"</code>.</p>
 <p>In moderate dimensions, <code><a href="../reference/fetwfe.html">fetwfe()</a></code> with BIC tracks CV

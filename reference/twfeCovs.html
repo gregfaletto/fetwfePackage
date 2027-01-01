@@ -227,7 +227,7 @@ already contains never-treated units. Default is <code>TRUE</code>.</p></dd>
 
 <dt id="arg-se-type">se_type<a class="anchor" aria-label="anchor" href="#arg-se-type"></a></dt>
 <dd><p>Character; one of <code>"default"</code>, <code>"conservative"</code>, or
-<code>"cluster"</code>. <code>"default"</code> returns the tight Gaussian variance
+<code>"cluster"</code>. <code>"default"</code> returns the tight Gaussian standard error
 <code>sqrt(att_var_1 + att_var_2)</code>, using least squares on <code>twfeCovs()</code>'s
 GLS-whitened model. This is asymptotically exact for the package's default
 cohort sample-proportions estimator when that model holds (see the
@@ -439,9 +439,11 @@ time and cohort dummies, etc. Same value as top-level <code>X_ints</code>.</p></
 calculated. Same as top-level <code>calc_ses</code>.</p></dd>
 
 <dt>variance_components</dt>
-<dd><p>A list exposing the two variance pieces
-(<code>att_var_1</code>, <code>att_var_2</code>) plus package-notation counterparts
-(<code>V_1</code>, <code>V_2</code>), the unit-scaled variance estimators
+<dd><p>A list exposing the variance pieces
+(<code>att_var_1</code>, <code>att_var_2</code>, and <code>att_var_3</code>, which is 0 because the
+model has no interactions between treatment and covariates) plus
+package-notation counterparts (<code>V_1</code>, <code>V_2</code>, <code>V_3</code>), the unit-scaled
+variance estimators
 (<code>tilde_v_N</code>, <code>tilde_v_N_C</code>, <code>tilde_v_N_C_pi_hat</code>,
 <code>tilde_v_N_C_pi_hat_cons</code>, <code>tilde_v_N_cons</code>), and the <code>NT</code>-scaled
 <code>hat_v_N = T * tilde_v_N</code>. The Wald CI is

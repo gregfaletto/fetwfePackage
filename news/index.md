@@ -170,6 +170,51 @@
 
 ### Bug fixes
 
+- The standard errors, confidence intervals, and p-values of
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+  [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md),
+  and
+  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  now include the sampling error in each cohort’s average covariates, at
+  which these functions center the treatment interactions. They used to
+  leave it out, so the intervals covered the average treatment effects
+  in the population too rarely whenever those effects vary with the
+  covariates, no matter how many units the panel had. Standard errors
+  never get smaller and can become several times larger when treatment
+  effects vary strongly with the covariates, so anyone who reported
+  results from a fit with covariates should refit. Estimates do not
+  change, and neither do results without covariates or from
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md).
+  A cohort with a single unit adds nothing to this term, because its
+  error cannot be estimated;
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) name such cohorts
+  in a note. The term for the overall effect is `att_var_3` in
+  `internal$variance_components`. Fits saved by earlier versions keep
+  their old standard errors for the overall and cohort effects, while
+  [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+  [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md),
+  and
+  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  compute new ones from them, so
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) now note
+  earlier-version fits and advise refitting rather than reloading
+  ([\#719](https://github.com/gregfaletto/fetwfePackage/issues/719)).
+
+- [`simulateData()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateData.md)
+  and
+  [`simulateDataCore()`](https://gregfaletto.github.io/fetwfePackage/reference/simulateDataCore.md)
+  now center the covariates in the treatment interactions at each
+  cohort’s population mean instead of its sample mean, so the average
+  treatment effects in the population are the ones that
+  [`getTes()`](https://gregfaletto.github.io/fetwfePackage/reference/getTes.md)
+  returns. With covariates, a given `seed` now gives different responses
+  ([\#719](https://github.com/gregfaletto/fetwfePackage/issues/719)).
+
 - [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   and
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
