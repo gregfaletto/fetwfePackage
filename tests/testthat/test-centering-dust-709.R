@@ -767,13 +767,8 @@ test_that("estimators are invariant to cohort-constant dust, non-halving, and ha
 		gen_ints = TRUE,
 		seed = 5L
 	)
-	# Verify seed 5L produces a 1-unit treated cohort (cohort 3, adopting at t = 4)
-	# and zero treatment-covariate interaction columns (c3_t4, c3_t5) in sim_1u$X.
+	# Verify seed 5L produces a 1-unit treated cohort (cohort 3, adopting at t = 4).
 	expect_identical(unname(as.integer(sim_1u$assignments[4L])), 1L)
-	expect_identical(
-		max(abs(sim_1u$X[, c(ncol(sim_1u$X) - 1L, ncol(sim_1u$X))])),
-		0
-	)
 
 	pd_1u <- sim_1u$pdata
 	pd_1u_sc <- pd_1u

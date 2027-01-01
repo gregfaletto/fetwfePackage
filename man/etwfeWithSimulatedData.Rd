@@ -67,7 +67,7 @@ Default is \code{"simultaneous"}.}
 An object of class \code{fetwfe_etwfe} containing the following elements:
 \item{att_hat}{The
 estimated overall average treatment effect for a randomly selected treated
-unit.} \item{att_se}{A standard error for the ATT. If the Gram matrix is not
+unit.} \item{att_se}{A standard error for the ATT (see \code{se_type}). If the Gram matrix is not
 invertible, this will be NA.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
@@ -157,9 +157,10 @@ time and cohort dummies, etc. Same value as top-level \code{X_ints}.}
 \code{y_final}.}
 \item{calc_ses}{Logical indicating whether standard errors were
 calculated. Same as top-level \code{calc_ses}.}
-\item{variance_components}{A list exposing the two variance pieces
-(\code{att_var_1}, \code{att_var_2}) plus package-notation counterparts
-(\code{V_1}, \code{V_2}), the unit-scaled variance estimators
+\item{variance_components}{A list exposing the three variance pieces
+(\code{att_var_1}, \code{att_var_2}, \code{att_var_3}) plus
+package-notation counterparts (\code{V_1}, \code{V_2}, \code{V_3}), the unit-scaled
+variance estimators
 (\code{tilde_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat},
 \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}), and the \code{NT}-scaled
 \code{hat_v_N = T * tilde_v_N}. The Wald CI is

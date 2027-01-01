@@ -1,4 +1,4 @@
-#' @title Combine the two ATT variance pieces into the headline variance
+#' @title Combine the ATT variance pieces into the headline variance
 #' @description Returns the tight Gaussian sum `att_var_1 + att_var_2`
 #'   (independent-sample case, or same-data (Psi-IF) case under
 #'   `se_type != "conservative"`) or the Cauchy-Schwarz upper bound
@@ -6,8 +6,9 @@
 #'   non-(Psi-IF) case via `se_type = "conservative"`). Returns a VARIANCE;
 #'   callers apply `sqrt()` for a standard error. Theorem 6.4(c') / (c),
 #'   Assumption (Psi-IF).
-#' @param att_var_1,att_var_2 Numeric; the regression-coefficient and
-#'   cohort-probability variance pieces (applied elementwise).
+#' @param att_var_1,att_var_2 Numeric; the variance from the regression
+#'   coefficients and the cohort covariate means (`att_var_1 + att_var_3` in the
+#'   fitted object) and the cohort-probability variance (applied elementwise).
 #' @param indep Logical; `TRUE` in the independent-sample case (each caller's
 #'   local flag: `indep_probs` / `indep_counts_used` / `is_indep`).
 #' @param se_type Character; the fit's `se_type`.
@@ -50,15 +51,15 @@
 #' @param indep_probs Logical; if `TRUE`, assumes `cohort_probs` (and
 #'   `cohort_probs_overall`) were estimated from an independent sample, leading
 #'   to the asymptotically-exact two-sample SE formula `sqrt(att_var_1 +
-#'   att_var_2)`. When `FALSE`, the same-data SE combination is governed by
-#'   `se_type`: `"default"` returns the tight Gaussian SE `sqrt(att_var_1 +
-#'   att_var_2)` from Theorem (c$'$) under (Psi-IF); `"conservative"` returns
+#'   att_var_2 + att_var_3)`. When `FALSE`, the same-data SE combination is
+#'   governed by `se_type`: `"default"` returns the same tight Gaussian SE, from
+#'   Theorem (c$'$) under (Psi-IF); `"conservative"` returns
 #'   the Cauchy-Schwarz upper bound from part (c).
 #' @param se_type Character; one of `"default"` (tight Gaussian variance under
 #'   (Psi-IF), Theorem (c$'$)), `"conservative"` (Cauchy-Schwarz upper bound
 #'   from Theorem (c) for non-(Psi-IF) propensity estimators), or `"cluster"`
 #'   (experimental unit-clustered Liang-Zeger sandwich SE; overrides the
-#'   model-based `V_1` only, still uses the tight `V_1 + V_2` combination).
+#'   model-based `V_1` only, still uses the tight combination).
 #'   Default `"default"`.
 #' @param sandwich_full Numeric matrix (or `NULL`); the full cluster-robust
 #'   sandwich variance on the selected support, as returned by
@@ -67,13 +68,15 @@
 #' @param treat_block_mask Logical vector (or `NULL`) of length
 #'   `nrow(sandwich_full)`, marking which columns correspond to treatment-effect
 #'   features. Required when `se_type = "cluster"` and `calc_ses = TRUE`.
+#' @param mean_if Numeric matrix from `.treat_coef_mean_if()`, or `NULL` when
+#'   standard errors are not computed or omitted.
 #' @return A list containing:
 #'   \item{att_hat}{Numeric scalar; the estimated overall ATT.}
 #'   \item{att_te_se}{Numeric scalar; the standard error for `att_hat`. NA if
 #'     `calc_ses` is `FALSE`.}
 #'   \item{att_te_se_no_prob}{Numeric scalar; standard error for `att_hat`
-#'     ignoring variability from estimating cohort probabilities (i.e., only
-#'     `att_var_1`). NA if `calc_ses` is `FALSE`.}
+#'     ignoring variability from estimating cohort probabilities (i.e.,
+#'     `sqrt(att_var_1 + att_var_3)`). NA if `calc_ses` is `FALSE`.}
 #'   \item{att_var_1}{Numeric scalar; the Kock-2013 regression-coefficient
 #'     variance contribution. Maps to paper's `V_1 := sigma^2 * alpha' * Sigma^{-1} * alpha`
 #'     up to `Var(hat_T_N) approx V_1 / N` (so `V_1 = N * att_var_1` at the
@@ -81,12 +84,15 @@
 #'   \item{att_var_2}{Numeric scalar; the propensity-score variance
 #'     contribution. Maps to paper's `V_2 := v_psi(beta_0, S)` analogously.
 #'     NA if `calc_ses` is `FALSE`.}
-#' @details Combines `att_var_1` (`.compute_att_var1()`) and `att_var_2`
-#'   (`getSecondVarTermOLS()`) via `.combine_att_variance()`: tight Gaussian
+#'   \item{att_var_3}{Numeric scalar; the contribution of the estimated cohort
+#'     covariate means. Maps to paper's `V_3 := v_mu(alpha)` analogously. NA if
+#'     `calc_ses` is `FALSE`.}
+#' @details Combines `att_var_1` (`.compute_att_var1()`), `att_var_2`
+#'   (`getSecondVarTermOLS()`) and `att_var_3` (`.cohort_mean_var()`) via
+#'   `.combine_att_variance()`: tight Gaussian
 #'   sum when `indep_probs = TRUE` or when `indep_probs = FALSE` with
-#'   `se_type != "conservative"` (Theorem `te.asym.norm.thm`(c$'$) under
-#'   Assumption (Psi-IF), satisfied by cohort sample proportions, multinomial
-#'   logit, GLMs on `W | X`, and kernel/series regression of `1{W = g}` on `X`),
+#'   `se_type != "conservative"` (Theorem `te.asym.norm.thm`(c$'$) for the cohort
+#'   sample proportions),
 #'   and Theorem (c) Cauchy-Schwarz bound under `se_type = "conservative"` with
 #'   `indep_probs = FALSE`.
 #' @keywords internal
@@ -107,7 +113,8 @@ getTeResultsOLS <- function(
 	indep_probs = FALSE,
 	se_type = "default",
 	sandwich_full = NULL,
-	treat_block_mask = NULL
+	treat_block_mask = NULL,
+	mean_if = NULL
 ) {
 	se_type <- match.arg(
 		se_type,
@@ -147,15 +154,18 @@ getTeResultsOLS <- function(
 			T = T,
 			G = G
 		)
+		att_var_3 <- .cohort_mean_var(mean_if, psi_mat %*% cohort_probs)
 	} else {
 		att_var_1 <- NA_real_
 		att_var_2 <- NA_real_
+		att_var_3 <- NA_real_
 	}
 
 	return(.assemble_te_results(
 		att_hat = att_hat,
 		att_var_1 = att_var_1,
 		att_var_2 = att_var_2,
+		att_var_3 = att_var_3,
 		indep_probs = indep_probs,
 		se_type = se_type,
 		calc_ses = calc_ses
@@ -640,7 +650,7 @@ getPsiGUnfused <- function(
 #'                     \widehat{\pi}_{g\mid\tau},}
 #' a weighted mean of cohort-specific ATTs with weights
 #' \(\widehat{\pi}_{g\mid\tau}=N_g/N_\tau\).
-#' The variance has **two additive pieces**
+#' The variance has **three pieces**
 #'
 #' * *Term 1* - randomness from \(\widehat\theta\):
 #'   \(\sigma^{2}(NT)^{-1}\psi_{\text{att}}^{\!\top}\widehat G^{-1}\psi_{\text{att}}\)
@@ -649,7 +659,9 @@ getPsiGUnfused <- function(
 #' * *Term 2* - randomness from \(\widehat\pi\) itself.
 #'   It equals \(N^{-1}\theta_{\text{sel}}^{\!\top}J^{\!\top}
 #'   \widehat\Sigma_\pi J\theta_{\text{sel}}\); Details say how it combines
-#'   with Term 1.
+#'   with the other terms.
+#' * *Term 3* - randomness from the estimated cohort covariate means
+#'   (`mean_if`), added to Term 1.
 #' @param sig_eps_sq Numeric scalar; variance of the idiosyncratic error term.
 #' @param N Integer; total number of units.
 #' @param T Integer; total number of time periods.
@@ -683,8 +695,8 @@ getPsiGUnfused <- function(
 #'   Assumption (Psi-IF), Theorem (c$'$)), `"conservative"` (Cauchy-Schwarz
 #'   upper bound from Theorem (c) for non-(Psi-IF) propensity estimators), or
 #'   `"cluster"` (experimental unit-clustered Liang-Zeger sandwich SE;
-#'   overrides the model-based `V_1` only, still uses the tight `V_1 + V_2`
-#'   combination). Default `"default"`.
+#'   overrides the model-based `V_1` only, still uses the tight combination).
+#'   Default `"default"`.
 #' @param sandwich_full Numeric matrix (or `NULL`); the full cluster-robust
 #'   sandwich variance on the selected support, as returned by
 #'   `getCohortATTsFinal()`. Required when `se_type = "cluster"` and
@@ -693,24 +705,30 @@ getPsiGUnfused <- function(
 #'   `nrow(sandwich_full)`, marking which selected columns correspond to
 #'   treatment-effect features. Required when `se_type = "cluster"` and
 #'   `calc_ses = TRUE`.
+#' @param mean_if Numeric matrix from `.treat_coef_mean_if()`, or `NULL` when
+#'   standard errors are not computed or omitted.
 #' @return A list containing:
 #'   \item{att_hat}{Numeric scalar; the estimated overall ATT.}
 #'   \item{att_te_se}{Numeric scalar; the standard error for `att_hat`. NA if
 #'     `calc_ses` is `FALSE`.}
 #'   \item{att_te_se_no_prob}{Numeric scalar; standard error for `att_hat`
-#'     ignoring variability from estimating cohort probabilities (i.e., only
-#'     `att_var_1`). NA if `calc_ses` is `FALSE`.}
+#'     ignoring variability from estimating cohort probabilities (i.e.,
+#'     `sqrt(att_var_1 + att_var_3)`). NA if `calc_ses` is `FALSE`.}
 #'   \item{att_var_1}{Numeric scalar; the Kock-2013 regression-coefficient
 #'     variance contribution. Maps to paper's `V_1 := sigma^2 * alpha' * Sigma^{-1} * alpha`
 #'     (per-unit-scale `V_1 = N * att_var_1`). NA if `calc_ses` is `FALSE`.}
 #'   \item{att_var_2}{Numeric scalar; the propensity-score variance
 #'     contribution. Maps to paper's `V_2 := v_psi(beta_0, S)`. NA if
 #'     `calc_ses` is `FALSE`.}
-#' @details Combines `att_var_1` (`.compute_att_var1()`) and `att_var_2`
-#'   (`getSecondVarTermDataApp()`) via `.combine_att_variance()`: tight Gaussian
+#'   \item{att_var_3}{Numeric scalar; the contribution of the estimated cohort
+#'     covariate means. Maps to paper's `V_3 := v_mu(alpha)`. NA if
+#'     `calc_ses` is `FALSE`.}
+#' @details Combines `att_var_1` (`.compute_att_var1()`), `att_var_2`
+#'   (`getSecondVarTermDataApp()`) and `att_var_3` (`.cohort_mean_var()`) via
+#'   `.combine_att_variance()`: tight Gaussian
 #'   sum when `indep_probs = TRUE` or when `indep_probs = FALSE` with
-#'   `se_type != "conservative"` (Theorem `te.asym.norm.thm`(c$'$) under
-#'   Assumption (Psi-IF)), and Theorem (c) Cauchy-Schwarz bound under
+#'   `se_type != "conservative"` (Theorem `te.asym.norm.thm`(c$'$) for the cohort
+#'   sample proportions), and Theorem (c) Cauchy-Schwarz bound under
 #'   `se_type = "conservative"` with `indep_probs = FALSE`.
 #' @seealso \code{getSecondVarTermDataApp()}
 #' @keywords internal
@@ -734,7 +752,8 @@ getTeResults2 <- function(
 	indep_probs = FALSE,
 	se_type = "default",
 	sandwich_full = NULL,
-	treat_block_mask = NULL
+	treat_block_mask = NULL,
+	mean_if = NULL
 ) {
 	se_type <- match.arg(
 		se_type,
@@ -779,15 +798,18 @@ getTeResults2 <- function(
 		)
 
 		stopifnot(!is.na(att_var_2))
+		att_var_3 <- .cohort_mean_var(mean_if, psi_mat %*% cohort_probs)
 	} else {
 		att_var_1 <- NA_real_
 		att_var_2 <- NA_real_
+		att_var_3 <- NA_real_
 	}
 
 	return(.assemble_te_results(
 		att_hat = att_hat,
 		att_var_1 = att_var_1,
 		att_var_2 = att_var_2,
+		att_var_3 = att_var_3,
 		indep_probs = indep_probs,
 		se_type = se_type,
 		calc_ses = calc_ses
@@ -841,9 +863,9 @@ getTeResults2 <- function(
 #' @description Single-sources the ATT-pair tail shared by the three estimator
 #'   cores (`fetwfe_core`, `betwfe_core`, `.ols_estimator_core`): call the
 #'   treatment-effect function once in-sample (`indep_probs = FALSE`), pull the
-#'   five in-sample ATT fields, then — when independent count data is available —
+#'   in-sample ATT fields, then — when independent count data is available —
 #'   call it again with the independent cohort probabilities (`indep_probs =
-#'   TRUE`) for the four independent fields, else `NA`-fill them. The two cores
+#'   TRUE`) for the independent fields, else `NA`-fill them. The two cores
 #'   using `getTeResultsOLS()` and the one using `getTeResults2()` differ only in
 #'   the treatment-effect function and its per-function arguments, so the
 #'   function is named by `te_fn_name` and its arguments are threaded through
@@ -858,15 +880,15 @@ getTeResults2 <- function(
 #'   = ...)` for the in-sample call.
 #' @param indep_probs_args Named list `list(cohort_probs = ..., cohort_probs_overall
 #'   = ...)` for the independent call.
-#' @param indep_count_data_available Logical; if `FALSE`, the four independent
+#' @param indep_count_data_available Logical; if `FALSE`, the independent
 #'   fields are `NA` and the treatment-effect function is called only once.
 #' @param assert_att_se Logical; when `TRUE`, `stopifnot(!is.na(att_se))` after the
 #'   in-sample call (the `(q < 1) & calc_ses` guard the bridge cores apply).
 #' @param indep_precheck Optional zero-argument function run at the top of the
 #'   independent branch (betwfe's `psi_mat`/`tes` dimension check); `NULL` to skip.
 #' @return A named list with `in_sample_att_hat`, `in_sample_att_se`,
-#'   `in_sample_att_se_no_prob`, `in_sample_att_var_1`, `in_sample_att_var_2`,
-#'   `indep_att_hat`, `indep_att_se`, `indep_att_var_1`, `indep_att_var_2`.
+#'   `in_sample_att_se_no_prob`, `in_sample_att_var_1` to `in_sample_att_var_3`,
+#'   `indep_att_hat`, `indep_att_se`, and `indep_att_var_1` to `indep_att_var_3`.
 #' @keywords internal
 #' @noRd
 .compute_att_pair <- function(
@@ -888,7 +910,8 @@ getTeResults2 <- function(
 		in_sample_att_se = in_sample_te_results$att_te_se,
 		in_sample_att_se_no_prob = in_sample_te_results$att_te_se_no_prob,
 		in_sample_att_var_1 = in_sample_te_results$att_var_1,
-		in_sample_att_var_2 = in_sample_te_results$att_var_2
+		in_sample_att_var_2 = in_sample_te_results$att_var_2,
+		in_sample_att_var_3 = in_sample_te_results$att_var_3
 	)
 
 	if (assert_att_se) {
@@ -907,11 +930,13 @@ getTeResults2 <- function(
 		out$indep_att_se <- indep_te_results$att_te_se
 		out$indep_att_var_1 <- indep_te_results$att_var_1
 		out$indep_att_var_2 <- indep_te_results$att_var_2
+		out$indep_att_var_3 <- indep_te_results$att_var_3
 	} else {
 		out$indep_att_hat <- NA_real_
 		out$indep_att_se <- NA_real_
 		out$indep_att_var_1 <- NA_real_
 		out$indep_att_var_2 <- NA_real_
+		out$indep_att_var_3 <- NA_real_
 	}
 
 	out
@@ -977,33 +1002,40 @@ getTeResults2 <- function(
 
 #' @title Assemble the `getTeResults*()` return list
 #' @description Shared by `getTeResultsOLS()` and `getTeResults2()`: combines the
-#'   two variance pieces into `att_te_se` and packages the 5-field result. When
+#'   three variance pieces into `att_te_se` and packages the result. When
 #'   `calc_ses` is `FALSE` every SE / variance slot is `NA`. The tight Gaussian
-#'   combination `att_var_1 + att_var_2` is used for the independent-sample case
+#'   sum of the three is used for the independent-sample case
 #'   and the same-data (Psi-IF) case (`se_type` default / cluster); the
 #'   Cauchy-Schwarz bound is reserved for `se_type == "conservative"` (see
 #'   `.combine_att_variance()` and Theorem `te.asym.norm.thm`(c$'$)).
 #' @param att_hat Numeric scalar; the overall ATT point estimate.
-#' @param att_var_1,att_var_2 The two variance terms (or `NA` when `!calc_ses`).
+#' @param att_var_1,att_var_2,att_var_3 The variance terms (or `NA` when
+#'   `!calc_ses`).
 #' @param indep_probs,se_type Inputs to `.combine_att_variance()`.
 #' @param calc_ses Logical; whether standard errors were computed.
 #' @return A list with `att_hat`, `att_te_se`, `att_te_se_no_prob`, `att_var_1`,
-#'   and `att_var_2`.
+#'   `att_var_2`, and `att_var_3`.
 #' @keywords internal
 #' @noRd
 .assemble_te_results <- function(
 	att_hat,
 	att_var_1,
 	att_var_2,
+	att_var_3,
 	indep_probs,
 	se_type,
 	calc_ses
 ) {
 	if (calc_ses) {
 		att_te_se <- sqrt(
-			.combine_att_variance(att_var_1, att_var_2, indep_probs, se_type)
+			.combine_att_variance(
+				att_var_1 + att_var_3,
+				att_var_2,
+				indep_probs,
+				se_type
+			)
 		)
-		att_te_se_no_prob <- sqrt(att_var_1)
+		att_te_se_no_prob <- sqrt(att_var_1 + att_var_3)
 	} else {
 		att_te_se <- NA_real_
 		att_te_se_no_prob <- NA_real_
@@ -1014,7 +1046,8 @@ getTeResults2 <- function(
 		att_te_se = att_te_se,
 		att_te_se_no_prob = att_te_se_no_prob,
 		att_var_1 = att_var_1,
-		att_var_2 = att_var_2
+		att_var_2 = att_var_2,
+		att_var_3 = att_var_3
 	))
 }
 
@@ -1526,7 +1559,14 @@ getSecondVarTermDataApp <- function(
 #' @param c_names Character vector; names of the `G` treated cohorts.
 #' @param tes Numeric vector; estimated treatment effects in the original
 #'   parameterization for all `num_treats` possible cohort-time combinations.
-#' @param sig_eps_sq Numeric scalar; variance of the idiosyncratic error term.
+#' @param X_ints Numeric matrix; the design before the GLS and fusion
+#'   transformations.
+#' @param beta_hat Numeric vector; estimated coefficients of `X_ints`, without
+#'   the intercept.
+#' @param treat_int_inds Integer vector or `NULL`; columns of `X_ints` with the
+#'   treatment-covariate interactions.
+#' @param sig_eps_sq,sig_eps_c_sq Numeric scalars; variances of the idiosyncratic
+#'   error term and of the unit random effects.
 #' @param G Integer; total number of treated cohorts.
 #' @param N Integer; total number of units.
 #' @param T Integer; total number of time periods.
@@ -1594,13 +1634,17 @@ getSecondVarTermDataApp <- function(
 #'     `sel_feat_inds = NULL`) marking which selected columns correspond to
 #'     treatment-effect features; used to zero-pad `psi_g` / `psi_att`
 #'     against `sandwich_full`.}
+#'   \item{mean_if}{Matrix from `.treat_coef_mean_if()`, or `NULL` when standard
+#'     errors are not computed.}
 #' @details The finite-sample variance estimator is
 #' \deqn{\widehat{\operatorname{Var}}(\widehat{\tau}_{\text{ATT},g})
 #'       =\frac{\sigma^{2}}{NT}\;
 #'         \psi_g^{\!\top}\,
-#'         \widehat G^{-1}\psi_g ,}
+#'         \widehat G^{-1}\psi_g + \lVert M \psi_g \rVert_2^2 ,}
 #' where \(\widehat G^{-1}\) is the Gram inverse restricted to the selected
-#' treatment-effect features. When `calc_ses = TRUE` and `fused = TRUE`, also
+#' treatment-effect features and \(M\) is `mean_if`, whose term accounts for the
+#' estimated covariate means of the cohorts (Eq. `v.mu.est.def`). When
+#' `calc_ses = TRUE` and `fused = TRUE`, also
 #' accumulates `d_inv_treat_sel` (all rows, selected columns of
 #' \(D^{(2)}(\mathcal G)^{-1}\)) for \code{getSecondVarTermDataApp()}.
 #' @seealso \code{getPsiGFused()}, \code{getTeResults2()}
@@ -1615,7 +1659,11 @@ getCohortATTsFinal <- function(
 	sel_treat_inds_shifted,
 	c_names,
 	tes,
+	X_ints,
+	beta_hat,
+	treat_int_inds,
 	sig_eps_sq,
+	sig_eps_c_sq,
 	G,
 	N,
 	T,
@@ -1650,6 +1698,7 @@ getCohortATTsFinal <- function(
 	# ATT in getTeResults2() / getTeResultsOLS().
 	sandwich_full <- NULL
 	treat_block_mask <- NULL
+	mean_if <- NULL
 	if (calc_ses) {
 		if (identical(se_type, "cluster")) {
 			stopifnot(!is.null(y_final))
@@ -1670,6 +1719,21 @@ getCohortATTsFinal <- function(
 		)
 		gram_inv <- scaffold$gram_inv
 		calc_ses <- scaffold$calc_ses
+		if (calc_ses) {
+			mean_if <- .treat_coef_mean_if(
+				X_ints = X_ints,
+				X_final = X_final,
+				beta_hat = beta_hat,
+				treat_inds = treat_inds,
+				treat_int_inds = treat_int_inds,
+				sel_feat_inds = sel_feat_inds,
+				sig_eps_sq = sig_eps_sq,
+				sig_eps_c_sq = sig_eps_c_sq,
+				N = N,
+				T = T,
+				G = G
+			)
+		}
 		sandwich_full <- scaffold$sandwich_full
 		treat_block_mask <- scaffold$treat_block_mask
 		if (identical(se_type, "cluster") && calc_ses) {
@@ -1781,6 +1845,7 @@ getCohortATTsFinal <- function(
 			stopifnot(length(psi_g) == length(sel_treat_inds_shifted))
 
 			psi_mat[, g] <- psi_g
+			var_3 <- .cohort_mean_var(mean_if, psi_g)
 
 			if (identical(se_type, "cluster")) {
 				# Use `length(treat_block_mask)`, not `length(sel_feat_inds)`:
@@ -1791,16 +1856,16 @@ getCohortATTsFinal <- function(
 				psi_g_full[treat_block_mask] <- psi_g
 				# Floor and diagnose the cluster-sandwich quadratic form;
 				# see `.compute_att_var1()`.
-				cohort_te_ses[g] <- sqrt(.floor_cluster_quad(
+				var_1 <- .floor_cluster_quad(
 					as.numeric(
 						t(psi_g_full) %*%
 							sandwich_full %*%
 							psi_g_full
 					),
 					"getCohortATTsFinal/cohort_te_se"
-				))
+				)
 			} else {
-				cohort_te_ses[g] <- sqrt(.floor_variance_diag(
+				var_1 <- .floor_variance_diag(
 					sig_eps_sq *
 						as.numeric(
 							t(psi_g) %*%
@@ -1809,8 +1874,9 @@ getCohortATTsFinal <- function(
 						) /
 						(N * T),
 					"getCohortATTsFinal/cohort_te_se_model"
-				))
+				)
 			}
+			cohort_te_ses[g] <- sqrt(var_1 + var_3)
 		}
 	}
 
@@ -1892,7 +1958,8 @@ getCohortATTsFinal <- function(
 			d_inv_treat_sel = d_inv_treat_sel,
 			calc_ses = calc_ses,
 			sandwich_full = sandwich_full,
-			treat_block_mask = treat_block_mask
+			treat_block_mask = treat_block_mask,
+			mean_if = mean_if
 		)
 	} else {
 		ret <- list(
@@ -1903,7 +1970,8 @@ getCohortATTsFinal <- function(
 			gram_inv = gram_inv,
 			calc_ses = calc_ses,
 			sandwich_full = sandwich_full,
-			treat_block_mask = treat_block_mask
+			treat_block_mask = treat_block_mask,
+			mean_if = mean_if
 		)
 	}
 	return(ret)

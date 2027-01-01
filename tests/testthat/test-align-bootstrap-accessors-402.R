@@ -70,7 +70,11 @@ test_that("debiasedATT(method='bootstrap') runs on two-sample (indep_counts) fit
 		tolerance = 1e-8
 	)
 	expect_true(is.finite(res$var_weight) && res$var_weight > 0)
-	expect_equal(res$se, sqrt(res$var_reg + res$var_weight), tolerance = 1e-10)
+	expect_equal(
+		res$se,
+		sqrt(res$var_reg + res$var_weight + res$var_means),
+		tolerance = 1e-10
+	)
 
 	ana <- debiasedATT(ts_fit_402, method = "analytic", alpha = alpha)
 	expect_gte((res$ci_high - res$ci_low) - (ana$ci_high - ana$ci_low), -1e-9)

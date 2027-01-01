@@ -61,16 +61,19 @@ that estimator has a single treatment-effect parameter per cohort (no
 per-time disaggregation), so its finest granularity is already
 \code{\link[=cohortStudy]{cohortStudy()}}.
 
-Standard errors are the per-cell regression standard errors, recomputed at
-call time from the fit's stored design (the same Gram-matrix machinery
-\code{\link[=eventStudy]{eventStudy()}} uses; nothing is added to the fitted object). Under
-\code{se_type = "default"} or \code{"conservative"} they are
-\eqn{\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT)}}{sqrt(sigma_eps^2 * psi' G^(-1) psi / (N T))};
-on a fit made with \code{se_type = "cluster"} the cluster-robust sandwich is used
-instead, as in \code{\link[=eventStudy]{eventStudy()}}. Because each cell is a single cohort-time
-parameter, the cohort-probability sampling variance that contributes to
-\code{\link[=eventStudy]{eventStudy()}}'s pooled standard errors is identically zero here, so a
-cell's SE is a single coefficient's regression SE.
+Standard errors are recomputed at call time from the fit's stored design (the
+same machinery \code{\link[=eventStudy]{eventStudy()}} uses; nothing is added to the fitted object).
+Under \code{se_type = "default"} or \code{"conservative"} they are
+\eqn{\sqrt{\sigma_\varepsilon^2 \, \psi' G^{-1} \psi / (NT) + v_3}}{sqrt(sigma_eps^2 * psi' G^(-1) psi / (N T) + v_3)},
+where \eqn{v_3} is the variance from the estimated covariate means of the
+cohorts (0 without covariates; see \code{att_se} in \code{\link[=fetwfe]{fetwfe()}}). The standard
+errors of a cohort with a single unit leave out the error in that cohort's
+average covariates, so they are too small if its effects vary with the
+covariates. On a fit made with \code{se_type = "cluster"} the cluster-robust
+sandwich replaces the first term, as in \code{\link[=eventStudy]{eventStudy()}}. Because each cell is a
+single cohort-time parameter, the cohort-probability sampling variance that
+contributes to \code{\link[=eventStudy]{eventStudy()}}'s pooled standard errors is identically zero
+here.
 
 Confidence intervals and p-values are \emph{pointwise} \eqn{1 - \alpha} Wald
 quantities (\verb{estimate +/- z * se}). For simultaneous (family-wise) bands

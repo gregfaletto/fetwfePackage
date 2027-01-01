@@ -10,14 +10,14 @@
 	d = 12,
 	density = 0.5,
 	eff_size = 2,
-	seed = 55
+	seed = 422
 )
 .dbp429_sim <- simulateData(
 	.dbp429_cf,
 	N = 30,
 	sig_eps_sq = 1,
 	sig_eps_c_sq = 0.5,
-	seed = 55
+	seed = 422
 )
 
 # No suppressWarnings(): these calls must remain warning-free.

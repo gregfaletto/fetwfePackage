@@ -45,10 +45,12 @@
 	"in_sample_att_se_no_prob",
 	"in_sample_att_var_1",
 	"in_sample_att_var_2",
+	"in_sample_att_var_3",
 	"indep_att_hat",
 	"indep_att_se",
 	"indep_att_var_1",
 	"indep_att_var_2",
+	"indep_att_var_3",
 	"catt_hats",
 	"catt_ses",
 	"catt_df",
@@ -86,10 +88,12 @@
 	"in_sample_att_se_no_prob",
 	"in_sample_att_var_1",
 	"in_sample_att_var_2",
+	"in_sample_att_var_3",
 	"indep_att_hat",
 	"indep_att_se",
 	"indep_att_var_1",
 	"indep_att_var_2",
+	"indep_att_var_3",
 	"catt_hats",
 	"catt_ses",
 	"catt_df",
@@ -122,7 +126,7 @@
 	"cv_seed_used"
 )
 
-test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected ordering, no theta_hat", {
+test_that("BETWFE intercept-only block (Block 1) shape: 40 fields, expected ordering, no theta_hat", {
 	args <- .make_helper_args()
 	args$beta_hat <- rep(0, args$p)
 	args$message_text <- "No features selected (or only intercept); all treatment effects estimated to be 0."
@@ -130,7 +134,7 @@ test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected orde
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
 	expect_type(res, "list")
-	expect_length(res, 38L)
+	expect_length(res, 40L)
 	expect_identical(names(res), .expected_betwfe_field_order)
 	expect_false("theta_hat" %in% names(res))
 
@@ -138,6 +142,8 @@ test_that("BETWFE intercept-only block (Block 1) shape: 37 fields, expected orde
 	expect_identical(res$indep_att_hat, 0)
 	expect_identical(res$in_sample_att_se, 0) # q < 1 -> ret_se = 0
 	expect_identical(res$indep_att_se, 0)
+	expect_identical(res$in_sample_att_var_3, 0)
+	expect_identical(res$indep_att_var_3, 0)
 	expect_true(res$calc_ses)
 
 	expect_named(res$catt_hats, c("2", "3"))
@@ -180,7 +186,7 @@ test_that("BETWFE no-treatment block (Block 2) shape: caller-applied add_ridge s
 
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
-	expect_length(res, 38L)
+	expect_length(res, 40L)
 	expect_identical(names(res), .expected_betwfe_field_order)
 	expect_false("theta_hat" %in% names(res))
 
@@ -189,7 +195,7 @@ test_that("BETWFE no-treatment block (Block 2) shape: caller-applied add_ridge s
 	expect_identical(unname(res$catt_hats), c(0, 0))
 })
 
-test_that("FETWFE intercept-only block (Block 3) shape: 39 fields, theta_hat between catt_df and beta_hat", {
+test_that("FETWFE intercept-only block (Block 3) shape: 41 fields, theta_hat between catt_df and beta_hat", {
 	args <- .make_helper_args()
 	args$message_text <- "No features selected (or only intercept); all treatment effects estimated to be 0."
 	args$beta_hat <- rep(0, args$p)
@@ -198,13 +204,13 @@ test_that("FETWFE intercept-only block (Block 3) shape: 39 fields, theta_hat bet
 
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
-	expect_length(res, 39L)
+	expect_length(res, 41L)
 	expect_identical(names(res), .expected_fetwfe_field_order)
 
 	expect_true("theta_hat" %in% names(res))
-	expect_identical(which(names(res) == "theta_hat"), 13L)
-	expect_identical(which(names(res) == "beta_hat"), 14L)
-	expect_identical(which(names(res) == "catt_df"), 12L)
+	expect_identical(which(names(res) == "theta_hat"), 15L)
+	expect_identical(which(names(res) == "beta_hat"), 16L)
+	expect_identical(which(names(res) == "catt_df"), 14L)
 
 	expect_identical(res$theta_hat, args$theta_hat)
 	expect_identical(res$beta_hat, rep(0, args$p))
@@ -219,7 +225,7 @@ test_that("FETWFE no-treatment block (Block 4) shape: caller passes untransforme
 
 	res <- do.call(fetwfe:::.build_selected_out_result, args)
 
-	expect_length(res, 39L)
+	expect_length(res, 41L)
 	expect_identical(names(res), .expected_fetwfe_field_order)
 	expect_identical(res$theta_hat, args$theta_hat)
 	expect_identical(res$beta_hat, args$beta_hat)
@@ -232,6 +238,8 @@ test_that("q gating: q >= 1 -> ret_se = NA_real_, calc_ses = FALSE; q < 1 -> ret
 
 	expect_identical(res_low$in_sample_att_se, 0)
 	expect_identical(res_low$indep_att_se, 0)
+	expect_identical(res_low$in_sample_att_var_3, 0)
+	expect_identical(res_low$indep_att_var_3, 0)
 	expect_identical(unname(res_low$catt_ses), c(0, 0))
 	expect_identical(res_low$catt_df$se, c(0, 0))
 	expect_identical(res_low$catt_df$ci_low, c(0, 0))
@@ -244,6 +252,8 @@ test_that("q gating: q >= 1 -> ret_se = NA_real_, calc_ses = FALSE; q < 1 -> ret
 
 	expect_identical(res_high$in_sample_att_se, NA_real_)
 	expect_identical(res_high$indep_att_se, NA_real_)
+	expect_identical(res_high$in_sample_att_var_3, NA_real_)
+	expect_identical(res_high$indep_att_var_3, NA_real_)
 	expect_true(all(is.na(res_high$catt_ses)))
 	expect_true(all(is.na(res_high$catt_df$se)))
 	# Double NA, not logical.
@@ -266,6 +276,8 @@ test_that("gls gating (#304): q < 1 but gls = FALSE -> ret_se = NA_real_, calc_s
 	expect_false(res$calc_ses)
 	expect_identical(res$in_sample_att_se, NA_real_)
 	expect_identical(res$indep_att_se, NA_real_)
+	expect_identical(res$in_sample_att_var_3, NA_real_)
+	expect_identical(res$indep_att_var_3, NA_real_)
 	expect_true(all(is.na(res$catt_ses)))
 	expect_true(all(is.na(res$catt_df$se)))
 	for (col in c("se", "ci_low", "ci_high")) {

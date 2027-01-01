@@ -86,6 +86,7 @@ hd309 <- .make_hd309_fit()
 		theta_q1 = theta_q1,
 		resid = resid,
 		cell_targets = cell_targets,
+		A_int = A[hd$treat_int_inds, , drop = FALSE],
 		j_cells = j_cells,
 		cohort_probs_overall = hd$cohort_probs_overall,
 		fi = fi,
@@ -272,8 +273,19 @@ test_that("high-dim event_study band matches the desparsified reconstruction (en
 		A = A_db
 	)
 	css_pi <- colSums(F_pi^2)
+	mean_if <- fetwfe:::.cohort_mean_if(
+		X_ints = hd309$internal$X_ints,
+		beta_int = as.numeric(pr$A_int %*% pr$theta_q1[-1]),
+		treat_int_inds = hd309$treat_int_inds,
+		omega = W,
+		N = N,
+		T = pr$T,
+		G = pr$G
+	)
 	cadjust <- N / (N - 1)
-	se_recon <- sqrt((cadjust * css_reg + css_pi) / pr$n^2)
+	se_recon <- sqrt(
+		(cadjust * css_reg + css_pi) / pr$n^2 + colSums(mean_if^2)
+	)
 	sc <- simultaneousCIs(
 		hd309,
 		family = "event_study",

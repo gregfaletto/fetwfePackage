@@ -86,7 +86,7 @@ test_that("the fixed-p var_reg equals an independent unit-clustered sandwich rec
 	expect_equal(db$var_reg, var_reg_ref, tolerance = 1e-10)
 	expect_identical(db$var_weight, fetwfe:::.plugin_v2(f))
 	expect_gt(db$var_weight, 0)
-	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
+	expect_equal(db$se, sqrt(db$var_reg + db$var_weight + db$var_means))
 })
 
 test_that("gls = FALSE and gls = TRUE fixed-p fits give the same point estimate (#507)", {

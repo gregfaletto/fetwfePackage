@@ -130,6 +130,9 @@ interactions between covariates and fixed effects and treatment indicators). Whe
 same in both cases. Moreover, the covariates are generated according to the
 specified \code{distribution}: by default, covariates are drawn from a normal distribution;
 if \code{distribution = "uniform"}, they are drawn uniformly from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}.
+In the interactions between treatment and covariates, the covariates are centered at their
+population means in each cohort, so the average treatment effects in the population are the
+ones that \code{\link{getTes}()} returns.
 
 When \eqn{d = 0} (i.e. no covariates), no covariate-related columns or interactions are
 generated.

@@ -38,10 +38,12 @@ test_that(".compute_att_pair() maps the in-sample fields correctly (#429 item 5)
 			"in_sample_att_se_no_prob",
 			"in_sample_att_var_1",
 			"in_sample_att_var_2",
+			"in_sample_att_var_3",
 			"indep_att_hat",
 			"indep_att_se",
 			"indep_att_var_1",
-			"indep_att_var_2"
+			"indep_att_var_2",
+			"indep_att_var_3"
 		)
 	)
 
@@ -49,6 +51,9 @@ test_that(".compute_att_pair() maps the in-sample fields correctly (#429 item 5)
 		out$in_sample_att_se_no_prob,
 		sqrt(out$in_sample_att_var_1)
 	)
+
+	# No covariate interactions in these arguments.
+	expect_identical(out$in_sample_att_var_3, 0)
 
 	# Non-vacuity: the two SEs coincide when att_var_2 == 0.
 	expect_true(out$in_sample_att_var_2 > 0)
@@ -66,6 +71,7 @@ test_that(".compute_att_pair() maps the in-sample fields correctly (#429 item 5)
 	expect_true(is.na(out$indep_att_se))
 	expect_true(is.na(out$indep_att_var_1))
 	expect_true(is.na(out$indep_att_var_2))
+	expect_true(is.na(out$indep_att_var_3))
 })
 
 test_that(".compute_att_pair()'s assert_att_se guard fires on an NA SE (#429 item 5)", {

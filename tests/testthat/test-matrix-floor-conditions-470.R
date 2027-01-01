@@ -146,8 +146,8 @@ test_that("the catastrophic tier propagates out of a fetwfe() fit (#470)", {
 	expect_true(grepl("entries below -1 (indices", msg, fixed = TRUE))
 })
 
-# Uses `family = "cohort"`: on `"event_study"`, negating `sandwich_full` also
-# breaks off-diagonals and trips the correlation-matrix guard.
+# Uses `family = "cohort"`: on `"event_study"`, the cohort-share variance
+# remains, so the band does not collapse.
 test_that("simultaneousCIs warns once and returns a collapsed band (#470)", {
 	.mfc470_skip()
 	fit <- .mfc470("cluster")
@@ -171,6 +171,10 @@ test_that("simultaneousCIs warns once and returns a collapsed band (#470)", {
 			".simultaneous_cis_impl",
 			1
 		),
+		# No contribution of the cohort means, so the floored part is all there is.
+		.fit_mean_if = function(x, sel_feat_inds) {
+			matrix(0, 0, sum(sel_feat_inds %in% x$treat_inds))
+		},
 		.package = "fetwfe"
 	)
 
@@ -184,6 +188,25 @@ test_that("simultaneousCIs warns once and returns a collapsed band (#470)", {
 	expect_true(is.data.frame(out$ci))
 	expect_equal(out$ci$simultaneous_ci_low, out$ci$estimate)
 	expect_equal(out$ci$simultaneous_ci_high, out$ci$estimate)
+})
+
+test_that(".fit_band_for_family() warns before it falls back to pointwise (#470, #719)", {
+	floored <- structure(
+		class = c("fetwfe_negative_variance_floored", "warning", "condition"),
+		list(message = "floored", call = NULL)
+	)
+	testthat::with_mocked_bindings(
+		.simultaneous_cis_impl = function(...) {
+			warning(floored)
+			stop("no valid correlation matrix")
+		},
+		expect_warning(
+			band <- fetwfe:::.fit_band_for_family(NULL, "cohort", 0.05, 2L),
+			class = "fetwfe_negative_variance_floored"
+		),
+		.package = "fetwfe"
+	)
+	expect_null(band)
 })
 
 # Gate on `.event_study_simultaneous_bounds`: fit-time precompute (`"cohort"`)

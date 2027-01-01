@@ -61,7 +61,15 @@ test_that("analytic default is unchanged and adds no bootstrap fields (#360)", {
 	}
 	expect_identical(
 		names(debiasedATT(.wb_fixedp)),
-		c("att", "se", "ci_low", "ci_high", "var_reg", "var_weight")
+		c(
+			"att",
+			"se",
+			"ci_low",
+			"ci_high",
+			"var_reg",
+			"var_weight",
+			"var_means"
+		)
 	)
 })
 
@@ -253,13 +261,13 @@ test_that("the wild-bootstrap crit is floored at the Gaussian quantile (#363)", 
 		expect_gte(w$crit_value, z)
 	}
 	# Heterogeneous few-cluster fit whose pre-floor crit < z so the floor bites.
-	cf <- genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 1)
+	cf <- genCoefs(G = 3, T = 5, d = 2, density = 0.5, eff_size = 2, seed = 9)
 	sim <- simulateData(
 		cf,
 		N = 18,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 1
+		seed = 9
 	)
 	fit_het <- fetwfe(
 		pdata = sim$pdata,

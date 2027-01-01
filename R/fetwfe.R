@@ -169,22 +169,19 @@
 #' behavior prior to version 1.5.6). The argument has no effect when the input
 #' already contains never-treated units. Default is `TRUE`.
 #' @param se_type Character; one of `"default"`, `"conservative"`, or
-#' `"cluster"`. `"default"` returns the tight Gaussian variance
-#' `sqrt(att_var_1 + att_var_2)`, which is asymptotically exact when cohort
-#' probabilities are estimated by the package's default cohort
-#' sample-proportions estimator (`hat_pi_g = N_g / N`) or any other standard
-#' outcome-free influence-function propensity-score estimator (multinomial
-#' logit, any GLM on `W | X`, kernel/series regression of `1{W = g}` on `X`)
-#' (shown in a revision of Faletto (2025) in preparation; see
-#' `vignette("inference_vignette")`).
+#' `"cluster"`. `"default"` returns the tight Gaussian standard error
+#' `sqrt(att_var_1 + att_var_2 + att_var_3)`, with one term each for the noise in
+#' the outcome, the estimated cohort weights, and the estimated covariate means
+#' of the cohorts (0 without covariates; see `att_se`). It is asymptotically
+#' exact for the weights that the package uses, the cohort sample proportions
+#' `hat_pi_g = N_g / N` (shown in a revision of Faletto (2025) in preparation;
+#' see `vignette("inference_vignette")`).
 #' `"conservative"` returns the Cauchy-Schwarz upper bound
-#' `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which
-#' arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same
-#' data (Theorems 6.4(c) and C.1(h)); because `"default"` is exact for outcome-free
-#' estimators, `"conservative"` is only needed if the propensity-score
-#' estimator uses outcome residuals and may correlate with the regression noise
-#' (e.g., a Robins-Rotnitzky-augmented doubly-robust estimator, which the
-#' package does not currently implement). Supplying `indep_counts` makes `"conservative"`
+#' `sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)` (Theorems 6.4(c) and C.1(h)
+#' of Faletto (2025); arXiv v4 omits `att_var_3`). It is only needed for cohort
+#' weights whose errors may be correlated with the other two, for example
+#' weights that use outcome residuals, which the package does not currently
+#' implement. Supplying `indep_counts` makes `"conservative"`
 #' give the same standard error as `"default"` (matching the two-sample regime
 #' of Theorem 6.4(b)). `"cluster"` is an
 #' *experimental* unit-clustered Liang-Zeger sandwich SE on the
@@ -195,9 +192,7 @@
 #' `se_type` whenever `calc_ses` is `FALSE` (see `att_se`). The default
 #' value of `"default"` corresponds to the new tight Gaussian default
 #' introduced in version 1.12.0; previous versions used the conservative
-#' Cauchy-Schwarz formula as the default. To recover the prior
-#' conservative default behavior, pass `se_type = "conservative"` without
-#' `indep_counts`.
+#' Cauchy-Schwarz formula as the default.
 #' @param lambda_selection Character; method for selecting the
 #'   penalty parameter `lambda`. Either `"cv"` (10-fold cross-validation via
 #'   `grpreg::cv.grpreg` for `0 < q < 1`, or `glmnet::cv.glmnet` for the
@@ -298,11 +293,11 @@
 #'   under both settings. Default is `"simultaneous"`.
 #' @return An object of class \code{fetwfe} containing the following elements:
 #' \item{att_hat}{The estimated overall average treatment effect for a randomly selected treated unit.}
-#' \item{att_se}{A standard error for the ATT. Under the default `se_type = "default"`, the SE is the tight Gaussian variance `sqrt(att_var_1 + att_var_2)`. This is asymptotically exact when cohort probabilities are estimated by the package's default cohort sample-proportions estimator `hat_pi_g = N_g / N` (or by multinomial logit, any GLM on `W | X`, or kernel/series regression of `1{W = g}` on `X`), because the regression and propensity-score noise terms are asymptotically orthogonal (shown in a revision of Faletto (2025) in preparation; see `vignette("inference_vignette")`). Under `se_type = "conservative"` (or in version <= 1.11.7 by default), the SE is the Cauchy-Schwarz upper bound `sqrt(att_var_1 + att_var_2 + 2 * sqrt(att_var_1 * att_var_2))`, which arXiv v4 of Faletto (2025) proves for cohort weights estimated on the same data (Theorems 6.4(c) and C.1(h)). When `indep_counts` is provided, `"conservative"` gives the same `att_se` as `"default"` (Theorem 6.4(b)), and `"cluster"` still uses the cluster-robust sandwich for `att_var_1`. `NA` when standard errors were not computed (`calc_ses` is `FALSE`), for example when `q = 1` or `gls = FALSE`.}
+#' \item{att_se}{A standard error for the ATT. Under the default `se_type = "default"`, it is `sqrt(att_var_1 + att_var_2 + att_var_3)`. The first term comes from the noise in the outcome and the second from the estimated cohort weights. The third comes from the estimated covariate means of the cohorts. The regression centers the covariates at each cohort's sample means, so the estimated effects are averages over the sampled units, while the ATT is an average over the population. `att_var_3` accounts for this difference. It is larger the more the estimated effects vary with the covariates, and it is 0 without covariates. A cohort with a single unit contributes 0 to it, because the spread of its covariates cannot be estimated. The standard error is asymptotically exact for the package's cohort sample proportions `hat_pi_g = N_g / N`, because the three errors are asymptotically uncorrelated (shown in a revision of Faletto (2025) in preparation; see `vignette("inference_vignette")`). Under `se_type = "conservative"`, the SE is the Cauchy-Schwarz upper bound `sqrt(att_var_1 + att_var_3) + sqrt(att_var_2)` (Theorems 6.4(c) and C.1(h) of Faletto (2025); arXiv v4 omits `att_var_3`). When `indep_counts` is provided, `"conservative"` gives the same `att_se` as `"default"` (Theorem 6.4(b)), and `"cluster"` still uses the cluster-robust sandwich for `att_var_1`. `NA` when standard errors were not computed (`calc_ses` is `FALSE`), for example when `q = 1` or `gls = FALSE`.}
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
 #' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
-#' \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for example when `q = 1` or `gls = FALSE`.}
+#' \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for example when `q = 1` or `gls = FALSE`. The standard error of a cohort with a single unit leaves out the error in that cohort's average covariates, so it is too small if the effect varies with the covariates; `print()` and `summary()` name such cohorts in a note. The cohorts' intervals can cover far too rarely even if `p < NT`, most of all in small samples, mainly because the penalty pulls the cohorts' effects toward each other and the standard errors do not count that bias.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating `att_hat`. If `indep_counts` was provided, `cohort_probs` was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in `pdata`.}
 #' \item{catt_df}{A data frame (with S3 class `c("catt_df", "data.frame")`) displaying the cohort names (`cohort`), average treatment effects (`estimate`), standard errors (`se`), `1 - alpha` confidence interval bounds (`ci_low`, `ci_high`), per-cohort p-values (`p_value`), and a `selected` logical flag (`TRUE` when the bridge penalty left the cohort's CATT nonzero). For selected-out cohorts (`selected = FALSE`), `p_value` is `NA` --- the inferential content lives in `selected`. The `catt_df` S3 class makes `[[` / `$` / `[` access on the pre-1.11.0 Title-Case column names (`Cohort`, `Estimated TE`, `SE`, `ConfIntLow`, `ConfIntHigh`, `P_value`) `stop()` with a migration message pointing to the new name. See `NEWS.md` for the rename table.}
 #' \item{beta_hat}{The full vector of estimated coefficients.}
@@ -361,7 +356,7 @@
 #'     \item{y_final}{The final response, GLS-whitened when `gls` is `TRUE` (see `gls`), with `p` zeros appended for the ridge penalty when `add_ridge` is `TRUE`.}
 #'     \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-#'     \item{variance_components}{A list exposing the two variance pieces (`att_var_1`, `att_var_2`) plus their package-notation counterparts (`V_1`, `V_2`), the unit-scaled variance estimators (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`. The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+#'     \item{variance_components}{A list exposing the three variance pieces (`att_var_1`, `att_var_2`, `att_var_3`; see `att_se`) plus their package-notation counterparts (`V_1`, `V_2`, `V_3`), the unit-scaled variance estimators (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`. The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest) `time_var` value in the panel after `idCohorts()` processing. Consumed by `eventStudy()` to map `cohort_probs`' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 #'     \item{d_inv_treat}{The inverted custom treatment-effect fusion block `solve(fusion_matrix)` (a `num_treats x num_treats` numeric matrix), or `NULL` if no `fusion_matrix` was supplied. Consumed by `eventStudy()` and `simultaneousCIs()` so the access-time bands reuse the same fusion block the fit used (#236).}
 #'   }
@@ -424,7 +419,8 @@
 #'       cv_folds = 3)
 #'
 #'   # FETWFE estimates a negative overall ATT on the elasticity-scaled female
-#'   # suicide rate, with a 95% confidence interval that excludes zero.
+#'   # suicide rate (with cv_folds = 3 for speed here, the 95% CI excludes zero;
+#'   # with the default cv_folds = 10 as in the README, it includes zero).
 #'   # The selection step retains heterogeneous cohort effects (several cohorts
 #'   # are pruned to exactly zero), rather than fusing to a single common effect.
 #'   print(res, max_cohorts = Inf)
@@ -715,7 +711,7 @@ fetwfe <- function(
 #' \item{att_p_value}{A two-sided p-value for the overall ATT against the null `H_0: tau = 0`, computed as `2 * pnorm(-|att_hat / att_se|)`. `NA` if `att_se` is zero or `NA` (e.g., under the bridge solver's selected-out fallback). See the package vignette section "Testing the zero-effect null" for interpretation guidance under selection consistency.}
 #' \item{att_selected}{Logical scalar; `TRUE` if `att_hat` is not exactly zero (i.e., at least one cohort's bridge-penalized coefficient survived selection), `FALSE` otherwise. Under FETWFE Theorem 6.2 (restriction selection consistency), `att_selected = FALSE` is the asymptotic statement that the truth is zero.}
 #' \item{catt_hats}{A named vector containing the estimated average treatment effects for each cohort.}
-#' \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for example when `q = 1` or `gls = FALSE`.}
+#' \item{catt_ses}{A vector containing the (asymptotically exact, non-conservative) standard errors for the estimated average treatment effects within each cohort, named by cohort. `NA` when `calc_ses` is `FALSE`, for example when `q = 1` or `gls = FALSE`. The standard error of a cohort with a single unit leaves out the error in that cohort's average covariates, so it is too small if the effect varies with the covariates; `print()` and `summary()` name such cohorts in a note. The cohorts' intervals can cover far too rarely even if `p < NT`, most of all in small samples, mainly because the penalty pulls the cohorts' effects toward each other and the standard errors do not count that bias.}
 #' \item{cohort_probs}{A vector of the estimated probabilities of being in each cohort conditional on being treated, which was used in calculating `att_hat`. If `indep_counts` was provided, `cohort_probs` was calculated from that; otherwise, it was calculated from the counts of units in each treated cohort in `pdata`.}
 #' \item{catt_df}{A data frame (with S3 class `c("catt_df", "data.frame")`) displaying the cohort names (`cohort`), average treatment effects (`estimate`), standard errors (`se`), `1 - alpha` confidence interval bounds (`ci_low`, `ci_high`), per-cohort p-values (`p_value`), and a `selected` logical flag (`TRUE` when the bridge penalty left the cohort's CATT nonzero). For selected-out cohorts (`selected = FALSE`), `p_value` is `NA` --- the inferential content lives in `selected`. The `catt_df` S3 class makes `[[` / `$` / `[` access on the pre-1.11.0 Title-Case column names (`Cohort`, `Estimated TE`, `SE`, `ConfIntLow`, `ConfIntHigh`, `P_value`) `stop()` with a migration message pointing to the new name. See `NEWS.md` for the rename table.}
 #' \item{beta_hat}{The full vector of estimated coefficients.}
@@ -774,7 +770,7 @@ fetwfe <- function(
 #'     \item{y_final}{The final response, GLS-whitened when `gls` is `TRUE` (see `gls`), with `p` zeros appended for the ridge penalty when `add_ridge` is `TRUE`.}
 #'     \item{theta_hat}{The vector of estimated coefficients in the transformed (fused) space, including the intercept as the first element.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were calculated.}
-#'     \item{variance_components}{A list exposing the two variance pieces (`att_var_1`, `att_var_2`) plus their package-notation counterparts (`V_1`, `V_2`), the unit-scaled variance estimators (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`. The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
+#'     \item{variance_components}{A list exposing the three variance pieces (`att_var_1`, `att_var_2`, `att_var_3`) plus their package-notation counterparts (`V_1`, `V_2`, `V_3`), the unit-scaled variance estimators (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`, `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled `hat_v_N = T * tilde_v_N`. The Wald CI is `[hat_T_N +- qnorm(1-alpha/2) * sqrt(tilde_v_N / N)]` (equivalently `sqrt(hat_v_N / (N * T))`, Section 6.3 of Faletto 2025). New in v1.12.0 (issue #141 + #146).}
 #'     \item{first_year}{Integer or numeric scalar; the first (earliest) `time_var` value in the panel after `idCohorts()` processing. Consumed by `eventStudy()` to map `cohort_probs`' cohort labels (treatment-start years) to 1-based panel-time-index offsets when the labels are integer-coercible. New in v1.13.3 (issue #174).}
 #'     \item{d_inv_treat}{The inverted custom treatment-effect fusion block `solve(fusion_matrix)` (a `num_treats x num_treats` numeric matrix), or `NULL` if no `fusion_matrix` was supplied. Consumed by `eventStudy()` and `simultaneousCIs()` so the access-time bands reuse the same fusion block the fit used (#236).}
 #'   }

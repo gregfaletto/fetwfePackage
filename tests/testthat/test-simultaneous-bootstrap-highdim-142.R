@@ -272,8 +272,8 @@ test_that("high-dim custom per-effect centers match an independent q=1 reconstru
 })
 
 # Band / adjusted-p duality requires adjusted-p `t_stat` to use the debiased
-# center, not the bridge estimate. Seed 2 (cv_seed = 1) has bridge-zero
-# event-study effects whose debiased centers are non-zero.
+# center, not the bridge estimate. Seed 56 (cv_seed = 1) has a bridge-zero
+# event-study effect whose debiased band excludes zero.
 test_that("high-dim event_study band/adjusted-p duality holds with the debiased center (#299)", {
 	coefs <- genCoefs(
 		G = 3,
@@ -281,14 +281,14 @@ test_that("high-dim event_study band/adjusted-p duality holds with the debiased 
 		d = 22,
 		density = 0.5,
 		eff_size = 2,
-		seed = 2
+		seed = 56
 	)
 	dat <- simulateData(
 		coefs,
 		N = 40,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 2
+		seed = 56
 	)
 	dat$indep_counts <- NA
 	fit2 <- fetwfe(
@@ -347,17 +347,17 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 		d = 22,
 		density = 0.5,
 		eff_size = 2,
-		seed = 6
+		seed = 5
 	)
 	dat <- simulateData(
 		coefs,
 		N = 40,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 6
+		seed = 5
 	)
 	dat$indep_counts <- NA
-	fit6 <- fetwfe(
+	fit5 <- fetwfe(
 		pdata = dat$pdata,
 		time_var = dat$time_var,
 		unit_var = dat$unit_var,
@@ -369,14 +369,14 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5
 	)
-	expect_gte(ncol(fit6$internal$X_final), nrow(fit6$internal$X_final))
-	expect_true(all(fit6$internal$theta_hat[-1][fit6$treat_inds] == 0))
+	expect_gte(ncol(fit5$internal$X_final), nrow(fit5$internal$X_final))
+	expect_true(all(fit5$internal$theta_hat[-1][fit5$treat_inds] == 0))
 
 	# Assert no degenerate warning while tolerating orthogonal feasibility warnings.
 	w <- character(0)
 	bo <- withCallingHandlers(
 		simultaneousCIs(
-			fit6,
+			fit5,
 			family = "cohort",
 			method = "bootstrap",
 			B = 300,
@@ -399,7 +399,7 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 	wes <- character(0)
 	boES <- withCallingHandlers(
 		simultaneousCIs(
-			fit6,
+			fit5,
 			family = "event_study",
 			method = "bootstrap",
 			B = 200,
@@ -414,32 +414,32 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 	expect_false(all(boES$ci$estimate == 0))
 	expect_false(any(grepl("zeroed out every|degenerate", wes)))
 
-	G <- fit6$G
-	ti <- fit6$treat_inds
-	Tt <- fit6$T
+	G <- fit5$G
+	ti <- fit5$treat_inds
+	Tt <- fit5$T
 	sizes <- (Tt - 1):(Tt - G)
 	cot <- rep(seq_len(G), times = sizes)
 	a_beta <- numeric(length(ti))
 	for (g in seq_len(G)) {
-		a_beta[which(cot == g)] <- fit6$cohort_probs[g] / sum(cot == g)
+		a_beta[which(cot == g)] <- fit5$cohort_probs[g] / sum(cot == g)
 	}
 	sc <- simultaneousCIs(
-		fit6,
+		fit5,
 		family = "custom",
 		contrasts = matrix(a_beta, nrow = 1),
 		method = "bootstrap",
 		B = 100,
 		seed = 1
 	)
-	db6 <- debiasedATT(fit6)
+	db6 <- debiasedATT(fit5)
 	expect_equal(sc$ci$estimate, db6$att, tolerance = 1e-9)
 
 	# Direct theta-space `a_att` and `lambda_node_default()` pin bypassing
 	# `.build_att_theta_direction()` and `.resolve_highdim_lambda_c()`.
-	X6 <- fit6$internal$X_final
+	X6 <- fit5$internal$X_final
 	p6 <- ncol(X6)
 	first_inds6 <- fetwfe:::.resolve_cohort_offsets_and_first_inds(
-		fit6,
+		fit5,
 		G = G,
 		T = Tt
 	)$first_inds
@@ -449,10 +449,10 @@ test_that("high-dim all-zero-bridge bootstrap returns an INFORMATIVE band, not t
 		first_inds = first_inds6,
 		T = Tt,
 		G = G,
-		d = fit6$d,
+		d = fit5$d,
 		num_treats = length(ti),
-		fusion_structure = fit6$fusion_structure,
-		d_inv_treat = fit6$internal$d_inv_treat
+		fusion_structure = fit5$fusion_structure,
+		d_inv_treat = fit5$internal$d_inv_treat
 	)
 	a_att_ref6 <- as.numeric(crossprod(A_ref6, a_beta_full6))
 	ln_ref6 <- fetwfe:::lambda_node_default(

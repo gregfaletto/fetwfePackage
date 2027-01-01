@@ -25,8 +25,8 @@ skip_on_cran()
 # On this fixture, negating Sigma_pi_hat scales the form linearly: 1 warns, 1e4 errors.
 .CPF474_WARN_SCALE <- 1
 .CPF474_ERR_SCALE <- 1e4
-# Direct `simultaneousCIs()` needs a gentler scale: off-diagonals are not
-# floored, so `scale = 1` trips the PSD guard on `Sigma` and errors.
+# Direct `simultaneousCIs()` uses a gentler scale so off-diagonals stay PSD
+# and the warning-tier floor is exercised cleanly.
 .CPF474_WARN_SCALE_DIRECT <- 1e-3
 
 .cpf474_orig <- fetwfe:::.multinomial_cov

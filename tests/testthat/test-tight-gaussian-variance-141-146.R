@@ -1,9 +1,9 @@
-# Tight Gaussian variance default sqrt(att_var_1 + att_var_2) vs. conservative
-# Cauchy-Schwarz bound, internal$variance_components slots, and 95% CI coverage.
+# Tight Gaussian variance default sqrt(att_var_1 + att_var_2 + att_var_3) vs.
+# conservative Cauchy-Schwarz bound, internal$variance_components slots, and 95% CI coverage.
 
 skip_on_cran()
 
-test_that("default `att_se` is the tight Gaussian variance sqrt(V1 + V2)", {
+test_that("default `att_se` is the tight Gaussian variance sqrt(V1 + V2 + V3)", {
 	# Omit indep_counts so the same-data path (where se_type matters) runs.
 	set.seed(141)
 	sim_coefs <- genCoefs(
@@ -41,10 +41,12 @@ test_that("default `att_se` is the tight Gaussian variance sqrt(V1 + V2)", {
 	expect_true(is.list(vc))
 	expect_true(is.finite(vc$att_var_1))
 	expect_true(is.finite(vc$att_var_2))
+	expect_true(is.finite(vc$att_var_3))
 	expect_gt(vc$att_var_1, 0)
 	expect_gt(vc$att_var_2, 0)
+	expect_gt(vc$att_var_3, 0)
 
-	expected_default <- sqrt(vc$att_var_1 + vc$att_var_2)
+	expected_default <- sqrt(vc$att_var_1 + vc$att_var_2 + vc$att_var_3)
 	expect_equal(res$att_se, expected_default, tolerance = 1e-12)
 })
 
@@ -88,17 +90,13 @@ test_that("se_type = 'conservative' recovers the Cauchy-Schwarz bound (pre-v1.12
 	expect_equal(res_def$catt_hats, res_cons$catt_hats)
 
 	vc <- res_cons$internal$variance_components
-	expected_cons <- sqrt(
-		vc$att_var_1 +
-			vc$att_var_2 +
-			2 * sqrt(vc$att_var_1 * vc$att_var_2)
-	)
+	expected_cons <- sqrt(vc$att_var_1 + vc$att_var_3) + sqrt(vc$att_var_2)
 	expect_equal(res_cons$att_se, expected_cons, tolerance = 1e-12)
 
 	expect_gt(res_cons$att_se, res_def$att_se)
 })
 
-test_that("variance_components block exposes paper-notation V_1, V_2, and tilde_v_N family", {
+test_that("variance_components block exposes paper-notation V_1, V_2, V_3, and tilde_v_N family", {
 	set.seed(141)
 	sim_coefs <- genCoefs(
 		G = 3,
@@ -132,8 +130,10 @@ test_that("variance_components block exposes paper-notation V_1, V_2, and tilde_
 	expected_slots <- c(
 		"att_var_1",
 		"att_var_2",
+		"att_var_3",
 		"V_1",
 		"V_2",
+		"V_3",
 		"tilde_v_N",
 		"hat_v_N",
 		"tilde_v_N_C",
@@ -147,19 +147,18 @@ test_that("variance_components block exposes paper-notation V_1, V_2, and tilde_
 
 	expect_equal(vc$V_1, res$N * vc$att_var_1)
 	expect_equal(vc$V_2, res$N * vc$att_var_2)
+	expect_equal(vc$V_3, res$N * vc$att_var_3)
 
 	expect_equal(vc$hat_v_N, res$T * vc$tilde_v_N)
 
 	expect_equal(res$att_se, sqrt(vc$tilde_v_N / res$N), tolerance = 1e-12)
 
-	expect_equal(vc$tilde_v_N_C, res$N * vc$att_var_1)
-	expect_equal(vc$tilde_v_N_C_pi_hat, res$N * (vc$att_var_1 + vc$att_var_2))
+	var_13 <- vc$att_var_1 + vc$att_var_3
+	expect_equal(vc$tilde_v_N_C, res$N * var_13)
+	expect_equal(vc$tilde_v_N_C_pi_hat, res$N * (var_13 + vc$att_var_2))
 	expect_equal(
 		vc$tilde_v_N_C_pi_hat_cons,
-		res$N *
-			(vc$att_var_1 +
-				vc$att_var_2 +
-				2 * sqrt(vc$att_var_1 * vc$att_var_2))
+		res$N * (sqrt(var_13) + sqrt(vc$att_var_2))^2
 	)
 	expect_equal(vc$tilde_v_N_cons, vc$tilde_v_N_C_pi_hat_cons)
 
@@ -217,8 +216,10 @@ test_that("variance_components block: conservative se_type swaps the headline ti
 
 	expect_equal(vc_def$att_var_1, vc_cons$att_var_1)
 	expect_equal(vc_def$att_var_2, vc_cons$att_var_2)
+	expect_equal(vc_def$att_var_3, vc_cons$att_var_3)
 	expect_equal(vc_def$V_1, vc_cons$V_1)
 	expect_equal(vc_def$V_2, vc_cons$V_2)
+	expect_equal(vc_def$V_3, vc_cons$V_3)
 	expect_equal(vc_def$tilde_v_N_C, vc_cons$tilde_v_N_C)
 	expect_equal(vc_def$tilde_v_N_C_pi_hat, vc_cons$tilde_v_N_C_pi_hat)
 	expect_equal(
@@ -290,8 +291,10 @@ test_that("variance_components block: q >= 1 path returns NA-filled slots", {
 	vc <- res$internal$variance_components
 	expect_true(is.na(vc$att_var_1))
 	expect_true(is.na(vc$att_var_2))
+	expect_true(is.na(vc$att_var_3))
 	expect_true(is.na(vc$V_1))
 	expect_true(is.na(vc$V_2))
+	expect_true(is.na(vc$V_3))
 	expect_true(is.na(vc$tilde_v_N))
 	expect_true(is.na(vc$hat_v_N))
 	expect_true(is.na(vc$tilde_v_N_C))
@@ -334,8 +337,10 @@ test_that("etwfe, betwfe, twfeCovs all expose the variance_components block", {
 		expected_slots <- c(
 			"att_var_1",
 			"att_var_2",
+			"att_var_3",
 			"V_1",
 			"V_2",
+			"V_3",
 			"tilde_v_N",
 			"hat_v_N",
 			"tilde_v_N_C",
@@ -495,12 +500,12 @@ test_that("tight-Gaussian default works when variance components are REML-estima
 	expect_true(is.finite(res$sig_eps_c_sq))
 	expect_gt(res$sig_eps_sq, 0)
 	vc <- res$internal$variance_components
-	expect_true(is.finite(vc$att_var_1) && is.finite(vc$att_var_2))
+	expect_true(all(is.finite(c(vc$att_var_1, vc$att_var_2, vc$att_var_3))))
 	expect_true(is.finite(res$att_se))
 	expect_gt(res$att_se, 0)
 	expect_equal(
 		res$att_se,
-		sqrt(vc$att_var_1 + vc$att_var_2),
+		sqrt(vc$att_var_1 + vc$att_var_2 + vc$att_var_3),
 		tolerance = 1e-10
 	)
 })

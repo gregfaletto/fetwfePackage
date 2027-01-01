@@ -67,15 +67,18 @@
 #' `debiased.highdim.thm`** of Faletto (2025)). The point estimate, SE formula,
 #' and return value are otherwise identical --- "one estimator, two regimes."
 #' The high-dimensional overall-ATT interval is **uniformly valid** under that
-#' theorem, and its coverage is validated near-nominally in simulation (0.94 at
+#' theorem, and its coverage is near nominal in simulations whose treatment
+#' effects do not vary with the covariates (0.94 at
 #' the `p >= NT` anchor of Faletto (2025), robust across the nodewise penalty
 #' scales studied); see Assumptions.
 #'
 #' @details
-#' The standard error has two channels that **add** under marginal cohort
+#' The standard error has three channels that **add** under marginal cohort
 #' assignment / Assumption (Psi-IF): a regression (outcome) channel,
-#' per-unit-clustered, and a cohort-weight channel for the sampling noise in the
-#' estimated cohort weights. See *Assumptions* below.
+#' per-unit-clustered; a cohort-weight channel for the sampling noise in the
+#' estimated cohort weights; and a cohort-mean channel for the sampling noise in
+#' the covariate means at which the treatment interactions are centered (0
+#' without covariates; see `att_se` in [fetwfe()]). See *Assumptions* below.
 #'
 #' The cohort-weight channel is the fit's own plug-in propensity variance
 #' (`att_var_2`), the same quantity `fit$att_se` uses --- so it automatically
@@ -99,11 +102,11 @@
 #' `debiased.att.thm`:
 #' \itemize{
 #'   \item **Marginal cohort assignment / (Psi-IF).** Cohort membership is
-#'     independent of the outcome noise, so the regression and cohort-weight
-#'     variance channels are uncorrelated and add. The package's default cohort
-#'     weight estimator (sample proportions) satisfies this. Under *confounded*
+#'     independent of the outcome noise, so the regression channel is
+#'     uncorrelated with the other two, and the channels add. The package's default
+#'     cohort weight estimator (sample proportions) satisfies this. Under *confounded*
 #'     assignment (cohort membership correlated with treatment-effect
-#'     heterogeneity) the two channels correlate and the additive SE can
+#'     heterogeneity) the channels correlate and the additive SE can
 #'     mis-state uncertainty; a combined per-unit score is then required (not yet
 #'     implemented).
 #'   \item **Correctly specified conditional mean** of the outcome.
@@ -140,9 +143,12 @@
 #'     sparse cones, `||v*||_1 = O(1)`, and a bounded limiting variance
 #'     `a' Sigma_theta^(-1) a`. The high-dimensional branch realizes **Theorem
 #'     `debiased.highdim.thm`** (Faletto 2025) with the theory-scaled penalty; its
-#'     overall-ATT interval is **uniformly valid**, with coverage validated
-#'     near-nominally in simulation (0.94 at the `p >= NT` anchor, robust across
-#'     the nodewise penalty scales studied). Inspect the returned `feasibility` /
+#'     overall-ATT interval is **uniformly valid**, with coverage near nominal in
+#'     simulations whose treatment effects do not vary with the covariates (0.94
+#'     at the `p >= NT` anchor, robust across the nodewise penalty scales
+#'     studied). If the effects do vary with the covariates, the lasso shrinks the
+#'     estimated interactions toward zero, so `var_means` is too small and the
+#'     interval can under-cover. Inspect the returned `feasibility` /
 #'     `converged` diagnostics to confirm the per-fit nodewise directions are
 #'     well-behaved.
 #' }
@@ -173,7 +179,7 @@
 #' @param alpha Numeric in `(0, 1)`; the confidence level is `1 - alpha`.
 #'   Defaults to the `alpha` stored on the fit.
 #' @param method How to form the confidence interval. `"analytic"` (default)
-#'   uses the two-channel unit-clustered sandwich SE with a Gaussian critical
+#'   uses the three-channel unit-clustered SE with a Gaussian critical
 #'   value. `"bootstrap"` replaces the Gaussian critical value with a
 #'   studentized score / influence-function **wild cluster bootstrap** (#360),
 #'   **floored at the Gaussian quantile** so the interval is never narrower than
@@ -240,7 +246,7 @@
 #'   \describe{
 #'     \item{att}{Numeric scalar; the debiased overall-ATT point estimate.}
 #'     \item{se}{Numeric scalar; the uniformly-valid standard error,
-#'       `sqrt(var_reg + var_weight)`.}
+#'       `sqrt(var_reg + var_weight + var_means)`.}
 #'     \item{ci_low, ci_high}{Numeric; the `1 - alpha` interval. With
 #'       `method = "analytic"` (default) this is the Wald interval
 #'       `att +/- qnorm(1 - alpha/2) * se`; with `method = "bootstrap"`
@@ -252,11 +258,15 @@
 #'     \item{var_weight}{Numeric; the cohort-weight channel's contribution to
 #'       `se^2` --- the fit's plug-in propensity variance (`att_var_2`), which
 #'       carries the correct single- or two-sample (`indep_counts`) formula.}
+#'     \item{var_means}{Numeric; the cohort-mean channel's contribution to
+#'       `se^2`, from the sampling noise in the covariate means of the cohorts (0
+#'       without covariates).}
 #'   }
-#'   `var_reg` and `var_weight` are the two **`se^2`-scale** (unit-scale)
-#'   components, so `se = sqrt(var_reg + var_weight)`. They are *not* the paper's
-#'   CLT-scale variances `V_1^full` / `V_2` from Theorem `debiased.att.thm`, which
-#'   are larger by a factor on the order of `NT`.
+#'   `var_reg`, `var_weight` and `var_means` are the three **`se^2`-scale**
+#'   (unit-scale) components, so `se = sqrt(var_reg + var_weight + var_means)`.
+#'   They are *not* the paper's CLT-scale variances `V_1^full` / `V_2` /
+#'   `V_3^full` from Theorem `debiased.att.thm`, which are larger by a factor on
+#'   the order of `NT`.
 #'
 #'   For high-dimensional (`p >= NT`) fits the list additionally contains
 #'   `feasibility` (`= ||Sigma v - a||_inf`, the nodewise KKT certificate, which
@@ -374,7 +384,40 @@ debiasedATT <- function(
 	unit_scores <- tapply(score, unit, sum)
 	var_reg <- sum(unit_scores^2) / n^2
 
-	se_db <- sqrt(var_reg + var_weight)
+	# Third term of Eq. `debiased.att.se`, with divisor `N_g - 1` in place of
+	# `N_g` in each cohort's covariance (see `.cohort_mean_if()`).
+	beta_nuis <- untransformCoefImproved(
+		theta_nuis[-1],
+		first_inds = first_inds,
+		T = T,
+		G = G,
+		p = p,
+		d = fit$d,
+		num_treats = length(fit$treat_inds),
+		fusion_structure = fit$fusion_structure,
+		d_inv_treat = fit$internal$d_inv_treat
+	)
+	a_cells <- .build_att_beta_direction(
+		first_inds = first_inds,
+		num_treats = length(fit$treat_inds),
+		G = G,
+		p = p,
+		treat_inds = fit$treat_inds,
+		cohort_probs = fit$cohort_probs
+	)[fit$treat_inds]
+	mean_scores <- n *
+		as.numeric(.cohort_mean_if(
+			X_ints = fit$internal$X_ints,
+			beta_int = beta_nuis[fit$treat_int_inds],
+			treat_int_inds = fit$treat_int_inds,
+			omega = matrix(a_cells),
+			N = n / T,
+			T = T,
+			G = G
+		))
+	var_means <- sum(mean_scores^2) / n^2
+
+	se_db <- sqrt(var_reg + var_weight + var_means)
 	ci <- .att_wald_ci(att_db, se_db, alpha)
 	out <- list(
 		att = att_db,
@@ -382,7 +425,8 @@ debiasedATT <- function(
 		ci_low = ci[1L],
 		ci_high = ci[2L],
 		var_reg = var_reg,
-		var_weight = var_weight
+		var_weight = var_weight,
+		var_means = var_means
 	)
 	if (highdim) {
 		out <- .attach_highdim_diagnostics(
@@ -403,6 +447,8 @@ debiasedATT <- function(
 			psi1 = unit_scores,
 			var_reg = var_reg,
 			var_weight = var_weight,
+			psi3 = if (length(fit$treat_int_inds) > 0L) mean_scores,
+			var_means = var_means,
 			att = att_db,
 			alpha = alpha,
 			n = n,
@@ -642,13 +688,16 @@ debiasedATT <- function(
 
 #' @title Studentized wild cluster bootstrap for the debiased overall ATT
 #' @description Computes the `(1 - alpha)` critical value for [debiasedATT()]'s
-#'   CI without refitting, perturbing the regression (`psi1`) and cohort-weight
+#'   CI without refitting, perturbing the regression (`psi1`), cohort-weight
 #'   (`psi2`, built via `.build_propensity_if()` from the bridge `catt`/`att_hat`)
-#'   channels with independent multiplier streams and flooring `crit` at
-#'   `qnorm(1 - alpha/2)`.
+#'   and cohort-mean (`psi3`) channels with independent multipliers and flooring
+#'   `crit` at `qnorm(1 - alpha/2)`.
 #' @param fit A `"fetwfe"` fit.
 #' @param psi1 Numeric length-N per-unit V1 regression influence summands.
-#' @param var_reg,var_weight Numeric scalars; analytic V1/V2 variance components.
+#' @param psi3 Numeric length-N per-unit V3 cohort-mean influence summands, or
+#'   `NULL` without covariates.
+#' @param var_reg,var_weight,var_means Numeric scalars; analytic V1/V2/V3
+#'   variance components.
 #' @param att Numeric scalar; debiased overall-ATT estimate.
 #' @param alpha Numeric in `(0, 1)`.
 #' @param n,G,T,B Integers; observations `N * T`, treated cohorts, periods,
@@ -664,6 +713,8 @@ debiasedATT <- function(
 	psi1,
 	var_reg,
 	var_weight,
+	psi3,
+	var_means,
 	att,
 	alpha,
 	n,
@@ -674,7 +725,7 @@ debiasedATT <- function(
 	multiplier
 ) {
 	N <- length(psi1)
-	se <- sqrt(var_reg + var_weight)
+	se <- sqrt(var_reg + var_weight + var_means)
 	# Bridge `catt`/`att_hat` matches `.plugin_v2()`, so
 	# `sum(psi2^2) / n^2 == var_weight`.
 	cohort_probs_overall <- fit$cohort_probs_overall
@@ -688,12 +739,15 @@ debiasedATT <- function(
 		A = matrix(a_att_G, nrow = G, ncol = 1L),
 		caller = "debiasedATT()"
 	))
-	if (abs(sum(psi2^2) / n^2 - var_weight) > 1e-6 * max(1, abs(var_weight))) {
+	if (
+		abs(sum(psi2^2) / n^2 - var_weight) > 1e-6 * max(1, abs(var_weight)) ||
+			abs(sum(psi3^2) / n^2 - var_means) > 1e-6 * max(1, abs(var_means))
+	) {
 		stop(
-			"debiasedATT(): internal wild-bootstrap V2 influence-function anchor ",
-			"failed (the per-unit cohort-weight IF does not reproduce ",
-			"`var_weight`). This should not happen for a supported fit; please ",
-			"report it.",
+			"debiasedATT(): internal wild-bootstrap V2/V3 influence-function ",
+			"anchor failed (the per-unit cohort-weight or cohort-mean IF does ",
+			"not reproduce `var_weight` / `var_means`). This should not happen ",
+			"for a supported fit; please report it.",
 			call. = FALSE
 		)
 	}
@@ -705,12 +759,13 @@ debiasedATT <- function(
 			ci_high = att
 		))
 	}
-	# INVARIANT: `psi1` is in fit-unit order and `psi2` in cohort-block order,
-	# so they index different physical units -- `xi` and `eta` MUST stay
-	# independent (making the statistic order-invariant).
+	psi2 <- c(psi2, psi3)
+	# INVARIANT: `xi` and `eta` MUST stay independent. Both parts of `psi2`
+	# depend on the cohorts and covariates only, so they are uncorrelated with
+	# the regression channel `psi1`.
 	draw_boot <- function() {
 		xi <- .draw_multipliers(N, B, multiplier)
-		eta <- .draw_multipliers(N, B, multiplier)
+		eta <- .draw_multipliers(length(psi2), B, multiplier)
 		num <- crossprod(psi1, xi) + crossprod(psi2, eta)
 		den <- sqrt(crossprod(psi1^2, xi^2) + crossprod(psi2^2, eta^2))
 		as.numeric(num / den)

@@ -316,7 +316,7 @@ test_that("strong common trends recover accurate ATT across fetwfe/betwfe, CV/BI
 	expect_gt(fit_be80_bic$lambda_star, fit_be80_bic$lambda.min)
 
 	# q = 1 at trend = 200
-	d200 <- .lg701_sim(trend = 200)
+	d200 <- .lg701_sim(trend = 200, seed = 24L)
 	for (sel in c("cv", "bic")) {
 		fit_q1_fe <- expect_no_warning(
 			fetwfeWithSimulatedData(d200$sim, q = 1, lambda_selection = sel)
@@ -345,23 +345,19 @@ test_that("strong common trends recover accurate ATT across fetwfe/betwfe, CV/BI
 	expect_lt(abs(fit_q1_be_cv$att_hat - d200$true_att), 0.5)
 
 	# gls = FALSE (n > p) at trend = 20 recovers ATT and preserves ratio under y -> 100 * y
-	fit_ols_cv <- NULL
-	expect_warning(
-		fit_ols_cv <- fetwfe(
-			pdata = d20$sim$pdata,
-			time_var = d20$sim$time_var,
-			unit_var = d20$sim$unit_var,
-			treatment = d20$sim$treatment,
-			covs = d20$sim$covs,
-			response = d20$sim$response,
-			indep_counts = d20$sim$indep_counts,
-			gls = FALSE,
-			lambda_selection = "cv"
-		),
-		"If the grid appears too narrow, consider refitting with a smaller lambda.min ratio and larger nlambda.",
-		fixed = TRUE
-	)
+	fit_ols_cv <- expect_no_warning(fetwfe(
+		pdata = d20$sim$pdata,
+		time_var = d20$sim$time_var,
+		unit_var = d20$sim$unit_var,
+		treatment = d20$sim$treatment,
+		covs = d20$sim$covs,
+		response = d20$sim$response,
+		indep_counts = d20$sim$indep_counts,
+		gls = FALSE,
+		lambda_selection = "cv"
+	))
 	expect_lt(abs(fit_ols_cv$att_hat - d20$true_att), 0.5)
+	expect_gt(fit_ols_cv$lambda_star, fit_ols_cv$lambda.min)
 	expect_lt(fit_ols_cv$lambda.min / fit_ols_cv$lambda.max, 1e-3)
 
 	fit_ols_bic <- expect_no_warning(fetwfe(
@@ -1954,7 +1950,7 @@ test_that("bridge warm-start helpers, convergence trial gate, and error/truncati
 })
 
 test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and one-unit cohorts with strong common trends (#701)", {
-	# T = 8, N = 200, seed = 45, trend = 80: error <= 0.6 SEs with warm-start (> 9 SEs without).
+	# T = 8, N = 200, seed = 45, trend = 80: error < 2 SEs with warm-start (> 3 SEs without).
 	cf8 <- genCoefs(
 		G = 4L,
 		T = 8L,
@@ -2017,22 +2013,22 @@ test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and on
 	))
 	expect_lt(abs(be8_ridge$att_hat - true_att8), 2 * be8_ridge$att_se)
 
-	# T = 12, N = 100, density = 0.2, eff_size = 1, seed = 2, trend = 80:
-	# error <= 0.6 SEs with warm-start (> 13 SEs without).
+	# T = 12, N = 100, density = 0.2, eff_size = 1, seed = 9, trend = 80:
+	# error < 2 SEs with warm-start (> 10 SEs without).
 	cf12 <- genCoefs(
 		G = 4L,
 		T = 12L,
 		d = 1L,
 		density = 0.2,
 		eff_size = 1,
-		seed = 2L
+		seed = 9L
 	)
 	sim12 <- simulateData(
 		cf12,
 		N = 100L,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 1,
-		seed = 2L
+		seed = 9L
 	)
 	sim12$pdata[[sim12$response]] <- sim12$pdata[[sim12$response]] +
 		80 * sim12$pdata[[sim12$time_var]]
@@ -2047,7 +2043,7 @@ test_that("betwfe recovers accurate ATT on longer T = 8 and T = 12 panels and on
 	expect_lt(abs(be12_cv$att_hat - true_att12), 2 * be12_cv$att_se)
 
 	# One-unit cohort makes the design rank-deficient; convergence trial still enables
-	# warm-start and recovers accurate ATT (> 8 SEs off without warm-start).
+	# warm-start and recovers accurate ATT (> 15 SEs off without warm-start).
 	pd12 <- sim12$pdata
 	cohorts12 <- tapply(
 		ifelse(pd12$treatment == 1, pd12$time, Inf),

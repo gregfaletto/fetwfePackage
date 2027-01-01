@@ -16,7 +16,7 @@ skip_on_cran()
 # adopting in period a reaches 0..(T - a).
 .esu515_panel <- function() {
 	.esu515_memo("panel", function() {
-		set.seed(2026)
+		set.seed(2094)
 		coefs <- genCoefs(G = 3, T = 6, d = 2, density = 0.5, eff_size = 2)
 		sim <- simulateData(
 			coefs,
@@ -56,6 +56,15 @@ skip_on_cran()
 test_that("the issue's panel has an event time no cohort reaches (#515)", {
 	panel <- .esu515_panel()
 	expect_lt(length(panel$reached), panel$T - 1L)
+})
+
+test_that("the bridge fits select out a reached event time", {
+	skip_if_not_installed("lme4")
+	# Otherwise the counts below could leave out selected-out event times.
+	for (est in c("fetwfe", "betwfe")) {
+		es <- eventStudy(.esu515_fit(est), ci_type = "pointwise")
+		expect_true(any(es$se == 0))
+	}
 })
 
 test_that(".reached_event_times() returns the event times some cohort reaches", {

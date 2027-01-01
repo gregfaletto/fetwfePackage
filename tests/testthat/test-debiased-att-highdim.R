@@ -189,6 +189,7 @@ test_that("debiasedATT runs in the p >= NT regime and returns nodewise diagnosti
 			"ci_high",
 			"var_reg",
 			"var_weight",
+			"var_means",
 			"feasibility",
 			"converged",
 			"lambda_node",
@@ -202,7 +203,7 @@ test_that("debiasedATT runs in the p >= NT regime and returns nodewise diagnosti
 	expect_true(is.finite(db$se))
 	expect_gt(db$var_reg, 0)
 	expect_gt(db$var_weight, 0)
-	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
+	expect_equal(db$se, sqrt(db$var_reg + db$var_weight + db$var_means))
 	expect_lt(db$ci_low, db$att)
 	expect_lt(db$att, db$ci_high)
 	expect_false(isTRUE(all.equal(db$att, hd_fix$att_hat)))
@@ -418,6 +419,7 @@ test_that("debiasedATT() returns a finite cluster-robust SE on a gls = FALSE fit
 			"ci_high",
 			"var_reg",
 			"var_weight",
+			"var_means",
 			"feasibility",
 			"converged",
 			"lambda_node"
@@ -428,7 +430,7 @@ test_that("debiasedATT() returns a finite cluster-robust SE on a gls = FALSE fit
 	expect_true(is.finite(db$se) && db$se > 0)
 	expect_true(is.finite(db$var_reg) && db$var_reg > 0)
 	expect_true(is.finite(db$var_weight) && db$var_weight > 0)
-	expect_equal(db$se, sqrt(db$var_reg + db$var_weight))
+	expect_equal(db$se, sqrt(db$var_reg + db$var_weight + db$var_means))
 	expect_equal(db$ci_low, db$att - stats::qnorm(0.975) * db$se)
 })
 

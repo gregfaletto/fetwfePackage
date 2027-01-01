@@ -37,14 +37,14 @@ test_that("simultaneousCIs(method='bootstrap') is never anti-conservative vs poi
 		d = 2,
 		density = 0.5,
 		eff_size = 2,
-		seed = 5
+		seed = 27
 	)
 	sim <- simulateData(
 		coefs,
 		N = 200,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 5
+		seed = 27
 	)
 	fit <- fetwfeWithSimulatedData(sim)
 	alpha <- fit$alpha

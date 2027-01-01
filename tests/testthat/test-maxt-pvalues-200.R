@@ -261,8 +261,8 @@ test_that(".maxt_adjusted_p_nd_core stays within [p, min(1, m p)] across the tai
 })
 
 make_bounds_panel_551 <- function() {
-	sc <- genCoefs(G = 3, T = 5, density = 0.5, eff_size = 2, d = 2, seed = 1)
-	simulateData(sc, N = 120, sig_eps_sq = 0.5, sig_eps_c_sq = 0.5, seed = 1)
+	sc <- genCoefs(G = 3, T = 5, density = 0.5, eff_size = 2, d = 2, seed = 19)
+	simulateData(sc, N = 120, sig_eps_sq = 0.5, sig_eps_c_sq = 0.5, seed = 19)
 }
 
 expect_p_within_bounds_551 <- function(p, estimate, se, m, label) {
@@ -409,16 +409,16 @@ test_that("the critical value's upper bound counts the non-degenerate effects (#
 		G = 3,
 		T = 6,
 		d = 2,
-		density = 0.5,
+		density = 0.2,
 		eff_size = 2,
-		seed = 2026
+		seed = 12
 	)
 	sim <- simulateData(
 		coefs,
 		N = 120,
 		sig_eps_sq = 1,
 		sig_eps_c_sq = 0.5,
-		seed = 2026
+		seed = 12
 	)
 	fit <- fetwfeWithSimulatedData(sim)
 	sci <- sci_with_forced_quantile_551(fit, "cohort", 10)

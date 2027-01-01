@@ -77,12 +77,12 @@ utils::globalVariables(c(
 #'   construction (it always reports cluster-robust per-unit standard errors,
 #'   regardless of the fit's `se_type`). `method = "bootstrap"` supports all four
 #'   families (for `"twfeCovs"` fits, only `"cohort"` and `"custom"` are
-#'   defined). For `family = "event_study"` the bootstrap additionally perturbs
-#'   the per-unit cohort-probability (propensity) influence function with its own
-#'   independent multiplier stream -- a two-channel bootstrap matching the
-#'   analytic variance `Sigma = Sigma_1 + Sigma_2` (the event-study family is the
-#'   one whose `Sigma_2` is non-zero, because each event-time effect pools across
-#'   cohorts weighted by the estimated cohort probabilities). When the (full)
+#'   defined). A second, independent multiplier stream perturbs the per-unit
+#'   influence functions of the estimated cohort probabilities (for
+#'   `family = "event_study"`) and of the estimated covariate means of the
+#'   cohorts (for fits with covariates), matching the analytic variance
+#'   `Sigma = Sigma_1 + Sigma_2 + Sigma_3` (see *Joint covariance* in Details).
+#'   When the (full)
 #'   design is **high-dimensional (`p >= NT`)** -- where the analytic Gram inverse
 #'   need not exist -- the bootstrap uses the full-design **desparsified**
 #'   construction, with per-effect nodewise directions. This desparsified
@@ -96,7 +96,10 @@ utils::globalVariables(c(
 #'   simulation anchor in `vignette("simultaneous_cis_vignette")`, the band
 #'   sibling of the scalar result (~0.94); the cohort and
 #'   all-post-treatment families use the same construction but were not
-#'   separately simulated. As with the scalar, validity rests on the sparsity /
+#'   separately simulated. The treatment effects in these simulations do not vary
+#'   with the covariates. If they do, the lasso shrinks the estimated interactions
+#'   toward zero, so `Sigma_3` is estimated too small and the band can
+#'   under-cover. As with the scalar, validity rests on the sparsity /
 #'   restricted-eigenvalue primitives (assumed, not proved), so inspect the
 #'   returned `feasibility` / `converged` diagnostics. The
 #'   desparsified path covers all
@@ -196,11 +199,18 @@ utils::globalVariables(c(
 #' contrasts. For `"twfeCovs"` fits, only `"cohort"` and `"custom"` are
 #' supported.
 #'
-#' **Joint covariance.** The `K x K` covariance `Sigma = Sigma_1 + Sigma_2` is
+#' **Joint covariance.** The `K x K` covariance
+#' `Sigma = Sigma_1 + Sigma_2 + Sigma_3` is
 #' reconstructed at call time from the fit's stored slots (design matrix,
 #' selected support, `theta_hat` / `beta_hat`, `cohort_probs_overall`,
-#' `sig_eps_sq`). `Sigma_1` is the regression-coefficient piece and `Sigma_2`
-#' the cohort-probability piece, generalizing the package's per-point variance
+#' `sig_eps_sq`). `Sigma_1` is the regression-coefficient piece. `Sigma_2` is
+#' the cohort-probability piece, which is non-zero only for
+#' `family = "event_study"`, whose effects pool across cohorts weighted by the
+#' estimated cohort probabilities. `Sigma_3` is the piece from the estimated
+#' covariate means of the cohorts, which is 0 without covariates (see `att_se` in
+#' [fetwfe()]). A cohort with a single unit adds nothing to `Sigma_3`, so the
+#' intervals for its effects are too narrow if they vary with the covariates.
+#' The three pieces generalize the package's per-point variance
 #' machinery (the same machinery `eventStudy()` uses). By construction
 #' `sqrt(diag(Sigma))` equals the package's existing per-point standard errors
 #' for the corresponding effects. The `Sigma` blocks are not persisted on the
@@ -220,9 +230,10 @@ utils::globalVariables(c(
 #' **High-dimensional (`p >= NT`) bands.** One route out of the four is
 #' uniformly valid: a `fetwfe()` fit under
 #' `method = "bootstrap"`. That is the full-design desparsified multiplier
-#' bootstrap band, whose family-wise coverage is validated near-nominally in
-#' simulation (shown in a revision of Faletto (2025) in preparation; see
-#' `vignette("inference_vignette")`).
+#' bootstrap band, whose family-wise coverage is near nominal in simulations
+#' whose treatment effects do not vary with the covariates (shown in a revision
+#' of Faletto (2025) in preparation; see `vignette("inference_vignette")`; the
+#' `method` entry says what can happen if they do).
 #'
 #' Every other `p >= NT` combination returns the fixed-`p` **post-selection**
 #' band on the selected support instead, and that band is not valid there: a
@@ -268,10 +279,9 @@ utils::globalVariables(c(
 #' guarantees joint asymptotic normality (for fixed-weight and two-sample
 #' cohort-weight linear combinations, scalar results are Theorems 6.4(a)--(b)
 #' and D.2(b) of Faletto 2025; joint normality follows by the Cramer-Wold
-#' device), and the package's default cohort sample-proportions estimator
-#' satisfies the outcome-free influence-function condition under which
-#' regression and propensity-score noise are asymptotically orthogonal (shown
-#' in a revision of Faletto (2025) in preparation; see
+#' device). For the cohort sample proportions that the package uses as weights,
+#' the errors behind `Sigma_1`, `Sigma_2` and `Sigma_3` are asymptotically
+#' uncorrelated (shown in a revision of Faletto (2025) in preparation; see
 #' `vignette("inference_vignette")`).
 #'
 #' **Conservative fallback.** The function falls back to Bonferroni-corrected
@@ -801,7 +811,12 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 			sel_treat_inds_shifted = sel_treat_inds_shifted,
 			theta_sel = theta_sel,
 			cohort_probs_overall = cohort_probs_overall,
-			var_ref = var_ref
+			var_ref = var_ref,
+			X_ints = x$internal$X_ints,
+			treat_int_inds = x$treat_int_inds,
+			beta_hat = x$beta_hat,
+			sig_eps_sq = x$sig_eps_sq,
+			sig_eps_c_sq = x$sig_eps_c_sq
 		)
 		family_spec <- list(
 			family = family,
@@ -859,6 +874,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		sandwich_full = sandwich_full,
 		treat_block_mask = treat_block_mask
 	)
+	Sigma_3 <- crossprod(.fit_mean_if(x, sel_feat_inds) %*% Psi)
 
 	J_list <- .build_j_list_for_family(
 		family = family,
@@ -883,6 +899,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		.simultaneous_cis_analytic_gaussian(
 			Sigma_1 = Sigma_1,
 			Sigma_2 = Sigma_2,
+			Sigma_3 = Sigma_3,
 			estimates = estimates,
 			K = K,
 			alpha = alpha,
@@ -894,6 +911,7 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		.simultaneous_cis_analytic_conservative(
 			Sigma_1 = Sigma_1,
 			Sigma_2 = Sigma_2,
+			Sigma_3 = Sigma_3,
 			estimates = estimates,
 			K = K,
 			pointwise_crit = pointwise_crit,
@@ -930,10 +948,11 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 
 #' @title Analytic tight Gaussian band calculation
 #' @description Tight Gaussian branch (`default` / `cluster` / `indep_counts`):
-#'   combines `Sigma_1 + Sigma_2` and computes per-effect SEs, max-T critical
-#'   value (`mvtnorm::qmvnorm()`), and single-step adjusted p-values.
-#' @param Sigma_1,Sigma_2 `K x K` covariance blocks from
-#'   `.assemble_joint_cov_var1()` and `.assemble_joint_cov_var2()`.
+#'   combines `Sigma_1 + Sigma_2 + Sigma_3` and computes per-effect SEs, max-T
+#'   critical value (`mvtnorm::qmvnorm()`), and single-step adjusted p-values.
+#' @param Sigma_1,Sigma_2,Sigma_3 `K x K` covariance blocks from
+#'   `.assemble_joint_cov_var1()`, `.assemble_joint_cov_var2()` and
+#'   `.fit_mean_if()`.
 #' @param estimates Numeric vector of length `K`.
 #' @param K Positive integer; number of effects.
 #' @param alpha Numeric significance level in `(0, 1)`.
@@ -950,16 +969,22 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	alpha,
 	pointwise_crit,
 	var_ref,
-	w2
+	w2,
+	Sigma_3 = matrix(0, K, K)
 ) {
 	Sigma <- Sigma_1 + Sigma_2
 	# Guards the model-based path, where `.assemble_joint_cov_var1()` does not
 	# floor its diagonal; label `"simultaneous_cis_impl/Sigma"` is pinned.
-	ses <- sqrt(.floor_variance_diag(
+	# `Sigma_3` enters after the floor, since it could hide a negative variance.
+	v12 <- .floor_variance_diag(
 		diag(Sigma),
 		"simultaneous_cis_impl/Sigma",
 		remedy = .SIMULTANEOUS_BAND_REMEDY_MSG
-	))
+	)
+	Sigma[v12 == 0, ] <- 0
+	Sigma[, v12 == 0] <- 0
+	Sigma <- Sigma + Sigma_3
+	ses <- sqrt(diag(Sigma))
 
 	# Exclude degenerate effects before `cov2cor()` (requires positive diag).
 	nondeg <- .band_nondegenerate(diag(Sigma), var_ref, w2)
@@ -1088,7 +1113,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 	pointwise_crit,
 	bonferroni_crit,
 	var_ref,
-	w2
+	w2,
+	Sigma_3 = matrix(0, K, K)
 ) {
 	# Model-based `Sigma_1` is not pre-floored; label `"simultaneous_cis_impl/Sigma_1"`
 	# is pinned.
@@ -1096,7 +1122,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 		diag(Sigma_1),
 		"simultaneous_cis_impl/Sigma_1",
 		remedy = .SIMULTANEOUS_BAND_REMEDY_MSG
-	)
+	) +
+		diag(Sigma_3)
 	# Bare `pmax()` is defense in depth (`.assemble_joint_cov_var2()` already
 	# floors its diagonal); removing that upstream floor would silently absorb
 	# negatives here.
@@ -1668,8 +1695,8 @@ simultaneousCIs.twfeCovs <- simultaneousCIs.fetwfe
 #' @title Conservative (Cauchy-Schwarz) combined standard error
 #' @description `sqrt(v1 + v2 + 2 * sqrt(v1 * v2))` (equivalently
 #'   `sqrt(v1) + sqrt(v2)`), matching the conservative overall-ATT SE.
-#' @param v1,v2 Non-negative numeric vectors of length `K` (`diag(Sigma_1)`,
-#'   `diag(Sigma_2)`).
+#' @param v1,v2 Non-negative numeric vectors of length `K`
+#'   (`diag(Sigma_1) + diag(Sigma_3)`, `diag(Sigma_2)`).
 #' @return Numeric vector of length `K`.
 #' @keywords internal
 #' @noRd
@@ -2076,15 +2103,15 @@ print.simultaneous_cis <- function(x, ...) {
 	if (is_band) {
 		cat(
 			"High-dimensional (p >= NT) desparsified band\n",
-			"  [family-wise coverage validated near-nominally over the event-study\n",
-			"  family in simulation; diagnostics below]\n",
+			"  [family-wise coverage near nominal in event-study simulations whose\n",
+			"  effects do not vary with the covariates; diagnostics below]\n",
 			sep = ""
 		)
 	} else {
 		cat(
 			"High-dimensional (p >= NT) desparsified interval\n",
-			"  [overall-ATT coverage validated near-nominally in simulation;\n",
-			"  diagnostics below]\n",
+			"  [overall-ATT coverage near nominal in simulations whose effects do\n",
+			"  not vary with the covariates; diagnostics below]\n",
 			sep = ""
 		)
 	}

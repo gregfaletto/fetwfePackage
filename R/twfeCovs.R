@@ -80,7 +80,7 @@
 #' behavior prior to version 1.5.6). The argument has no effect when the input
 #' already contains never-treated units. Default is `TRUE`.
 #' @param se_type Character; one of `"default"`, `"conservative"`, or
-#' `"cluster"`. `"default"` returns the tight Gaussian variance
+#' `"cluster"`. `"default"` returns the tight Gaussian standard error
 #' `sqrt(att_var_1 + att_var_2)`, using least squares on `twfeCovs()`'s
 #' GLS-whitened model. This is asymptotically exact for the package's default
 #' cohort sample-proportions estimator when that model holds (see the
@@ -210,9 +210,11 @@
 #'       `y_final`.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were
 #'       calculated. Same as top-level `calc_ses`.}
-#'     \item{variance_components}{A list exposing the two variance pieces
-#'       (`att_var_1`, `att_var_2`) plus package-notation counterparts
-#'       (`V_1`, `V_2`), the unit-scaled variance estimators
+#'     \item{variance_components}{A list exposing the variance pieces
+#'       (`att_var_1`, `att_var_2`, and `att_var_3`, which is 0 because the
+#'       model has no interactions between treatment and covariates) plus
+#'       package-notation counterparts (`V_1`, `V_2`, `V_3`), the unit-scaled
+#'       variance estimators
 #'       (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled
 #'       `hat_v_N = T * tilde_v_N`. The Wald CI is
@@ -478,9 +480,11 @@ twfeCovs <- function(
 #'       `y_final`.}
 #'     \item{calc_ses}{Logical indicating whether standard errors were
 #'       calculated. Same as top-level `calc_ses`.}
-#'     \item{variance_components}{A list exposing the two variance pieces
-#'       (`att_var_1`, `att_var_2`) plus package-notation counterparts
-#'       (`V_1`, `V_2`), the unit-scaled variance estimators
+#'     \item{variance_components}{A list exposing the variance pieces
+#'       (`att_var_1`, `att_var_2`, and `att_var_3`, which is 0 because the
+#'       model has no interactions between treatment and covariates) plus
+#'       package-notation counterparts (`V_1`, `V_2`, `V_3`), the unit-scaled
+#'       variance estimators
 #'       (`tilde_v_N`, `tilde_v_N_C`, `tilde_v_N_C_pi_hat`,
 #'       `tilde_v_N_C_pi_hat_cons`, `tilde_v_N_cons`), and the `NT`-scaled
 #'       `hat_v_N = T * tilde_v_N`. The Wald CI is

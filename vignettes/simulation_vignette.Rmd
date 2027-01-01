@@ -106,7 +106,7 @@ summary(result)
 
 ## Extract true treatment effects
 
-To evaluate the estimate, call `getTes()` on the original coefficient object. It returns both the true overall ATT and the true cohort-specific effects:
+To evaluate the estimate, call `getTes()` on the original coefficient object. It returns both the true overall ATT and the true cohort-specific effects. These are averages over the population that `simulateData()` draws from, so they don't depend on which units end up in your panel:
 
 ```{r}
 # Extract the true treatment effects

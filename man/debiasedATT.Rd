@@ -29,7 +29,7 @@ construction is specific to the FETWFE transformed-coefficient space).}
 Defaults to the \code{alpha} stored on the fit.}
 
 \item{method}{How to form the confidence interval. \code{"analytic"} (default)
-uses the two-channel unit-clustered sandwich SE with a Gaussian critical
+uses the three-channel unit-clustered SE with a Gaussian critical
 value. \code{"bootstrap"} replaces the Gaussian critical value with a
 studentized score / influence-function \strong{wild cluster bootstrap} (#360),
 \strong{floored at the Gaussian quantile} so the interval is never narrower than
@@ -103,7 +103,7 @@ and a \code{tidy} method) with elements:
 \describe{
 \item{att}{Numeric scalar; the debiased overall-ATT point estimate.}
 \item{se}{Numeric scalar; the uniformly-valid standard error,
-\code{sqrt(var_reg + var_weight)}.}
+\code{sqrt(var_reg + var_weight + var_means)}.}
 \item{ci_low, ci_high}{Numeric; the \code{1 - alpha} interval. With
 \code{method = "analytic"} (default) this is the Wald interval
 \verb{att +/- qnorm(1 - alpha/2) * se}; with \code{method = "bootstrap"}
@@ -115,11 +115,15 @@ of \code{qnorm(1 - alpha/2)}.}
 \item{var_weight}{Numeric; the cohort-weight channel's contribution to
 \code{se^2} --- the fit's plug-in propensity variance (\code{att_var_2}), which
 carries the correct single- or two-sample (\code{indep_counts}) formula.}
+\item{var_means}{Numeric; the cohort-mean channel's contribution to
+\code{se^2}, from the sampling noise in the covariate means of the cohorts (0
+without covariates).}
 }
-\code{var_reg} and \code{var_weight} are the two \strong{\code{se^2}-scale} (unit-scale)
-components, so \code{se = sqrt(var_reg + var_weight)}. They are \emph{not} the paper's
-CLT-scale variances \code{V_1^full} / \code{V_2} from Theorem \code{debiased.att.thm}, which
-are larger by a factor on the order of \code{NT}.
+\code{var_reg}, \code{var_weight} and \code{var_means} are the three \strong{\code{se^2}-scale}
+(unit-scale) components, so \code{se = sqrt(var_reg + var_weight + var_means)}.
+They are \emph{not} the paper's CLT-scale variances \code{V_1^full} / \code{V_2} /
+\code{V_3^full} from Theorem \code{debiased.att.thm}, which are larger by a factor on
+the order of \code{NT}.
 
 For high-dimensional (\code{p >= NT}) fits the list additionally contains
 \code{feasibility} (\verb{= ||Sigma v - a||_inf}, the nodewise KKT certificate, which
@@ -161,15 +165,18 @@ nodewise (desparsified-lasso) relaxed inverse (\strong{Theorem
 \code{debiased.highdim.thm}} of Faletto (2025)). The point estimate, SE formula,
 and return value are otherwise identical --- "one estimator, two regimes."
 The high-dimensional overall-ATT interval is \strong{uniformly valid} under that
-theorem, and its coverage is validated near-nominally in simulation (0.94 at
+theorem, and its coverage is near nominal in simulations whose treatment
+effects do not vary with the covariates (0.94 at
 the \code{p >= NT} anchor of Faletto (2025), robust across the nodewise penalty
 scales studied); see Assumptions.
 }
 \details{
-The standard error has two channels that \strong{add} under marginal cohort
+The standard error has three channels that \strong{add} under marginal cohort
 assignment / Assumption (Psi-IF): a regression (outcome) channel,
-per-unit-clustered, and a cohort-weight channel for the sampling noise in the
-estimated cohort weights. See \emph{Assumptions} below.
+per-unit-clustered; a cohort-weight channel for the sampling noise in the
+estimated cohort weights; and a cohort-mean channel for the sampling noise in
+the covariate means at which the treatment interactions are centered (0
+without covariates; see \code{att_se} in \code{\link[=fetwfe]{fetwfe()}}). See \emph{Assumptions} below.
 
 The cohort-weight channel is the fit's own plug-in propensity variance
 (\code{att_var_2}), the same quantity \code{fit$att_se} uses --- so it automatically
@@ -194,11 +201,11 @@ The uniformly-valid SE relies on the hypotheses of paper Theorem
 \code{debiased.att.thm}:
 \itemize{
 \item \strong{Marginal cohort assignment / (Psi-IF).} Cohort membership is
-independent of the outcome noise, so the regression and cohort-weight
-variance channels are uncorrelated and add. The package's default cohort
-weight estimator (sample proportions) satisfies this. Under \emph{confounded}
+independent of the outcome noise, so the regression channel is
+uncorrelated with the other two, and the channels add. The package's default
+cohort weight estimator (sample proportions) satisfies this. Under \emph{confounded}
 assignment (cohort membership correlated with treatment-effect
-heterogeneity) the two channels correlate and the additive SE can
+heterogeneity) the channels correlate and the additive SE can
 mis-state uncertainty; a combined per-unit score is then required (not yet
 implemented).
 \item \strong{Correctly specified conditional mean} of the outcome.
@@ -235,9 +242,12 @@ equation \code{debiased.highdim.v} (the same estimate and SE, only \code{v} diff
 sparse cones, \verb{||v*||_1 = O(1)}, and a bounded limiting variance
 \verb{a' Sigma_theta^(-1) a}. The high-dimensional branch realizes \strong{Theorem
 \code{debiased.highdim.thm}} (Faletto 2025) with the theory-scaled penalty; its
-overall-ATT interval is \strong{uniformly valid}, with coverage validated
-near-nominally in simulation (0.94 at the \code{p >= NT} anchor, robust across
-the nodewise penalty scales studied). Inspect the returned \code{feasibility} /
+overall-ATT interval is \strong{uniformly valid}, with coverage near nominal in
+simulations whose treatment effects do not vary with the covariates (0.94
+at the \code{p >= NT} anchor, robust across the nodewise penalty scales
+studied). If the effects do vary with the covariates, the lasso shrinks the
+estimated interactions toward zero, so \code{var_means} is too small and the
+interval can under-cover. Inspect the returned \code{feasibility} /
 \code{converged} diagnostics to confirm the per-fit nodewise directions are
 well-behaved.
 }

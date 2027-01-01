@@ -426,6 +426,10 @@ test_that("model-based scalar variance sites floor rounding noise, warn on large
 				X_final = X_dummy,
 				sig_eps_sq = 1,
 				tes = 0.5,
+				X_ints = NULL,
+				beta_hat = NULL,
+				treat_int_inds = integer(0),
+				sig_eps_c_sq = NA_real_,
 				c_names = "2",
 				first_inds = 1L,
 				calc_ses = TRUE,
@@ -443,8 +447,9 @@ test_that("model-based scalar variance sites floor rounding noise, warn on large
 	}
 	expect_identical(catt_ses(-1e-12), 0)
 
-	# .event_study_core() and cohortTimeATTs() model-based branches
-	cf <- genCoefs(G = 2, T = 4, d = 0, density = 1, eff_size = 1, seed = 672L)
+	# .event_study_core() and cohortTimeATTs() model-based branches (with d = 1
+	# so var_3 > 0 and flooring must happen before var_3 is added).
+	cf <- genCoefs(G = 2, T = 4, d = 1, density = 1, eff_size = 1, seed = 672L)
 	sim <- simulateData(
 		cf,
 		N = 30,
@@ -514,6 +519,20 @@ test_that("model-based scalar variance sites floor rounding noise, warn on large
 		# Not on the simultaneous-band path, so the pointwise remedy must be absent.
 		expect_no_match(msg_of(e), "ci_type", fixed = TRUE)
 	}
+
+	# Verify var_3 > 0 at g = 0 and that flooring happens before var_3 is added
+	# across getCohortATTsFinal(), eventStudy(), and cohortTimeATTs().
+	expect_true(all(event_study_ses(0) > 0))
+	expect_true(all(cohort_time_ses(0) > 0))
+	fit_ses <- function(g) {
+		suppressWarnings(testthat::with_mocked_bindings(
+			fetwfeWithSimulatedData(sim, q = 0.5, ci_type = "pointwise"),
+			.recompute_gram_and_sandwich = mock_gram_inv(g, k),
+			.package = "fetwfe"
+		))$catt_df$se
+	}
+	expect_true(all(fit_ses(0) > 0))
+	expect_equal(fit_ses(-1e-3), fit_ses(0))
 })
 
 test_that(".compute_cluster_robust_sandwich() and .recompute_gram_and_sandwich() honor on_singular = 'degrade' (#672)", {

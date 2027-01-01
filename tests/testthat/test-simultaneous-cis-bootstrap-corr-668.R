@@ -209,12 +209,12 @@ test_that(".simultaneous_cis_analytic_gaussian() clamps correlation overshoot in
 		}
 	}
 
-	Sigma_3 <- matrix(1 + 1e-9, 3L, 3L)
-	diag(Sigma_3) <- 1
+	Sigma_3x3 <- matrix(1 + 1e-9, 3L, 3L)
+	diag(Sigma_3x3) <- 1
 	estimates_3 <- c(1.5, -0.75, 0.5)
 	expect_no_warning(
 		res3 <- fetwfe:::.simultaneous_cis_analytic_gaussian(
-			Sigma_1 = Sigma_3,
+			Sigma_1 = Sigma_3x3,
 			Sigma_2 = matrix(0, 3L, 3L),
 			estimates = estimates_3,
 			K = 3L,

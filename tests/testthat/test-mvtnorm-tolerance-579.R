@@ -35,14 +35,14 @@ make_sim_panel_579 <- function() {
 			d = 2,
 			density = 0.5,
 			eff_size = 1.5,
-			seed = 579L
+			seed = 3L
 		)
 		sim <- simulateData(
 			coefs,
 			N = 120,
 			sig_eps_sq = 1,
 			sig_eps_c_sq = 0.5,
-			seed = 579L
+			seed = 3L
 		)
 		fit <- fetwfeWithSimulatedData(sim)
 		assign(
@@ -1542,7 +1542,7 @@ test_that("high-dimensional print() muffles #433 while surfacing/escalating #579
 		N = 60,
 		sig_eps_sq = 0.5,
 		sig_eps_c_sq = 0.5,
-		seed = 1001L
+		seed = 17L
 	)
 	fit_hd <- betwfeWithSimulatedData(sim_hd)
 

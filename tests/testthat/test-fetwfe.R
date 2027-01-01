@@ -799,7 +799,23 @@ test_that("tibbles work as input to fetwfe", {
 	if (!exists("fit", envir = .sparse_fetwfe_cache, inherits = FALSE)) {
 		assign(
 			"fit",
-			fetwfeWithSimulatedData(make_se_type_panel(), verbose = FALSE),
+			fetwfeWithSimulatedData(
+				simulateData(
+					genCoefs(
+						G = 3,
+						T = 6,
+						d = 2,
+						density = 0.2,
+						eff_size = 2,
+						seed = 12
+					),
+					N = 120,
+					sig_eps_sq = 1,
+					sig_eps_c_sq = 0.5,
+					seed = 12
+				),
+				verbose = FALSE
+			),
 			envir = .sparse_fetwfe_cache
 		)
 	}

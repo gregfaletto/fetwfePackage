@@ -166,7 +166,10 @@ assumption different from the one Theorem 6.2 establishes for FETWFE.}
 effects for each cohort.} \item{catt_ses}{A vector containing the
 (asymptotically exact, non-conservative) standard errors for the estimated
 average treatment effects within each cohort, named by cohort. \code{NA} when
-\code{calc_ses} is \code{FALSE}, for example when \code{q = 1}.}
+\code{calc_ses} is \code{FALSE}, for example when \code{q = 1}. The standard error of a
+cohort with a single unit leaves out the error in that cohort's average
+covariates, so it is too small if the effect varies with the covariates;
+\code{print()} and \code{summary()} name such cohorts in a note.}
 \item{cohort_probs}{A vector of the estimated probabilities of being in each
 cohort conditional on being treated, which was used in calculating \code{att_hat}.
 If \code{indep_counts} was provided, \code{cohort_probs} was calculated from that;
@@ -270,9 +273,10 @@ time and cohort dummies, etc. Same value as top-level \code{X_ints}.}
 \code{y_final}.}
 \item{calc_ses}{Logical indicating whether standard errors were
 calculated. Same as top-level \code{calc_ses}.}
-\item{variance_components}{A list exposing the two variance pieces
-(\code{att_var_1}, \code{att_var_2}) plus package-notation counterparts
-(\code{V_1}, \code{V_2}), the unit-scaled variance estimators
+\item{variance_components}{A list exposing the three variance pieces
+(\code{att_var_1}, \code{att_var_2}, \code{att_var_3}) plus
+package-notation counterparts (\code{V_1}, \code{V_2}, \code{V_3}), the unit-scaled
+variance estimators
 (\code{tilde_v_N}, \code{tilde_v_N_C}, \code{tilde_v_N_C_pi_hat},
 \code{tilde_v_N_C_pi_hat_cons}, \code{tilde_v_N_cons}), and the \code{NT}-scaled
 \code{hat_v_N = T * tilde_v_N}. The Wald CI is

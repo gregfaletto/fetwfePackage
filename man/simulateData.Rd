@@ -56,7 +56,9 @@ coefficients). Default \code{NULL}.}
 An object of class \code{"FETWFE_simulated"}, which is a list containing:
 \describe{
 \item{pdata}{A dataframe containing generated data that can be passed to \code{fetwfe()}.}
-\item{X}{The design matrix \eqn{X}, with \eqn{p} columns with interactions.}
+\item{X}{The design matrix \eqn{X}, with \eqn{p} columns with interactions. The covariates in
+its treatment interactions are centered at the population means of the cohorts. The
+estimators build their design from \code{pdata} and center at the sample means.}
 \item{y}{A numeric vector of length \eqn{N \times T}{N * T} containing the generated responses.}
 \item{covs}{A character vector containing the names of the generated features (if \eqn{d > 0}),
 or simply an empty vector (if \eqn{d = 0})}
@@ -93,8 +95,10 @@ constructs a design matrix along with the corresponding outcome. The covariates 
 generated according to the specified \code{distribution}: by default, covariates are drawn
 from a normal distribution; if \code{distribution = "uniform"}, they are drawn uniformly
 from \eqn{[-\sqrt{3}, \sqrt{3}]}{[-sqrt(3), sqrt(3)]}. When \eqn{d = 0} (i.e. no covariates), no
-covariate-related columns or interactions are generated. See the simulation studies section of
-Faletto (2025) for details.
+covariate-related columns or interactions are generated. In the interactions between treatment
+and covariates, the covariates are centered at their population means in each cohort, so the
+average treatment effects in the population are the ones that \code{\link{getTes}()} returns.
+See the simulation studies section of Faletto (2025) for details.
 }
 \details{
 This function extracts simulation parameters from the \code{FETWFE_coefs} object and passes them,
