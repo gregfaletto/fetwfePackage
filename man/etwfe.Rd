@@ -202,9 +202,9 @@ a cohort has barely more units than there are covariates). When treatment
 effects vary strongly with the covariates, normal intervals for cohorts with
 few units instead under-cover (from estimating the cohort's covariate
 variance on few degrees of freedom). With \code{se_type = "cluster"}, intervals
-for cohorts with few units or barely more units than covariates under-cover
-in both regimes. These finite-sample errors vanish as cohort sizes grow. If
-the Gram matrix is not invertible, \code{att_se} will be NA.}
+for cohorts with few units under-cover in both regimes. These finite-sample
+errors vanish as cohort sizes grow. If the Gram matrix is not invertible,
+\code{att_se} will be NA.}
 \item{att_p_value}{A two-sided p-value for the overall ATT against the
 null \code{H_0: tau = 0}, computed as \verb{2 * pnorm(-|att_hat / att_se|)}. \code{NA} if
 \code{att_se} is zero or \code{NA}. Standard post-OLS interpretation; ETWFE does not
