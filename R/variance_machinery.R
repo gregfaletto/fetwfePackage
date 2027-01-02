@@ -313,21 +313,21 @@ getPsiGUnfused <- function(
 #'   `(X_S' X_S)^{-1} %*% sum_i X_{i.S}' eps_i eps_i' X_{i.S} %*% (X_S' X_S)^{-1}`
 #'   with units `i = 1, ..., N` as clusters and an `N/(N-1)` cluster-count
 #'   adjustment (matching `sandwich::vcovCL(cadjust = TRUE, type = "HC0")`).
-#'   The design `X_S` is internally centered (consistent with how
-#'   `getGramInv` centers the bread). The residuals must come from OLS on
-#'   the selected support, not bridge residuals; the two differ in finite
-#'   samples and only the OLS residuals are justified under the
-#'   oracle-property argument.
+#'   The design `X_S` is internally centered and scaled (consistent with how
+#'   `getGramInv` computes the bread), and the scales cancel in the result. The
+#'   residuals must come from OLS on the selected support, not bridge residuals;
+#'   the two differ in finite samples and only the OLS residuals are justified
+#'   under the oracle-property argument.
 #' @param X_S Numeric matrix, NT-by-p_S; the design matrix restricted to the
 #'   selected support, in the coordinate system the regression was solved in
 #'   (GLS-transformed for ETWFE/twfeCovs/BETWFE in beta-space;
-#'   fusion-then-GLS-transformed for FETWFE in theta-space). Will be centered internally.
+#'   fusion-then-GLS-transformed for FETWFE in theta-space).
 #' @param residuals Numeric vector of length NT; residuals from OLS on the
 #'   selected support.
 #' @param N Integer; number of units.
 #' @param T Integer; number of time periods (panel is balanced).
 #' @param on_singular `"stop"` (default) errors with `.SINGULAR_GRAM_NO_SE_MSG`
-#'   when `crossprod(X_S_centered)` is singular; `"degrade"` warns with
+#'   when the centered Gram is singular; `"degrade"` warns with
 #'   `.SINGULAR_GRAM_NO_SE_MSG` and returns `NULL`.
 #' @return A p_S-by-p_S symmetric matrix giving the cluster-robust sandwich
 #'   variance on the selected support, or `NULL` when `on_singular = "degrade"`
@@ -350,11 +350,12 @@ getPsiGUnfused <- function(
 	on_singular <- match.arg(on_singular)
 	stopifnot(nrow(X_S) == N * T)
 	stopifnot(length(residuals) == N * T)
-	X_S_centered <- scale(X_S, center = TRUE, scale = FALSE)
+	X_S_scaled <- my_scale(X_S)
+	col_scales <- attr(X_S_scaled, "scaled:scale")
 	# Convert LAPACK rank-deficiency error into `.SINGULAR_GRAM_NO_SE_MSG`
 	# (shared with `getGramInv()` in `R/gls_machinery.R`).
 	gram_inv_full <- tryCatch(
-		solve(crossprod(X_S_centered)),
+		solve(crossprod(X_S_scaled)),
 		error = function(e) NULL
 	)
 	if (is.null(gram_inv_full)) {
@@ -366,12 +367,14 @@ getPsiGUnfused <- function(
 	}
 	# Vectorized cluster meat: `sum_i (X_i' eps_i)(X_i' eps_i)' = crossprod(XEps)`
 	# with per-unit row sums via `rowsum()`.
-	weighted <- X_S_centered * residuals
+	weighted <- X_S_scaled * residuals
 	unit_id <- rep(seq_len(N), each = T)
 	XEps <- rowsum(weighted, group = unit_id, reorder = FALSE)
 	meat <- crossprod(XEps)
 	cadjust <- N / (N - 1)
-	cadjust * gram_inv_full %*% meat %*% gram_inv_full
+	cadjust *
+		gram_inv_full %*% meat %*% gram_inv_full /
+		tcrossprod(col_scales)
 }
 
 #' @title Assemble the cluster-robust sandwich for the OLS-selected support
@@ -390,7 +393,7 @@ getPsiGUnfused <- function(
 #' @param sel_feat_inds Integer vector or `NULL` (default: use all columns of
 #'   `X_final`).
 #' @param on_singular `"stop"` (default) errors with `.SINGULAR_GRAM_NO_SE_MSG`
-#'   when `crossprod(X_S_centered)` is singular; `"degrade"` warns with
+#'   when the centered Gram is singular; `"degrade"` warns with
 #'   `.SINGULAR_GRAM_NO_SE_MSG` and returns `NULL` fields.
 #' @return A list with `sandwich_full` (Liang-Zeger cluster-robust sandwich) and
 #'   `treat_block_mask` (logical vector of length `ncol(X_S)`), or `NULL` fields
@@ -413,7 +416,17 @@ getPsiGUnfused <- function(
 		X_final[, sel_feat_inds, drop = FALSE]
 	}
 	y_ <- y_final[seq_len(N * T)]
-	ols_fit <- stats::lm.fit(cbind(1, X_S), y_)
+	# Scaled, because lm.fit() would drop a column that varies little around a high
+	# level.
+	ols_fit <- stats::lm.fit(cbind(1, my_scale(X_S)), y_)
+	# Singular if lm.fit() drops a column, as in getGramInv().
+	if (ols_fit$rank <= ncol(X_S)) {
+		if (on_singular == "stop") {
+			stop(.SINGULAR_GRAM_NO_SE_MSG, call. = FALSE)
+		}
+		warning(.SINGULAR_GRAM_NO_SE_MSG)
+		return(list(sandwich_full = NULL, treat_block_mask = NULL))
+	}
 	sandwich_full <- .compute_cluster_robust_sandwich(
 		X_S = X_S,
 		residuals = ols_fit$residuals,
@@ -538,10 +551,9 @@ getPsiGUnfused <- function(
 #'   - **Fit time** (`getCohortATTsFinal()`) performs the first inversion, and
 #'     its degrade branch is reachable through an ordinary public fit: the OLS
 #'     `anyNA(beta_hat_slopes)` gate in `R/etwfe_core.R` runs `lm()` on the
-#'     uncentered, column-scaled design at `lm.fit`'s `1e-7` QR tolerance, while
-#'     `getGramInv()` tests the centered Gram at
-#'     `max(dim) * .Machine$double.eps` relative. Near-collinear covariates can
-#'     pass `lm()` and degrade in `getGramInv()`. Exact duplicates are caught by
+#'     centered, scaled design at `lm.fit`'s `1e-7` QR tolerance, and the guard
+#'     in `getGramInv()` is stricter. Near-collinear covariates can pass `lm()`
+#'     and degrade in `getGramInv()`. Exact duplicates are caught by
 #'     that gate in the OLS cores (`etwfe()`, `twfeCovs()`) only; the bridge
 #'     estimators (`fetwfe()`, `betwfe()`) fit them without complaint
 #'     (`test-fit-time-singular-gram-degrade-400.R`).

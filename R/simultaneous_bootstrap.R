@@ -79,8 +79,9 @@
 #' For each effect `k`, the per-unit regression IF is
 #' `F_reg[i, k] = sum_t (x_{it}' v_k) * resid_{it}`, vectorized as
 #' `F_reg = XEps %*% V` with `XEps = rowsum(X_sel_c * resid, unit)` and
-#' `v_k = solve(Sig, Psi_full[,k])`, `Sig = X_sel_c'X_sel_c / n`. `resid` are the
-#' OLS-refit residuals on the (centered) selected support, so by construction
+#' `v_k = solve(Sig, Psi_full[,k] / scales)`, `Sig = X_sel_c'X_sel_c / n`. The
+#' columns of `X_sel_c` are centered and divided by `scales`, which cancel in
+#' `F_reg`. `resid` are the OLS-refit residuals on that design, so by construction
 #' `crossprod(F_reg)/(NT)^2` equals the cluster-robust `Sigma_1` up to the
 #' finite-sample factor `N/(N-1)`. This is `debiasedATT()`'s `(X v) * resid` score
 #' generalized to `K` columns. Fixed-`p` (`p_sel < NT`) only; see
@@ -96,10 +97,13 @@
 #' @noRd
 .build_regression_if <- function(X_sel, y, N, T, Psi_full) {
 	n <- N * T
-	X_sel_c <- scale(X_sel, center = TRUE, scale = FALSE)
+	X_sel_c <- my_scale(X_sel)
+	# Indexed by row, so that solve() reports a row-count mismatch.
+	Psi_scaled <- Psi_full / attr(X_sel_c, "scaled:scale")[row(Psi_full)]
 	# OLS-refit residuals on the selected support (matches
 	# .compute_cluster_robust_sandwich; the intercept is absorbed by centering).
-	resid <- stats::lm.fit(cbind(1, X_sel), y[seq_len(n)])$residuals
+	ols_fit <- stats::lm.fit(cbind(1, X_sel_c), y[seq_len(n)])
+	resid <- ols_fit$residuals
 	unit <- rep(seq_len(N), each = T)
 	XEps <- rowsum(X_sel_c * resid, group = unit, reorder = FALSE) # N x p_sel
 	Sig <- crossprod(X_sel_c) / n
@@ -109,13 +113,18 @@
 	# solve()'s bare LAPACK "system is computationally singular" error, matching
 	# the analytic path's getGramInv() "not invertible" handling (#403).
 	tryCatch(
-		for (k in seq_len(K)) {
-			V[, k] <- solve(Sig, Psi_full[, k])
+		{
+			for (k in seq_len(K)) {
+				V[, k] <- solve(Sig, Psi_scaled[, k])
+			}
+			# Singular if lm.fit() drops a column, as in getGramInv().
+			if (ols_fit$rank <= ncol(X_sel_c)) {
+				stop("lm.fit() drops a redundant column")
+			}
 		},
 		error = function(e) {
-			# Carry the original message: this handler catches every error from
-			# the loop (e.g. a `Psi_full` row-count mismatch), not only rank
-			# deficiency.
+			# Carry the original message: this handler catches every error (e.g.
+			# a `Psi_full` row-count mismatch), not only rank deficiency.
 			stop(
 				"simultaneousCIs(method = \"bootstrap\"): the centered Gram ",
 				"matrix on the selected support is not invertible, so the ",

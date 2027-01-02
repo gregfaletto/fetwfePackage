@@ -6,9 +6,9 @@
 #' @description
 #' `omega_hat = Z_cell' X_S (X_S' X_S)^{-1} alpha` (Eq. `v.mu.est.def`), as a
 #' matrix that multiplies `alpha` from the left. `Z_cell` holds the whitened
-#' treatment dummies and `X_S` the centered selected columns of `X_final`.
-#' Without selection every cell is a column of the design and the matrix is the
-#' identity.
+#' treatment dummies and `X_S` the centered selected columns of `X_final`. The
+#' code also scales these columns, and the scales cancel. Without selection every
+#' cell is a column of the design and the matrix is the identity.
 #' @param X_ints,X_final `N*T`-row raw and GLS-weighted designs.
 #' @param treat_inds Integer; treatment-dummy columns of `X_ints`.
 #' @param sel_feat_inds Integer; selected columns of `X_final`, or `NA` / `NULL`
@@ -36,13 +36,10 @@
 	if (!any(is_treat)) {
 		return(matrix(0, length(treat_inds), 0L))
 	}
-	X_S <- scale(
-		X_final[, sel_feat_inds, drop = FALSE],
-		center = TRUE,
-		scale = FALSE
-	)
+	X_S <- my_scale(X_final[, sel_feat_inds, drop = FALSE])
 	n <- nrow(X_S)
-	alpha <- diag(length(sel_feat_inds))[, is_treat, drop = FALSE]
+	alpha <- diag(length(sel_feat_inds))[, is_treat, drop = FALSE] /
+		attr(X_S, "scaled:scale")
 	cells <- .gls_whiten_matrix(
 		X_ints[, treat_inds, drop = FALSE],
 		sig_eps_sq = sig_eps_sq,

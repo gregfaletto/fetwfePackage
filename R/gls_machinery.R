@@ -271,11 +271,12 @@
 
 
 # Shared message when the selected-support Gram matrix is singular: used by
-# `getGramInv()` (`warning()`, degrading SEs to `NA`) and
-# `.compute_cluster_robust_sandwich()` (`stop()` under `on_singular = "stop"`
-# or `warning()` returning `NULL` under `on_singular = "degrade"`).
-# Editing this string changes both routes. Not for `.build_regression_if()` or
-# `.SINGULAR_GRAM_ANALYTIC_STOP_MSG` (`R/simultaneous_cis.R`).
+# `getGramInv()` (`warning()`, degrading SEs to `NA`), and by
+# `.assemble_cluster_robust_sandwich()` and `.compute_cluster_robust_sandwich()`
+# (`stop()` under `on_singular = "stop"` or `warning()` returning `NULL` under
+# `on_singular = "degrade"`). Editing this string changes all of them. Not for
+# `.build_regression_if()` or `.SINGULAR_GRAM_ANALYTIC_STOP_MSG`
+# (`R/simultaneous_cis.R`).
 
 .SINGULAR_GRAM_NO_SE_MSG <- paste0(
 	"Gram matrix corresponding to selected features is not invertible. ",
@@ -320,10 +321,12 @@ getGramInv <- function(
 
 	stopifnot(length(treat_inds) == num_treats)
 
-	# Centering X_sel even when estimating via OLS is harmless
-	X_sel_centered <- scale(X_sel, center = TRUE, scale = FALSE)
+	# Centering X_sel even when estimating via OLS is harmless. The scales cancel
+	# below; without them, the guard would depend on the units of the columns.
+	X_sel_scaled <- my_scale(X_sel)
+	col_scales <- attr(X_sel_scaled, "scaled:scale")
 
-	gram <- 1 / (N * T) * (t(X_sel_centered) %*% X_sel_centered)
+	gram <- crossprod(X_sel_scaled) / (N * T)
 
 	stopifnot(nrow(gram) == p_sel)
 	stopifnot(ncol(gram) == p_sel)
@@ -333,9 +336,16 @@ getGramInv <- function(
 	max_gram_eigen <- max(gram_eigvals)
 
 	# Relative eigenvalue guard (solve() fails on reciprocal condition number);
-	# tryCatch below backstops residual near-singular cases.
+	# tryCatch below backstops residual near-singular cases. Rounding in the Gram
+	# can hide a redundant column from the eigenvalues, above all in large panels.
+	# So the guard also requires the rank at which lm.fit() keeps every column. The
+	# slow qr() runs only if the eigenvalue ratio is below 1e-8. A column that
+	# lm.fit() drops leaves at most 1e-14 plus the rounding error.
 	if (
-		min_gram_eigen < max(dim(gram)) * .Machine$double.eps * max_gram_eigen
+		min_gram_eigen <
+			max(dim(gram)) * .Machine$double.eps * max_gram_eigen ||
+			(min_gram_eigen < 1e-8 * max_gram_eigen &&
+				qr(cbind(1, X_sel_scaled))$rank <= p_sel)
 	) {
 		warning(.SINGULAR_GRAM_NO_SE_MSG)
 		return(list(gram_inv = NA, calc_ses = FALSE))
@@ -346,6 +356,7 @@ getGramInv <- function(
 		warning(.SINGULAR_GRAM_NO_SE_MSG)
 		return(list(gram_inv = NA, calc_ses = FALSE))
 	}
+	gram_inv <- gram_inv / tcrossprod(col_scales)
 
 	if (any(!is.na(sel_feat_inds))) {
 		sel_treat_inds <- sel_feat_inds %in% treat_inds
