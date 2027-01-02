@@ -117,17 +117,22 @@
   warn that the Gram matrix is not invertible and return `NA` standard errors,
   and `eventStudy()`, `cohortTimeATTs()`, and `simultaneousCIs()` returned `NA`s
   or stopped. `etwfe()` did the same for a covariate with a high level and a
-  small spread, such as a year between 1999 and 2001. Refit to get the missing
-  standard errors. A fit with exactly or almost exactly collinear covariates can
-  gain or lose its standard errors. Bootstrap bands for `fetwfe()` fits with at
-  least as many design columns as observations (`p >= NT`) still depend on the
-  units (#713).
+  small spread, such as a year between 1999 and 2001, and `fetwfe()` and
+  `betwfe()` did at far higher levels. `etwfe()` still returns `NA` or stops
+  when the level is about a million times the spread or more. Refit to get the
+  missing standard errors. A fit with exactly or almost exactly collinear
+  covariates can gain or lose its standard errors. Bootstrap bands for
+  `fetwfe()` fits with at least as many design columns as observations
+  (`p >= NT`) still depend on the units (#713).
 
 - The clustered standard errors of `fetwfe()` and `betwfe()`, and the bootstrap
   bands that `simultaneousCIs()` computes for their fits, are no longer wrong
   when the spread of a covariate is less than about a ten-millionth of its
   level. The covariate used to be left out of the regression behind them,
-  without a warning. Refit to correct stored standard errors (#713).
+  without a warning. Refit to correct stored standard errors. The default
+  standard errors can still be too large for such a covariate if the variance
+  components are estimated, because `lme4::lmer()` has the same problem.
+  Subtracting a constant from the covariate avoids this (#713).
 
 - `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
   honor `lambda.max`, `lambda.min`, and `nlambda` under
