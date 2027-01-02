@@ -320,10 +320,12 @@ getGramInv <- function(
 
 	stopifnot(length(treat_inds) == num_treats)
 
-	# Centering X_sel even when estimating via OLS is harmless
-	X_sel_centered <- scale(X_sel, center = TRUE, scale = FALSE)
+	# Centering X_sel even when estimating via OLS is harmless. The scales cancel
+	# below; without them, the guard would depend on the units of the columns.
+	X_sel_scaled <- my_scale(X_sel)
+	col_scales <- attr(X_sel_scaled, "scaled:scale")
 
-	gram <- 1 / (N * T) * (t(X_sel_centered) %*% X_sel_centered)
+	gram <- crossprod(X_sel_scaled) / (N * T)
 
 	stopifnot(nrow(gram) == p_sel)
 	stopifnot(ncol(gram) == p_sel)
@@ -333,9 +335,13 @@ getGramInv <- function(
 	max_gram_eigen <- max(gram_eigvals)
 
 	# Relative eigenvalue guard (solve() fails on reciprocal condition number);
-	# tryCatch below backstops residual near-singular cases.
+	# tryCatch below backstops residual near-singular cases. Rounding in the Gram
+	# can hide a redundant column from the eigenvalues, above all in large panels.
+	# So the guard also requires the rank at which lm.fit() keeps every column.
 	if (
-		min_gram_eigen < max(dim(gram)) * .Machine$double.eps * max_gram_eigen
+		min_gram_eigen <
+			max(dim(gram)) * .Machine$double.eps * max_gram_eigen ||
+			qr(cbind(1, X_sel_scaled))$rank <= p_sel
 	) {
 		warning(.SINGULAR_GRAM_NO_SE_MSG)
 		return(list(gram_inv = NA, calc_ses = FALSE))
@@ -346,6 +352,7 @@ getGramInv <- function(
 		warning(.SINGULAR_GRAM_NO_SE_MSG)
 		return(list(gram_inv = NA, calc_ses = FALSE))
 	}
+	gram_inv <- gram_inv / tcrossprod(col_scales)
 
 	if (any(!is.na(sel_feat_inds))) {
 		sel_treat_inds <- sel_feat_inds %in% treat_inds
