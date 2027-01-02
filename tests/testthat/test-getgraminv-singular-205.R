@@ -76,6 +76,20 @@ test_that("getGramInv() rejects singular designs in large panels (#713)", {
 	expect_false(any(accepted))
 })
 
+test_that("getGramInv() rejects redundant dummies in millions of rows (#713)", {
+	skip_on_cran()
+	# Four groups, one dummy for each. Equal values make the rounding error of
+	# the Gram matrix grow with the number of rows.
+	units <- c(36424, 1518, 561514, 544)
+	X_final <- outer(rep.int(1:4, 5 * units), 1:4, "==") + 0
+
+	expect_warning(
+		res <- getGramInv(600000L, 5L, X_final, 1:4, 4L, calc_ses = TRUE),
+		"not invertible"
+	)
+	expect_false(res$calc_ses)
+})
+
 test_that("clustered variance and bootstrap scores reject a nearly redundant column (#713)", {
 	N <- 30L
 	T <- 4L
