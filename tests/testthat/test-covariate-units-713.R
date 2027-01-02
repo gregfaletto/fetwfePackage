@@ -91,17 +91,18 @@ test_that("simultaneous bands do not depend on the units of a covariate (#713)",
 	}
 })
 
-test_that("clustered variances do not depend on the level of a covariate (#713)", {
+test_that("variances do not depend on the level of a covariate (#713)", {
 	N <- 40L
 	T <- 3L
 	set.seed(713)
 	X <- matrix(rnorm(N * T * 3L), N * T, 3L)
 	y <- drop(X %*% c(1, 2, 0)) + rnorm(N * T)
 
-	# The variance of the third coefficient, from the sandwich and from the
-	# bootstrap scores. It depends on the other columns only through the space
-	# that they span together with the intercept.
+	# The variance of the third coefficient, from the inverse Gram matrix, the
+	# sandwich, and the bootstrap scores. It depends on the other columns only
+	# through the space that they span together with the intercept.
 	variances <- function(X) {
+		gram_inv <- getGramInv(N, T, X, 3L, 1L, calc_ses = TRUE)$gram_inv
 		sandwich <- .assemble_cluster_robust_sandwich(
 			X,
 			y,
@@ -110,7 +111,11 @@ test_that("clustered variances do not depend on the level of a covariate (#713)"
 			treat_inds = 1L
 		)$sandwich_full
 		scores <- .build_regression_if(X, y, N, T, diag(3L))
-		list(sandwich = sandwich[3L, 3L], scores = sum(scores[, 3L]^2))
+		list(
+			gram_inv = gram_inv[1L],
+			sandwich = sandwich[3L, 3L],
+			scores = sum(scores[, 3L]^2)
+		)
 	}
 	shifted <- X
 	shifted[, 2L] <- 1e9 + X[, 2L]
