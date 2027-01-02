@@ -543,10 +543,9 @@ getPsiGUnfused <- function(
 #'   - **Fit time** (`getCohortATTsFinal()`) performs the first inversion, and
 #'     its degrade branch is reachable through an ordinary public fit: the OLS
 #'     `anyNA(beta_hat_slopes)` gate in `R/etwfe_core.R` runs `lm()` on the
-#'     centered, scaled design at `lm.fit`'s `1e-7` QR tolerance, while
-#'     `getGramInv()` tests the Gram of such a design at
-#'     `max(dim) * .Machine$double.eps` relative. Near-collinear covariates can
-#'     pass `lm()` and degrade in `getGramInv()`. Exact duplicates are caught by
+#'     centered, scaled design at `lm.fit`'s `1e-7` QR tolerance, and the guard
+#'     in `getGramInv()` is stricter. Near-collinear covariates can pass `lm()`
+#'     and degrade in `getGramInv()`. Exact duplicates are caught by
 #'     that gate in the OLS cores (`etwfe()`, `twfeCovs()`) only; the bridge
 #'     estimators (`fetwfe()`, `betwfe()`) fit them without complaint
 #'     (`test-fit-time-singular-gram-degrade-400.R`).
