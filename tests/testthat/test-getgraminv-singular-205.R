@@ -1,6 +1,7 @@
 # getGramInv() graceful degradation on near-singular and exactly-singular
 # Grams: warns "not invertible" and returns list(gram_inv = NA, calc_ses = FALSE).
-# Columns in very different units are not singular.
+# Columns in very different units are not singular. The clustered variance and the
+# bootstrap scores reject singular designs too.
 
 # Centered orthonormal basis scaled so (1/n) X'X has target eigenvalues.
 .make_X_for_eigvals <- function(N, T, eigvals) {
@@ -73,6 +74,37 @@ test_that("getGramInv() rejects singular designs in large panels (#713)", {
 		))$calc_ses
 	})
 	expect_false(any(accepted))
+})
+
+test_that("clustered variance and bootstrap scores reject a nearly redundant column (#713)", {
+	N <- 30L
+	T <- 4L
+	set.seed(713)
+	X <- matrix(rnorm(N * T * 3L), N * T, 3L)
+	y <- rnorm(N * T)
+	# lm.fit() drops this column, but solve() can invert the Gram matrix.
+	X[, 2L] <- X[, 1L] + 5e-8 * X[, 2L]
+
+	expect_error(
+		.build_regression_if(X, y, N, T, diag(3L)),
+		"not invertible"
+	)
+	expect_error(
+		.assemble_cluster_robust_sandwich(X, y, N, T, treat_inds = 3L),
+		"not invertible"
+	)
+	expect_warning(
+		res <- .assemble_cluster_robust_sandwich(
+			X,
+			y,
+			N,
+			T,
+			treat_inds = 3L,
+			on_singular = "degrade"
+		),
+		"not invertible"
+	)
+	expect_null(res$sandwich_full)
 })
 
 test_that("getGramInv() degrades gracefully on an exactly-singular Gram (#205)", {

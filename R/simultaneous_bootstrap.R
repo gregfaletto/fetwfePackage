@@ -102,7 +102,8 @@
 	Psi_scaled <- Psi_full / attr(X_sel_c, "scaled:scale")[row(Psi_full)]
 	# OLS-refit residuals on the selected support (matches
 	# .compute_cluster_robust_sandwich; the intercept is absorbed by centering).
-	resid <- stats::lm.fit(cbind(1, X_sel_c), y[seq_len(n)])$residuals
+	ols_fit <- stats::lm.fit(cbind(1, X_sel_c), y[seq_len(n)])
+	resid <- ols_fit$residuals
 	unit <- rep(seq_len(N), each = T)
 	XEps <- rowsum(X_sel_c * resid, group = unit, reorder = FALSE) # N x p_sel
 	Sig <- crossprod(X_sel_c) / n
@@ -112,8 +113,15 @@
 	# solve()'s bare LAPACK "system is computationally singular" error, matching
 	# the analytic path's getGramInv() "not invertible" handling (#403).
 	tryCatch(
-		for (k in seq_len(K)) {
-			V[, k] <- solve(Sig, Psi_scaled[, k])
+		{
+			for (k in seq_len(K)) {
+				V[, k] <- solve(Sig, Psi_scaled[, k])
+			}
+			# Rounding can make a singular Gram invertible, so solve() alone can
+			# miss a redundant column.
+			if (ols_fit$rank <= ncol(X_sel_c)) {
+				stop("lm.fit() drops a redundant column")
+			}
 		},
 		error = function(e) {
 			# Carry the original message: this handler catches every error from

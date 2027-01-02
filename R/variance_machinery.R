@@ -419,6 +419,15 @@ getPsiGUnfused <- function(
 	# Scaled, because lm.fit() would drop a column that varies little around a high
 	# level.
 	ols_fit <- stats::lm.fit(cbind(1, my_scale(X_S)), y_)
+	# Rounding can make a singular Gram invertible, so the solve() in
+	# .compute_cluster_robust_sandwich() alone can miss a redundant column.
+	if (ols_fit$rank <= ncol(X_S)) {
+		if (on_singular == "stop") {
+			stop(.SINGULAR_GRAM_NO_SE_MSG, call. = FALSE)
+		}
+		warning(.SINGULAR_GRAM_NO_SE_MSG)
+		return(list(sandwich_full = NULL, treat_block_mask = NULL))
+	}
 	sandwich_full <- .compute_cluster_robust_sandwich(
 		X_S = X_S,
 		residuals = ols_fit$residuals,
