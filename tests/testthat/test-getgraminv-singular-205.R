@@ -107,6 +107,29 @@ test_that("clustered variance and bootstrap scores reject a nearly redundant col
 	expect_null(res$sandwich_full)
 })
 
+test_that("a column that is constant up to rounding is singular (#713)", {
+	N <- 30L
+	T <- 4L
+	set.seed(713)
+	X <- matrix(rnorm(N * T * 3L), N * T, 3L)
+	y <- rnorm(N * T)
+	X[, 2L] <- 1e10 * c(0.1 + 0.2, rep(0.3, N * T - 1L))
+
+	expect_warning(
+		res <- getGramInv(N, T, X, 3L, 1L, calc_ses = TRUE),
+		"not invertible"
+	)
+	expect_false(res$calc_ses)
+	expect_error(
+		.compute_cluster_robust_sandwich(X, y, N, T),
+		"not invertible"
+	)
+	expect_error(
+		.build_regression_if(X, y, N, T, diag(3L)),
+		"not invertible"
+	)
+})
+
 test_that("getGramInv() degrades gracefully on an exactly-singular Gram (#205)", {
 	N <- 20L
 	T <- 2L
