@@ -90,17 +90,23 @@ test_that("getGramInv() rejects redundant dummies in millions of rows (#713)", {
 	expect_false(res$calc_ses)
 })
 
-test_that("clustered variance and bootstrap scores reject a nearly redundant column (#713)", {
+test_that("all three checks reject a nearly redundant column (#713)", {
 	N <- 30L
 	T <- 4L
 	set.seed(713)
 	X <- matrix(rnorm(N * T * 3L), N * T, 3L)
 	y <- rnorm(N * T)
 	# lm.fit() drops this column, but solve() can invert the Gram matrix.
-	X[, 2L] <- X[, 1L] + 5e-8 * X[, 2L]
+	X[, 2L] <- X[, 1L] + 8e-8 * X[, 2L]
 
+	expect_warning(
+		res <- getGramInv(N, T, X, 3L, 1L, calc_ses = TRUE),
+		"not invertible"
+	)
+	expect_false(res$calc_ses)
+	# Fewer effects than columns, because the check must count the columns.
 	expect_error(
-		.build_regression_if(X, y, N, T, diag(3L)),
+		.build_regression_if(X, y, N, T, diag(3L)[, 3L, drop = FALSE]),
 		"not invertible"
 	)
 	expect_error(

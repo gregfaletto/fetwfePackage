@@ -122,5 +122,7 @@ test_that("variances do not depend on the level of a covariate (#713)", {
 	shifted <- X
 	shifted[, 2L] <- 1e9 + X[, 2L]
 
-	expect_equal(variances(shifted), variances(X), tolerance = 1e-5)
+	reference <- variances(X)
+	expect_true(all(is.finite(unlist(reference))))
+	expect_equal(variances(shifted), reference, tolerance = 1e-5)
 })
