@@ -118,11 +118,11 @@
   and `eventStudy()`, `cohortTimeATTs()`, and `simultaneousCIs()` returned `NA`s
   or stopped. `etwfe()` did the same for a covariate with a high level and a
   small spread, such as a year between 1999 and 2001, and `fetwfe()` and
-  `betwfe()` did at far higher levels. `etwfe()` still returns `NA` or stops
-  when the level is about a million times the spread or more. Refit to get the
-  missing standard errors. A fit with exactly or almost exactly collinear
-  covariates can gain or lose its standard errors. Bootstrap bands for
-  `fetwfe()` fits with at least as many design columns as observations
+  `betwfe()` did at far higher levels. Refit to get the missing standard
+  errors. `etwfe()` still returns `NA` or stops when the level is about a
+  million times the spread or more. A fit with exactly or almost exactly
+  collinear covariates can gain or lose its standard errors. Bootstrap bands
+  for `fetwfe()` fits with at least as many design columns as observations
   (`p >= NT`) still depend on the units (#713).
 
 - The clustered standard errors of `fetwfe()` and `betwfe()`, and the bootstrap
