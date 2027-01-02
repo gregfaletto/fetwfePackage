@@ -117,16 +117,14 @@
 			for (k in seq_len(K)) {
 				V[, k] <- solve(Sig, Psi_scaled[, k])
 			}
-			# Rounding can make a singular Gram invertible, so solve() alone can
-			# miss a redundant column.
+			# Singular if lm.fit() drops a column, as in getGramInv().
 			if (ols_fit$rank <= ncol(X_sel_c)) {
 				stop("lm.fit() drops a redundant column")
 			}
 		},
 		error = function(e) {
-			# Carry the original message: this handler catches every error from
-			# the loop (e.g. a `Psi_full` row-count mismatch), not only rank
-			# deficiency.
+			# Carry the original message: this handler catches every error (e.g.
+			# a `Psi_full` row-count mismatch), not only rank deficiency.
 			stop(
 				"simultaneousCIs(method = \"bootstrap\"): the centered Gram ",
 				"matrix on the selected support is not invertible, so the ",
