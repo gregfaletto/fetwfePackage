@@ -338,11 +338,14 @@ getGramInv <- function(
 	# Relative eigenvalue guard (solve() fails on reciprocal condition number);
 	# tryCatch below backstops residual near-singular cases. Rounding in the Gram
 	# can hide a redundant column from the eigenvalues, above all in large panels.
-	# So the guard also requires the rank at which lm.fit() keeps every column.
+	# So the guard also requires the rank at which lm.fit() keeps every column. If
+	# lm.fit() drops one, the eigenvalue ratio is below 1e-14 before rounding, so
+	# the slower qr() runs only below 1e-10.
 	if (
 		min_gram_eigen <
 			max(dim(gram)) * .Machine$double.eps * max_gram_eigen ||
-			qr(cbind(1, X_sel_scaled))$rank <= p_sel
+			(min_gram_eigen < 1e-10 * max_gram_eigen &&
+				qr(cbind(1, X_sel_scaled))$rank <= p_sel)
 	) {
 		warning(.SINGULAR_GRAM_NO_SE_MSG)
 		return(list(gram_inv = NA, calc_ses = FALSE))

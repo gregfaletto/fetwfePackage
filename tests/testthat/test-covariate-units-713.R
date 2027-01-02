@@ -95,8 +95,10 @@ test_that("variances do not depend on the level of a covariate (#713)", {
 	N <- 40L
 	T <- 3L
 	set.seed(713)
-	X <- matrix(rnorm(N * T * 3L), N * T, 3L)
-	y <- drop(X %*% c(1, 2, 0)) + rnorm(N * T)
+	X <- matrix(rnorm(N * T * 4L), N * T, 4L)
+	# Close enough to the first column that getGramInv() also checks the rank.
+	X[, 4L] <- X[, 1L] + 1e-5 * X[, 4L]
+	y <- drop(X %*% c(1, 2, 0, 0)) + rnorm(N * T)
 
 	# The variance of the third coefficient, from the inverse Gram matrix, the
 	# sandwich, and the bootstrap scores. It depends on the other columns only
@@ -110,7 +112,7 @@ test_that("variances do not depend on the level of a covariate (#713)", {
 			T,
 			treat_inds = 1L
 		)$sandwich_full
-		scores <- .build_regression_if(X, y, N, T, diag(3L))
+		scores <- .build_regression_if(X, y, N, T, diag(4L))
 		list(
 			gram_inv = gram_inv[1L],
 			sandwich = sandwich[3L, 3L],
