@@ -186,3 +186,112 @@ test_that("end-to-end fetwfe outputs unchanged with closed-form Omega^(-1/2)", {
 	expect_equal(live$y_gls, y_gls_ref, tolerance = 1e-10)
 	expect_equal(live$X_gls, X_gls_ref, tolerance = 1e-10)
 })
+
+# A simulated panel.
+sim_panel <- function(d = 2, N = 90, seed = 5) {
+	simulateData(
+		genCoefs(
+			G = 3,
+			T = 5,
+			d = d,
+			density = 0.5,
+			eff_size = 1,
+			seed = seed
+		),
+		N = N,
+		sig_eps_sq = 0.5,
+		sig_eps_c_sq = 0.5,
+		seed = seed
+	)
+}
+
+# The results of a default fit after adding `levels[j]` to the j-th covariate.
+fit_with_levels <- function(sim, levels) {
+	pdata <- sim$pdata
+	for (j in seq_along(sim$covs)) {
+		pdata[[sim$covs[j]]] <- levels[j] + pdata[[sim$covs[j]]]
+	}
+	twfeCovs(
+		pdata = pdata,
+		time_var = sim$time_var,
+		unit_var = sim$unit_var,
+		treatment = sim$treatment,
+		response = sim$response,
+		covs = sim$covs
+	)[c("sig_eps_sq", "sig_eps_c_sq", "att_hat", "att_se")]
+}
+
+test_that("variance components do not depend on the covariates' levels (#730)", {
+	testthat::skip_if_not_installed("lme4")
+	sim <- sim_panel()
+	reference <- fit_with_levels(sim, c(0, 0))
+	expect_true(all(is.finite(unlist(reference))))
+	for (levels in list(c(1e7, -1e9), c(-1e9, 1e7))) {
+		expect_equal(fit_with_levels(sim, levels), reference, tolerance = 1e-5)
+	}
+})
+
+test_that("a high level does not hide that columns are redundant (#730)", {
+	testthat::skip_if_not_installed("lme4")
+	sim <- sim_panel(d = 4, N = 50, seed = 11)
+	# In a cohort of four units, one of the four covariates is redundant.
+	treated_periods <- tapply(
+		sim$pdata[[sim$treatment]],
+		sim$pdata[[sim$unit_var]],
+		sum
+	)
+	expect_true(4L %in% table(treated_periods))
+
+	reference <- fit_with_levels(sim, c(0, 0, 0, 0))
+	expect_true(all(is.finite(unlist(reference))))
+	for (level in c(1e4, 1e7)) {
+		levels <- c(level, 0, 0, 0)
+		expect_equal(fit_with_levels(sim, levels), reference, tolerance = 1e-5)
+	}
+})
+
+test_that("a covariate constant up to rounding does not enter REML (#730)", {
+	testthat::skip_if_not_installed("lme4")
+	sim <- sim_panel()
+	pdata <- sim$pdata
+	pdata$constant <- ifelse(pdata$cov1 > 0, 0.3, 0.1 + 0.2)
+	expect_length(unique(pdata$constant), 2)
+
+	components <- function(covs) {
+		betwfe(
+			pdata = pdata,
+			time_var = sim$time_var,
+			unit_var = sim$unit_var,
+			treatment = sim$treatment,
+			response = sim$response,
+			covs = covs
+		)[c("sig_eps_sq", "sig_eps_c_sq")]
+	}
+	expect_equal(
+		components(c(sim$covs, "constant")),
+		components(sim$covs),
+		tolerance = 1e-5
+	)
+})
+
+test_that("only high levels are removed, down to the value closest to 0 (#730)", {
+	unit <- rep(1:4, each = 2)
+	cohort <- as.numeric(unit > 2)
+	period2 <- rep(0:1, 4)
+	design <- function(x) cbind(cohort, period2, x, cohort * x, period2 * x)
+	# 29 times its range. Without this level, lmer() could keep the rounding error
+	# in redundant covariates.
+	low <- 860 + 10 * unit
+	for (sign in c(1, -1)) {
+		high <- sign * (90 + unit) # 30.3 times its range
+		expect_equal(
+			fetwfe:::.remove_covariate_levels(
+				design(cbind(high, low)),
+				G = 1,
+				T = 2,
+				d = 2
+			),
+			design(cbind(high = sign * (unit - 1), low))
+		)
+	}
+})

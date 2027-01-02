@@ -129,10 +129,18 @@
   bands that `simultaneousCIs()` computes for their fits, are no longer wrong
   when the spread of a covariate is less than about a ten-millionth of its
   level. The covariate used to be left out of the regression behind them,
-  without a warning. Refit to correct stored standard errors. The default
-  standard errors can still be too large for such a covariate if the variance
-  components are estimated, because `lme4::lmer()` has the same problem.
-  Subtracting a constant from the covariate avoids this (#713).
+  without a warning. Refit to correct stored standard errors (#713).
+
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now estimate the variance
+  components correctly when the spread of a covariate is less than about a
+  millionth of its level. `lme4::lmer()` used to leave out part of such a
+  covariate, without a warning, or the fit stopped, so the default standard
+  errors could be wrong, mostly too large. Refit to correct stored results.
+  `etwfe()` still returns `NA` standard errors or stops for most such covariates.
+  Nothing changes if the level of every covariate is less than 30 times its
+  range. Other fits change only slightly, except with nearly collinear
+  covariates, such as a year with its square and cube: there, a fit that used to
+  run can now stop, or the other way around (#730).
 
 - `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
   honor `lambda.max`, `lambda.min`, and `nlambda` under
