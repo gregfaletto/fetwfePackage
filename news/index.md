@@ -215,6 +215,52 @@
   returns. With covariates, a given `seed` now gives different responses
   ([\#719](https://github.com/gregfaletto/fetwfePackage/issues/719)).
 
+- [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md),
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md),
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and
+  [`twfeCovs()`](https://gregfaletto.github.io/fetwfePackage/reference/twfeCovs.md)
+  now return the same standard errors when a covariate is multiplied by
+  a constant. With a covariate in very large or very small units, such
+  as population in persons, they used to warn that the Gram matrix is
+  not invertible and return `NA` standard errors, and
+  [`eventStudy()`](https://gregfaletto.github.io/fetwfePackage/reference/eventStudy.md),
+  [`cohortTimeATTs()`](https://gregfaletto.github.io/fetwfePackage/reference/cohortTimeATTs.md),
+  and
+  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  returned `NA`s or stopped.
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  did the same for a covariate with a high level and a small spread,
+  such as a year between 1999 and 2001, and
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
+  did at far higher levels. Refit to get the missing standard errors.
+  [`etwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/etwfe.md)
+  still returns `NA` or stops when the level is about a million times
+  the spread or more. A fit with exactly or almost exactly collinear
+  covariates can gain or lose its standard errors. Bootstrap bands for
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  fits with at least as many design columns as observations (`p >= NT`)
+  still depend on the units
+  ([\#713](https://github.com/gregfaletto/fetwfePackage/issues/713)).
+
+- The clustered standard errors of
+  [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
+  and
+  [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md),
+  and the bootstrap bands that
+  [`simultaneousCIs()`](https://gregfaletto.github.io/fetwfePackage/reference/simultaneousCIs.md)
+  computes for their fits, are no longer wrong when the spread of a
+  covariate is less than about a ten-millionth of its level. The
+  covariate used to be left out of the regression behind them, without a
+  warning. Refit to correct stored standard errors. The default standard
+  errors can still be too large for such a covariate if the variance
+  components are estimated, because
+  [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) has the same
+  problem. Subtracting a constant from the covariate avoids this
+  ([\#713](https://github.com/gregfaletto/fetwfePackage/issues/713)).
+
 - [`fetwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/fetwfe.md)
   and
   [`betwfe()`](https://gregfaletto.github.io/fetwfePackage/reference/betwfe.md)
