@@ -111,6 +111,24 @@
   `getTes()` returns. With covariates, a given `seed` now gives different
   responses (#719).
 
+- `fetwfe()`, `etwfe()`, `betwfe()`, and `twfeCovs()` now return the same
+  standard errors when a covariate is multiplied by a constant. With a covariate
+  in very large or very small units, such as population in persons, they used to
+  warn that the Gram matrix is not invertible and return `NA` standard errors,
+  and `eventStudy()`, `cohortTimeATTs()`, and `simultaneousCIs()` returned `NA`s
+  or stopped. `etwfe()` did the same for a covariate with a high level and a
+  small spread, such as a year between 1999 and 2001. Refit to get the missing
+  standard errors. A fit with exactly or almost exactly collinear covariates can
+  gain or lose its standard errors. Bootstrap bands for `fetwfe()` fits with at
+  least as many design columns as observations (`p >= NT`) still depend on the
+  units (#713).
+
+- The clustered standard errors of `fetwfe()` and `betwfe()`, and the bootstrap
+  bands that `simultaneousCIs()` computes for their fits, are no longer wrong
+  when the spread of a covariate is less than about a ten-millionth of its
+  level. The covariate used to be left out of the regression behind them,
+  without a warning. Refit to correct stored standard errors (#713).
+
 - `fetwfe()` and `betwfe()` (and their `*WithSimulatedData()` wrappers) now
   honor `lambda.max`, `lambda.min`, and `nlambda` under
   `lambda_selection = "cv"` (in addition to `"bic"`), anchor the default
