@@ -392,6 +392,41 @@ getGramInv <- function(
 }
 
 
+#' @title Remove High Levels of Covariates from the Design
+#' @description Subtracts from each covariate with a high level its value
+#'   closest to 0, in its main effect and in its interactions with the cohort
+#'   and period dummies. Without this, `lme4::lmer()` can drop columns of a
+#'   covariate that varies very little compared with its level, because they are
+#'   almost multiples of the intercept or of a dummy (#730). The REML estimates
+#'   don't change, because the columns still span the same space together with
+#'   the intercept. The treatment interactions are centered already
+#'   (`genTreatInts()`).
+#' @param X_ints Numeric design matrix from `genXintsData()`.
+#' @param G,T,d Integers; treated cohorts, time periods, and covariates.
+#' @return `X_ints` with the shifted columns.
+#' @keywords internal
+#' @noRd
+.remove_covariate_levels <- function(X_ints, G, T, d) {
+	n_dummies <- G + T - 1
+	covariates <- X_ints[, n_dummies + seq_len(d), drop = FALSE]
+	lowest <- apply(covariates, 2, min)
+	highest <- apply(covariates, 2, max)
+	level <- pmax(lowest, 0) + pmin(highest, 0)
+	# Removing the level makes rounding error a larger share of the columns, and
+	# lmer() could then keep a column that it should drop. Constant covariates and
+	# lower levels therefore stay as they are.
+	low <- abs(level) < 30 * (highest - lowest)
+	level[low | .const_cols(covariates)] <- 0
+
+	# genXintsData() puts the main effects first, then the `d` interactions of
+	# each dummy.
+	cols <- seq_len(.base_cols(G, T, d))[-seq_len(n_dummies)]
+	dummies <- cbind(1, X_ints[, seq_len(n_dummies)])
+	X_ints[, cols] <- X_ints[, cols] - kronecker(dummies, t(level))
+	X_ints
+}
+
+
 #' @title Estimate Noise Variance Components by REML
 #' @description Estimates `sig_eps_sq` and `sig_eps_c_sq` via REML on
 #'   `y ~ X + (1 | unit)` using `lme4::lmer()`, matching the equicorrelated

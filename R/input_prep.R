@@ -93,7 +93,7 @@ prep_for_etwfe_regression <- function(
 		# why `gls = FALSE` exists for the high-dimensional path.
 		gls_res <- .estimate_variance_and_gls(
 			y = y,
-			X_ints = X_ints,
+			X_ints = .remove_covariate_levels(X_ints, G = G, T = T, d = d),
 			X_mod = X_mod,
 			sig_eps_sq = sig_eps_sq,
 			sig_eps_c_sq = sig_eps_c_sq,
